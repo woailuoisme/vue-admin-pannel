@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
+import { buildSeedDataset } from '@/mocks/seed'
 
 const server = setupServer(...handlers)
 
@@ -283,5 +284,57 @@ describe('MSW + @msw/data api.md v1 contract', () => {
       }),
     })
     expect(emailConflict.status).toBe(409)
+  })
+
+  it('seeds deterministic Faker dataset across pagination and 7d/30d/90d overview windows', async () => {
+    const seedA = buildSeedDataset()
+    const seedB = buildSeedDataset()
+    expect(seedA.users).toHaveLength(40)
+    expect(seedA.categories).toHaveLength(16)
+    expect(seedA.products).toHaveLength(100)
+    expect(seedA.orders).toHaveLength(200)
+    expect(seedA.users.map((u) => u.email)).toEqual(seedB.users.map((u) => u.email))
+    expect(seedA.products.map((p) => p.sku)).toEqual(seedB.products.map((p) => p.sku))
+
+    const token = await signInAs('admin@example.com', 'Admin123!')
+
+    const [usersRes, productsRes, ordersRes] = await Promise.all([
+      fetch('/v1/users?page=2&pageSize=20', { headers: { Authorization: `Bearer ${token}` } }),
+      fetch('/v1/products?page=3&pageSize=20', { headers: { Authorization: `Bearer ${token}` } }),
+      fetch('/v1/orders?page=4&pageSize=25', { headers: { Authorization: `Bearer ${token}` } }),
+    ])
+
+    const usersPayload = (await usersRes.json()) as { items: unknown[]; meta: { total: number } }
+    const productsPayload = (await productsRes.json()) as {
+      items: unknown[]
+      meta: { total: number }
+    }
+    const ordersPayload = (await ordersRes.json()) as { items: unknown[]; meta: { total: number } }
+
+    expect(usersPayload.meta.total).toBe(40)
+    expect(usersPayload.items).toHaveLength(20)
+    expect(productsPayload.meta.total).toBe(100)
+    expect(productsPayload.items).toHaveLength(20)
+    expect(ordersPayload.meta.total).toBe(200)
+    expect(ordersPayload.items).toHaveLength(25)
+
+    const overviewPayloads = await Promise.all(
+      (['7d', '30d', '90d'] as const).map(async (range) => {
+        const ovRes = await fetch(`/v1/overview?range=${range}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        expect(ovRes.status).toBe(200)
+        return (await ovRes.json()) as {
+          kpis: { orderCount: number; revenueCents: number }
+          categoryDistribution: unknown[]
+        }
+      }),
+    )
+
+    for (const ov of overviewPayloads) {
+      expect(ov.kpis.orderCount).toBeGreaterThan(0)
+      expect(ov.kpis.revenueCents).toBeGreaterThan(0)
+      expect(ov.categoryDistribution.length).toBeGreaterThan(0)
+    }
   })
 })
