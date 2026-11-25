@@ -10,11 +10,12 @@
     "test:unit": "vitest",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "format": "oxfmt src/"
   },
   "dependencies": {
-    "@hugeicons/core-free-icons": "^4.4.0",
-    "@hugeicons/vue": "^1.0.8",
+    "@lucide/vue": "^1.80.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/vue-form": "^1.33.5",

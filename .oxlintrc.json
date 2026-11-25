@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "vue", "import", "promise", "vitest"],
+  "env": {
+    "browser": true
+  },
+  "ignorePatterns": [
+    "dist/**",
+    "coverage/**",
+    "src/components/ui/**",
+    "src/types/**",
+    ".agents/**"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css", "**/*.scss"] }],
+    "typescript/consistent-type-imports": "warn",
+    "vue/define-emits-declaration": ["warn", "type-based"],
+    "vue/define-props-declaration": ["warn", "type-based"],
+    "vue/no-import-compiler-macros": "error"
+  },
+  "overrides": [
+    {
+      "files": ["vite.config.ts", "vitest.config.ts"],
+      "env": {
+        "node": true
+      }
+    },
+    {
+      "files": ["src/**/*.spec.ts", "src/**/*.test.ts"],
+      "rules": {
+        "typescript/no-explicit-any": "off"
+      }
+    }
+  ]
+}
