@@ -1,0 +1,14 @@
+services:
+  vue-admin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/v1}
+        VITE_ENABLE_MOCK: ${VITE_ENABLE_MOCK:-true}
+    image: vue-admin:latest
+    container_name: vue-admin
+    pull_policy: build
+    ports:
+      - "${PORT:-8080}:8080"
+    restart: unless-stopped
