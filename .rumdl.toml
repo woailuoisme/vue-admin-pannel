@@ -1,0 +1,3 @@
+[global]
+exclude = ["node_modules", ".output", ".tanstack", "dist"]
+disable = ["MD013", "MD025", "MD034", "MD041", "MD058"]
