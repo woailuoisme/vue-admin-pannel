@@ -1,5 +1,5 @@
 ARG BUN_VERSION=1.4-alpine
-ARG NGINX_VERSION=1.27-alpine
+ARG NGINX_VERSION=1.31-alpine
 
 # =============================================================================
 # Stage 1: 依赖安装阶段 (利用 Bun 锁文件与 BuildKit 缓存)
