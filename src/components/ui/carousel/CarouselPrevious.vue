@@ -2,7 +2,7 @@
 import type { WithClassAsProps } from './interface'
 
 import type { ButtonVariants } from '@/components/ui/button'
-import { ArrowLeft01Icon } from '@hugeicons/vue'
+import { ChevronLeftIcon } from '@lucide/vue'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { useCarousel } from './useCarousel'
@@ -35,7 +35,7 @@ const { orientation, canScrollPrev, scrollPrev } = useCarousel()
     @click="scrollPrev"
   >
     <slot>
-      <ArrowLeft01Icon class="cn-rtl-flip" />
+      <ChevronLeftIcon class="cn-rtl-flip" />
       <span class="sr-only">Previous slide</span>
     </slot>
   </Button>

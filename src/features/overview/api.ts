@@ -1,0 +1,44 @@
+import { http } from '@/lib/http'
+
+export type OverviewRange = '7d' | '30d' | '90d'
+
+export interface OverviewTrendPoint {
+  date: string
+  revenueYuan: number
+  orders: number
+}
+
+export interface OverviewCategoryItem {
+  category: string
+  revenueYuan: number
+}
+
+export interface OverviewRecentOrder {
+  id: string
+  orderNo: string
+  customerName: string
+  status: 'pending' | 'paid' | 'shipped' | 'completed' | 'cancelled'
+  totalCents: number
+  createdAt: string
+}
+
+export interface OverviewResponse {
+  range: OverviewRange
+  kpis: {
+    revenueCents: number
+    revenueDeltaPct: number
+    orderCount: number
+    ordersDeltaPct: number
+    activeProducts: number
+    totalProducts: number
+    activeUsers: number
+    totalUsers: number
+  }
+  trend: OverviewTrendPoint[]
+  categoryDistribution: OverviewCategoryItem[]
+  recentOrders: OverviewRecentOrder[]
+}
+
+export function fetchOverview(range: OverviewRange, signal?: AbortSignal) {
+  return http.get<OverviewResponse>(`/overview?range=${range}`, { signal })
+}

@@ -1,0 +1,287 @@
+import { setupServer } from 'msw/node'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { resetMockDatabase } from '@/mocks/db'
+import { handlers } from '@/mocks/handlers'
+import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
+
+const server = setupServer(...handlers)
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(async () => {
+  resetAuthAndIdempotencyState()
+  await resetMockDatabase()
+})
+afterAll(() => server.close())
+
+async function signInAs(email: string, password: string): Promise<string> {
+  const res = await fetch('/v1/auth/sign-in/email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  const data = (await res.json()) as { accessToken: string }
+  return data.accessToken
+}
+
+describe('MSW + @msw/data api.md v1 contract', () => {
+  it('returns { items, meta } envelope and rejects undeclared filter/sort with 400', async () => {
+    const token = await signInAs('admin@example.com', 'Admin123!')
+
+    const listRes = await fetch(
+      '/v1/categories?filter[isActive]=true&sort=sortOrder&page=1&pageSize=2',
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    )
+    expect(listRes.status).toBe(200)
+    expect(listRes.headers.get('x-request-id')).toBeTruthy()
+    const payload = (await listRes.json()) as {
+      items: Array<{ isActive: boolean }>
+      meta: { page: number; pageSize: number; total: number; totalPages: number }
+    }
+    expect(payload.items).toHaveLength(2)
+    expect(payload.items.every((c) => c.isActive)).toBe(true)
+    expect(payload.meta.total).toBeGreaterThanOrEqual(5)
+
+    const badFilterRes = await fetch('/v1/categories?filter[unknownField]=1', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(badFilterRes.status).toBe(400)
+    const badBody = (await badFilterRes.json()) as { code: string }
+    expect(badBody.code).toBe('BAD_REQUEST')
+  })
+
+  it('supports Idempotency-Key replay, 409 conflict, three-state PATCH, and 204 DELETE', async () => {
+    const token = await signInAs('admin@example.com', 'Admin123!')
+    const idemKey = crypto.randomUUID()
+
+    const createInit: RequestInit = {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': idemKey,
+      },
+      body: JSON.stringify({
+        name: '无线充底座',
+        slug: 'wireless-chargers',
+        parentId: null,
+        description: 'Qi2 磁吸桌面充',
+        sortOrder: 10,
+        isActive: true,
+      }),
+    }
+
+    const first = await fetch('/v1/categories', createInit)
+    expect(first.status).toBe(201)
+    const created = (await first.json()) as { id: string; description: string | null }
+
+    const replay = await fetch('/v1/categories', createInit)
+    expect(replay.status).toBe(201)
+    const replayed = (await replay.json()) as { id: string }
+    expect(replayed.id).toBe(created.id)
+
+    const conflict = await fetch('/v1/categories', {
+      ...createInit,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': crypto.randomUUID(),
+      },
+    })
+    expect(conflict.status).toBe(409)
+
+    // PATCH omit keeps description; explicit null clears it
+    const patchNameOnly = await fetch(`/v1/categories/${created.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ name: '桌面磁吸充' }),
+    })
+    const patched1 = (await patchNameOnly.json()) as { name: string; description: string | null }
+    expect(patched1.name).toBe('桌面磁吸充')
+    expect(patched1.description).toBe('Qi2 磁吸桌面充')
+
+    const patchClearDesc = await fetch(`/v1/categories/${created.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ description: null }),
+    })
+    const patched2 = (await patchClearDesc.json()) as { description: string | null }
+    expect(patched2.description).toBeNull()
+
+    const del = await fetch(`/v1/categories/${created.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(del.status).toBe(204)
+  })
+
+  it('blocks viewer write operations with 403 and enforces order state transitions', async () => {
+    const viewerToken = await signInAs('viewer@example.com', 'Viewer123!')
+    const forbiddenRes = await fetch('/v1/products', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${viewerToken}`,
+      },
+      body: JSON.stringify({
+        sku: 'TEST-01',
+        name: 'Test',
+        categoryId: 'cat_01',
+        priceCents: 100,
+        stock: 1,
+      }),
+    })
+    expect(forbiddenRes.status).toBe(403)
+
+    const adminToken = await signInAs('admin@example.com', 'Admin123!')
+    const badTransition = await fetch('/v1/orders/900100200300400504', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ status: 'pending' }),
+    })
+    expect(badTransition.status).toBe(409)
+
+    const overviewRes = await fetch('/v1/overview?range=30d', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    expect(overviewRes.status).toBe(200)
+    const overview = (await overviewRes.json()) as {
+      kpis: { orderCount: number }
+      trend: unknown[]
+    }
+    expect(overview.kpis.orderCount).toBeGreaterThan(0)
+    expect(overview.trend.length).toBeGreaterThan(0)
+  })
+
+  it('handles pageSize=0 fallback, <> operator, include allowlist, and concurrent Idempotency-Key', async () => {
+    const token = await signInAs('admin@example.com', 'Admin123!')
+
+    const zeroPagination = await fetch('/v1/categories?page=0&pageSize=0', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(zeroPagination.status).toBe(200)
+    const zeroBody = (await zeroPagination.json()) as {
+      meta: { page: number; pageSize: number }
+    }
+    expect(zeroBody.meta.page).toBe(1)
+    expect(zeroBody.meta.pageSize).toBe(20)
+
+    const notEqualRes = await fetch('/v1/orders?filter[status]=<>cancelled&pageSize=100', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(notEqualRes.status).toBe(200)
+    const notEqualBody = (await notEqualRes.json()) as {
+      items: Array<{ status: string }>
+    }
+    expect(notEqualBody.items.every((item) => item.status !== 'cancelled')).toBe(true)
+
+    const badInclude = await fetch('/v1/products?include=unknownRel', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(badInclude.status).toBe(400)
+
+    const sharedKey = crypto.randomUUID()
+    const payload = {
+      name: '并发幂等分类',
+      slug: `concurrent-cat-${sharedKey.slice(0, 6)}`,
+      parentId: null,
+      description: null,
+      sortOrder: 99,
+      isActive: true,
+    }
+    const [resA, resB] = await Promise.all([
+      fetch('/v1/categories', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'Idempotency-Key': sharedKey,
+        },
+        body: JSON.stringify(payload),
+      }),
+      fetch('/v1/categories', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'Idempotency-Key': sharedKey,
+        },
+        body: JSON.stringify(payload),
+      }),
+    ])
+    expect(resA.status).toBe(201)
+    expect(resB.status).toBe(201)
+    const bodyA = (await resA.json()) as { id: string }
+    const bodyB = (await resB.json()) as { id: string }
+    expect(bodyA.id).toBe(bodyB.id)
+  })
+
+  it('enforces Products SKU 409 conflict and Users email 409 conflict', async () => {
+    const token = await signInAs('admin@example.com', 'Admin123!')
+
+    const skuCreate = await fetch('/v1/products', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        sku: 'UNIQUE-SKU-100',
+        name: '测试新品',
+        categoryId: 'cat_01',
+        priceCents: 19900,
+        stock: 10,
+        status: 'active',
+        description: null,
+      }),
+    })
+    expect(skuCreate.status).toBe(201)
+
+    const skuConflict = await fetch('/v1/products', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        sku: 'UNIQUE-SKU-100',
+        name: '重复 SKU 商品',
+        categoryId: 'cat_01',
+        priceCents: 29900,
+        stock: 5,
+        status: 'draft',
+        description: null,
+      }),
+    })
+    expect(skuConflict.status).toBe(409)
+
+    const emailConflict = await fetch('/v1/users', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        name: '重复邮箱用户',
+        email: 'admin@example.com',
+        role: 'viewer',
+        status: 'active',
+        emailVerified: true,
+      }),
+    })
+    expect(emailConflict.status).toBe(409)
+  })
+})

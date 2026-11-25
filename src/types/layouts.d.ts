@@ -5,5 +5,7 @@ export {}
 
 declare module 'vite-plugin-vue-layouts-next/runtime' {
   interface LayoutRegistry {
+    "auth": unknown
+    "default": unknown
   }
 }

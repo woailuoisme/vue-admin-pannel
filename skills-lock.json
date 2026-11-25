@@ -8,6 +8,13 @@
       "skillPath": "skills/create-adaptable-composable/SKILL.md",
       "computedHash": "7e2a1f90dc400bfee0067e0c9fb74180be650765a93088918456cd9fdedad635"
     },
+    "shadcn-vue": {
+      "source": "unovue/shadcn-vue",
+      "commit": "57b3c1d95c74bd64fb58dffa629f6d0c135c290e",
+      "sourceType": "github",
+      "skillPath": "skills/shadcn-vue/SKILL.md",
+      "computedHash": "a5a9b576670e98117b103e966dccb833386d4a616cd7e42d338ea8fa7c3f32fe"
+    },
     "vue-best-practices": {
       "source": "vuejs-ai/skills",
       "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",

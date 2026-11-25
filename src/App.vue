@@ -1,11 +1,10 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import 'vue-sonner/style.css'
+import { RouterView } from 'vue-router'
+import { Toaster } from '@/components/ui/sonner'
+</script>
 
 <template>
-  <h1>You did it!</h1>
-  <p>
-    Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-    documentation
-  </p>
+  <RouterView />
+  <Toaster position="top-right" rich-colors />
 </template>
-
-<style scoped></style>
