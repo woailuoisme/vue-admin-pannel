@@ -1,0 +1,179 @@
+import type { Component, VNodeChild } from 'vue'
+import type { FilterValue, ListQueryParams, PaginatedResponse } from '@/lib/api-types'
+
+export type TableDensity = 'compact' | 'default' | 'comfortable'
+export type TableViewMode = 'table' | 'grid'
+export type FiltersLayout = 'dropdown' | 'above-content' | 'above-content-collapsible' | 'modal'
+
+export type SummaryType = 'sum' | 'average' | 'count' | 'range'
+
+export interface TableSummarizerConfig<TData extends object = Record<string, unknown>> {
+  id: string
+  type: SummaryType
+  label?: string
+  accessor?: (row: TData) => number | null | undefined
+  formatter?: (value: number | { min: number; max: number } | null) => string
+}
+
+export interface TableColumnMeta<TData extends object = Record<string, unknown>> {
+  align?: 'start' | 'center' | 'end'
+  wrap?: boolean
+  truncate?: boolean
+  headerTooltip?: string
+  summarizers?: readonly TableSummarizerConfig<TData>[]
+  exportable?: boolean
+  exportValue?: (row: TData) => string | number | boolean | null | undefined
+}
+
+export interface TableTabConfig {
+  key: string
+  label: string
+  filterKey?: string
+  value?: FilterValue
+}
+
+export interface FilterOption {
+  label: string
+  value: string
+}
+
+export interface SelectFilterConfig {
+  kind?: 'select'
+  key: string
+  label: string
+  multiple?: boolean
+  searchable?: boolean
+  options: readonly FilterOption[]
+}
+
+export interface TernaryFilterConfig {
+  kind: 'ternary'
+  key: string
+  label: string
+  /** 'boolean' emits true/false; 'nullable' emits isNull:false / isNull:true */
+  mode?: 'boolean' | 'nullable'
+  placeholder?: string
+  trueLabel?: string
+  falseLabel?: string
+}
+
+export type QueryConstraintType = 'text' | 'number' | 'select' | 'boolean' | 'date'
+
+export interface QueryBuilderConstraint {
+  field: string
+  label: string
+  type: QueryConstraintType
+  options?: readonly FilterOption[]
+}
+
+export interface QueryBuilderRule {
+  id: string
+  field: string
+  operator: string
+  value: string
+}
+
+export interface QueryBuilderFilterConfig {
+  kind: 'query-builder'
+  key: string
+  label: string
+  constraints: readonly QueryBuilderConstraint[]
+}
+
+export interface CustomFilterRenderContext {
+  value: FilterValue
+  setValue: (next: FilterValue) => void
+}
+
+export interface CustomFilterConfig {
+  kind: 'custom'
+  key: string
+  label: string
+  render: (ctx: CustomFilterRenderContext) => VNodeChild
+  formatChipValue?: (value: FilterValue) => string
+}
+
+export type TableFilterConfig =
+  | SelectFilterConfig
+  | TernaryFilterConfig
+  | QueryBuilderFilterConfig
+  | CustomFilterConfig
+
+export type FacetFilterConfig = SelectFilterConfig
+
+export interface TableGroupingOption {
+  columnId: string
+  label: string
+}
+
+export interface TableGridField<TData> {
+  label?: string
+  render: (row: TData) => VNodeChild
+}
+
+export interface TableGridConfig<TData extends object = Record<string, unknown>> {
+  columns?: {
+    sm?: 1 | 2
+    md?: 1 | 2 | 3
+    xl?: 2 | 3 | 4
+  }
+  /** Primary headline rendered at top of card */
+  title: (row: TData) => VNodeChild
+  /** Secondary subtitle/code rendered next to or below title */
+  subtitle?: (row: TData) => VNodeChild
+  /** Optional badge rendered at top-right of card Split header */
+  badge?: (row: TData) => VNodeChild
+  /** Stacked metadata rows inside the card body */
+  stack?: readonly TableGridField<TData>[]
+}
+
+export interface TableEmptyAction {
+  key: string
+  label: string
+  icon?: Component
+  variant?: 'default' | 'outline' | 'secondary'
+  onClick: () => void
+}
+
+export interface TableEmptyStateConfig {
+  icon?: Component
+  heading?: string
+  description?: string
+  actions?: readonly TableEmptyAction[]
+}
+
+export interface TableBulkAction {
+  key: string
+  label: string
+  icon?: Component
+  variant?: 'default' | 'outline' | 'secondary' | 'destructive'
+  confirmTitle?: string
+  confirmDescription?: string
+  requireConfirm?: boolean
+  handler: (ids: readonly string[]) => Promise<void>
+}
+
+export interface RowActionItem<TData> {
+  key: string
+  label: string | ((row: TData) => string)
+  icon?: Component
+  resolveIcon?: (row: TData) => Component | undefined
+  to?: (row: TData) => string
+  onClick?: (row: TData) => void
+  visible?: (row: TData) => boolean
+  disabled?: (row: TData) => boolean
+  /** Put inside Filament-style ActionGroup dropdown menu instead of inline button */
+  grouped?: boolean
+  variant?: 'default' | 'destructive'
+}
+
+export interface CsvColumnDef<TData> {
+  key: string
+  header: string
+  accessor: (row: TData) => string | number | boolean | null | undefined
+}
+
+export type ServerFetcher<TData> = (
+  params: ListQueryParams,
+  signal?: AbortSignal,
+) => Promise<PaginatedResponse<TData>>

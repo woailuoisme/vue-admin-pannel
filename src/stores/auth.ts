@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { toast } from 'vue-sonner'
 import type { AuthSessionResponse, AuthUser, SignInPayload } from '@/lib/api-types'
 import { http, registerHttpAuthHandlers } from '@/lib/http'
+import { i18n } from '@/locales'
 
 let onAuthFailureRedirect: (() => void) | null = null
 
@@ -96,7 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
       onAuthFailureRedirect?.()
     },
     onForbidden: (error) => {
-      toast.error(error.message || '无权限执行此操作 (403 Forbidden)')
+      toast.error(error.message || i18n.global.t('auth.forbidden'))
     },
   })
 

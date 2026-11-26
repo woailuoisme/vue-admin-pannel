@@ -45,6 +45,8 @@ export const userHandlers = [
           emailVerified: 'boolean',
           name: 'text',
           email: 'text',
+          lastLoginAt: 'date',
+          createdAt: 'date',
         },
         sortableFields: ['createdAt', 'lastLoginAt', 'name', 'email'],
         searchableFields: ['name', 'email'],

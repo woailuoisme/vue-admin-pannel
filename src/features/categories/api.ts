@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { http } from '@/lib/http'
+import { i18n } from '@/locales'
 
 export interface CategoryItem {
   id: string
@@ -17,15 +18,23 @@ export interface CategoryItem {
 }
 
 export const categoryFormSchema = z.object({
-  name: z.string().trim().min(1, '分类名称不能为空').max(60, '最多 60 个字符'),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: () => i18n.global.t('validation.categoryNameRequired') })
+    .max(60, { error: () => i18n.global.t('validation.maxChars60') }),
   slug: z
     .string()
     .trim()
-    .min(1, 'Slug 不能为空')
-    .regex(/^[a-z0-9-]+$/, '仅支持小写字母、数字和短横线'),
+    .min(1, { error: () => i18n.global.t('validation.slugRequired') })
+    .regex(/^[a-z0-9-]+$/, { error: () => i18n.global.t('validation.slugFormat') }),
   parentId: z.string().nullable(),
-  description: z.string().max(240, '最多 240 个字符'),
-  sortOrder: z.number().int().min(0, '排序值不能为负').max(9999),
+  description: z.string().max(240, { error: () => i18n.global.t('validation.maxChars240') }),
+  sortOrder: z
+    .number()
+    .int()
+    .min(0, { error: () => i18n.global.t('validation.sortNonNegative') })
+    .max(9999),
   isActive: z.boolean(),
 })
 

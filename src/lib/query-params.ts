@@ -1,4 +1,4 @@
-import type { ListQueryParams } from './api-types'
+import { isFilterAndGroup, type ListQueryParams } from './api-types'
 
 export function buildQueryString(params?: ListQueryParams): string {
   if (!params) {
@@ -32,7 +32,13 @@ export function buildQueryString(params?: ListQueryParams): string {
       if (rawValue === undefined || rawValue === null || rawValue === '') {
         continue
       }
-      if (Array.isArray(rawValue)) {
+      if (isFilterAndGroup(rawValue)) {
+        for (const cond of rawValue.and) {
+          if (cond) {
+            searchParams.append(`filter[${key}]`, cond)
+          }
+        }
+      } else if (Array.isArray(rawValue)) {
         if (rawValue.length === 0) {
           continue
         }

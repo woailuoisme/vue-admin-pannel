@@ -1,0 +1,214 @@
+<script setup lang="ts">
+import { computed, shallowRef } from 'vue'
+import { parseDate, type DateValue } from '@internationalized/date'
+import type { RangeCalendarRootProps } from 'reka-ui'
+import { CalendarIcon, Clock, X } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
+import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { RangeCalendar } from '@/components/ui/range-calendar'
+import { cn } from 'cn'
+import { resolveLabel } from '../factories'
+import type { DatePickerFieldConfig, DatePickerPreset, DateRangeValue } from '../types'
+
+const props = defineProps<{
+  id: string
+  modelValue: unknown
+  config: DatePickerFieldConfig
+  disabled?: boolean
+  invalid?: boolean
+}>()
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string | DateRangeValue | null]
+  blur: []
+}>()
+
+const { t } = useI18n()
+const open = shallowRef(false)
+
+const mode = computed(() => props.config.mode ?? 'date')
+const stringValue = computed(() => (typeof props.modelValue === 'string' ? props.modelValue : ''))
+
+const rangeValue = computed<DateRangeValue | null>(() => {
+  if (mode.value !== 'range' || !props.modelValue || typeof props.modelValue !== 'object') {
+    return null
+  }
+  const obj = props.modelValue as Partial<DateRangeValue>
+  if (!obj.start && !obj.end) return null
+  return { start: String(obj.start ?? ''), end: String(obj.end ?? '') }
+})
+
+const calendarValue = computed<DateValue | undefined>(() => {
+  if (!stringValue.value || mode.value === 'time' || mode.value === 'range') return undefined
+  try {
+    return parseDate(stringValue.value.slice(0, 10))
+  } catch {
+    return undefined
+  }
+})
+
+const rangeCalendarValue = computed<RangeCalendarRootProps['modelValue']>(() => {
+  if (!rangeValue.value) return undefined
+  try {
+    return {
+      start: rangeValue.value.start ? parseDate(rangeValue.value.start.slice(0, 10)) : undefined,
+      end: rangeValue.value.end ? parseDate(rangeValue.value.end.slice(0, 10)) : undefined,
+    } as RangeCalendarRootProps['modelValue']
+  } catch {
+    return undefined
+  }
+})
+
+const timePart = computed(() => {
+  if (mode.value === 'time') return stringValue.value
+  if (mode.value === 'datetime' && stringValue.value.length >= 16) {
+    return stringValue.value.slice(11, 16)
+  }
+  return '00:00'
+})
+
+const displayText = computed(() => {
+  if (mode.value === 'range') {
+    if (!rangeValue.value) return ''
+    return `${rangeValue.value.start} ~ ${rangeValue.value.end}`
+  }
+  if (mode.value === 'datetime' && stringValue.value) {
+    return stringValue.value.replace('T', ' ').slice(0, 16)
+  }
+  return stringValue.value
+})
+
+const hasValue = computed(() => Boolean(displayText.value))
+
+function onSelectDate(next: DateValue | undefined) {
+  if (!next) {
+    emit('update:modelValue', '')
+  } else if (mode.value === 'datetime') {
+    emit('update:modelValue', `${next.toString()}T${timePart.value}`)
+  } else {
+    emit('update:modelValue', next.toString())
+    open.value = false
+  }
+  emit('blur')
+}
+
+function onUpdateTime(val: string | number) {
+  const nextTime = String(val || '00:00').slice(0, 5)
+  if (mode.value === 'time') {
+    emit('update:modelValue', nextTime)
+  } else {
+    const datePart = stringValue.value
+      ? stringValue.value.slice(0, 10)
+      : new Date().toISOString().slice(0, 10)
+    emit('update:modelValue', `${datePart}T${nextTime}`)
+  }
+  emit('blur')
+}
+
+function onSelectRange(next: { start?: DateValue; end?: DateValue } | undefined) {
+  if (!next?.start && !next?.end) {
+    emit('update:modelValue', null)
+    return
+  }
+  const start = next.start ? next.start.toString() : ''
+  const end = next.end ? next.end.toString() : ''
+  emit('update:modelValue', { start, end })
+  if (start && end) {
+    emit('blur')
+    open.value = false
+  }
+}
+
+function applyPreset(preset: DatePickerPreset) {
+  const val = preset.value()
+  emit('update:modelValue', val)
+  emit('blur')
+  open.value = false
+}
+
+function clearValue() {
+  emit('update:modelValue', mode.value === 'range' ? null : '')
+  emit('blur')
+}
+</script>
+
+<template>
+  <Input
+    v-if="mode === 'time'"
+    :id="id"
+    type="time"
+    :disabled="disabled"
+    :aria-invalid="invalid ? true : undefined"
+    :model-value="timePart"
+    @update:model-value="onUpdateTime"
+    @blur="emit('blur')"
+  />
+
+  <div v-else class="flex items-center gap-1.5">
+    <Popover v-model:open="open">
+      <PopoverTrigger as-child>
+        <Button
+          :id="id"
+          type="button"
+          variant="outline"
+          :disabled="disabled"
+          :aria-invalid="invalid ? true : undefined"
+          :class="cn('flex-1 justify-start font-normal', !hasValue && 'text-muted-foreground')"
+        >
+          <CalendarIcon data-icon="inline-start" />
+          <span class="truncate">
+            {{ displayText || resolveLabel(config.placeholder) || t('form.datePlaceholder') }}
+          </span>
+        </Button>
+      </PopoverTrigger>
+
+      <PopoverContent class="w-auto p-0" align="start">
+        <div v-if="config.presets?.length" class="flex flex-wrap gap-1 border-b px-3 py-2">
+          <Button
+            v-for="(preset, idx) in config.presets"
+            :key="idx"
+            type="button"
+            variant="ghost"
+            size="xs"
+            @click="applyPreset(preset)"
+          >
+            {{ resolveLabel(preset.label) }}
+          </Button>
+        </div>
+
+        <RangeCalendar
+          v-if="mode === 'range'"
+          :model-value="rangeCalendarValue"
+          @update:model-value="onSelectRange"
+        />
+
+        <template v-else>
+          <Calendar :model-value="calendarValue" @update:model-value="onSelectDate" />
+          <div v-if="mode === 'datetime'" class="flex items-center gap-2 border-t px-3 py-2">
+            <Clock class="size-3.5 text-muted-foreground" />
+            <Input
+              type="time"
+              class="h-8 text-xs"
+              :model-value="timePart"
+              @update:model-value="onUpdateTime"
+            />
+          </div>
+        </template>
+      </PopoverContent>
+    </Popover>
+
+    <Button
+      v-if="config.clearable && hasValue && !disabled"
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      :aria-label="t('actions.clear')"
+      @click="clearValue"
+    >
+      <X />
+    </Button>
+  </div>
+</template>

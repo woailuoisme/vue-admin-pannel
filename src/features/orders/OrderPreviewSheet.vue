@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { ExternalLink } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +25,8 @@ const props = defineProps<{
   onTransition: (id: string, status: OrderStatus) => Promise<void>
 }>()
 
+const { t } = useI18n()
+
 const detailQuery = useQuery({
   queryKey: computed(() => ['orders', 'detail', props.orderId] as const),
   queryFn: ({ signal }) => ordersApi.get(props.orderId!, signal),
@@ -35,8 +38,8 @@ const detailQuery = useQuery({
   <Sheet v-model:open="open">
     <SheetContent class="sm:max-w-xl overflow-y-auto">
       <SheetHeader>
-        <SheetTitle>订单快速预览</SheetTitle>
-        <SheetDescription>查看商品明细并执行幂等状态流转。</SheetDescription>
+        <SheetTitle>{{ t('orders.preview.title') }}</SheetTitle>
+        <SheetDescription>{{ t('orders.preview.description') }}</SheetDescription>
       </SheetHeader>
 
       <div class="flex-1 px-4 pb-4">
@@ -53,7 +56,7 @@ const detailQuery = useQuery({
         <Button variant="outline" as-child @click="open = false">
           <RouterLink :to="`/orders/${orderId}`">
             <ExternalLink data-icon="inline-start" />
-            打开独立详情页
+            {{ t('orders.preview.openDetail') }}
           </RouterLink>
         </Button>
       </SheetFooter>

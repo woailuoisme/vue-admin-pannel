@@ -51,6 +51,7 @@ export const productHandlers = [
           stock: 'number',
           sku: 'text',
           name: 'text',
+          createdAt: 'date',
         },
         sortableFields: ['priceCents', 'stock', 'name', 'createdAt', 'updatedAt'],
         searchableFields: ['name', 'sku', 'description'],

@@ -1,0 +1,262 @@
+<script setup lang="ts">
+import { computed, type CSSProperties } from 'vue'
+import { useRouter } from 'vue-router'
+import { FlexRender, type Column, type Row } from '@tanstack/vue-table'
+import { ChevronDown, ChevronRight } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { cn } from 'cn'
+import type { AdminTableFeatures } from '../composables/useResourceTable'
+import { useDataTableContext } from '../context'
+import type { TableColumnMeta } from '../types'
+import { formatSummaryValue } from '../utils/summary'
+import DataTableColumnHeader from './DataTableColumnHeader.vue'
+import DataTableEmptyState from './DataTableEmptyState.vue'
+import DataTablePagination from './DataTablePagination.vue'
+import DataTableSummaryRow from './DataTableSummaryRow.vue'
+
+const ctx = useDataTableContext()
+const router = useRouter()
+const { t } = useI18n()
+
+const loading = computed(() => ctx.list.query.isPending.value)
+const fetching = computed(() => ctx.list.query.isFetching.value)
+const striped = computed(() => ctx.list.striped.value)
+const groupsOnly = computed(() => ctx.list.groupsOnly.value)
+const isGrouped = computed(() => ctx.list.grouping.value.length > 0)
+const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
+
+const rows = computed(() => {
+  const all = ctx.list.table.getRowModel().rows
+  if (isGrouped.value && groupsOnly.value) {
+    return all.filter((row) => row.getIsGrouped())
+  }
+  return all
+})
+
+const headerGroups = computed(() => ctx.list.table.getHeaderGroups())
+const visibleColumns = computed(() => ctx.list.table.getVisibleLeafColumns())
+const visibleColCount = computed(() => Math.max(visibleColumns.value.length, 1))
+
+const densityCellClass = computed(() => {
+  switch (ctx.list.density.value) {
+    case 'compact':
+      return 'py-1.5 px-2.5 text-xs'
+    case 'comfortable':
+      return 'py-3.5 px-4'
+    default:
+      return 'py-2.5 px-3'
+  }
+})
+
+function getAlignClass(meta: TableColumnMeta | undefined): string {
+  if (meta?.align === 'end') return 'text-right'
+  if (meta?.align === 'center') return 'text-center'
+  return ''
+}
+
+function getPinnedClass(
+  column: Column<AdminTableFeatures, Record<string, unknown>, unknown>,
+): string {
+  const pinned = column.getIsPinned()
+  if (pinned === 'start') {
+    return 'sticky z-10 bg-card shadow-[1px_0_0_var(--border)]'
+  }
+  if (pinned === 'end') {
+    return 'sticky z-10 bg-card shadow-[-1px_0_0_var(--border)]'
+  }
+  return ''
+}
+
+function getColumnStyle(
+  column: Column<AdminTableFeatures, Record<string, unknown>, unknown>,
+): CSSProperties {
+  const style: CSSProperties = {}
+  const pinned = column.getIsPinned()
+  if (pinned === 'start') {
+    style.left = `${column.getStart('start')}px`
+  } else if (pinned === 'end') {
+    style.right = `${column.getAfter('end')}px`
+  }
+
+  const hasCustomWidth =
+    ctx.list.columnSizing.value[column.id] !== undefined || column.columnDef.size !== undefined
+  if (hasCustomWidth) {
+    style.width = `${column.getSize()}px`
+  }
+  if (column.columnDef.minSize !== undefined) {
+    style.minWidth = `${column.columnDef.minSize}px`
+  }
+  if (column.columnDef.maxSize !== undefined) {
+    style.maxWidth = `${column.columnDef.maxSize}px`
+  }
+  return style
+}
+
+function getGroupLabel(row: Row<AdminTableFeatures, Record<string, unknown>>): string {
+  const colId = row.groupingColumnId ?? ctx.list.grouping.value[0] ?? ''
+  const opt = ctx.groupingOptions?.().find((item) => item.columnId === colId)
+  return opt?.label ?? colId
+}
+
+function getGroupSummaryText(row: Row<AdminTableFeatures, Record<string, unknown>>): string[] {
+  const originals = row.subRows.map((sub) => sub.original)
+  const badges: string[] = []
+  for (const col of visibleColumns.value) {
+    const summarizers = (col.columnDef.meta as TableColumnMeta | undefined)?.summarizers
+    if (!summarizers?.length) continue
+    const first = summarizers[0]!
+    const formatted = formatSummaryValue(originals, first, (r) => {
+      const raw = r[col.id]
+      return typeof raw === 'number' ? raw : Number(raw)
+    })
+    badges.push(`${first.label ?? col.id}: ${formatted}`)
+  }
+  return badges
+}
+
+function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('a,button,input,select,[role=checkbox],[role=switch],[role=menuitem]')) {
+    return
+  }
+  if (ctx.onRowClick) {
+    ctx.onRowClick(original)
+    return
+  }
+  const url = ctx.recordUrl?.(original)
+  if (url) {
+    void router.push(url)
+  }
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <div class="relative overflow-hidden rounded-lg border bg-card">
+      <Skeleton v-if="fetching && !loading" class="h-0.5 w-full rounded-none" />
+      <Table>
+        <TableHeader>
+          <TableRow v-for="headerGroup in headerGroups" :key="headerGroup.id">
+            <TableHead
+              v-for="header in headerGroup.headers"
+              :key="header.id"
+              :style="getColumnStyle(header.column)"
+              :class="
+                cn(
+                  'group/head relative',
+                  densityCellClass,
+                  getAlignClass(header.column.columnDef.meta as TableColumnMeta | undefined),
+                  getPinnedClass(header.column),
+                )
+              "
+            >
+              <DataTableColumnHeader v-if="!header.isPlaceholder" :header="header" />
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+
+        <TableBody>
+          <template v-if="loading">
+            <TableRow v-for="n in 5" :key="n">
+              <TableCell v-for="c in visibleColCount" :key="c" :class="densityCellClass">
+                <Skeleton class="h-5 w-full max-w-44" />
+              </TableCell>
+            </TableRow>
+          </template>
+
+          <template v-else-if="rows.length > 0">
+            <template v-for="row in rows" :key="row.id">
+              <TableRow v-if="row.getIsGrouped()" class="bg-muted/50 font-medium hover:bg-muted/70">
+                <TableCell :colspan="visibleColCount" :class="densityCellClass">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <Button
+                        v-if="!groupsOnly"
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        :aria-label="
+                          row.getIsExpanded()
+                            ? t('table.grouping.collapseGroup')
+                            : t('table.grouping.expandGroup')
+                        "
+                        @click="row.toggleExpanded()"
+                      >
+                        <ChevronDown v-if="row.getIsExpanded()" />
+                        <ChevronRight v-else />
+                      </Button>
+                      <span class="text-xs text-muted-foreground">{{ getGroupLabel(row) }}:</span>
+                      <span class="text-sm font-semibold text-foreground">
+                        {{ row.groupingValue ?? '—' }}
+                      </span>
+                      <Badge variant="secondary">{{ row.subRows.length }}</Badge>
+                    </div>
+
+                    <div
+                      v-if="getGroupSummaryText(row).length > 0"
+                      class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums"
+                    >
+                      <span v-for="summaryItem in getGroupSummaryText(row)" :key="summaryItem">
+                        {{ summaryItem }}
+                      </span>
+                    </div>
+                  </div>
+                </TableCell>
+              </TableRow>
+
+              <TableRow
+                v-else
+                :data-state="row.getIsSelected() ? 'selected' : undefined"
+                :class="
+                  cn(
+                    striped && 'even:bg-muted/30',
+                    isClickable && 'cursor-pointer hover:bg-muted/50',
+                  )
+                "
+                @click="handleRowClick($event, row.original)"
+              >
+                <TableCell
+                  v-for="cell in row.getVisibleCells()"
+                  :key="cell.id"
+                  :style="getColumnStyle(cell.column)"
+                  :class="
+                    cn(
+                      densityCellClass,
+                      (cell.column.columnDef.meta as TableColumnMeta | undefined)?.truncate &&
+                        'max-w-0 truncate',
+                      getAlignClass(cell.column.columnDef.meta as TableColumnMeta | undefined),
+                      getPinnedClass(cell.column),
+                    )
+                  "
+                >
+                  <FlexRender :render="cell.column.columnDef.cell" :props="cell.getContext()" />
+                </TableCell>
+              </TableRow>
+            </template>
+          </template>
+
+          <TableRow v-else>
+            <TableCell :colspan="visibleColCount" class="py-10">
+              <DataTableEmptyState />
+            </TableCell>
+          </TableRow>
+        </TableBody>
+
+        <DataTableSummaryRow :cell-class="densityCellClass" />
+      </Table>
+    </div>
+
+    <DataTablePagination />
+  </div>
+</template>

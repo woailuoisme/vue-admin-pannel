@@ -337,4 +337,50 @@ describe('MSW + @msw/data api.md v1 contract', () => {
       expect(ov.categoryDistribution.length).toBeGreaterThan(0)
     }
   })
+
+  it('supports repeated AND query-builder filters, isNull operators, and string match operators', async () => {
+    const token = await signInAs('admin@example.com', 'Admin123!')
+
+    const andRangeRes = await fetch(
+      '/v1/products?filter[priceCents]=>=10000&filter[priceCents]=<=50000&pageSize=100',
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    expect(andRangeRes.status).toBe(200)
+    const rangeBody = (await andRangeRes.json()) as {
+      items: Array<{ priceCents: number }>
+    }
+    expect(rangeBody.items.length).toBeGreaterThan(0)
+    expect(rangeBody.items.every((p) => p.priceCents >= 10000 && p.priceCents <= 50000)).toBe(true)
+
+    const nullParentRes = await fetch('/v1/categories?filter[parentId]=isNull:true&pageSize=100', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(nullParentRes.status).toBe(200)
+    const nullParentBody = (await nullParentRes.json()) as {
+      items: Array<{ parentId: string | null }>
+    }
+    expect(nullParentBody.items.length).toBeGreaterThan(0)
+    expect(nullParentBody.items.every((c) => c.parentId === null)).toBe(true)
+
+    const notNullParentRes = await fetch(
+      '/v1/categories?filter[parentId]=isNull:false&pageSize=100',
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    expect(notNullParentRes.status).toBe(200)
+    const notNullBody = (await notNullParentRes.json()) as {
+      items: Array<{ parentId: string | null }>
+    }
+    expect(notNullBody.items.length).toBeGreaterThan(0)
+    expect(notNullBody.items.every((c) => c.parentId !== null)).toBe(true)
+
+    const prefixOrderRes = await fetch('/v1/orders?filter[orderNo]=^=ORD-&pageSize=10', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(prefixOrderRes.status).toBe(200)
+    const prefixBody = (await prefixOrderRes.json()) as {
+      items: Array<{ orderNo: string }>
+    }
+    expect(prefixBody.items.length).toBeGreaterThan(0)
+    expect(prefixBody.items.every((o) => o.orderNo.startsWith('ORD-'))).toBe(true)
+  })
 })

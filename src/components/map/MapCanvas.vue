@@ -1,0 +1,415 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, shallowRef, watch, type StyleValue } from 'vue'
+import { VLayerMaplibreRoute } from '@geoql/v-maplibre'
+import { useColorMode, useResizeObserver } from '@vueuse/core'
+import { AlertTriangle, RefreshCw, Ruler, X } from '@lucide/vue'
+import type { Map as MaplibreMap, MapMouseEvent, MapOptions } from 'maplibre-gl'
+import { useI18n } from 'vue-i18n'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Map, MapControls, MapMarker } from '@/components/ui/map'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
+import { computeRouteDistanceKm, resolveMapStylePair } from './geo'
+import type {
+  LngLatTuple,
+  MapCanvasExpose,
+  MapHudPosition,
+  MapStylePair,
+  MapThemePreset,
+} from './types'
+import { createMapCommands, provideMapContext } from './useMapContext'
+
+export interface MapCanvasProps {
+  center?: LngLatTuple
+  zoom?: number
+  bearing?: number
+  pitch?: number
+  minZoom?: number
+  maxZoom?: number
+  preset?: MapThemePreset
+  styles?: MapStylePair
+  options?: Partial<MapOptions>
+  supportPmtiles?: boolean
+  /** 容器预设高度类或内联样式 */
+  heightClass?: string
+  showControls?: boolean
+  controlsPosition?: MapHudPosition
+  showScale?: boolean
+  showGeolocate?: boolean
+  showFullscreen?: boolean
+  /** 首次加载或手动拟合的目标点集合 */
+  fitCoordinates?: readonly LngLatTuple[]
+  fitPadding?: number
+  loading?: boolean
+  class?: string
+  style?: StyleValue
+}
+
+const props = withDefaults(defineProps<MapCanvasProps>(), {
+  center: () => [116.4074, 39.9042],
+  zoom: 4,
+  bearing: 0,
+  pitch: 0,
+  preset: 'auto',
+  supportPmtiles: false,
+  heightClass: 'min-h-[340px] h-full',
+  showControls: true,
+  controlsPosition: 'bottom-right',
+  showScale: true,
+  showGeolocate: false,
+  showFullscreen: true,
+  fitPadding: 48,
+  loading: false,
+})
+
+const emit = defineEmits<{
+  load: [map: MaplibreMap]
+  click: [coords: LngLatTuple, event: MapMouseEvent]
+  move: [event: MapMouseEvent]
+  zoom: [event: MapMouseEvent]
+  measureChange: [distanceKm: number, points: LngLatTuple[]]
+}>()
+
+const { t } = useI18n()
+const colorMode = useColorMode()
+
+const containerRef = ref<HTMLElement | null>(null)
+const mapInstance = shallowRef<MaplibreMap | null>(null)
+const isLoaded = shallowRef(false)
+const hasError = shallowRef(false)
+const activePreset = ref<MapThemePreset>(props.preset)
+const activePopupId = ref<string | null>(null)
+const measuring = ref(false)
+const measurePoints = ref<LngLatTuple[]>([])
+const mapRenderKey = ref(0)
+
+watch(
+  () => props.preset,
+  (next) => {
+    activePreset.value = next
+  },
+)
+
+const isDark = computed(() => colorMode.state.value === 'dark')
+
+const effectiveStyles = computed<MapStylePair>(() => {
+  if (props.styles) return props.styles
+  if (activePreset.value === 'auto') {
+    return isDark.value ? resolveMapStylePair('dark-matter') : resolveMapStylePair('positron')
+  }
+  return resolveMapStylePair(activePreset.value)
+})
+
+const commands = createMapCommands(mapInstance, Math.max(props.zoom, 10))
+
+useResizeObserver(containerRef, () => {
+  commands.resize()
+})
+
+function setActivePopup(id: string | null) {
+  activePopupId.value = id
+}
+
+function toggleMeasure() {
+  measuring.value = !measuring.value
+  if (!measuring.value) {
+    measurePoints.value = []
+    emit('measureChange', 0, [])
+  }
+}
+
+function clearMeasure() {
+  measurePoints.value = []
+  emit('measureChange', 0, [])
+}
+
+const measureDistanceKm = computed(() => computeRouteDistanceKm(measurePoints.value))
+
+provideMapContext({
+  map: mapInstance,
+  isLoaded,
+  hasError,
+  activePreset,
+  activePopupId,
+  measuring,
+  measurePoints,
+  flyTo: commands.flyTo,
+  fitPoints: commands.fitPoints,
+  zoomBy: commands.zoomBy,
+  resetNorth: commands.resetNorth,
+  resize: commands.resize,
+  setActivePopup,
+  toggleMeasure,
+  clearMeasure,
+})
+
+function onMapError() {
+  hasError.value = true
+}
+
+function detachErrorListener(instance: MaplibreMap | null) {
+  if (!instance || typeof instance.off !== 'function') return
+  instance.off('error', onMapError)
+}
+
+function handleMapLoad(map: MaplibreMap) {
+  detachErrorListener(mapInstance.value)
+  mapInstance.value = map
+  isLoaded.value = true
+  hasError.value = false
+
+  if (typeof map.on === 'function') {
+    map.on('error', onMapError)
+  }
+
+  if (props.fitCoordinates && props.fitCoordinates.length > 0) {
+    commands.fitPoints(props.fitCoordinates, { padding: props.fitPadding })
+  }
+
+  emit('load', map)
+}
+
+watch(
+  () => props.fitCoordinates,
+  (coords) => {
+    if (isLoaded.value && coords && coords.length > 0) {
+      commands.fitPoints(coords, { padding: props.fitPadding })
+    }
+  },
+  { deep: true },
+)
+
+function handleMapClick(event: MapMouseEvent) {
+  const coords: LngLatTuple = [event.lngLat.lng, event.lngLat.lat]
+
+  if (measuring.value) {
+    const next = [...measurePoints.value, coords]
+    measurePoints.value = next
+    emit('measureChange', computeRouteDistanceKm(next), next)
+    return
+  }
+
+  setActivePopup(null)
+  emit('click', coords, event)
+}
+
+function handleRetry() {
+  hasError.value = false
+  isLoaded.value = false
+  mapRenderKey.value += 1
+}
+
+onBeforeUnmount(() => {
+  detachErrorListener(mapInstance.value)
+})
+
+defineExpose<MapCanvasExpose>({
+  getMap: () => mapInstance.value,
+  flyTo: (coords, zoom) => commands.flyTo(coords, zoom === undefined ? undefined : { zoom }),
+  fitPoints: (points, padding) =>
+    commands.fitPoints(points, padding === undefined ? undefined : { padding }),
+  resize: commands.resize,
+})
+</script>
+
+<template>
+  <div
+    ref="containerRef"
+    :class="
+      cn(
+        'admin-map-canvas @container relative w-full overflow-hidden rounded-lg border bg-card text-card-foreground',
+        props.heightClass,
+        measuring && 'cursor-crosshair',
+        props.class,
+      )
+    "
+    :style="props.style"
+    data-slot="map-canvas"
+  >
+    <Map
+      :key="mapRenderKey"
+      :center="props.center"
+      :zoom="props.zoom"
+      :bearing="props.bearing"
+      :pitch="props.pitch"
+      :min-zoom="props.minZoom"
+      :max-zoom="props.maxZoom"
+      :styles="effectiveStyles"
+      :options="props.options"
+      :support-pmtiles="props.supportPmtiles"
+      class="h-full w-full"
+      @load="handleMapLoad"
+      @click="handleMapClick"
+      @move="(e) => emit('move', e)"
+      @zoom="(e) => emit('zoom', e)"
+    >
+      <MapControls
+        v-if="props.showControls"
+        :position="props.controlsPosition"
+        :show-navigation="true"
+        :show-scale="props.showScale"
+        :show-geolocate="props.showGeolocate"
+        :show-fullscreen="props.showFullscreen"
+      />
+
+      <!-- 交互测距临时线与端点 -->
+      <VLayerMaplibreRoute
+        v-if="measuring && measurePoints.length >= 2"
+        id="admin-map-measure-route"
+        :coordinates="measurePoints"
+        color="#f59e0b"
+        :width="3"
+        :dash-array="[4, 3]"
+        :opacity="0.95"
+      />
+      <MapMarker
+        v-for="(pt, idx) in measurePoints"
+        :key="`measure-pt-${idx}`"
+        :coordinates="pt"
+        anchor="center"
+      >
+        <span
+          class="flex size-3.5 items-center justify-center rounded-full border-2 border-white bg-amber-500 text-[9px] font-bold text-white shadow-sm"
+        >
+          {{ idx + 1 }}
+        </span>
+      </MapMarker>
+
+      <slot></slot>
+    </Map>
+
+    <!-- HUD 浮层插槽：响应式适配不同尺寸容器 -->
+    <div
+      v-if="$slots['hud-top-left']"
+      class="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-col gap-2 @[560px]:max-w-sm [&>*]:pointer-events-auto"
+    >
+      <slot name="hud-top-left"></slot>
+    </div>
+
+    <div
+      v-if="$slots['hud-top-right']"
+      class="pointer-events-none absolute top-3 right-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2 [&>*]:pointer-events-auto"
+    >
+      <slot name="hud-top-right"></slot>
+    </div>
+
+    <div
+      v-if="$slots['hud-bottom-left']"
+      class="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col gap-2 [&>*]:pointer-events-auto"
+    >
+      <slot name="hud-bottom-left"></slot>
+    </div>
+
+    <div
+      v-if="$slots['hud-bottom-right']"
+      class="pointer-events-none absolute right-3 bottom-12 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto"
+    >
+      <slot name="hud-bottom-right"></slot>
+    </div>
+
+    <!-- 测距结果浮动指示器 -->
+    <div
+      v-if="measuring"
+      class="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-popover/95 px-3 py-1.5 text-xs text-popover-foreground shadow-md backdrop-blur-md"
+    >
+      <Ruler class="size-3.5 text-amber-500" />
+      <span v-if="measurePoints.length < 2" class="text-muted-foreground">
+        {{ t('map.measureHint') }}
+      </span>
+      <span v-else class="font-medium tabular-nums">
+        {{ t('map.measureTotal', { km: measureDistanceKm.toFixed(2) }) }}
+      </span>
+      <Badge v-if="measurePoints.length > 0" variant="secondary" class="px-1.5 py-0 text-[10px]">
+        {{ measurePoints.length }}
+      </Badge>
+      <Button
+        v-if="measurePoints.length > 0"
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="h-5 px-1.5 text-[11px]"
+        @click="clearMeasure"
+      >
+        {{ t('map.clear') }}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        :aria-label="t('map.closeMeasure')"
+        @click="toggleMeasure"
+      >
+        <X />
+      </Button>
+    </div>
+
+    <!-- 首次加载 Skeleton 遮罩 -->
+    <div
+      v-if="(props.loading || !isLoaded) && !hasError"
+      class="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between bg-muted/40 p-4 backdrop-blur-[1px]"
+    >
+      <Skeleton class="h-8 w-44 rounded-md" />
+      <div class="flex items-end justify-between">
+        <Skeleton class="h-14 w-36 rounded-md" />
+        <Skeleton class="h-24 w-9 rounded-md" />
+      </div>
+    </div>
+
+    <!-- 瓦片加载失败优雅降级提示 -->
+    <div
+      v-if="hasError"
+      class="absolute inset-x-4 top-1/2 z-20 mx-auto flex max-w-sm -translate-y-1/2 flex-col items-center gap-2 rounded-lg border bg-popover/95 p-4 text-center shadow-lg backdrop-blur-md"
+    >
+      <AlertTriangle class="size-5 text-amber-500" />
+      <p class="text-sm font-medium">{{ t('map.tileLoadFailedTitle') }}</p>
+      <p class="text-xs text-muted-foreground">{{ t('map.tileLoadFailedDesc') }}</p>
+      <Button type="button" size="sm" variant="outline" @click="handleRetry">
+        <RefreshCw data-icon="inline-start" />
+        {{ t('map.retry') }}
+      </Button>
+    </div>
+  </div>
+</template>
+
+<style>
+/* 非侵入兼容修复：在不改动 ui/map 的前提下将 MapPopup 的 hsl(var(...)) 覆写为 Tailwind v4 OKLCH token */
+.admin-map-canvas .mapcn-popup .maplibregl-popup-content {
+  padding: 10px 14px;
+  border-radius: calc(var(--radius, 0.5rem) + 2px);
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.12),
+    0 4px 6px -4px rgb(0 0 0 / 0.08);
+}
+
+.admin-map-canvas .mapcn-popup .maplibregl-popup-close-button {
+  color: var(--muted-foreground);
+  top: 4px;
+  right: 4px;
+  border-radius: 4px;
+}
+
+.admin-map-canvas .mapcn-popup .maplibregl-popup-close-button:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.admin-map-canvas .mapcn-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: var(--popover);
+}
+
+.admin-map-canvas .mapcn-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: var(--popover);
+}
+
+.admin-map-canvas .mapcn-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--popover);
+}
+
+.admin-map-canvas .mapcn-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--popover);
+}
+</style>

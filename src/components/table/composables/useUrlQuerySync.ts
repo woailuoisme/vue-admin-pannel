@@ -1,0 +1,202 @@
+import { watch, type Ref } from 'vue'
+import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
+import type { SortingState } from '@tanstack/vue-table'
+import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
+
+export interface UrlQuerySyncOptions {
+  enabled?: boolean
+  defaultPageSize: number
+  defaultSort: SortingState
+  defaultFilters?: Record<string, FilterValue>
+  page: Ref<number>
+  pageSize: Ref<number>
+  search: Ref<string>
+  sorting: Ref<SortingState>
+  filters: Ref<Record<string, FilterValue>>
+}
+
+function stringifySort(sorting: SortingState): string {
+  return sorting.map((s) => (s.desc ? `-${s.id}` : s.id)).join(',')
+}
+
+function parseSort(raw: string | undefined, fallback: SortingState): SortingState {
+  if (!raw) {
+    return [...fallback]
+  }
+  const parsed = raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const desc = part.startsWith('-')
+      return { id: desc ? part.slice(1) : part, desc }
+    })
+  return parsed.length > 0 ? parsed : [...fallback]
+}
+
+function parseFilterEntries(raw: string | (string | null)[]): FilterValue {
+  if (Array.isArray(raw)) {
+    const clean = raw.filter((item): item is string => typeof item === 'string' && item.length > 0)
+    if (clean.length === 0) return undefined
+    if (clean.length === 1) return parseSingleOrComma(clean[0]!)
+    return { and: clean }
+  }
+  return parseSingleOrComma(raw)
+}
+
+function parseSingleOrComma(raw: string): FilterValue {
+  if (!raw) return undefined
+  if (raw.includes(',') && !/^(isNull:|>=|<=|<>|==|\^=|\$=|!~|>|<)/.test(raw)) {
+    const parts = raw.split(',').filter(Boolean)
+    return parts.length > 0 ? parts : undefined
+  }
+  return raw
+}
+
+function serializeFilterEntry(value: FilterValue): string | string[] | undefined {
+  if (isFilterAndGroup(value)) {
+    const clean = value.and.filter(Boolean)
+    if (clean.length === 0) return undefined
+    return clean.length === 1 ? clean[0] : clean
+  }
+  if (Array.isArray(value)) {
+    const clean = value.map((item) => String(item)).filter(Boolean)
+    return clean.length > 0 ? clean.join(',') : undefined
+  }
+  if (value === undefined || value === null || value === '') {
+    return undefined
+  }
+  return String(value)
+}
+
+export function parseTableQuery(
+  query: LocationQuery,
+  defaults: {
+    defaultPageSize: number
+    defaultSort: SortingState
+    defaultFilters?: Record<string, FilterValue>
+  },
+) {
+  const rawPage = Number(Array.isArray(query.page) ? query.page[0] : query.page)
+  const rawSize = Number(Array.isArray(query.pageSize) ? query.pageSize[0] : query.pageSize)
+  const rawSearch = Array.isArray(query.search) ? query.search[0] : query.search
+  const rawSort = Array.isArray(query.sort) ? query.sort[0] : query.sort
+
+  const filters: Record<string, FilterValue> = { ...defaults.defaultFilters }
+  for (const [key, val] of Object.entries(query)) {
+    const match = /^filter\[([^\]]+)\]$/.exec(key)
+    if (!match?.[1] || val == null) {
+      continue
+    }
+    const parsed = parseFilterEntries(val)
+    if (parsed !== undefined) {
+      filters[match[1]] = parsed
+    }
+  }
+
+  return {
+    page: Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1,
+    pageSize:
+      Number.isFinite(rawSize) && rawSize >= 1
+        ? Math.min(Math.floor(rawSize), 100)
+        : defaults.defaultPageSize,
+    search: typeof rawSearch === 'string' ? rawSearch : '',
+    sorting: parseSort(typeof rawSort === 'string' ? rawSort : undefined, defaults.defaultSort),
+    filters,
+  }
+}
+
+export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
+  if (options.enabled === false) {
+    return
+  }
+
+  const route = useRoute() as ReturnType<typeof useRoute> | undefined
+  const router = useRouter() as ReturnType<typeof useRouter> | undefined
+  if (!route || !router) {
+    return
+  }
+
+  const initial = parseTableQuery(route.query, {
+    defaultPageSize: options.defaultPageSize,
+    defaultSort: options.defaultSort,
+    defaultFilters: options.defaultFilters,
+  })
+  options.page.value = initial.page
+  options.pageSize.value = initial.pageSize
+  options.search.value = initial.search
+  options.sorting.value = initial.sorting
+  options.filters.value = initial.filters
+
+  const defaultSortStr = stringifySort(options.defaultSort)
+  let syncingFromRoute = false
+
+  watch(
+    [options.page, options.pageSize, options.search, options.sorting, options.filters],
+    () => {
+      if (syncingFromRoute) {
+        return
+      }
+      const nextQuery: LocationQueryRaw = {}
+
+      for (const [key, val] of Object.entries(route.query)) {
+        if (
+          key !== 'page' &&
+          key !== 'pageSize' &&
+          key !== 'search' &&
+          key !== 'sort' &&
+          !/^filter\[[^\]]+\]$/.test(key)
+        ) {
+          nextQuery[key] = val
+        }
+      }
+
+      if (options.page.value > 1) {
+        nextQuery.page = String(options.page.value)
+      }
+      if (options.pageSize.value !== options.defaultPageSize) {
+        nextQuery.pageSize = String(options.pageSize.value)
+      }
+      const trimmedSearch = options.search.value.trim()
+      if (trimmedSearch) {
+        nextQuery.search = trimmedSearch
+      }
+      const currentSortStr = stringifySort(options.sorting.value)
+      if (currentSortStr && currentSortStr !== defaultSortStr) {
+        nextQuery.sort = currentSortStr
+      }
+      for (const [key, val] of Object.entries(options.filters.value)) {
+        const serialized = serializeFilterEntry(val)
+        if (serialized !== undefined) {
+          nextQuery[`filter[${key}]`] = serialized
+        }
+      }
+
+      if (JSON.stringify(nextQuery) !== JSON.stringify(route.query)) {
+        void router.replace({ query: nextQuery })
+      }
+    },
+    { deep: true },
+  )
+
+  watch(
+    () => route.query,
+    (nextRouteQuery) => {
+      syncingFromRoute = true
+      try {
+        const parsed = parseTableQuery(nextRouteQuery, {
+          defaultPageSize: options.defaultPageSize,
+          defaultSort: options.defaultSort,
+          defaultFilters: options.defaultFilters,
+        })
+        options.page.value = parsed.page
+        options.pageSize.value = parsed.pageSize
+        options.search.value = parsed.search
+        options.sorting.value = parsed.sorting
+        options.filters.value = parsed.filters
+      } finally {
+        syncingFromRoute = false
+      }
+    },
+  )
+}

@@ -10,13 +10,27 @@ export interface PaginatedResponse<T> {
   meta: PaginationMeta
 }
 
+export interface FilterAndGroup {
+  and: readonly string[]
+}
+
 export type FilterValue =
   | string
   | number
   | boolean
   | readonly (string | number | boolean)[]
+  | FilterAndGroup
   | null
   | undefined
+
+export function isFilterAndGroup(value: unknown): value is FilterAndGroup {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'and' in value &&
+    Array.isArray((value as FilterAndGroup).and)
+  )
+}
 
 export interface ListQueryParams {
   page?: number

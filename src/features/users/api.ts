@@ -7,12 +7,17 @@ import type {
   UserStatus,
 } from '@/lib/api-types'
 import { http } from '@/lib/http'
+import { i18n } from '@/locales'
 
 export type UserItem = AuthUser
 
 export const userFormSchema = z.object({
-  name: z.string().trim().min(1, '姓名不能为空').max(60),
-  email: z.email('请输入有效的邮箱地址'),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: () => i18n.global.t('validation.userNameRequired') })
+    .max(60),
+  email: z.email({ error: () => i18n.global.t('validation.emailInvalid') }),
   role: z.enum(['admin', 'viewer']),
   status: z.enum(['active', 'banned']),
   emailVerified: z.boolean(),

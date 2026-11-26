@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { FilterValue } from '@/lib/api-types'
+import { useDataTableContext } from '../context'
+
+const ctx = useDataTableContext()
+const tabItems = computed(() => ctx.tabs?.() ?? [])
+
+const activeTabKey = computed(() => {
+  const currentFilters = ctx.list.filters.value
+  const matched = tabItems.value.find((tab) => {
+    if (!tab.filterKey) return false
+    const currentVal = currentFilters[tab.filterKey]
+    if (Array.isArray(currentVal)) {
+      return currentVal.length === 1 && String(currentVal[0]) === String(tab.value)
+    }
+    return currentVal !== undefined && String(currentVal) === String(tab.value)
+  })
+  if (matched) return matched.key
+  return tabItems.value.find((tab) => !tab.filterKey)?.key ?? tabItems.value[0]?.key ?? 'all'
+})
+
+function onTabSelect(nextKey: string | number) {
+  const key = String(nextKey)
+  const target = tabItems.value.find((tab) => tab.key === key)
+  if (!target) return
+
+  const nextFilters: Record<string, FilterValue> = { ...ctx.list.filters.value }
+  for (const tab of tabItems.value) {
+    if (tab.filterKey) {
+      delete nextFilters[tab.filterKey]
+    }
+  }
+  if (target.filterKey && target.value !== undefined) {
+    nextFilters[target.filterKey] = target.value
+  }
+  ctx.list.applyFilters(nextFilters)
+}
+</script>
+
+<template>
+  <Tabs v-if="tabItems.length > 0" :model-value="activeTabKey" @update:model-value="onTabSelect">
+    <TabsList>
+      <TabsTrigger v-for="tab in tabItems" :key="tab.key" :value="tab.key">
+        {{ tab.label }}
+      </TabsTrigger>
+    </TabsList>
+  </Tabs>
+</template>

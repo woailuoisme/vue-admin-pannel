@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { ChevronDown, ChevronUp } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import type { MapLegendItem } from './types'
+
+export interface MapLegendHudProps {
+  title?: string
+  items: readonly MapLegendItem[]
+  interactive?: boolean
+  defaultCollapsed?: boolean
+  class?: string
+}
+
+const props = withDefaults(defineProps<MapLegendHudProps>(), {
+  interactive: true,
+  defaultCollapsed: false,
+})
+
+const emit = defineEmits<{
+  toggleItem: [id: string]
+}>()
+
+const { t } = useI18n()
+const collapsed = ref(props.defaultCollapsed)
+</script>
+
+<template>
+  <div
+    :class="
+      cn(
+        'flex flex-col gap-1.5 rounded-lg border bg-popover/90 p-2.5 text-xs text-popover-foreground shadow-md backdrop-blur-md',
+        props.class,
+      )
+    "
+    data-slot="map-legend-hud"
+  >
+    <div class="flex items-center justify-between gap-3">
+      <span class="font-semibold">{{ props.title ?? t('map.legend') }}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        :aria-label="collapsed ? t('map.expand') : t('map.collapse')"
+        @click="collapsed = !collapsed"
+      >
+        <ChevronDown v-if="collapsed" />
+        <ChevronUp v-else />
+      </Button>
+    </div>
+
+    <div v-if="!collapsed" class="flex flex-col gap-1">
+      <button
+        v-for="item in props.items"
+        :key="item.id"
+        type="button"
+        :disabled="!props.interactive"
+        :class="
+          cn(
+            'flex items-center justify-between gap-3 rounded px-1.5 py-1 text-left transition-colors',
+            props.interactive && 'cursor-pointer hover:bg-accent/70',
+            item.active === false && 'opacity-45',
+          )
+        "
+        @click="props.interactive && emit('toggleItem', item.id)"
+      >
+        <span class="flex items-center gap-2">
+          <span
+            class="size-2.5 shrink-0 rounded-full border border-white/60 shadow-2xs"
+            :style="{ backgroundColor: item.color }"
+          />
+          <span class="font-medium">{{ item.label }}</span>
+        </span>
+        <span
+          v-if="item.count !== undefined"
+          class="font-mono text-[11px] text-muted-foreground tabular-nums"
+        >
+          {{ item.count }}
+        </span>
+      </button>
+    </div>
+  </div>
+</template>

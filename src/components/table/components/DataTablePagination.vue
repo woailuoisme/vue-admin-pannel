@@ -1,0 +1,79 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { useDataTableContext } from '../context'
+
+const ctx = useDataTableContext()
+const { t } = useI18n()
+
+const total = computed(() => ctx.list.total.value)
+const page = computed(() => ctx.list.page.value)
+const pageSize = computed(() => ctx.list.pageSize.value)
+</script>
+
+<template>
+  <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
+    <div class="flex items-center gap-3 text-sm text-muted-foreground">
+      <span class="tabular-nums">{{ t('table.totalRecords', { total }) }}</span>
+      <div class="flex items-center gap-2">
+        <span>{{ t('table.perPage') }}</span>
+        <Select
+          :model-value="String(pageSize)"
+          @update:model-value="(val) => ctx.list.setPageSize(Number(val))"
+        >
+          <SelectTrigger class="h-8 w-20">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="10">10</SelectItem>
+              <SelectItem value="20">20</SelectItem>
+              <SelectItem value="50">50</SelectItem>
+              <SelectItem value="100">100</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+
+    <Pagination
+      v-if="total > 0"
+      :items-per-page="pageSize"
+      :total="total"
+      :page="page"
+      class="mx-0 w-auto justify-end"
+      @update:page="(nextPage) => ctx.list.setPage(nextPage)"
+    >
+      <PaginationContent v-slot="{ items }">
+        <PaginationPrevious />
+        <template v-for="(item, index) in items" :key="index">
+          <PaginationItem
+            v-if="item.type === 'page'"
+            :value="item.value"
+            :is-active="item.value === page"
+          >
+            {{ item.value }}
+          </PaginationItem>
+          <PaginationEllipsis v-else :index="index" />
+        </template>
+        <PaginationNext />
+      </PaginationContent>
+    </Pagination>
+  </div>
+</template>

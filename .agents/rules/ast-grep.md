@@ -1,6 +1,6 @@
 ---
 trigger: always_on
-glob: "**/*.{go,ts,tsx,js,jsx,py,rs,sql,json,yaml}"
+glob: '**/*.{go,ts,tsx,js,jsx,py,rs,sql,json,yaml}'
 description: ast-grep 语法级代码检索、MCP 协同与结构化重构规范
 ---
 

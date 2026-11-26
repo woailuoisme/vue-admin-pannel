@@ -2,8 +2,9 @@
 import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { ArrowLeft } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
-import PageHeader from '@/components/admin/PageHeader.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,6 +19,7 @@ import {
   type PatchOrderPayload,
 } from '@/features/orders/api'
 
+const { t } = useI18n()
 const route = useRoute('/orders/[id]')
 const orderId = computed(() => String(route.params.id))
 
@@ -32,31 +34,36 @@ const { patchMutation } = useResourceMutations<
   PatchOrderPayload
 >({
   resource: 'orders',
+  extraInvalidateKeys: [['overview']],
   patchFn: ordersApi.patch,
   messages: {
-    updated: '订单状态已更新',
+    updated: t('orders.messages.updated'),
   },
 })
 
 async function handleTransition(status: OrderStatus) {
-  await patchMutation.mutateAsync({
-    id: orderId.value,
-    data: { status },
-  })
+  try {
+    await patchMutation.mutateAsync({
+      id: orderId.value,
+      data: { status },
+    })
+  } catch {
+    // Toast is already surfaced by useResourceMutations.onError
+  }
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
     <PageHeader
-      :title="`订单详情 · ${detailQuery.data.value?.orderNo ?? orderId}`"
-      description="支持直接刷新深链访问，状态流转受后端幂等键与状态机约束"
+      :title="t('orders.detail.pageTitle', { orderNo: detailQuery.data.value?.orderNo ?? orderId })"
+      :description="t('orders.detail.pageDesc')"
     >
       <template #actions>
         <Button variant="outline" as-child>
           <RouterLink to="/orders">
             <ArrowLeft data-icon="inline-start" />
-            返回列表
+            {{ t('orders.detail.backToList') }}
           </RouterLink>
         </Button>
       </template>
@@ -65,16 +72,16 @@ async function handleTransition(status: OrderStatus) {
     <Skeleton v-if="detailQuery.isPending.value" class="h-80 w-full rounded-xl" />
 
     <Alert v-else-if="detailQuery.isError.value" variant="destructive">
-      <AlertTitle>加载订单失败</AlertTitle>
+      <AlertTitle>{{ t('orders.detail.loadFailedTitle') }}</AlertTitle>
       <AlertDescription>
-        {{ detailQuery.error.value?.message || '未找到对应订单记录' }}
+        {{ detailQuery.error.value?.message || t('orders.detail.loadFailedDesc') }}
       </AlertDescription>
     </Alert>
 
     <Card v-else-if="detailQuery.data.value">
       <CardHeader>
-        <CardTitle>订单明细与履约</CardTitle>
-        <CardDescription>查看商品行项目、收货信息并执行状态流转操作</CardDescription>
+        <CardTitle>{{ t('orders.detail.cardTitle') }}</CardTitle>
+        <CardDescription>{{ t('orders.detail.cardDesc') }}</CardDescription>
       </CardHeader>
       <CardContent>
         <OrderDetailContent

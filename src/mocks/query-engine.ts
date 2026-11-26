@@ -25,11 +25,13 @@ function parseFilterBoolean(value: string): boolean | null {
   return null
 }
 
+type FilterOperator = '>' | '>=' | '<' | '<=' | '<>' | '==' | '^=' | '$=' | '!~' | 'isNull:' | '='
+
 function parseOperator(raw: string): {
-  op: '>' | '>=' | '<' | '<=' | '<>' | '='
+  op: FilterOperator
   operand: string
 } {
-  for (const prefix of ['>=', '<=', '<>', '>', '<'] as const) {
+  for (const prefix of ['isNull:', '>=', '<=', '<>', '==', '^=', '$=', '!~', '>', '<'] as const) {
     if (raw.startsWith(prefix)) {
       return { op: prefix, operand: raw.slice(prefix.length) }
     }
@@ -54,6 +56,15 @@ function matchesSingleCondition(
 ): boolean {
   const { op, operand } = parseOperator(rawCondition)
 
+  if (op === 'isNull:') {
+    const expectNull = parseFilterBoolean(operand)
+    if (expectNull === null) {
+      throw new QueryBadRequestError(`Invalid isNull filter value: "${operand}"`)
+    }
+    const isNull = recordValue === null || recordValue === undefined || recordValue === ''
+    return expectNull ? isNull : !isNull
+  }
+
   if (fieldType === 'boolean') {
     const expected = parseFilterBoolean(operand)
     if (expected === null) {
@@ -68,7 +79,38 @@ function matchesSingleCondition(
         .toLowerCase()
         .includes(operand.toLowerCase())
     }
+    if (fieldType === 'number' || fieldType === 'date') {
+      return recordValue != null && compareValues(recordValue, operand, fieldType) === 0
+    }
     return String(recordValue ?? '') === operand
+  }
+
+  if (op === '==') {
+    if (fieldType === 'text') {
+      return String(recordValue ?? '').toLowerCase() === operand.toLowerCase()
+    }
+    if (fieldType === 'number' || fieldType === 'date') {
+      return recordValue != null && compareValues(recordValue, operand, fieldType) === 0
+    }
+    return String(recordValue ?? '') === operand
+  }
+
+  if (op === '^=') {
+    return String(recordValue ?? '')
+      .toLowerCase()
+      .startsWith(operand.toLowerCase())
+  }
+
+  if (op === '$=') {
+    return String(recordValue ?? '')
+      .toLowerCase()
+      .endsWith(operand.toLowerCase())
+  }
+
+  if (op === '!~') {
+    return !String(recordValue ?? '')
+      .toLowerCase()
+      .includes(operand.toLowerCase())
   }
 
   if (op === '<>') {

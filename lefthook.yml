@@ -2,21 +2,21 @@ pre-commit:
   parallel: true
   jobs:
     - name: format-check
-      glob: "src/**/*.{js,mjs,cjs,ts,mts,cts,vue,css}"
+      glob: 'src/**/*.{js,mjs,cjs,ts,mts,cts,vue,css}'
       exclude:
-        - "src/components/ui/**"
-        - "src/types/**"
+        - 'src/components/ui/**'
+        - 'src/types/**'
       run: bunx oxfmt --check --no-error-on-unmatched-pattern {staged_files}
 
     - name: lint
-      glob: "*.{js,mjs,cjs,ts,mts,cts,vue}"
+      glob: '*.{js,mjs,cjs,ts,mts,cts,vue}'
       exclude:
-        - "src/components/ui/**"
-        - "src/types/**"
+        - 'src/components/ui/**'
+        - 'src/types/**'
       run: bunx oxlint {staged_files}
 
     - name: type-check
-      glob: "*.{ts,mts,cts,vue}"
+      glob: '*.{ts,mts,cts,vue}'
       run: bun run type-check
 
 pre-push:

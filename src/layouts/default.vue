@@ -16,7 +16,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import AppPreferencesActions from '@/components/admin/AppPreferencesActions.vue'
+import AppPreferencesActions from '@/components/AppPreferencesActions.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -64,8 +64,9 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
-import { resetMockDatabase } from '@/mocks/db'
 import { useAuthStore } from '@/stores/auth'
+
+const isMockEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK === 'true'
 
 const route = useRoute()
 const router = useRouter()
@@ -85,11 +86,14 @@ const { Meta_K, Ctrl_K } = useMagicKeys({
   },
 })
 
-watch([Meta_K, Ctrl_K], ([meta, ctrl]) => {
-  if (meta || ctrl) {
-    commandOpen.value = !commandOpen.value
-  }
-})
+watch(
+  () => Boolean(Meta_K?.value || Ctrl_K?.value),
+  (pressed) => {
+    if (pressed) {
+      commandOpen.value = !commandOpen.value
+    }
+  },
+)
 
 const navGroups = computed(() => [
   {
@@ -117,8 +121,9 @@ const allNavItems = computed(() => navGroups.value.flatMap((g) => g.items))
 
 const activeSectionTitle = computed(() => {
   return (
-    allNavItems.value.find((item) => item.to !== '/' && route.path.startsWith(item.to))?.title ??
-    t('nav.overview')
+    allNavItems.value.find(
+      (item) => item.to !== '/' && (route.path === item.to || route.path.startsWith(`${item.to}/`)),
+    )?.title ?? t('nav.overview')
   )
 })
 
@@ -131,21 +136,28 @@ function isRouteActive(target: string): boolean {
   if (target === '/') {
     return route.path === '/'
   }
-  return route.path.startsWith(target)
+  return route.path === target || route.path.startsWith(`${target}/`)
 }
 
 async function handleSignOut() {
-  await authStore.signOut()
-  queryClient.clear()
-  await router.push('/login')
+  try {
+    await authStore.signOut()
+  } finally {
+    queryClient.clear()
+    await router.push('/login')
+  }
 }
 
 async function handleResetMock() {
+  if (!isMockEnabled) return
   resettingMock.value = true
   try {
+    const { resetMockDatabase } = await import('@/mocks/db')
     await resetMockDatabase()
     await queryClient.invalidateQueries()
     toast.success(t('actions.resetMockSuccess'))
+  } catch {
+    toast.error(t('actions.resetMockFailed'))
   } finally {
     resettingMock.value = false
   }
@@ -233,11 +245,13 @@ async function navigateTo(to: string) {
                     </Badge>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem :disabled="resettingMock" @click="handleResetMock">
-                    <RotateCcw />
-                    <span>{{ t('actions.resetMock') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
+                  <template v-if="isMockEnabled">
+                    <DropdownMenuItem :disabled="resettingMock" @click="handleResetMock">
+                      <RotateCcw />
+                      <span>{{ t('actions.resetMock') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </template>
                   <DropdownMenuItem @click="handleSignOut">
                     <LogOut />
                     <span>{{ t('actions.signOut') }}</span>
@@ -255,7 +269,7 @@ async function navigateTo(to: string) {
       <header class="flex h-14 shrink-0 items-center justify-between border-b px-4">
         <div class="flex items-center gap-2">
           <SidebarTrigger class="-ml-1" />
-          <Separator orientation="vertical" class="mr-1 h-4" />
+          <Separator orientation="vertical" class="mr-1 h-4 self-center" />
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem class="hidden md:block">
@@ -288,7 +302,7 @@ async function navigateTo(to: string) {
 
       <main class="flex flex-1 flex-col gap-6 p-6">
         <Alert v-if="authStore.user && !authStore.isAdmin">
-          <AlertTitle>只读演示模式 (Viewer)</AlertTitle>
+          <AlertTitle>{{ t('auth.viewerTitle') }}</AlertTitle>
           <AlertDescription>{{ t('auth.viewerBanner') }}</AlertDescription>
         </Alert>
 
@@ -297,10 +311,10 @@ async function navigateTo(to: string) {
     </SidebarInset>
 
     <CommandDialog v-model:open="commandOpen">
-      <CommandInput placeholder="输入页面名称快速跳转..." />
+      <CommandInput :placeholder="t('nav.commandPlaceholder')" />
       <CommandList>
-        <CommandEmpty>未找到匹配的导航项</CommandEmpty>
-        <CommandGroup heading="控制台模块">
+        <CommandEmpty>{{ t('nav.commandEmpty') }}</CommandEmpty>
+        <CommandGroup :heading="t('nav.commandGroup')">
           <CommandItem
             v-for="item in allNavItems"
             :key="item.to"

@@ -1,28 +1,33 @@
 <script setup lang="ts">
-import { computed, h, shallowRef } from 'vue'
-import { createColumnHelper } from '@tanstack/vue-table'
-import { Ban, CheckCircle2, Pencil, Plus, ShieldAlert, Trash2 } from '@lucide/vue'
-import ConfirmDeleteDialog from '@/components/admin/ConfirmDeleteDialog.vue'
-import DataTable from '@/components/admin/DataTable.vue'
-import DataTableToolbar, { type FacetFilterConfig } from '@/components/admin/DataTableToolbar.vue'
-import PageHeader from '@/components/admin/PageHeader.vue'
-import { Badge } from '@/components/ui/badge'
+import { computed, shallowRef } from 'vue'
+import type { ColumnDef } from '@tanstack/vue-table'
+import { Ban, Pencil, Plus, ShieldAlert, ShieldCheck, Trash2 } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
+import { ActionModalHost, defineAction, useActionRunner } from '@/components/action'
+import PageHeader from '@/components/PageHeader.vue'
+import {
+  actionsColumn,
+  checkboxColumn,
+  DataTableRoot,
+  dateTimeColumn,
+  selectionColumn,
+  textColumn,
+  useBulkActions,
+  useResourceTable,
+  type AdminTableFeatures,
+  type TableBulkAction,
+  type TableFilterConfig,
+  type TableTabConfig,
+} from '@/components/table'
 import { Button } from '@/components/ui/button'
-import { useResourceList, type AdminTableFeatures } from '@/composables/useResourceList'
 import { useResourceMutations } from '@/composables/useResourceMutations'
 import UserFormDialog from '@/features/users/UserFormDialog.vue'
 import { usersApi, type UserItem, type UserPayload } from '@/features/users/api'
-import { formatUtcDateTime } from '@/lib/format'
+
+const { t } = useI18n()
 
 const formOpen = shallowRef(false)
 const editingUser = shallowRef<UserItem | null>(null)
-const deleteTarget = shallowRef<UserItem | null>(null)
-const deleteDialogOpen = computed({
-  get: () => Boolean(deleteTarget.value),
-  set: (val: boolean) => {
-    if (!val) deleteTarget.value = null
-  },
-})
 
 const { createMutation, patchMutation, deleteMutation } = useResourceMutations<
   UserItem,
@@ -30,158 +35,212 @@ const { createMutation, patchMutation, deleteMutation } = useResourceMutations<
   Partial<UserPayload>
 >({
   resource: 'users',
+  extraInvalidateKeys: [['overview']],
   createFn: usersApi.create,
   patchFn: usersApi.patch,
   deleteFn: usersApi.remove,
-  messages: {
-    created: '用户已创建',
-    updated: '用户信息已更新',
-    deleted: '用户已删除',
-  },
+  messages: () => ({
+    created: t('users.messages.created'),
+    updated: t('users.messages.updated'),
+    deleted: t('users.messages.deleted'),
+  }),
 })
 
-const columnHelper = createColumnHelper<AdminTableFeatures, UserItem>()
-
-const columns = [
-  columnHelper.accessor('name', {
-    header: '用户',
-    cell: ({ row }) =>
-      h('div', { class: 'flex flex-col gap-0.5' }, [
-        h('span', { class: 'font-medium' }, row.original.name),
-        h('span', { class: 'text-xs text-muted-foreground' }, row.original.email),
-      ]),
+// eslint-disable-next-line typescript/no-explicit-any
+const columns = computed<ColumnDef<AdminTableFeatures, UserItem, any>[]>(() => [
+  selectionColumn<UserItem>(
+    () => t('table.selectAll'),
+    () => t('table.selectRow'),
+  ),
+  textColumn<UserItem, string>({
+    accessorKey: 'name',
+    header: () => t('users.columns.name'),
+    minSize: 200,
+    leading: {
+      circular: true,
+      fallback: (val) =>
+        String(val ?? '')
+          .slice(0, 1)
+          .toUpperCase(),
+    },
+    copyable: { format: (row) => row.email, mode: 'hover' },
+    description: (row) => row.email,
   }),
-  columnHelper.accessor('role', {
-    header: '角色',
-    enableSorting: false,
-    cell: ({ row }) =>
-      h(Badge, { variant: row.original.role === 'admin' ? 'default' : 'secondary' }, () =>
-        row.original.role === 'admin' ? '管理员' : '观察员',
-      ),
+  textColumn<UserItem, UserItem['role']>({
+    accessorKey: 'role',
+    header: () => t('users.columns.role'),
+    badge: {
+      variant: (val) => (val === 'admin' ? 'default' : 'secondary'),
+      label: (val) => t(`users.role.${val}`),
+    },
   }),
-  columnHelper.accessor('status', {
-    header: '状态',
-    enableSorting: false,
-    cell: ({ row }) =>
-      h(Badge, { variant: row.original.status === 'active' ? 'outline' : 'destructive' }, () =>
-        row.original.status === 'active' ? '正常' : '已封禁',
-      ),
+  textColumn<UserItem, UserItem['status']>({
+    accessorKey: 'status',
+    header: () => t('users.columns.status'),
+    statusDot: (val) => (val === 'active' ? 'success' : 'danger'),
+    badge: {
+      variant: (val) => (val === 'active' ? 'outline' : 'destructive'),
+      label: (val) => t(`users.status.${val}`),
+    },
   }),
-  columnHelper.accessor('emailVerified', {
-    header: '邮箱验证',
-    enableSorting: false,
-    cell: ({ row }) =>
-      row.original.emailVerified
-        ? h('span', { class: 'inline-flex items-center gap-1 text-xs text-foreground' }, [
-            h(CheckCircle2, { class: 'size-3.5 text-primary' }),
-            '已验证',
-          ])
-        : h('span', { class: 'inline-flex items-center gap-1 text-xs text-muted-foreground' }, [
-            h(ShieldAlert, { class: 'size-3.5' }),
-            '未验证',
-          ]),
+  checkboxColumn<UserItem, boolean>({
+    accessorKey: 'emailVerified',
+    header: () => t('users.columns.emailVerified'),
+    ariaLabel: (row) => `${row.name} - ${t('users.columns.emailVerified')}`,
+    tooltip: (row) => (row.emailVerified ? t('users.verified.true') : t('users.verified.false')),
+    onUpdate: async (item, next) => {
+      await patchMutation.mutateAsync({
+        id: item.id,
+        data: { emailVerified: next },
+      })
+    },
   }),
-  columnHelper.accessor('lastLoginAt', {
-    header: '最近登录',
-    cell: ({ row }) =>
-      h('span', { class: 'text-muted-foreground' }, formatUtcDateTime(row.original.lastLoginAt)),
+  dateTimeColumn<UserItem, string | null>({
+    accessorKey: 'lastLoginAt',
+    header: () => t('users.columns.lastLoginAt'),
+    sortable: true,
+    since: true,
+    placeholder: t('table.ternary.blank'),
   }),
-  columnHelper.display({
-    id: 'actions',
-    header: '操作',
-    enableHiding: false,
-    cell: ({ row }) =>
-      h('div', { class: 'flex items-center gap-1' }, [
-        h(
-          Button,
-          {
-            variant: 'ghost',
-            size: 'icon-sm',
-            'aria-label': row.original.status === 'active' ? '封禁用户' : '解除封禁',
-            title: row.original.status === 'active' ? '封禁' : '解封',
-            onClick: () => {
-              patchMutation.mutate({
-                id: row.original.id,
-                data: {
-                  status: row.original.status === 'active' ? 'banned' : 'active',
-                },
-              })
+  actionsColumn<UserItem>({
+    header: () => t('users.columns.actions'),
+    actions: [
+      {
+        key: 'edit',
+        label: () => t('actions.edit'),
+        icon: Pencil,
+        onClick: (item) => openEdit(item),
+      },
+      {
+        key: 'toggleBan',
+        label: (item) => (item.status === 'active' ? t('users.banAction') : t('users.unbanAction')),
+        icon: Ban,
+        grouped: true,
+        onClick: (item) => {
+          patchMutation.mutate({
+            id: item.id,
+            data: {
+              status: item.status === 'active' ? 'banned' : 'active',
             },
-          },
-          () => h(Ban),
-        ),
-        h(
-          Button,
-          {
-            variant: 'ghost',
-            size: 'icon-sm',
-            'aria-label': '编辑',
-            onClick: () => openEdit(row.original),
-          },
-          () => h(Pencil),
-        ),
-        h(
-          Button,
-          {
-            variant: 'ghost',
-            size: 'icon-sm',
-            'aria-label': '删除',
-            onClick: () => {
-              deleteTarget.value = row.original
-            },
-          },
-          () => h(Trash2),
-        ),
-      ]),
+          })
+        },
+      },
+      {
+        key: 'delete',
+        label: () => t('actions.delete'),
+        icon: Trash2,
+        grouped: true,
+        variant: 'destructive',
+        onClick: (item) => actionRunner.trigger(deleteAction, item),
+      },
+    ],
   }),
-]
+])
 
-const {
-  table,
-  query,
-  total,
-  page,
-  pageSize,
-  search,
-  filters,
-  setSearch,
-  setFilter,
-  resetFilters,
-  setPage,
-  setPageSize,
-} = useResourceList({
+const list = useResourceTable({
   resource: 'users',
   columns,
   fetcher: usersApi.list,
   initialSort: [{ id: 'createdAt', desc: true }],
+  defaultStriped: true,
+  defaultColumnOrder: ['name', 'role', 'status', 'emailVerified', 'lastLoginAt'],
 })
 
-const facets: FacetFilterConfig[] = [
+const actionRunner = useActionRunner<UserItem>()
+
+const deleteAction = defineAction<UserItem>({
+  key: 'delete',
+  label: () => t('actions.delete'),
+  icon: Trash2,
+  variant: 'destructive',
+  requiresConfirmation: true,
+  confirmTitle: () => t('users.deleteTitle'),
+  confirmDescription: (item) => t('users.deleteDesc', { name: item.name }),
+  handler: async (item) => {
+    await deleteMutation.mutateAsync(item.id)
+    list.pruneSelection([item.id])
+  },
+})
+
+const bulk = useBulkActions({
+  resource: 'users',
+  extraInvalidateKeys: [['overview']],
+  onCompleted: () => list.clearSelection(),
+})
+
+const tabs = computed<TableTabConfig[]>(() => [
+  { key: 'all', label: t('users.tabs.all') },
+  { key: 'admin', label: t('users.tabs.admin'), filterKey: 'role', value: 'admin' },
+  { key: 'viewer', label: t('users.tabs.viewer'), filterKey: 'role', value: 'viewer' },
+  { key: 'banned', label: t('users.tabs.banned'), filterKey: 'status', value: 'banned' },
+])
+
+const filters = computed<TableFilterConfig[]>(() => [
   {
+    kind: 'select',
     key: 'role',
-    label: '角色',
+    label: t('users.facets.role'),
     options: [
-      { label: '管理员', value: 'admin' },
-      { label: '观察员', value: 'viewer' },
+      { label: t('users.role.admin'), value: 'admin' },
+      { label: t('users.role.viewer'), value: 'viewer' },
     ],
   },
   {
+    kind: 'select',
     key: 'status',
-    label: '状态',
+    label: t('users.facets.status'),
     options: [
-      { label: '正常', value: 'active' },
-      { label: '已封禁', value: 'banned' },
+      { label: t('users.status.active'), value: 'active' },
+      { label: t('users.status.banned'), value: 'banned' },
     ],
   },
   {
+    kind: 'ternary',
     key: 'emailVerified',
-    label: '邮箱验证',
-    options: [
-      { label: '已验证', value: 'true' },
-      { label: '未验证', value: 'false' },
-    ],
+    label: t('users.facets.emailVerified'),
+    mode: 'boolean',
+    trueLabel: t('users.verified.true'),
+    falseLabel: t('users.verified.false'),
   },
-]
+  {
+    kind: 'ternary',
+    key: 'lastLoginAt',
+    label: t('users.columns.lastLoginAt'),
+    mode: 'nullable',
+  },
+])
+
+const bulkActions = computed<TableBulkAction[]>(() => [
+  {
+    key: 'activate',
+    label: t('users.bulk.activate'),
+    icon: ShieldCheck,
+    handler: async (ids) => {
+      await bulk.runBatch('activate', ids, (id) =>
+        usersApi.patch({ id, data: { status: 'active' } }),
+      )
+    },
+  },
+  {
+    key: 'ban',
+    label: t('users.bulk.ban'),
+    icon: ShieldAlert,
+    requireConfirm: true,
+    handler: async (ids) => {
+      await bulk.runBatch('ban', ids, (id) => usersApi.patch({ id, data: { status: 'banned' } }))
+    },
+  },
+  {
+    key: 'delete',
+    label: t('users.bulk.delete'),
+    icon: Trash2,
+    variant: 'destructive',
+    requireConfirm: true,
+    handler: async (ids) => {
+      await bulk.runBatch('delete', ids, (id) => usersApi.remove(id))
+    },
+  },
+])
 
 function openCreate() {
   editingUser.value = null
@@ -200,49 +259,26 @@ async function handleSubmit(payload: UserPayload, editingId?: string) {
     await createMutation.mutateAsync(payload)
   }
 }
-
-async function confirmDelete() {
-  if (!deleteTarget.value) return
-  try {
-    await deleteMutation.mutateAsync(deleteTarget.value.id)
-    deleteTarget.value = null
-  } catch {
-    deleteTarget.value = null
-  }
-}
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader title="用户管理" description="支持角色分配、一键封禁/解封与邮箱验证状态筛选">
+    <PageHeader :title="t('users.title')" :description="t('users.description')">
       <template #actions>
         <Button @click="openCreate">
           <Plus data-icon="inline-start" />
-          新建用户
+          {{ t('users.createBtn') }}
         </Button>
       </template>
     </PageHeader>
 
-    <DataTableToolbar
-      :table="table"
-      :search="search"
-      search-placeholder="搜索姓名或邮箱..."
-      :facets="facets"
+    <DataTableRoot
+      :list="list"
+      :tabs="tabs"
       :filters="filters"
-      @update:search="setSearch"
-      @update:filter="setFilter"
-      @reset="resetFilters"
-    />
-
-    <DataTable
-      :table="table"
-      :loading="query.isPending.value"
-      :fetching="query.isFetching.value"
-      :total="total"
-      :page="page"
-      :page-size="pageSize"
-      @update:page="setPage"
-      @update:page-size="setPageSize"
+      :bulk-actions="bulkActions"
+      :bulk-pending="bulk.isRunning.value"
+      :search-placeholder="t('users.searchPlaceholder')"
     />
 
     <UserFormDialog
@@ -251,12 +287,6 @@ async function confirmDelete() {
       :on-submit-payload="handleSubmit"
     />
 
-    <ConfirmDeleteDialog
-      v-model:open="deleteDialogOpen"
-      title="删除用户"
-      :description="`确定删除用户「${deleteTarget?.name ?? ''}」吗？存在历史订单的用户将被服务端拦截 (409)。`"
-      :pending="deleteMutation.isPending.value"
-      @confirm="confirmDelete"
-    />
+    <ActionModalHost :runner="actionRunner" />
   </div>
 </template>

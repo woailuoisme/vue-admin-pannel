@@ -65,6 +65,7 @@ export const categoryHandlers = [
         filterableFields: {
           isActive: 'boolean',
           parentId: 'exact',
+          productCount: 'number',
           name: 'text',
           slug: 'text',
         },
