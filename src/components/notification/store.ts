@@ -1,0 +1,298 @@
+import { computed, shallowRef } from 'vue'
+import { i18n } from '@/locales'
+import type {
+  InboxNotification,
+  NotificationAction,
+  NotificationPayload,
+  NotificationProvider,
+} from './types'
+
+const STORAGE_KEY = 'vue-admin:notifications:v1'
+const MAX_INBOX_ITEMS = 50
+
+function createSeedNotifications(): InboxNotification[] {
+  const now = Date.now()
+  return [
+    {
+      id: 'seed-order-01',
+      title: i18n.global.t('notification.seedOrderTitle'),
+      body: i18n.global.t('notification.seedOrderBody'),
+      status: 'info',
+      createdAt: new Date(now - 5 * 60_000).toISOString(),
+      readAt: null,
+      actions: [
+        {
+          key: 'view-orders',
+          label: i18n.global.t('notification.seedOrderAction'),
+          variant: 'outline',
+          to: '/orders',
+          markAsRead: true,
+        },
+      ],
+    },
+    {
+      id: 'seed-stock-01',
+      title: i18n.global.t('notification.seedStockTitle'),
+      body: i18n.global.t('notification.seedStockBody'),
+      status: 'warning',
+      createdAt: new Date(now - 42 * 60_000).toISOString(),
+      readAt: null,
+      actions: [
+        {
+          key: 'open-products',
+          label: i18n.global.t('notification.seedStockAction'),
+          variant: 'outline',
+          to: '/products',
+          markAsRead: true,
+        },
+      ],
+    },
+    {
+      id: 'seed-welcome-01',
+      title: i18n.global.t('notification.seedWelcomeTitle'),
+      body: i18n.global.t('notification.seedWelcomeBody'),
+      status: 'success',
+      createdAt: new Date(now - 3 * 3_600_000).toISOString(),
+      readAt: new Date(now - 2 * 3_600_000).toISOString(),
+    },
+  ]
+}
+
+function getStorage(): Storage | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
+function serializeActions(
+  actions?: readonly NotificationAction[],
+): NotificationAction[] | undefined {
+  if (!actions?.length) return undefined
+  return actions.map((action) => ({
+    key: action.key,
+    label: action.label,
+    variant: action.variant,
+    to: action.to,
+    markAsRead: action.markAsRead,
+    close: action.close,
+  }))
+}
+
+function loadInitialNotifications(): InboxNotification[] {
+  const storage = getStorage()
+  if (!storage) {
+    return createSeedNotifications()
+  }
+  const raw = storage.getItem(STORAGE_KEY)
+  if (raw === null) {
+    return createSeedNotifications()
+  }
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) {
+      return parsed as InboxNotification[]
+    }
+  } catch {
+    // 存储损坏时回退至默认演示通知
+  }
+  return createSeedNotifications()
+}
+
+function persistNotifications(list: readonly InboxNotification[]) {
+  const storage = getStorage()
+  if (!storage) return
+  try {
+    const serializable = list.map((item) => ({
+      ...item,
+      actions: serializeActions(item.actions),
+    }))
+    storage.setItem(STORAGE_KEY, JSON.stringify(serializable))
+  } catch {
+    // 忽略配额或隐私模式写入异常
+  }
+}
+
+const inboxItems = shallowRef<InboxNotification[]>(loadInitialNotifications())
+let activeProvider: NotificationProvider | null = null
+let pollingTimer: ReturnType<typeof setInterval> | null = null
+
+function updateInbox(next: InboxNotification[]) {
+  inboxItems.value = next.slice(0, MAX_INBOX_ITEMS)
+  persistNotifications(inboxItems.value)
+}
+
+/** 将一条通知写入或按 id 覆盖更新至顶部通知中心 */
+export function pushInboxNotification(payload: NotificationPayload): InboxNotification {
+  const id = payload.id ?? crypto.randomUUID()
+  const entry: InboxNotification = {
+    id,
+    title: payload.title,
+    body: payload.body,
+    status: payload.status ?? 'info',
+    createdAt: new Date().toISOString(),
+    readAt: null,
+    actions: payload.actions,
+  }
+  const filtered = inboxItems.value.filter((item) => item.id !== id)
+  updateInbox([entry, ...filtered])
+  return entry
+}
+
+export function markNotificationAsRead(id: string): void {
+  const now = new Date().toISOString()
+  let changed = false
+  const next = inboxItems.value.map((item) => {
+    if (item.id === id && item.readAt === null) {
+      changed = true
+      return { ...item, readAt: now }
+    }
+    return item
+  })
+  if (changed) {
+    updateInbox(next)
+    void activeProvider?.markAsRead?.(id).catch(() => {})
+  }
+}
+
+export function markManyNotificationsAsRead(ids: readonly string[]): void {
+  if (ids.length === 0) return
+  const idSet = new Set(ids)
+  const now = new Date().toISOString()
+  const updatedIds: string[] = []
+  const next = inboxItems.value.map((item) => {
+    if (idSet.has(item.id) && item.readAt === null) {
+      updatedIds.push(item.id)
+      return { ...item, readAt: now }
+    }
+    return item
+  })
+  if (updatedIds.length > 0) {
+    updateInbox(next)
+    for (const id of updatedIds) {
+      void activeProvider?.markAsRead?.(id).catch(() => {})
+    }
+  }
+}
+
+export function markNotificationAsUnread(id: string): void {
+  let changed = false
+  const next = inboxItems.value.map((item) => {
+    if (item.id === id && item.readAt !== null) {
+      changed = true
+      return { ...item, readAt: null }
+    }
+    return item
+  })
+  if (changed) {
+    updateInbox(next)
+  }
+}
+
+export function markAllNotificationsAsRead(): void {
+  const now = new Date().toISOString()
+  let changed = false
+  const next = inboxItems.value.map((item) => {
+    if (item.readAt === null) {
+      changed = true
+      return { ...item, readAt: now }
+    }
+    return item
+  })
+  if (changed) {
+    updateInbox(next)
+    void activeProvider?.markAllAsRead?.().catch(() => {})
+  }
+}
+
+export function removeInboxNotification(id: string): void {
+  const next = inboxItems.value.filter((item) => item.id !== id)
+  if (next.length !== inboxItems.value.length) {
+    updateInbox(next)
+    void activeProvider?.remove?.(id).catch(() => {})
+  }
+}
+
+export function removeManyInboxNotifications(ids: readonly string[]): void {
+  if (ids.length === 0) return
+  const idSet = new Set(ids)
+  const removedIds: string[] = []
+  const next = inboxItems.value.filter((item) => {
+    if (idSet.has(item.id)) {
+      removedIds.push(item.id)
+      return false
+    }
+    return true
+  })
+  if (removedIds.length > 0) {
+    updateInbox(next)
+    for (const id of removedIds) {
+      void activeProvider?.remove?.(id).catch(() => {})
+    }
+  }
+}
+
+export function clearInboxNotifications(): void {
+  if (inboxItems.value.length === 0) return
+  updateInbox([])
+  void activeProvider?.clear?.().catch(() => {})
+}
+
+export function resetInboxNotifications(useSeeds = true): void {
+  const storage = getStorage()
+  if (useSeeds) {
+    storage?.removeItem(STORAGE_KEY)
+    inboxItems.value = createSeedNotifications()
+  } else {
+    updateInbox([])
+  }
+}
+
+export async function syncNotificationsFromProvider(): Promise<void> {
+  if (!activeProvider) return
+  const remote = await activeProvider.fetchList()
+  updateInbox(remote)
+}
+
+/** 可选挂载远端 NotificationProvider 并启用轮询（默认 null 仅使用本地存储） */
+export function registerNotificationProvider(provider: NotificationProvider | null): void {
+  if (pollingTimer !== null) {
+    clearInterval(pollingTimer)
+    pollingTimer = null
+  }
+  activeProvider = provider
+  if (provider) {
+    void syncNotificationsFromProvider().catch(() => {})
+    if (provider.pollingMs && provider.pollingMs > 0) {
+      pollingTimer = setInterval(() => {
+        void syncNotificationsFromProvider().catch(() => {})
+      }, provider.pollingMs)
+    }
+  }
+}
+
+/** 响应式通知中心组合式：返回只读列表、未读计数及全部状态变更操作 */
+export function useNotificationCenter() {
+  const notifications = computed<readonly InboxNotification[]>(() => inboxItems.value)
+  const unreadNotifications = computed(() =>
+    inboxItems.value.filter((item) => item.readAt === null),
+  )
+  const unreadCount = computed(() => unreadNotifications.value.length)
+
+  return {
+    notifications,
+    unreadNotifications,
+    unreadCount,
+    push: pushInboxNotification,
+    markAsRead: markNotificationAsRead,
+    markManyAsRead: markManyNotificationsAsRead,
+    markAsUnread: markNotificationAsUnread,
+    markAllAsRead: markAllNotificationsAsRead,
+    remove: removeInboxNotification,
+    removeMany: removeManyInboxNotifications,
+    clear: clearInboxNotifications,
+    sync: syncNotificationsFromProvider,
+  }
+}

@@ -1,5 +1,5 @@
 import { computed, readonly, ref, shallowRef, unref, type MaybeRef, type Ref } from 'vue'
-import { keepPreviousData, useQuery } from '@tanstack/vue-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   aggregationFn_count,
   aggregationFn_extent,
@@ -31,6 +31,7 @@ import {
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/vue-table'
+import { resourceKeys } from '@/components/resource/keys'
 import {
   isFilterAndGroup,
   type FilterValue,
@@ -150,9 +151,11 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     filter: filters.value,
   }))
 
+  const queryClient = isServerMode ? useQueryClient() : null
+
   const serverQuery = isServerMode
     ? useQuery({
-        queryKey: computed(() => [options.resource, 'list', queryParams.value] as const),
+        queryKey: computed(() => resourceKeys.list(options.resource, queryParams.value)),
         queryFn: ({ signal }) => options.fetcher!(queryParams.value, signal),
         placeholderData: keepPreviousData,
       })
@@ -361,6 +364,26 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     expanded.value = {}
   }
 
+  function prefetchPage(targetPage: number) {
+    if (!isServerMode || !queryClient || !options.fetcher) return
+    if (
+      targetPage < 1 ||
+      (totalPages.value > 0 && targetPage > totalPages.value) ||
+      targetPage === page.value
+    ) {
+      return
+    }
+    const targetParams: ListQueryParams = {
+      ...queryParams.value,
+      page: targetPage,
+    }
+    void queryClient.prefetchQuery({
+      queryKey: resourceKeys.list(options.resource, targetParams),
+      queryFn: ({ signal }) => options.fetcher!(targetParams, signal),
+      staleTime: 15_000,
+    })
+  }
+
   return {
     resource: options.resource,
     isServerMode,
@@ -408,6 +431,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     resetFilters,
     setPage,
     setPageSize,
+    prefetchPage,
     clearSelection,
     pruneSelection,
     refetch: query.refetch,

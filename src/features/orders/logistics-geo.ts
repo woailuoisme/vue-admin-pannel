@@ -1,5 +1,5 @@
 import type { LngLatTuple, MapLocationPreset, MapPointFeature, MapTone } from '@/components/map'
-import type { OrderDetail, OrderStatus } from './api'
+import type { OrderDetail, OrderStatus } from './resource'
 
 export interface HubGeoConfig {
   id: string

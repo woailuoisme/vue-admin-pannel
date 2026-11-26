@@ -2,7 +2,7 @@ import { h, type Component, type VNodeChild } from 'vue'
 import { RouterLink } from 'vue-router'
 import { createColumnHelper, type CellContext, type ColumnDef } from '@tanstack/vue-table'
 import { Copy } from '@lucide/vue'
-import { toast } from 'vue-sonner'
+import { notify } from '@/components/notification'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -112,9 +112,9 @@ export async function copyTextWithToast(text: string, customMessage?: string): P
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text)
     }
-    toast.success(customMessage || i18n.global.t('table.copyable.copied'))
+    notify.success(customMessage || i18n.global.t('table.copyable.copied'))
   } catch {
-    toast.error(i18n.global.t('table.copyable.failed'))
+    notify.error(i18n.global.t('table.copyable.failed'))
   }
 }
 

@@ -52,6 +52,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/notifications': RouteRecordInfo<
+      '/notifications',
+      '/notifications',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/orders/': RouteRecordInfo<
       '/orders/',
       '/orders',
@@ -69,6 +76,13 @@ declare module 'vue-router/auto-routes' {
     '/products/': RouteRecordInfo<
       '/products/',
       '/products',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/profile': RouteRecordInfo<
+      '/profile',
+      '/profile',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -117,6 +131,14 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/notifications.vue': {
+      routes:
+        | '/notifications'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/orders/index.vue': {
       routes:
         | '/orders/'
@@ -136,6 +158,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/products/index.vue': {
       routes:
         | '/products/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/profile.vue': {
+      routes:
+        | '/profile'
       views:
         | never
       pathParamNames:

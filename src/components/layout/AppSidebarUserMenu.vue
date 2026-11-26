@@ -1,0 +1,126 @@
+<script setup lang="ts">
+import { computed, shallowRef } from 'vue'
+import { Bell, ChevronUp, LogOut, RotateCcw, User } from '@lucide/vue'
+import { useQueryClient } from '@tanstack/vue-query'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { notify, useNotificationCenter } from '@/components/notification'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  SidebarFooter,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@/components/ui/sidebar'
+import { useAuthStore } from '@/stores/auth'
+
+const isMockEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK === 'true'
+
+const router = useRouter()
+const authStore = useAuthStore()
+const queryClient = useQueryClient()
+const { t } = useI18n()
+const { unreadCount } = useNotificationCenter()
+
+const resettingMock = shallowRef(false)
+
+const userInitials = computed(() => {
+  const name = authStore.user?.name ?? 'AD'
+  return name.slice(0, 2).toUpperCase()
+})
+
+async function handleSignOut() {
+  try {
+    await authStore.signOut()
+  } finally {
+    queryClient.clear()
+    await router.push('/login')
+  }
+}
+
+async function handleResetMock() {
+  if (!isMockEnabled) return
+  resettingMock.value = true
+  try {
+    const { resetMockDatabase } = await import('@/mocks/db')
+    await resetMockDatabase()
+    await queryClient.invalidateQueries()
+    notify.success(t('actions.resetMockSuccess'))
+  } catch {
+    notify.error(t('actions.resetMockFailed'))
+  } finally {
+    resettingMock.value = false
+  }
+}
+</script>
+
+<template>
+  <SidebarFooter>
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child>
+            <SidebarMenuButton size="lg">
+              <Avatar size="sm">
+                <AvatarFallback>{{ userInitials }}</AvatarFallback>
+              </Avatar>
+              <div class="grid flex-1 text-left text-sm leading-tight">
+                <span class="truncate font-medium">
+                  {{ authStore.user?.name || 'Admin' }}
+                </span>
+                <span class="truncate text-xs text-muted-foreground">
+                  {{ authStore.user?.email }}
+                </span>
+              </div>
+              <ChevronUp class="ml-auto" />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" class="w-56">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel class="flex items-center justify-between">
+                <span class="truncate">{{ authStore.user?.name }}</span>
+                <Badge :variant="authStore.isAdmin ? 'default' : 'secondary'">
+                  {{ authStore.user?.role }}
+                </Badge>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem @click="router.push('/profile')">
+                <User />
+                <span>{{ t('nav.profile') }}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem @click="router.push('/notifications')">
+                <Bell />
+                <span>{{ t('nav.notifications') }}</span>
+                <Badge v-if="unreadCount > 0" variant="secondary" class="ml-auto">
+                  {{ unreadCount > 99 ? '99+' : unreadCount }}
+                </Badge>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <template v-if="isMockEnabled">
+                <DropdownMenuItem :disabled="resettingMock" @click="handleResetMock">
+                  <RotateCcw />
+                  <span>{{ t('actions.resetMock') }}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </template>
+              <DropdownMenuItem @click="handleSignOut">
+                <LogOut />
+                <span>{{ t('actions.signOut') }}</span>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  </SidebarFooter>
+</template>

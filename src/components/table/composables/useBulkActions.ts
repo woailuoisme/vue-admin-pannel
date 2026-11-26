@@ -1,7 +1,9 @@
 import { shallowRef } from 'vue'
+import { useAsyncQueuer } from '@tanstack/vue-pacer'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
+import { notify } from '@/components/notification'
+import { resourceKeys } from '@/components/resource/keys'
 import { isApiError } from '@/lib/api-error'
 
 export interface BulkExecutionSummary {
@@ -12,6 +14,11 @@ export interface BulkExecutionSummary {
   errors: string[]
 }
 
+export interface BulkProgressState {
+  total: number
+  settled: number
+}
+
 export interface UseBulkActionsOptions {
   resource: string
   extraInvalidateKeys?: readonly (readonly unknown[])[]
@@ -19,11 +26,62 @@ export interface UseBulkActionsOptions {
   onCompleted?: (summary: BulkExecutionSummary) => void
 }
 
+interface QueuedBulkTask {
+  id: string
+  run: () => Promise<void>
+}
+
 export function useBulkActions(options: UseBulkActionsOptions) {
   const queryClient = useQueryClient()
   const { t } = useI18n()
   const isRunning = shallowRef(false)
   const activeActionKey = shallowRef<string | null>(null)
+  const progress = shallowRef<BulkProgressState>({ total: 0, settled: 0 })
+
+  let succeeded = 0
+  let failed = 0
+  let forbidden = false
+  let errors: string[] = []
+  let resolveBatch: (() => void) | null = null
+
+  const queuer = useAsyncQueuer<QueuedBulkTask>(
+    async (task) => {
+      await task.run()
+    },
+    {
+      concurrency: Math.max(1, options.concurrency ?? 4),
+      started: false,
+      throwOnError: false,
+      onSuccess: () => {
+        succeeded += 1
+        progress.value = { total: progress.value.total, settled: progress.value.settled + 1 }
+      },
+      onError: (reason) => {
+        failed += 1
+        progress.value = { total: progress.value.total, settled: progress.value.settled + 1 }
+        if (isApiError(reason)) {
+          if (reason.isForbidden) {
+            forbidden = true
+            queuer.clear()
+            queuer.stop()
+            queuer.abort()
+          }
+          if (!errors.includes(reason.message)) {
+            errors.push(reason.message)
+          }
+        } else if (reason instanceof Error && !errors.includes(reason.message)) {
+          errors.push(reason.message)
+        }
+      },
+      onSettled: () => {
+        const state = queuer.store.state
+        if (state.items.length === 0 && state.activeItems.length === 0) {
+          resolveBatch?.()
+          resolveBatch = null
+        }
+      },
+    },
+  )
 
   async function runBatch(
     actionKey: string,
@@ -36,48 +94,38 @@ export function useBulkActions(options: UseBulkActionsOptions) {
 
     isRunning.value = true
     activeActionKey.value = actionKey
-
-    let succeeded = 0
-    let failed = 0
-    let forbidden = false
-    const errors: string[] = []
-    const chunkSize = Math.max(1, options.concurrency ?? 4)
+    progress.value = { total: ids.length, settled: 0 }
+    succeeded = 0
+    failed = 0
+    forbidden = false
+    errors = []
 
     try {
-      for (let offset = 0; offset < ids.length; offset += chunkSize) {
-        const chunk = ids.slice(offset, offset + chunkSize)
-        // Intentional sequential chunking for early abort on 403 Forbidden
-        // eslint-disable-next-line eslint/no-await-in-loop
-        const settled = await Promise.allSettled(chunk.map((id) => executor(id)))
+      queuer.stop()
+      queuer.clear()
+      for (const id of ids) {
+        queuer.addItem({
+          id,
+          run: () => executor(id).then(() => undefined),
+        })
+      }
 
-        for (const outcome of settled) {
-          if (outcome.status === 'fulfilled') {
-            succeeded += 1
-          } else {
-            failed += 1
-            const reason = outcome.reason
-            if (isApiError(reason)) {
-              if (reason.isForbidden) {
-                forbidden = true
-              }
-              if (!errors.includes(reason.message)) {
-                errors.push(reason.message)
-              }
-            } else if (reason instanceof Error && !errors.includes(reason.message)) {
-              errors.push(reason.message)
-            }
-          }
-        }
+      const batchDone = new Promise<void>((resolve) => {
+        resolveBatch = resolve
+      })
+      queuer.start()
+      await batchDone
 
-        if (forbidden) {
-          failed += Math.max(0, ids.length - (offset + chunk.length))
-          break
+      if (forbidden) {
+        const remaining = ids.length - (succeeded + failed)
+        if (remaining > 0) {
+          failed += remaining
         }
       }
 
       if (succeeded > 0) {
         const targets: (readonly unknown[])[] = [
-          [options.resource],
+          resourceKeys.all(options.resource),
           ...(options.extraInvalidateKeys ?? []),
         ]
         await Promise.all(
@@ -94,32 +142,42 @@ export function useBulkActions(options: UseBulkActionsOptions) {
       }
 
       if (forbidden) {
-        toast.error(t('table.bulk.forbidden'))
+        notify().title(t('table.bulk.forbidden')).danger().send({ inbox: true })
       } else if (failed === 0) {
-        toast.success(t('table.bulk.allSuccess', { count: succeeded }))
+        notify.success(t('table.bulk.allSuccess', { count: succeeded }))
       } else if (succeeded > 0) {
-        toast.warning(
-          t('table.bulk.partialSummary', {
-            succeeded,
-            failed,
-            reason: errors[0] ?? t('table.bulk.unknownReason'),
-          }),
-        )
+        notify()
+          .title(
+            t('table.bulk.partialSummary', {
+              succeeded,
+              failed,
+              reason: errors[0] ?? t('table.bulk.unknownReason'),
+            }),
+          )
+          .warning()
+          .send({ inbox: true })
       } else {
-        toast.error(errors[0] ?? t('table.bulk.allFailed'))
+        notify()
+          .title(errors[0] ?? t('table.bulk.allFailed'))
+          .danger()
+          .send({ inbox: true })
       }
 
       options.onCompleted?.(summary)
       return summary
     } finally {
+      queuer.stop()
+      resolveBatch = null
       isRunning.value = false
       activeActionKey.value = null
+      progress.value = { total: 0, settled: 0 }
     }
   }
 
   return {
     isRunning,
     activeActionKey,
+    progress,
     runBatch,
   }
 }

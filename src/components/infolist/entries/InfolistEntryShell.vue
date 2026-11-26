@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { Check, Copy } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
+import { notify } from '@/components/notification'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from 'cn'
 
@@ -45,9 +45,9 @@ async function handleCopy() {
   if (!props.copyValue) return
   try {
     await copy(props.copyValue)
-    toast.success(t('table.copyable.copied'))
+    notify.success(t('table.copyable.copied'))
   } catch {
-    toast.error(t('table.copyable.failed'))
+    notify.error(t('table.copyable.failed'))
   }
 }
 </script>

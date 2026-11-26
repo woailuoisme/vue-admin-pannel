@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { Check, Copy, ExternalLink, MapPin } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
+import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -38,7 +38,7 @@ const externalNavUrl = computed(() => buildMapExternalNavUrl(props.coordinates, 
 async function copyCoords() {
   try {
     await copy(formatLngLat(props.coordinates, 6))
-    toast.success(t('map.copiedCoords'))
+    notify.success(t('map.copiedCoords'))
   } catch {
     // 忽略无权限环境
   }

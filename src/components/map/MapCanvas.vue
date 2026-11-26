@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type StyleValue } from 'vue'
 import { VLayerMaplibreRoute } from '@geoql/v-maplibre'
+import { useThrottler } from '@tanstack/vue-pacer'
 import { useColorMode, useResizeObserver } from '@vueuse/core'
 import { AlertTriangle, RefreshCw, Ruler, X } from '@lucide/vue'
 import type { Map as MaplibreMap, MapMouseEvent, MapOptions } from 'maplibre-gl'
@@ -102,9 +103,15 @@ const effectiveStyles = computed<MapStylePair>(() => {
 })
 
 const commands = createMapCommands(mapInstance, Math.max(props.zoom, 10))
+const resizeThrottler = useThrottler(
+  () => {
+    commands.resize()
+  },
+  { wait: 120 },
+)
 
 useResizeObserver(containerRef, () => {
-  commands.resize()
+  resizeThrottler.maybeExecute()
 })
 
 function setActivePopup(id: string | null) {

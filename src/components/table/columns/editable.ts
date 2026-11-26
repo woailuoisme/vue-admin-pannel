@@ -1,5 +1,5 @@
 import { h, reactive } from 'vue'
-import { toast } from 'vue-sonner'
+import { notify } from '@/components/notification'
 import type { BadgeVariants } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
@@ -39,7 +39,7 @@ async function runCellMutation(
       error instanceof Error && error.message
         ? error.message
         : i18n.global.t('table.editable.updateFailed')
-    toast.error(msg)
+    notify.error(msg)
   } finally {
     tracker.pendingKeys.delete(rowKey)
   }
@@ -167,7 +167,7 @@ export function selectColumn<TData extends object, TValue = string>(
             error instanceof Error && error.message
               ? error.message
               : i18n.global.t('table.editable.updateFailed')
-          toast.error(msg)
+          notify.error(msg)
           throw error
         }
       },
@@ -225,7 +225,7 @@ export function textInputColumn<TData extends object, TValue = string | number>(
             error instanceof Error && error.message
               ? error.message
               : i18n.global.t('table.editable.updateFailed')
-          toast.error(msg)
+          notify.error(msg)
           throw error
         }
       },

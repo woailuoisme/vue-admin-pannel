@@ -38,6 +38,7 @@ const destructiveActions = computed(() =>
   allActions.value.filter((a) => a.variant === 'destructive'),
 )
 const isBusy = computed(() => ctx.bulkPending?.() ?? false)
+const progress = computed(() => ctx.bulkProgress?.())
 const visible = computed(() => selectedIds.value.length > 0 && allActions.value.length > 0)
 
 async function triggerAction(action: TableBulkAction) {
@@ -75,6 +76,12 @@ async function confirmAndRun() {
       <div class="flex items-center gap-3">
         <span class="text-sm font-medium tabular-nums">
           {{ t('table.selectedCount', { count: selectedIds.length }) }}
+        </span>
+        <span
+          v-if="isBusy && progress && progress.total > 0"
+          class="text-xs text-muted-foreground tabular-nums"
+        >
+          {{ progress.settled }} / {{ progress.total }}
         </span>
         <Button variant="ghost" size="xs" :disabled="isBusy" @click="ctx.list.clearSelection()">
           <X data-icon="inline-start" />

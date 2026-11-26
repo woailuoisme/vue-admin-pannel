@@ -18,6 +18,16 @@ const signInSchema = z.object({
   password: z.string().min(6, '密码长度至少为 6 位'),
 })
 
+const updateProfileSchema = z.object({
+  name: z.string().trim().min(2, '姓名至少 2 个字符').max(60, '姓名最多 60 个字符'),
+  email: z.email('请输入有效的邮箱地址'),
+})
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, '请输入当前密码'),
+  newPassword: z.string().min(6, '新密码长度至少为 6 位'),
+})
+
 export const authHandlers = [
   http.post('/v1/auth/sign-in/email', async ({ request }) => {
     await ensureSeeded()
@@ -99,5 +109,70 @@ export const authHandlers = [
       return auth
     }
     return jsonResponse(sanitizeUser(auth.user), 200, request)
+  }),
+
+  http.patch('/v1/users/me', async ({ request }) => {
+    const auth = await requireAuth(request)
+    if (auth instanceof Response) {
+      return auth
+    }
+
+    const parsed = await parseBodyWithZod(request, updateProfileSchema)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const nextEmail = parsed.data.email.trim()
+    const conflict = usersCollection.findFirst((q) => q.where({ email: nextEmail }))
+    if (conflict && conflict.id !== auth.user.id) {
+      return errorResponse(422, 'VALIDATION_FAILED', 'Validation failed', request, {
+        email: ['该邮箱已被其他账号使用'],
+      })
+    }
+
+    const now = new Date().toISOString()
+    const updated = await usersCollection.update((q) => q.where({ id: auth.user.id }), {
+      data(draft) {
+        draft.name = parsed.data.name
+        draft.email = nextEmail
+        draft.updatedAt = now
+      },
+    })
+
+    return jsonResponse(sanitizeUser(updated ?? auth.user), 200, request)
+  }),
+
+  http.post('/v1/auth/change-password', async ({ request }) => {
+    const auth = await requireAuth(request)
+    if (auth instanceof Response) {
+      return auth
+    }
+
+    const parsed = await parseBodyWithZod(request, changePasswordSchema)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    if (auth.user.password !== parsed.data.currentPassword) {
+      return errorResponse(422, 'VALIDATION_FAILED', 'Validation failed', request, {
+        currentPassword: ['当前密码不正确'],
+      })
+    }
+
+    if (parsed.data.newPassword === auth.user.password) {
+      return errorResponse(422, 'VALIDATION_FAILED', 'Validation failed', request, {
+        newPassword: ['新密码不能与当前密码相同'],
+      })
+    }
+
+    const now = new Date().toISOString()
+    await usersCollection.update((q) => q.where({ id: auth.user.id }), {
+      data(draft) {
+        draft.password = parsed.data.newPassword
+        draft.updatedAt = now
+      },
+    })
+
+    return jsonResponse(null, 204, request)
   }),
 ]

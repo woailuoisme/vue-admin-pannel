@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
-import { useDebounceFn } from '@vueuse/core'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
+import { useDebouncer, useThrottler } from '@tanstack/vue-pacer'
+import { useEventListener } from '@vueuse/core'
 import {
   ArrowDown,
   ArrowUp,
@@ -15,7 +16,7 @@ import {
   X,
 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
+import { notify } from '@/components/notification'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -37,6 +38,7 @@ import {
 } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
+import { Spinner } from '@/components/ui/spinner'
 import { useDataTableContext } from '../context'
 import { TableFilterContainer } from '../filters'
 import type { TableDensity } from '../types'
@@ -46,6 +48,7 @@ const ctx = useDataTableContext()
 const { t } = useI18n()
 
 const localSearch = shallowRef(ctx.list.search.value)
+const toolbarRef = useTemplateRef<HTMLDivElement>('toolbarRef')
 
 watch(
   () => ctx.list.search.value,
@@ -56,17 +59,49 @@ watch(
   },
 )
 
-const commitSearch = useDebounceFn((val: string) => {
-  ctx.list.setSearch(val)
-}, 250)
+const searchDebouncer = useDebouncer(
+  (val: string) => {
+    ctx.list.setSearch(val)
+  },
+  { wait: 250 },
+  (state) => ({ isPending: state.isPending }),
+)
+
+const refreshThrottler = useThrottler(
+  () => {
+    void ctx.list.refetch()
+  },
+  { wait: 400 },
+)
+
+useEventListener(document, 'keydown', (event: KeyboardEvent) => {
+  if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+  const active = document.activeElement as HTMLElement | null
+  if (
+    active &&
+    (active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable)
+  ) {
+    return
+  }
+  const input = toolbarRef.value?.querySelector('input')
+  if (input) {
+    event.preventDefault()
+    input.focus()
+    input.select()
+  }
+})
 
 function onSearchInput(val: string | number) {
   const str = String(val)
   localSearch.value = str
-  commitSearch(str)
+  searchDebouncer.maybeExecute(str)
 }
 
 function clearSearch() {
+  searchDebouncer.cancel()
   localSearch.value = ''
   ctx.list.setSearch('')
 }
@@ -122,16 +157,20 @@ function handleExportCsv() {
   if (cols.length === 0) return
   const filename = ctx.exportFilename?.() ?? ctx.list.resource
   exportRowsToCsv(filename, cols, rows)
-  toast.success(t('table.exportDone', { count: rows.length }))
+  notify.success(t('table.exportDone', { count: rows.length }))
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div ref="toolbarRef" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex flex-1 flex-wrap items-center gap-2">
       <InputGroup class="w-full sm:max-w-72">
         <InputGroupAddon>
-          <Search />
+          <Spinner
+            v-if="searchDebouncer.state.value.isPending"
+            class="size-3.5 text-muted-foreground"
+          />
+          <Search v-else />
         </InputGroupAddon>
         <InputGroupInput
           :model-value="localSearch"
@@ -220,7 +259,7 @@ function handleExportCsv() {
         :disabled="isFetching"
         :aria-label="t('table.refresh')"
         :title="t('table.refresh')"
-        @click="ctx.list.refetch()"
+        @click="refreshThrottler.maybeExecute()"
       >
         <RefreshCw :class="{ 'animate-spin': isFetching }" />
       </Button>

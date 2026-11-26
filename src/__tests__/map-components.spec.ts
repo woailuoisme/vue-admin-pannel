@@ -193,14 +193,14 @@ import {
   type MapPickedLocation,
   type MapPointFeature,
 } from '@/components/map'
-import type { OrderDetail } from '@/features/orders/api'
+import type { OrderDetail } from '@/features/orders/resource'
 import {
   buildDashboardDensityGeoJson,
   buildDashboardFulfillmentPoints,
   getLocationPresets,
   resolveOrderLogisticsTrace,
 } from '@/features/orders/logistics-geo'
-import OrderDetailContent from '@/features/orders/OrderDetailContent.vue'
+import OrderLogisticsCard from '@/features/orders/OrderLogisticsCard.vue'
 
 beforeAll(() => {
   if (typeof globalThis.ResizeObserver === 'undefined') {
@@ -372,7 +372,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'hub-chengdu' }))
   })
 
-  it('renders route tracking in OrderDetailContent for shipped orders and MapLocationCard when cancelled', async () => {
+  it('renders route tracking in OrderLogisticsCard for shipped orders and MapLocationCard when cancelled', async () => {
     const baseOrder: OrderDetail = {
       id: 'ord_test_01',
       orderNo: 'ORD-2026-001',
@@ -403,16 +403,16 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     expect(trace.destination).toEqual([121.4737, 31.2304])
     expect(trace.progress).toBe(0.72)
 
-    const shippedView = mount(OrderDetailContent, {
-      props: { order: baseOrder },
+    const shippedView = mount(OrderLogisticsCard, {
+      props: { record: baseOrder },
       global: { plugins: [i18n] },
     })
     await flushPromises()
     expect(shippedView.findComponent(MapRouteLayer).exists()).toBe(true)
     expect(shippedView.text()).toContain('物流履约路线追踪')
 
-    const cancelledView = mount(OrderDetailContent, {
-      props: { order: { ...baseOrder, status: 'cancelled' } },
+    const cancelledView = mount(OrderLogisticsCard, {
+      props: { record: { ...baseOrder, status: 'cancelled' } },
       global: { plugins: [i18n] },
     })
     await flushPromises()

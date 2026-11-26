@@ -47,6 +47,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
 
   const values = form.useStore((state) => state.values as TValues)
   const isSubmitting = form.useStore((state) => state.isSubmitting)
+  const isDirty = form.useStore((state) => state.isDirty)
 
   function setFieldValue(fieldName: string, value: unknown) {
     clearServerError(fieldName)
@@ -77,6 +78,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     inlineLabels,
     values,
     isSubmitting,
+    isDirty,
     serverErrors: readonly(serverErrors),
     submitError: readonly(submitError),
     setFieldValue,

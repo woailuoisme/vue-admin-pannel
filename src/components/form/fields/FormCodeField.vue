@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { Check, Copy } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
+import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { highlightCode, type HighlightedToken } from '@/components/ui/code-block/highlighter'
@@ -90,9 +90,9 @@ async function handleCopy() {
   if (!stringValue.value) return
   try {
     await copy(stringValue.value)
-    toast.success(t('table.copyable.copied'))
+    notify.success(t('table.copyable.copied'))
   } catch {
-    toast.error(t('table.copyable.failed'))
+    notify.error(t('table.copyable.failed'))
   }
 }
 </script>

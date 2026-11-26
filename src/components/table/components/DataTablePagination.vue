@@ -61,18 +61,26 @@ const pageSize = computed(() => ctx.list.pageSize.value)
       @update:page="(nextPage) => ctx.list.setPage(nextPage)"
     >
       <PaginationContent v-slot="{ items }">
-        <PaginationPrevious />
+        <PaginationPrevious
+          @mouseenter="ctx.list.prefetchPage(page - 1)"
+          @focus="ctx.list.prefetchPage(page - 1)"
+        />
         <template v-for="(item, index) in items" :key="index">
           <PaginationItem
             v-if="item.type === 'page'"
             :value="item.value"
             :is-active="item.value === page"
+            @mouseenter="ctx.list.prefetchPage(item.value)"
+            @focus="ctx.list.prefetchPage(item.value)"
           >
             {{ item.value }}
           </PaginationItem>
           <PaginationEllipsis v-else :index="index" />
         </template>
-        <PaginationNext />
+        <PaginationNext
+          @mouseenter="ctx.list.prefetchPage(page + 1)"
+          @focus="ctx.list.prefetchPage(page + 1)"
+        />
       </PaginationContent>
     </Pagination>
   </div>

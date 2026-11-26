@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onScopeDispose } from 'vue'
+import { computed } from 'vue'
+import { useDebouncer } from '@tanstack/vue-pacer'
 import { cn } from 'cn'
 import FormFieldShell from './FormFieldShell.vue'
 import FieldControlSwitch from './fields/FieldControlSwitch.vue'
 import { isFormNodeVisible, resolveLabel, resolveReactiveOpt, resolveSpanClass } from './factories'
-import type { BaseFormField, FormFieldConfig } from './types'
+import type { BaseFormField, FormFieldConfig, FieldValueChangeContext } from './types'
 import { useFormSchemaContext } from './useFormSchema'
 
 const props = defineProps<{
@@ -27,32 +28,28 @@ const regularField = computed<BaseFormField | null>(() =>
   props.config.kind === 'hidden' ? null : props.config,
 )
 
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearDebounce() {
-  if (debounceTimer !== null) {
-    clearTimeout(debounceTimer)
-    debounceTimer = null
-  }
-}
-
-onScopeDispose(clearDebounce)
+const changeDebouncer = useDebouncer(
+  (handler: (payload: FieldValueChangeContext) => void, payload: FieldValueChangeContext) => {
+    handler(payload)
+  },
+  () => ({
+    wait: Math.max(0, regularField.value?.debounceMs ?? 0),
+  }),
+)
 
 function emitValueChange(val: unknown) {
   const handler = regularField.value?.onValueChange
   if (!handler) return
-  const payload = {
+  const payload: FieldValueChangeContext = {
     value: val,
     values: values.value,
     setFieldValue: ctx.setFieldValue,
   }
   const delay = regularField.value?.debounceMs
-  clearDebounce()
   if (typeof delay === 'number' && delay > 0) {
-    debounceTimer = setTimeout(() => {
-      handler(payload)
-    }, delay)
+    changeDebouncer.maybeExecute(handler, payload)
   } else {
+    changeDebouncer.cancel()
     handler(payload)
   }
 }

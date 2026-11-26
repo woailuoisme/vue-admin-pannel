@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="TData extends object">
+import type { BulkProgressState } from '../composables/useBulkActions'
 import type { UseResourceTableReturn } from '../composables/useResourceTable'
 import { provideDataTableContext } from '../context'
 import { TableFilterContainer } from '../filters'
@@ -31,6 +32,7 @@ const props = defineProps<{
   gridConfig?: TableGridConfig<TData>
   bulkActions?: readonly TableBulkAction[]
   bulkPending?: boolean
+  bulkProgress?: BulkProgressState
   exportColumns?: readonly CsvColumnDef<TData>[]
   exportFilename?: string
   emptyTitle?: string
@@ -38,6 +40,8 @@ const props = defineProps<{
   emptyState?: TableEmptyStateConfig
   recordUrl?: (row: TData) => string | undefined
   onRowClick?: (row: TData) => void
+  onRowHover?: (row: TData) => void
+  onRowLeave?: () => void
 }>()
 
 provideDataTableContext<TData>({
@@ -51,6 +55,7 @@ provideDataTableContext<TData>({
   gridConfig: () => props.gridConfig,
   bulkActions: () => props.bulkActions ?? [],
   bulkPending: () => props.bulkPending ?? false,
+  bulkProgress: () => props.bulkProgress,
   exportColumns: () => props.exportColumns ?? [],
   exportFilename: () => props.exportFilename ?? props.list.resource,
   emptyTitle: () => props.emptyTitle,
@@ -58,6 +63,8 @@ provideDataTableContext<TData>({
   emptyState: () => props.emptyState,
   recordUrl: props.recordUrl,
   onRowClick: props.onRowClick,
+  onRowHover: props.onRowHover,
+  onRowLeave: props.onRowLeave,
 })
 </script>
 

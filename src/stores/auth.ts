@@ -1,7 +1,13 @@
 import { computed, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import { toast } from 'vue-sonner'
-import type { AuthSessionResponse, AuthUser, SignInPayload } from '@/lib/api-types'
+import { notify } from '@/components/notification'
+import type {
+  AuthSessionResponse,
+  AuthUser,
+  ChangePasswordPayload,
+  SignInPayload,
+  UpdateProfilePayload,
+} from '@/lib/api-types'
 import { http, registerHttpAuthHandlers } from '@/lib/http'
 import { i18n } from '@/locales'
 
@@ -9,6 +15,10 @@ let onAuthFailureRedirect: (() => void) | null = null
 
 export function registerAuthFailureRedirect(handler: () => void): void {
   onAuthFailureRedirect = handler
+}
+
+async function submitPasswordChange(payload: ChangePasswordPayload): Promise<void> {
+  await http.post<void>('/auth/change-password', payload)
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -81,6 +91,12 @@ export const useAuthStore = defineStore('auth', () => {
     return me
   }
 
+  async function updateProfile(payload: UpdateProfilePayload): Promise<AuthUser> {
+    const updated = await http.patch<AuthUser>('/users/me', payload)
+    user.value = updated
+    return updated
+  }
+
   async function signOut(): Promise<void> {
     try {
       await http.post('/auth/sign-out', undefined, { skipAuthRefresh: true })
@@ -97,7 +113,7 @@ export const useAuthStore = defineStore('auth', () => {
       onAuthFailureRedirect?.()
     },
     onForbidden: (error) => {
-      toast.error(error.message || i18n.global.t('auth.forbidden'))
+      notify.error(error.message || i18n.global.t('auth.forbidden'))
     },
   })
 
@@ -110,6 +126,8 @@ export const useAuthStore = defineStore('auth', () => {
     signIn,
     signOut,
     fetchMe,
+    updateProfile,
+    changePassword: submitPasswordChange,
     refreshSession,
     bootstrapSession,
     clearSession,

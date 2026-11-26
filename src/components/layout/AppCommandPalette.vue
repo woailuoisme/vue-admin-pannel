@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { computed, watch } from 'vue'
+import { useColorMode, useMagicKeys } from '@vueuse/core'
+import { Languages, Moon, Sun } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { useResourceGlobalSearch, type ResourceNavItem } from '@/components/resource'
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { toggleAppLocale } from '@/locales'
+
+const open = defineModel<boolean>('open', { default: false })
+
+defineProps<{
+  navItems: readonly ResourceNavItem[]
+}>()
+
+const router = useRouter()
+const { t } = useI18n()
+const colorMode = useColorMode()
+const isDarkMode = computed(() => colorMode.state.value === 'dark')
+const commandSearch = useResourceGlobalSearch()
+
+watch(open, (isOpen) => {
+  if (!isOpen) {
+    commandSearch.resetSearch()
+  }
+})
+
+const { Meta_K, Ctrl_K } = useMagicKeys({
+  passive: false,
+  onEventFired(e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+    }
+  },
+})
+
+watch(
+  () => Boolean(Meta_K?.value || Ctrl_K?.value),
+  (pressed) => {
+    if (pressed) {
+      open.value = !open.value
+    }
+  },
+)
+
+async function navigateTo(to: string) {
+  open.value = false
+  await router.push(to)
+}
+
+function handleToggleTheme() {
+  colorMode.value = isDarkMode.value ? 'light' : 'dark'
+  open.value = false
+}
+
+function handleToggleLocale() {
+  toggleAppLocale()
+  open.value = false
+}
+</script>
+
+<template>
+  <CommandDialog v-model:open="open">
+    <CommandInput
+      :placeholder="t('nav.commandPlaceholder')"
+      @update:model-value="(val: string) => (commandSearch.keyword.value = val)"
+    />
+    <CommandList>
+      <CommandEmpty>
+        {{
+          commandSearch.state.value.isPending || commandSearch.state.value.isExecuting
+            ? t('nav.commandSearching')
+            : t('nav.commandEmpty')
+        }}
+      </CommandEmpty>
+
+      <CommandGroup :heading="t('nav.commandGroup')">
+        <CommandItem
+          v-for="item in navItems"
+          :key="item.to"
+          :value="item.title"
+          @select="navigateTo(item.to)"
+        >
+          <component :is="item.icon" />
+          <span>{{ item.title }}</span>
+        </CommandItem>
+      </CommandGroup>
+
+      <CommandGroup
+        v-for="group in commandSearch.groups.value"
+        :key="group.resource"
+        :heading="group.label"
+      >
+        <CommandItem
+          v-for="item in group.items"
+          :key="`cmd-${group.resource}-${item.id}`"
+          :value="item.searchValue"
+          @select="navigateTo(item.to)"
+        >
+          <component :is="group.icon" />
+          <span :class="item.monoTitle ? 'font-mono' : undefined">{{ item.title }}</span>
+          <span v-if="item.subtitle" class="text-xs text-muted-foreground">
+            {{ item.subtitle }}
+          </span>
+        </CommandItem>
+      </CommandGroup>
+
+      <CommandGroup :heading="t('nav.commandActions')">
+        <CommandItem :value="t('nav.commandToggleTheme')" @select="handleToggleTheme">
+          <Sun v-if="isDarkMode" />
+          <Moon v-else />
+          <span>{{ t('nav.commandToggleTheme') }}</span>
+        </CommandItem>
+        <CommandItem :value="t('nav.commandToggleLocale')" @select="handleToggleLocale">
+          <Languages />
+          <span>{{ t('nav.commandToggleLocale') }}</span>
+        </CommandItem>
+      </CommandGroup>
+    </CommandList>
+  </CommandDialog>
+</template>

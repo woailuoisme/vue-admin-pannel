@@ -1,4 +1,5 @@
 import { inject, provide, type InjectionKey } from 'vue'
+import type { BulkProgressState } from './composables/useBulkActions'
 import type { UseResourceTableReturn } from './composables/useResourceTable'
 import type {
   CsvColumnDef,
@@ -25,6 +26,9 @@ export interface DataTableContext<TData extends object = Record<string, unknown>
   gridConfig?: () => TableGridConfig<TData> | undefined
   bulkActions?: () => readonly TableBulkAction[]
   bulkPending?: () => boolean
+  bulkProgress?: () => BulkProgressState | undefined
+  onRowHover?: (row: TData) => void
+  onRowLeave?: () => void
   exportColumns?: () => readonly CsvColumnDef<TData>[]
   exportFilename?: () => string
   emptyTitle?: () => string | undefined

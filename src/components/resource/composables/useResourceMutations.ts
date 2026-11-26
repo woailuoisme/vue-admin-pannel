@@ -1,0 +1,175 @@
+import { toValue, type MaybeRefOrGetter } from 'vue'
+import { useMutation, useQueryClient, type QueryKey } from '@tanstack/vue-query'
+import { notify } from '@/components/notification'
+import type { PaginatedResponse } from '@/lib/api-types'
+import { isApiError } from '@/lib/api-error'
+import { i18n } from '@/locales'
+import { resourceKeys } from '../keys'
+import type { DataProvider, ResourceOptimisticPatchInput, ResourceRecord } from '../types'
+import { useDataProvider } from './useResourceContext'
+
+export interface ResourceMutationMessages {
+  created?: string
+  updated?: string
+  deleted?: string
+}
+
+export interface UseResourceMutationsOptions {
+  resource: string
+  dataProvider?: DataProvider
+  extraInvalidateKeys?: readonly (readonly unknown[])[]
+  messages?: MaybeRefOrGetter<ResourceMutationMessages>
+  /** 当变更仅在 SchemaForm 内部执行时，422 校验错误将映射至字段内联，避免重复弹出 Toast */
+  suppressValidationToast?: boolean
+}
+
+function handleMutationError(error: unknown, suppressValidationToast = false) {
+  if (!isApiError(error)) {
+    notify.error(error instanceof Error ? error.message : i18n.global.t('actions.operationFailed'))
+    return
+  }
+  if (error.isForbidden || (suppressValidationToast && error.isValidationError)) {
+    return
+  }
+  notify.error(error.message)
+}
+
+/**
+ * 统一资源变更引擎：
+ * 1. 基于 DataProvider 提供标准 create / patch / delete TanStack Mutations 与级联缓存失效
+ * 2. 提供 optimisticPatch：跨 list/detail 缓存快照、瞬时乐观合并、失败精确回滚与 Sonner Undo 动作
+ */
+export function useResourceMutations<
+  TItem extends ResourceRecord,
+  TCreatePayload = Partial<TItem>,
+  TPatchPayload extends object = Partial<TItem>,
+>(options: UseResourceMutationsOptions) {
+  const queryClient = useQueryClient()
+  const dataProvider = options.dataProvider ?? useDataProvider()
+
+  async function invalidateAll() {
+    const targets: (readonly unknown[])[] = [
+      resourceKeys.all(options.resource),
+      ...(options.extraInvalidateKeys ?? []),
+    ]
+    await Promise.all(targets.map((key) => queryClient.invalidateQueries({ queryKey: [...key] })))
+  }
+
+  function createResourceMutation<TVariables, TResult>(
+    executor: (variables: TVariables) => Promise<TResult>,
+    messageKey: keyof ResourceMutationMessages,
+  ) {
+    return useMutation({
+      mutationFn: executor,
+      onSuccess: async () => {
+        await invalidateAll()
+        const msg = toValue(options.messages)?.[messageKey]
+        if (msg) {
+          notify.success(msg)
+        }
+      },
+      onError: (err) => handleMutationError(err, options.suppressValidationToast),
+    })
+  }
+
+  const createMutation = createResourceMutation<TCreatePayload, TItem>(
+    (payload) => dataProvider.create<TItem, TCreatePayload>(options.resource, payload),
+    'created',
+  )
+
+  const patchMutation = createResourceMutation<{ id: string; data: TPatchPayload }, TItem>(
+    (vars) => dataProvider.update<TItem, TPatchPayload>(options.resource, vars.id, vars.data),
+    'updated',
+  )
+
+  const deleteMutation = createResourceMutation<string, void>(
+    (id) => dataProvider.deleteOne(options.resource, id),
+    'deleted',
+  )
+
+  function applyCachePatch(id: string, patch: Partial<TItem>) {
+    queryClient.setQueriesData<PaginatedResponse<TItem>>(
+      { queryKey: [...resourceKeys.lists(options.resource)] },
+      (prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          items: prev.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+        }
+      },
+    )
+
+    queryClient.setQueriesData<Record<string, unknown>>(
+      { queryKey: [...resourceKeys.detail(options.resource, id)] },
+      (prev) => (prev ? { ...prev, ...patch } : prev),
+    )
+  }
+
+  async function executeOptimisticPatch(
+    input: ResourceOptimisticPatchInput<TItem, TPatchPayload>,
+    isUndo = false,
+  ): Promise<TItem> {
+    await queryClient.cancelQueries({ queryKey: [...resourceKeys.all(options.resource)] })
+
+    const snapshots: Array<[QueryKey, unknown]> = queryClient.getQueriesData({
+      queryKey: [...resourceKeys.all(options.resource)],
+    })
+
+    const optimisticPatch = (input.optimisticFields ?? input.data) as Partial<TItem>
+    applyCachePatch(input.id, optimisticPatch)
+
+    try {
+      const updated = await dataProvider.update<TItem, TPatchPayload>(
+        options.resource,
+        input.id,
+        input.data,
+      )
+      void invalidateAll()
+
+      if (!isUndo && input.successMessage) {
+        if (input.undoData) {
+          const undoPayload = input.undoData
+          notify()
+            .title(input.successMessage)
+            .success()
+            .action({
+              label: i18n.global.t('actions.undo'),
+              onClick: () => {
+                void executeOptimisticPatch(
+                  {
+                    id: input.id,
+                    data: undoPayload,
+                    optimisticFields: input.undoOptimisticFields,
+                    successMessage: input.undoMessage ?? i18n.global.t('actions.undoDone'),
+                  },
+                  true,
+                ).catch(() => {})
+              },
+            })
+            .send()
+        } else {
+          notify.success(input.successMessage)
+        }
+      } else if (isUndo && input.successMessage) {
+        notify.success(input.successMessage)
+      }
+
+      return updated
+    } catch (error) {
+      for (const [key, data] of snapshots) {
+        queryClient.setQueryData(key, data)
+      }
+      handleMutationError(error, options.suppressValidationToast)
+      throw error
+    }
+  }
+
+  return {
+    createMutation,
+    patchMutation,
+    deleteMutation,
+    optimisticPatch: (input: ResourceOptimisticPatchInput<TItem, TPatchPayload>) =>
+      executeOptimisticPatch(input, false),
+    invalidateAll,
+  }
+}

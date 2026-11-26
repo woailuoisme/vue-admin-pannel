@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="TValues extends FormValues = FormValues">
-import { computed } from 'vue'
+import { computed, nextTick, useTemplateRef } from 'vue'
 import type { z } from 'zod'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -53,24 +53,42 @@ const resolvedContext: FormSchemaContext<TValues> =
 
 provideFormSchemaContext(resolvedContext)
 
+const formEl = useTemplateRef<HTMLFormElement>('schemaFormEl')
 const isSubmitting = computed(() => resolvedContext.isSubmitting.value)
+const isDirty = computed(() => resolvedContext.isDirty.value)
 const submitError = computed(() => resolvedContext.submitError.value)
 const hasWizard = computed(() => props.schema.some((node) => node.kind === 'wizard'))
 const isViewOnly = computed(() => (resolvedContext.operation ?? props.operation) === 'view')
 
+async function handleFormSubmit() {
+  await resolvedContext.handleSubmit()
+  await nextTick()
+  const invalidEl = formEl.value?.querySelector<HTMLElement>(
+    '[aria-invalid="true"]:not([disabled])',
+  )
+  if (invalidEl) {
+    if (typeof invalidEl.scrollIntoView === 'function') {
+      invalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+    invalidEl.focus()
+  }
+}
+
 defineExpose({
-  submit: () => resolvedContext.handleSubmit(),
+  submit: handleFormSubmit,
   reset: (next?: TValues) => resolvedContext.reset(next),
   setFieldValue: (name: string, val: unknown) => resolvedContext.setFieldValue(name, val),
   isSubmitting,
+  isDirty,
   values: resolvedContext.values,
 })
 </script>
 
 <template>
   <form
+    ref="schemaFormEl"
     :class="cn('@container flex flex-col gap-5', props.class)"
-    @submit.prevent="resolvedContext.handleSubmit"
+    @submit.prevent="handleFormSubmit"
   >
     <Alert v-if="submitError" variant="destructive">
       <AlertDescription>{{ submitError }}</AlertDescription>

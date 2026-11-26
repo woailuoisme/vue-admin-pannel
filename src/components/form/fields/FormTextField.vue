@@ -3,7 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { Check, Copy, Eye, EyeOff, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
+import { notify } from '@/components/notification'
 import { Input } from '@/components/ui/input'
 import {
   InputGroup,
@@ -91,9 +91,9 @@ async function handleCopy() {
   if (!stringValue.value) return
   try {
     await copy(stringValue.value)
-    toast.success(t('table.copyable.copied'))
+    notify.success(t('table.copyable.copied'))
   } catch {
-    toast.error(t('table.copyable.failed'))
+    notify.error(t('table.copyable.failed'))
   }
 }
 

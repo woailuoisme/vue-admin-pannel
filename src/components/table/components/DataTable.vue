@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { cn } from 'cn'
 import type { AdminTableFeatures } from '../composables/useResourceTable'
 import { useDataTableContext } from '../context'
@@ -30,6 +31,7 @@ const router = useRouter()
 const { t } = useI18n()
 
 const loading = computed(() => ctx.list.query.isPending.value)
+const showLoadingSkeleton = useDelayedLoading(loading, { delayMs: 150, minDurationMs: 250 })
 const fetching = computed(() => ctx.list.query.isFetching.value)
 const striped = computed(() => ctx.list.striped.value)
 const groupsOnly = computed(() => ctx.list.groupsOnly.value)
@@ -144,7 +146,13 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
 <template>
   <div class="flex flex-col gap-4">
     <div class="relative overflow-hidden rounded-lg border bg-card">
-      <Skeleton v-if="fetching && !loading" class="h-0.5 w-full rounded-none" />
+      <div
+        v-if="fetching && !loading"
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-primary/15"
+      >
+        <div class="h-full w-2/5 animate-[pulse_1.2s_ease-in-out_infinite] bg-primary" />
+      </div>
       <Table>
         <TableHeader>
           <TableRow v-for="headerGroup in headerGroups" :key="headerGroup.id">
@@ -166,8 +174,10 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
           </TableRow>
         </TableHeader>
 
-        <TableBody>
-          <template v-if="loading">
+        <TableBody
+          :class="cn(fetching && !loading && 'opacity-70 transition-opacity duration-150')"
+        >
+          <template v-if="showLoadingSkeleton">
             <TableRow v-for="n in 5" :key="n">
               <TableCell v-for="c in visibleColCount" :key="c" :class="densityCellClass">
                 <Skeleton class="h-5 w-full max-w-44" />
@@ -224,6 +234,10 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                     isClickable && 'cursor-pointer hover:bg-muted/50',
                   )
                 "
+                @mouseenter="ctx.onRowHover?.(row.original)"
+                @mouseleave="ctx.onRowLeave?.()"
+                @focusin="ctx.onRowHover?.(row.original)"
+                @focusout="ctx.onRowLeave?.()"
                 @click="handleRowClick($event, row.original)"
               >
                 <TableCell

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
-import AppPreferencesActions from '@/components/AppPreferencesActions.vue'
+import { AppPreferencesActions } from '@/components/layout'
 </script>
 
 <template>
