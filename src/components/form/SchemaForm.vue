@@ -11,43 +11,41 @@ import SchemaNodeRenderer from './SchemaNodeRenderer.vue'
 import type { FormOperation, FormSchemaNode, FormValues } from './types'
 import { provideFormSchemaContext, useFormSchema, type FormSchemaContext } from './useFormSchema'
 
-const props = withDefaults(
-  defineProps<{
-    schema: readonly FormSchemaNode<TValues>[]
-    context?: FormSchemaContext<TValues>
-    defaultValues?: TValues
-    validationSchema?: z.ZodType<unknown>
-    operation?: FormOperation
-    inlineLabels?: boolean
-    onSubmit?: (values: TValues) => Promise<void> | void
-    submitLabel?: string
-    hideSubmitFooter?: boolean
-    class?: string
-  }>(),
-  {
-    context: undefined,
-    defaultValues: undefined,
-    validationSchema: undefined,
-    operation: 'create',
-    inlineLabels: false,
-    onSubmit: undefined,
-    submitLabel: undefined,
-    hideSubmitFooter: false,
-    class: undefined,
-  },
-)
+const {
+  schema,
+  context = undefined,
+  defaultValues = undefined,
+  validationSchema = undefined,
+  operation = 'create',
+  inlineLabels = false,
+  onSubmit = undefined,
+  submitLabel = undefined,
+  hideSubmitFooter = false,
+  class: className = undefined,
+} = defineProps<{
+  schema: readonly FormSchemaNode<TValues>[]
+  context?: FormSchemaContext<TValues>
+  defaultValues?: TValues
+  validationSchema?: z.ZodType<unknown>
+  operation?: FormOperation
+  inlineLabels?: boolean
+  onSubmit?: (values: TValues) => Promise<void> | void
+  submitLabel?: string
+  hideSubmitFooter?: boolean
+  class?: string
+}>()
 
 const { t } = useI18n()
 
 const resolvedContext: FormSchemaContext<TValues> =
-  props.context ??
+  context ??
   useFormSchema<TValues>({
-    defaultValues: (props.defaultValues ?? {}) as TValues,
-    schema: props.validationSchema,
-    operation: props.operation,
-    inlineLabels: props.inlineLabels,
+    defaultValues: (defaultValues ?? {}) as TValues,
+    schema: validationSchema,
+    operation,
+    inlineLabels,
     onSubmit: async (values) => {
-      await props.onSubmit?.(values)
+      await onSubmit?.(values)
     },
   })
 
@@ -57,8 +55,8 @@ const formEl = useTemplateRef<HTMLFormElement>('schemaFormEl')
 const isSubmitting = computed(() => resolvedContext.isSubmitting.value)
 const isDirty = computed(() => resolvedContext.isDirty.value)
 const submitError = computed(() => resolvedContext.submitError.value)
-const hasWizard = computed(() => props.schema.some((node) => node.kind === 'wizard'))
-const isViewOnly = computed(() => (resolvedContext.operation ?? props.operation) === 'view')
+const hasWizard = computed(() => schema.some((node) => node.kind === 'wizard'))
+const isViewOnly = computed(() => (resolvedContext.operation ?? operation) === 'view')
 
 async function handleFormSubmit() {
   await resolvedContext.handleSubmit()
@@ -87,7 +85,7 @@ defineExpose({
 <template>
   <form
     ref="schemaFormEl"
-    :class="cn('@container flex flex-col gap-5', props.class)"
+    :class="cn('@container flex flex-col gap-5', className)"
     @submit.prevent="handleFormSubmit"
   >
     <Alert v-if="submitError" variant="destructive">

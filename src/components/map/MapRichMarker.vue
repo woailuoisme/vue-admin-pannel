@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, shallowRef, useId, watch } from 'vue'
 import { MapPin } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { MapMarker, MapPopup } from '@/components/ui/map'
-import { cn } from '@/lib/utils'
+import { Separator } from '@/components/ui/separator'
+import { cn } from 'cn'
 import { formatLngLat, MAP_TONE_CLASSES } from './geo'
 import type { LngLatTuple, MapMarkerVariant, MapTone } from './types'
 import { tryUseMapContext } from './useMapContext'
@@ -27,15 +28,23 @@ export interface MapRichMarkerProps {
   showTooltip?: boolean
 }
 
-const props = withDefaults(defineProps<MapRichMarkerProps>(), {
-  variant: 'pin',
-  tone: 'primary',
-  selected: false,
-  draggable: false,
-  popupEnabled: true,
-  popupMaxWidth: '280px',
-  showTooltip: true,
-})
+const {
+  id = undefined,
+  coordinates,
+  title = undefined,
+  subtitle = undefined,
+  address = undefined,
+  badge = undefined,
+  metricLabel = undefined,
+  metricValue = undefined,
+  variant = 'pin',
+  tone = 'primary',
+  selected = false,
+  draggable = false,
+  popupEnabled = true,
+  popupMaxWidth = '280px',
+  showTooltip = true,
+} = defineProps<MapRichMarkerProps>()
 
 const emit = defineEmits<{
   click: [event: MouseEvent]
@@ -44,24 +53,24 @@ const emit = defineEmits<{
 }>()
 
 const mapContext = tryUseMapContext()
-const markerUid = props.id ?? `marker-${useId()}`
-const localOpen = ref(false)
-const hovered = ref(false)
+const markerUid = id ?? `marker-${useId()}`
+const localOpen = shallowRef(false)
+const hovered = shallowRef(false)
 
 const isPopupOpen = computed(() => {
-  if (!props.popupEnabled) return false
+  if (!popupEnabled) return false
   if (mapContext) {
     return mapContext.activePopupId.value === markerUid
   }
   return localOpen.value
 })
 
-const toneStyle = computed(() => MAP_TONE_CLASSES[props.tone])
+const toneStyle = computed(() => MAP_TONE_CLASSES[tone])
 
 watch(
-  () => props.selected,
+  () => selected,
   (isSelected) => {
-    if (isSelected && props.popupEnabled && mapContext) {
+    if (isSelected && popupEnabled && mapContext) {
       mapContext.setActivePopup(markerUid)
     }
   },
@@ -69,7 +78,7 @@ watch(
 
 function handleMarkerClick(event: MouseEvent) {
   event.stopPropagation()
-  if (props.popupEnabled) {
+  if (popupEnabled) {
     if (mapContext) {
       mapContext.setActivePopup(isPopupOpen.value ? null : markerUid)
     } else {
@@ -95,9 +104,9 @@ function handleDragEnd(e: { lngLat: { lng: number; lat: number } }) {
 
 <template>
   <MapMarker
-    :coordinates="props.coordinates"
-    :draggable="props.draggable"
-    :anchor="props.variant === 'pin' ? 'bottom' : 'center'"
+    :coordinates="coordinates"
+    :draggable="draggable"
+    :anchor="variant === 'pin' ? 'bottom' : 'center'"
     @click="handleMarkerClick"
     @dragend="handleDragEnd"
   >
@@ -108,52 +117,52 @@ function handleDragEnd(e: { lngLat: { lng: number; lat: number } }) {
     >
       <!-- 悬停紧凑提示 -->
       <div
-        v-if="props.showTooltip && props.title && hovered && !isPopupOpen"
+        v-if="showTooltip && title && hovered && !isPopupOpen"
         class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-0.5 text-[11px] font-medium text-background shadow-md"
       >
-        {{ props.title }}
+        {{ title }}
       </div>
 
       <!-- 形态 1：实时脉冲状态点 -->
-      <template v-if="props.variant === 'pulse'">
+      <template v-if="variant === 'pulse'">
         <span :class="cn('absolute size-7 animate-ping rounded-full opacity-75', toneStyle.ring)" />
         <span
           :class="
             cn(
               'relative flex size-3.5 items-center justify-center rounded-full border-2 shadow-sm transition-transform',
               toneStyle.dot,
-              props.selected && 'scale-125 ring-2 ring-primary/40',
+              selected && 'scale-125 ring-2 ring-primary/40',
             )
           "
         />
       </template>
 
       <!-- 形态 2：极简圆点 -->
-      <template v-else-if="props.variant === 'dot'">
+      <template v-else-if="variant === 'dot'">
         <span
           :class="
             cn(
               'size-3.5 rounded-full border-2 shadow-sm transition-transform group-hover:scale-125',
               toneStyle.dot,
-              props.selected && 'scale-135 ring-2 ring-primary/40',
+              selected && 'scale-135 ring-2 ring-primary/40',
             )
           "
         />
       </template>
 
       <!-- 形态 3：数字/标签药丸徽标 -->
-      <template v-else-if="props.variant === 'badge'">
+      <template v-else-if="variant === 'badge'">
         <span
           :class="
             cn(
               'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold shadow-md transition-transform group-hover:scale-105',
               toneStyle.dot,
-              props.selected && 'scale-110 ring-2 ring-primary/50',
+              selected && 'scale-110 ring-2 ring-primary/50',
             )
           "
         >
           <slot name="marker-content">
-            <span>{{ props.badge ?? props.title ?? '•' }}</span>
+            <span>{{ badge ?? title ?? '•' }}</span>
           </slot>
         </span>
       </template>
@@ -165,7 +174,7 @@ function handleDragEnd(e: { lngLat: { lng: number; lat: number } }) {
             cn(
               'flex size-8 items-center justify-center rounded-full border-2 shadow-md transition-transform group-hover:-translate-y-0.5 group-hover:scale-105',
               toneStyle.dot,
-              props.selected && '-translate-y-0.5 scale-115 ring-4 ring-primary/30',
+              selected && '-translate-y-0.5 scale-115 ring-4 ring-primary/30',
             )
           "
         >
@@ -179,40 +188,40 @@ function handleDragEnd(e: { lngLat: { lng: number; lat: number } }) {
 
   <MapPopup
     v-if="isPopupOpen"
-    :coordinates="props.coordinates"
+    :coordinates="coordinates"
     :close-on-click="false"
-    :max-width="props.popupMaxWidth"
-    :offset="props.variant === 'pin' ? [0, -34] : [0, -14]"
+    :max-width="popupMaxWidth"
+    :offset="variant === 'pin' ? [0, -34] : [0, -14]"
     @close="handlePopupClose"
   >
     <slot name="popup">
       <div class="flex min-w-[180px] flex-col gap-1.5">
         <div class="flex items-start justify-between gap-2 pr-4">
           <div class="min-w-0">
-            <p v-if="props.title" class="truncate text-sm font-semibold">{{ props.title }}</p>
-            <p v-if="props.subtitle" class="truncate text-xs text-muted-foreground">
-              {{ props.subtitle }}
+            <p v-if="title" class="truncate text-sm font-semibold">{{ title }}</p>
+            <p v-if="subtitle" class="truncate text-xs text-muted-foreground">
+              {{ subtitle }}
             </p>
           </div>
-          <Badge v-if="props.badge" variant="secondary" class="shrink-0 text-[10px]">
-            {{ props.badge }}
+          <Badge v-if="badge" variant="secondary" class="shrink-0 text-[10px]">
+            {{ badge }}
           </Badge>
         </div>
 
-        <p v-if="props.address" class="text-xs leading-relaxed text-muted-foreground">
-          {{ props.address }}
+        <p v-if="address" class="text-xs leading-relaxed text-muted-foreground">
+          {{ address }}
         </p>
 
-        <div
-          v-if="props.metricValue !== undefined"
-          class="flex items-center justify-between border-t pt-1.5 text-xs"
-        >
-          <span class="text-muted-foreground">{{ props.metricLabel }}</span>
-          <span class="font-semibold tabular-nums">{{ props.metricValue }}</span>
-        </div>
+        <template v-if="metricValue !== undefined">
+          <Separator />
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-muted-foreground">{{ metricLabel }}</span>
+            <span class="font-semibold tabular-nums">{{ metricValue }}</span>
+          </div>
+        </template>
 
         <p class="font-mono text-[11px] text-muted-foreground tabular-nums">
-          {{ formatLngLat(props.coordinates) }}
+          {{ formatLngLat(coordinates) }}
         </p>
       </div>
     </slot>

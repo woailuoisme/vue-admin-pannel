@@ -87,6 +87,41 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/showcase/form': RouteRecordInfo<
+      '/showcase/form',
+      '/showcase/form',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/showcase/infolist': RouteRecordInfo<
+      '/showcase/infolist',
+      '/showcase/infolist',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/showcase/map': RouteRecordInfo<
+      '/showcase/map',
+      '/showcase/map',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/showcase/table': RouteRecordInfo<
+      '/showcase/table',
+      '/showcase/table',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/showcase/widget': RouteRecordInfo<
+      '/showcase/widget',
+      '/showcase/widget',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/users/': RouteRecordInfo<
       '/users/',
       '/users',
@@ -166,6 +201,46 @@ declare module 'vue-router/auto-routes' {
     'src/pages/profile.vue': {
       routes:
         | '/profile'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/showcase/form.vue': {
+      routes:
+        | '/showcase/form'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/showcase/infolist.vue': {
+      routes:
+        | '/showcase/infolist'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/showcase/map.vue': {
+      routes:
+        | '/showcase/map'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/showcase/table.vue': {
+      routes:
+        | '/showcase/table'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/showcase/widget.vue': {
+      routes:
+        | '/showcase/widget'
       views:
         | never
       pathParamNames:

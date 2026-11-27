@@ -20,7 +20,8 @@ import { cn } from 'cn'
 import type { AdminTableFeatures } from '../composables/useResourceTable'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta } from '../types'
-import { formatSummaryValue } from '../utils/summary'
+import { handleTableRowActivation } from '../utils/row-click'
+import { formatSummaryValue, resolveColumnLabel } from '../utils/summary'
 import DataTableColumnHeader from './DataTableColumnHeader.vue'
 import DataTableEmptyState from './DataTableEmptyState.vue'
 import DataTablePagination from './DataTablePagination.vue'
@@ -69,13 +70,20 @@ function getAlignClass(meta: TableColumnMeta | undefined): string {
 
 function getPinnedClass(
   column: Column<AdminTableFeatures, Record<string, unknown>, unknown>,
+  isHeader = false,
 ): string {
   const pinned = column.getIsPinned()
   if (pinned === 'start') {
-    return 'sticky z-10 bg-card shadow-[1px_0_0_var(--border)]'
+    return cn(
+      'sticky bg-card shadow-[1px_0_0_var(--border)]',
+      isHeader ? 'z-20' : 'z-10 group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+    )
   }
   if (pinned === 'end') {
-    return 'sticky z-10 bg-card shadow-[-1px_0_0_var(--border)]'
+    return cn(
+      'sticky bg-card shadow-[-1px_0_0_var(--border)]',
+      isHeader ? 'z-20' : 'z-10 group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+    )
   }
   return ''
 }
@@ -122,34 +130,23 @@ function getGroupSummaryText(row: Row<AdminTableFeatures, Record<string, unknown
       const raw = r[col.id]
       return typeof raw === 'number' ? raw : Number(raw)
     })
-    badges.push(`${first.label ?? col.id}: ${formatted}`)
+    badges.push(`${first.label ?? resolveColumnLabel(col)}: ${formatted}`)
   }
   return badges
 }
 
 function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
-  const target = event.target as HTMLElement | null
-  if (target?.closest('a,button,input,select,[role=checkbox],[role=switch],[role=menuitem]')) {
-    return
-  }
-  if (ctx.onRowClick) {
-    ctx.onRowClick(original)
-    return
-  }
-  const url = ctx.recordUrl?.(original)
-  if (url) {
-    void router.push(url)
-  }
+  handleTableRowActivation(event, original, ctx, router)
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="relative overflow-hidden rounded-lg border bg-card">
+  <div class="flex min-w-0 flex-col gap-4">
+    <div class="relative min-w-0 overflow-hidden rounded-lg border bg-card">
       <div
         v-if="fetching && !loading"
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-primary/15"
+        class="pointer-events-none absolute inset-x-0 top-0 z-30 h-0.5 overflow-hidden bg-primary/15"
       >
         <div class="h-full w-2/5 animate-[pulse_1.2s_ease-in-out_infinite] bg-primary" />
       </div>
@@ -165,7 +162,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                   'group/head relative',
                   densityCellClass,
                   getAlignClass(header.column.columnDef.meta as TableColumnMeta | undefined),
-                  getPinnedClass(header.column),
+                  getPinnedClass(header.column, true),
                 )
               "
             >
@@ -230,6 +227,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                 :data-state="row.getIsSelected() ? 'selected' : undefined"
                 :class="
                   cn(
+                    'group/row',
                     striped && 'even:bg-muted/30',
                     isClickable && 'cursor-pointer hover:bg-muted/50',
                   )
@@ -266,9 +264,9 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
             </TableCell>
           </TableRow>
         </TableBody>
-
-        <DataTableSummaryRow :cell-class="densityCellClass" />
       </Table>
+
+      <DataTableSummaryRow />
     </div>
 
     <DataTablePagination />

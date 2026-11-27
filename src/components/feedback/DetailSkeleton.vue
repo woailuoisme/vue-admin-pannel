@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import { Skeleton } from '@/components/ui/skeleton'
 
-withDefaults(
-  defineProps<{
-    withMap?: boolean
-    rows?: number
-  }>(),
-  {
-    withMap: true,
-    rows: 3,
-  },
-)
+const { withMap = true, rows = 3 } = defineProps<{
+  withMap?: boolean
+  rows?: number
+}>()
 </script>
 
 <template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ChevronLeft, ChevronRight, MoreHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import {
   Pagination,
@@ -37,7 +38,7 @@ const pageSize = computed(() => ctx.list.pageSize.value)
           :model-value="String(pageSize)"
           @update:model-value="(val) => ctx.list.setPageSize(Number(val))"
         >
-          <SelectTrigger class="h-8 w-20">
+          <SelectTrigger class="h-8 w-20" :aria-label="t('table.pagination.pageSizeAria')">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -57,30 +58,43 @@ const pageSize = computed(() => ctx.list.pageSize.value)
       :items-per-page="pageSize"
       :total="total"
       :page="page"
+      :aria-label="t('table.pagination.navLabel')"
       class="mx-0 w-auto justify-end"
       @update:page="(nextPage) => ctx.list.setPage(nextPage)"
     >
       <PaginationContent v-slot="{ items }">
         <PaginationPrevious
+          :aria-label="t('table.pagination.previousAria')"
           @mouseenter="ctx.list.prefetchPage(page - 1)"
           @focus="ctx.list.prefetchPage(page - 1)"
-        />
+        >
+          <ChevronLeft data-icon="inline-start" class="cn-rtl-flip" />
+          <span class="hidden sm:block">{{ t('table.pagination.previous') }}</span>
+        </PaginationPrevious>
         <template v-for="(item, index) in items" :key="index">
           <PaginationItem
             v-if="item.type === 'page'"
             :value="item.value"
             :is-active="item.value === page"
+            :aria-label="t('table.pagination.pageAria', { page: item.value })"
             @mouseenter="ctx.list.prefetchPage(item.value)"
             @focus="ctx.list.prefetchPage(item.value)"
           >
             {{ item.value }}
           </PaginationItem>
-          <PaginationEllipsis v-else :index="index" />
+          <PaginationEllipsis v-else :index="index">
+            <MoreHorizontal />
+            <span class="sr-only">{{ t('table.pagination.morePages') }}</span>
+          </PaginationEllipsis>
         </template>
         <PaginationNext
+          :aria-label="t('table.pagination.nextAria')"
           @mouseenter="ctx.list.prefetchPage(page + 1)"
           @focus="ctx.list.prefetchPage(page + 1)"
-        />
+        >
+          <span class="hidden sm:block">{{ t('table.pagination.next') }}</span>
+          <ChevronRight data-icon="inline-end" class="cn-rtl-flip" />
+        </PaginationNext>
       </PaginationContent>
     </Pagination>
   </div>

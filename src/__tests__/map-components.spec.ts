@@ -297,6 +297,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     await wrapper.find('[data-testid="mock-ui-map"]').trigger('click')
     expect(onMeasure).toHaveBeenCalled()
     expect(wrapper.text()).toContain('累计直线距离')
+    wrapper.unmount()
   })
 
   it('supports MapClusterLayer expansion zoom and point-click matching', async () => {
@@ -325,6 +326,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
 
     await wrapper.find('[data-testid="trigger-point-click"]').trigger('click')
     expect(onPointClick).toHaveBeenCalledWith(expect.objectContaining({ id: 'hub-shanghai' }))
+    wrapper.unmount()
   })
 
   it('handles MapLocationPicker preset selection, coordinate reset, and MapInspectorLayout bidirectional sync', async () => {
@@ -348,6 +350,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
       }),
     )
     expect(mapSpy.flyTo).toHaveBeenCalled()
+    picker.unmount()
 
     const onSelect = vi.fn<(pt: MapPointFeature) => void>()
     const inspector = mount(MapInspectorLayout, {
@@ -370,6 +373,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
       .find((b) => b.text().includes('成都双流冷链枢纽'))
     await itemButton!.trigger('click')
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'hub-chengdu' }))
+    inspector.unmount()
   })
 
   it('renders route tracking in OrderLogisticsCard for shipped orders and MapLocationCard when cancelled', async () => {
@@ -410,6 +414,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     await flushPromises()
     expect(shippedView.findComponent(MapRouteLayer).exists()).toBe(true)
     expect(shippedView.text()).toContain('物流履约路线追踪')
+    shippedView.unmount()
 
     const cancelledView = mount(OrderLogisticsCard, {
       props: { record: { ...baseOrder, status: 'cancelled' } },
@@ -417,5 +422,6 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     })
     await flushPromises()
     expect(cancelledView.find('[data-slot="map-location-card"]').exists()).toBe(true)
+    cancelledView.unmount()
   })
 })

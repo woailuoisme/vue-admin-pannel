@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -16,9 +17,11 @@ import { Kbd } from '@/components/ui/kbd'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import AppPreferencesActions from './AppPreferencesActions.vue'
+import type { NavBreadcrumbItem } from './navigation'
 
-defineProps<{
-  sectionTitle: string
+const props = defineProps<{
+  sectionTitle?: string
+  breadcrumbs?: readonly NavBreadcrumbItem[]
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +29,16 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const trail = computed<NavBreadcrumbItem[]>(() => {
+  if (props.breadcrumbs && props.breadcrumbs.length > 0) {
+    return [...props.breadcrumbs]
+  }
+  if (props.sectionTitle) {
+    return [{ id: 'current', title: props.sectionTitle }]
+  }
+  return []
+})
 </script>
 
 <template>
@@ -40,10 +53,19 @@ const { t } = useI18n()
               <RouterLink to="/">{{ t('app.name') }}</RouterLink>
             </BreadcrumbLink>
           </BreadcrumbItem>
-          <BreadcrumbSeparator class="hidden md:block" />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{{ sectionTitle }}</BreadcrumbPage>
-          </BreadcrumbItem>
+
+          <template v-for="(crumb, idx) in trail" :key="crumb.id">
+            <BreadcrumbSeparator class="hidden md:block" />
+            <BreadcrumbItem>
+              <BreadcrumbPage v-if="idx === trail.length - 1">{{ crumb.title }}</BreadcrumbPage>
+              <BreadcrumbLink v-else-if="crumb.to" as-child class="hidden md:inline-flex">
+                <RouterLink :to="crumb.to">{{ crumb.title }}</RouterLink>
+              </BreadcrumbLink>
+              <span v-else class="hidden text-muted-foreground md:inline">
+                {{ crumb.title }}
+              </span>
+            </BreadcrumbItem>
+          </template>
         </BreadcrumbList>
       </Breadcrumb>
     </div>

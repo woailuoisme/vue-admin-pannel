@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useClipboard } from '@vueuse/core'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { Check, Copy } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { highlightCode, type HighlightedToken } from '@/components/ui/code-block/highlighter'
+import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { cn } from 'cn'
 import { resolveLabel } from '../factories'
 import type { CodeEditorFieldConfig } from '../types'
@@ -29,8 +28,8 @@ const textareaEl = useTemplateRef<HTMLTextAreaElement>('codeInputRef')
 const highlightPreEl = useTemplateRef<HTMLPreElement>('highlightPreRef')
 const gutterEl = useTemplateRef<HTMLDivElement>('gutterRef')
 
-const highlightedLines = ref<HighlightedToken[][] | null>(null)
-const { copy, copied } = useClipboard({ copiedDuring: 1500, legacy: true })
+const highlightedLines = shallowRef<HighlightedToken[][] | null>(null)
+const { copyText, copied } = useCopyWithToast()
 
 const stringValue = computed(() => (props.modelValue == null ? '' : String(props.modelValue)))
 const language = computed(() => props.config.language || 'json')
@@ -86,14 +85,8 @@ async function handleKeydown(event: KeyboardEvent) {
   el.setSelectionRange(start + 2, start + 2)
 }
 
-async function handleCopy() {
-  if (!stringValue.value) return
-  try {
-    await copy(stringValue.value)
-    notify.success(t('table.copyable.copied'))
-  } catch {
-    notify.error(t('table.copyable.failed'))
-  }
+function handleCopy() {
+  void copyText(stringValue.value)
 }
 </script>
 

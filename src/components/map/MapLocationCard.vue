@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useClipboard } from '@vueuse/core'
 import { Check, Copy, ExternalLink, MapPin } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
+import { useCopyWithToast } from '@/composables/useCopyWithToast'
+import { cn } from 'cn'
 import { buildMapExternalNavUrl, formatLngLat } from './geo'
 import MapCanvas from './MapCanvas.vue'
 import MapRichMarker from './MapRichMarker.vue'
@@ -25,39 +24,40 @@ export interface MapLocationCardProps {
   class?: string
 }
 
-const props = withDefaults(defineProps<MapLocationCardProps>(), {
-  tone: 'primary',
-  zoom: 12,
-  heightClass: 'h-[220px]',
-})
+const {
+  title,
+  subtitle = undefined,
+  address = undefined,
+  coordinates,
+  badge = undefined,
+  tone = 'primary',
+  zoom = 12,
+  heightClass = 'h-[220px]',
+  class: className = undefined,
+} = defineProps<MapLocationCardProps>()
 
 const { t } = useI18n()
-const { copy, copied } = useClipboard({ copiedDuring: 1500, legacy: true })
-const externalNavUrl = computed(() => buildMapExternalNavUrl(props.coordinates, props.zoom))
+const { copyText, copied } = useCopyWithToast()
+const externalNavUrl = computed(() => buildMapExternalNavUrl(coordinates, zoom))
 
-async function copyCoords() {
-  try {
-    await copy(formatLngLat(props.coordinates, 6))
-    notify.success(t('map.copiedCoords'))
-  } catch {
-    // 忽略无权限环境
-  }
+function copyCoords() {
+  void copyText(formatLngLat(coordinates, 6), t('map.copiedCoords'))
 }
 </script>
 
 <template>
-  <Card :class="cn('overflow-hidden', props.class)" data-slot="map-location-card">
+  <Card :class="cn('overflow-hidden', className)" data-slot="map-location-card">
     <CardHeader class="flex flex-row items-start justify-between gap-3 pb-3">
       <div class="flex min-w-0 flex-col gap-1">
         <div class="flex items-center gap-2">
           <MapPin class="size-4 shrink-0 text-primary" />
-          <CardTitle class="truncate text-sm">{{ props.title }}</CardTitle>
-          <Badge v-if="props.badge" variant="secondary" class="shrink-0 text-[10px]">
-            {{ props.badge }}
+          <CardTitle class="truncate text-sm">{{ title }}</CardTitle>
+          <Badge v-if="badge" variant="secondary" class="shrink-0 text-[10px]">
+            {{ badge }}
           </Badge>
         </div>
-        <CardDescription v-if="props.address || props.subtitle" class="truncate text-xs">
-          {{ props.address ?? props.subtitle }}
+        <CardDescription v-if="address || subtitle" class="truncate text-xs">
+          {{ address ?? subtitle }}
         </CardDescription>
       </div>
 
@@ -69,7 +69,7 @@ async function copyCoords() {
           :title="t('map.copyCoords')"
           @click="copyCoords"
         >
-          <Check v-if="copied" class="text-emerald-500" />
+          <Check v-if="copied" class="text-chart-2" />
           <Copy v-else />
         </Button>
         <Button size="icon-xs" variant="ghost" :title="t('map.openExternal')" as-child>
@@ -82,19 +82,19 @@ async function copyCoords() {
 
     <CardContent class="p-0">
       <MapCanvas
-        :center="props.coordinates"
-        :zoom="props.zoom"
-        :height-class="props.heightClass"
+        :center="coordinates"
+        :zoom="zoom"
+        :height-class="heightClass"
         :show-fullscreen="false"
         :show-scale="false"
         class="rounded-none border-0 border-t"
       >
         <MapRichMarker
-          :coordinates="props.coordinates"
-          :title="props.title"
-          :address="props.address"
-          :badge="props.badge"
-          :tone="props.tone"
+          :coordinates="coordinates"
+          :title="title"
+          :address="address"
+          :badge="badge"
+          :tone="tone"
           variant="pin"
         />
         <slot></slot>

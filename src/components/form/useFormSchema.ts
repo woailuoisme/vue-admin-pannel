@@ -1,4 +1,4 @@
-import { inject, provide, readonly, ref, type InjectionKey } from 'vue'
+import { inject, provide, readonly, shallowRef, type InjectionKey } from 'vue'
 import { useForm } from '@tanstack/vue-form'
 import type { z } from 'zod'
 import { isApiError } from '@/lib/api-error'
@@ -14,8 +14,8 @@ export interface UseFormSchemaOptions<TValues extends FormValues> {
 }
 
 export function useFormSchema<TValues extends FormValues>(options: UseFormSchemaOptions<TValues>) {
-  const serverErrors = ref<Record<string, string[]>>({})
-  const submitError = ref<string | null>(null)
+  const serverErrors = shallowRef<Record<string, string[]>>({})
+  const submitError = shallowRef<string | null>(null)
   const operation: FormOperation = options.operation ?? 'create'
   const inlineLabels = Boolean(options.inlineLabels)
 

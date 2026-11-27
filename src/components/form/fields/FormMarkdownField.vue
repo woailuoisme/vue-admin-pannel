@@ -1,26 +1,6 @@
 <script setup lang="ts">
-import {
-  computed,
-  defineComponent,
-  h,
-  nextTick,
-  shallowRef,
-  useTemplateRef,
-  type PropType,
-} from 'vue'
-import {
-  Bold,
-  Code,
-  Columns2,
-  Eye,
-  Heading2,
-  Italic,
-  Link,
-  List,
-  ListOrdered,
-  Pencil,
-  Quote,
-} from '@lucide/vue'
+import { computed, shallowRef, useTemplateRef } from 'vue'
+import { Columns2, Eye, Pencil } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -28,23 +8,12 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from 'cn'
 import { resolveLabel } from '../factories'
 import type { MarkdownEditorFieldConfig } from '../types'
-import { applyTextSnippet, renderMarkdownVNodes, type TextSnippetSpec } from './editor-markdown'
-
-const SafeMarkdownPreview = defineComponent({
-  props: {
-    source: { type: String as PropType<string>, required: true },
-    emptyText: { type: String as PropType<string>, required: true },
-  },
-  setup(p) {
-    return () => {
-      const vnodes = renderMarkdownVNodes(p.source)
-      if (vnodes.length === 0) {
-        return h('p', { class: 'text-xs text-muted-foreground italic' }, p.emptyText)
-      }
-      return h('div', { class: 'flex flex-col gap-2' }, vnodes)
-    }
-  },
-})
+import {
+  MARKDOWN_TOOLBAR_PRESETS,
+  MarkdownDocumentPreview,
+  insertSnippetIntoTextarea,
+  type TextSnippetSpec,
+} from './editor-markdown'
 
 const props = defineProps<{
   id: string
@@ -66,74 +35,11 @@ const containerRef = useTemplateRef<HTMLDivElement>('editorContainerRef')
 const stringValue = computed(() => (props.modelValue == null ? '' : String(props.modelValue)))
 const placeholderText = computed(() => resolveLabel(props.config.placeholder))
 
-const toolbarItems: Array<{
-  key: string
-  icon: typeof Bold
-  label: string
-  spec: TextSnippetSpec
-}> = [
-  {
-    key: 'heading',
-    icon: Heading2,
-    label: 'H2',
-    spec: { prefix: '## ', placeholder: 'Heading', linePrefix: true },
-  },
-  {
-    key: 'bold',
-    icon: Bold,
-    label: 'Bold',
-    spec: { prefix: '**', suffix: '**', placeholder: 'bold' },
-  },
-  {
-    key: 'italic',
-    icon: Italic,
-    label: 'Italic',
-    spec: { prefix: '_', suffix: '_', placeholder: 'italic' },
-  },
-  {
-    key: 'quote',
-    icon: Quote,
-    label: 'Quote',
-    spec: { prefix: '> ', placeholder: 'quote', linePrefix: true },
-  },
-  {
-    key: 'ul',
-    icon: List,
-    label: 'Bullet list',
-    spec: { prefix: '- ', placeholder: 'item', linePrefix: true },
-  },
-  {
-    key: 'ol',
-    icon: ListOrdered,
-    label: 'Numbered list',
-    spec: { prefix: '1. ', placeholder: 'item', linePrefix: true },
-  },
-  {
-    key: 'code',
-    icon: Code,
-    label: 'Code',
-    spec: { prefix: '`', suffix: '`', placeholder: 'code' },
-  },
-  {
-    key: 'link',
-    icon: Link,
-    label: 'Link',
-    spec: { prefix: '[', suffix: '](https://example.com)', placeholder: 'link' },
-  },
-]
-
 async function insertSnippet(spec: TextSnippetSpec) {
   if (props.disabled) return
-  const textareaEl = containerRef.value?.querySelector('textarea') ?? null
-  const start = textareaEl?.selectionStart ?? stringValue.value.length
-  const end = textareaEl?.selectionEnd ?? stringValue.value.length
-  const result = applyTextSnippet(stringValue.value, start, end, spec)
-  emit('update:modelValue', result.nextValue)
-  await nextTick()
-  if (textareaEl) {
-    textareaEl.focus()
-    textareaEl.setSelectionRange(result.nextCursorStart, result.nextCursorEnd)
-  }
+  await insertSnippetIntoTextarea(containerRef.value, stringValue.value, spec, (next) =>
+    emit('update:modelValue', next),
+  )
 }
 
 function onModeChange(val: unknown) {
@@ -155,13 +61,13 @@ function onModeChange(val: unknown) {
     >
       <div class="flex flex-wrap items-center gap-0.5">
         <Button
-          v-for="item in toolbarItems"
+          v-for="item in MARKDOWN_TOOLBAR_PRESETS"
           :key="item.key"
           type="button"
           variant="ghost"
           size="icon-xs"
           :disabled="disabled || viewMode === 'preview'"
-          :aria-label="item.label"
+          :aria-label="item.shortLabel"
           @click="insertSnippet(item.spec)"
         >
           <component :is="item.icon" />
@@ -176,17 +82,17 @@ function onModeChange(val: unknown) {
         @update:model-value="onModeChange"
       >
         <ToggleGroupItem value="edit" :aria-label="t('form.editorEdit')">
-          <Pencil class="size-3.5" />
+          <Pencil />
         </ToggleGroupItem>
         <ToggleGroupItem
           value="split"
           :aria-label="t('form.editorSplit')"
           class="hidden sm:inline-flex"
         >
-          <Columns2 class="size-3.5" />
+          <Columns2 />
         </ToggleGroupItem>
         <ToggleGroupItem value="preview" :aria-label="t('form.editorPreview')">
-          <Eye class="size-3.5" />
+          <Eye />
         </ToggleGroupItem>
       </ToggleGroup>
     </div>
@@ -215,7 +121,7 @@ function onModeChange(val: unknown) {
       </div>
 
       <div v-if="viewMode !== 'edit'" class="overflow-y-auto p-3">
-        <SafeMarkdownPreview :source="stringValue" :empty-text="t('form.emptyPreview')" />
+        <MarkdownDocumentPreview :source="stringValue" :empty-text="t('form.emptyPreview')" />
       </div>
     </div>
 

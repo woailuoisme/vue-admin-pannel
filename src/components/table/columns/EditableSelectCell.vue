@@ -16,62 +16,60 @@ import { cn } from 'cn'
 import type { FilterOption } from '../types'
 import { STATUS_DOT_CLASSES, type StatusDotTone } from './cell-wrapper'
 
-const props = withDefaults(
-  defineProps<{
-    value: string
-    options: readonly FilterOption[]
-    editMode?: 'click' | 'always'
-    badgeVariant?: BadgeVariants['variant']
-    statusDot?: StatusDotTone
-    disabled?: boolean
-    ariaLabel?: string
-    onCommit: (nextValue: string) => Promise<void> | void
-  }>(),
-  {
-    editMode: 'click',
-    badgeVariant: undefined,
-    statusDot: undefined,
-    disabled: false,
-    ariaLabel: undefined,
-  },
-)
+const {
+  value,
+  options,
+  editMode = 'click',
+  badgeVariant = undefined,
+  statusDot = undefined,
+  disabled = false,
+  ariaLabel = undefined,
+  onCommit,
+} = defineProps<{
+  value: string
+  options: readonly FilterOption[]
+  editMode?: 'click' | 'always'
+  badgeVariant?: BadgeVariants['variant']
+  statusDot?: StatusDotTone
+  disabled?: boolean
+  ariaLabel?: string
+  onCommit: (nextValue: string) => Promise<void> | void
+}>()
 
 const { t } = useI18n()
-const editing = shallowRef(props.editMode === 'always')
+const editing = shallowRef(editMode === 'always')
 const open = shallowRef(false)
 const pending = shallowRef(false)
 
-const currentLabel = computed(
-  () => props.options.find((opt) => opt.value === props.value)?.label ?? props.value,
-)
+const currentLabel = computed(() => options.find((opt) => opt.value === value)?.label ?? value)
 
 function startEditing() {
-  if (props.disabled || pending.value) return
+  if (disabled || pending.value) return
   editing.value = true
   open.value = true
 }
 
 function onOpenChange(nextOpen: boolean) {
   open.value = nextOpen
-  if (!nextOpen && props.editMode === 'click' && !pending.value) {
+  if (!nextOpen && editMode === 'click' && !pending.value) {
     editing.value = false
   }
 }
 
 async function handleSelect(nextVal: unknown) {
-  if (typeof nextVal !== 'string' || nextVal === props.value) {
-    if (props.editMode === 'click') editing.value = false
+  if (typeof nextVal !== 'string' || nextVal === value) {
+    if (editMode === 'click') editing.value = false
     return
   }
   pending.value = true
   try {
-    await props.onCommit(nextVal)
+    await onCommit(nextVal)
   } catch {
     // Error presentation belongs to the mutation/commit handler
   } finally {
     pending.value = false
     open.value = false
-    if (props.editMode === 'click') {
+    if (editMode === 'click') {
       editing.value = false
     }
   }

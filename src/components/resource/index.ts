@@ -41,6 +41,12 @@ export {
 } from './plugin'
 export { createRestDataProvider, type RestHttpClient } from './restDataProvider'
 export type {
+  OverlayOptions,
+  OverlayPresentation,
+  OverlaySide,
+  OverlaySize,
+} from '@/components/overlay'
+export type {
   AccessControlProvider,
   AnyResourceDefinition,
   DataProvider,

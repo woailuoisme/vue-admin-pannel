@@ -3,6 +3,7 @@ import { categoryHandlers } from './categories'
 import { orderHandlers } from './orders'
 import { overviewHandlers } from './overview'
 import { productHandlers } from './products'
+import { showcaseHandlers } from './showcase'
 import { userHandlers } from './users'
 
 export const handlers = [
@@ -12,4 +13,5 @@ export const handlers = [
   ...productHandlers,
   ...orderHandlers,
   ...userHandlers,
+  ...showcaseHandlers,
 ]

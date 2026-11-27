@@ -1,4 +1,4 @@
-import { watch, type Ref } from 'vue'
+import { nextTick, watch, type Ref } from 'vue'
 import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
 import type { SortingState } from '@tanstack/vue-table'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
@@ -106,6 +106,26 @@ export function parseTableQuery(
   }
 }
 
+function isQueryValueEqual(
+  a: LocationQueryRaw[string],
+  b: LocationQuery[string] | undefined,
+): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+    return a.every((val, idx) => val === b[idx])
+  }
+  return a === b
+}
+
+function areQueriesEqual(next: LocationQueryRaw, current: LocationQuery): boolean {
+  const nextKeys = Object.keys(next)
+  const currentKeys = Object.keys(current)
+  if (nextKeys.length !== currentKeys.length) return false
+  return nextKeys.every(
+    (key) => Object.hasOwn(current, key) && isQueryValueEqual(next[key], current[key]),
+  )
+}
+
 export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
   if (options.enabled === false) {
     return
@@ -172,7 +192,7 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
         }
       }
 
-      if (JSON.stringify(nextQuery) !== JSON.stringify(route.query)) {
+      if (!areQueriesEqual(nextQuery, route.query)) {
         void router.replace({ query: nextQuery })
       }
     },
@@ -195,7 +215,9 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
         options.sorting.value = parsed.sorting
         options.filters.value = parsed.filters
       } finally {
-        syncingFromRoute = false
+        void nextTick(() => {
+          syncingFromRoute = false
+        })
       }
     },
   )

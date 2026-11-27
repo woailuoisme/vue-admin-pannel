@@ -241,4 +241,75 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     expect(document.body.querySelector('[data-slot="badge"]')).toBeNull()
     wrapper.unmount()
   })
+
+  it('supports size, side, fullscreen toggle, and dirty unsaved guard in ActionModalHost', async () => {
+    const router = createTestRouter()
+    const drawerAction = defineAction<DemoRecord>({
+      key: 'rich-edit',
+      label: '高级编辑',
+      modal: {
+        title: '高级编辑抽屉',
+        presentation: 'sheet',
+        side: 'left',
+        size: '3xl',
+        fullscreen: 'toggle',
+        schema: [textInput({ name: 'name', label: '名称' })],
+        defaultValues: (ctx) => ({ name: ctx.name }),
+      },
+      handler: vi.fn<() => Promise<void>>(async () => {}),
+    })
+
+    const Host = defineComponent({
+      components: { ActionButton, ActionModalHost },
+      setup() {
+        const runner = useActionRunner<DemoRecord>()
+        const record: DemoRecord = { id: '12', name: '初始值', locked: false }
+        return { runner, drawerAction, record }
+      },
+      template:
+        '<div><ActionButton :action="drawerAction" :context="record" :runner="runner" /><ActionModalHost :runner="runner" /></div>',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n, router] },
+    })
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    const sheetContent = document.body.querySelector('[data-slot="sheet-content"]') as HTMLElement
+    expect(sheetContent).toBeTruthy()
+    expect(sheetContent.getAttribute('data-side')).toBe('left')
+    expect(sheetContent.className).toContain('data-[side=left]:sm:max-w-3xl')
+
+    const fsBtn = document.body.querySelector(
+      '[data-slot="overlay-fullscreen-toggle"]',
+    ) as HTMLButtonElement
+    expect(fsBtn).toBeTruthy()
+    fsBtn.click()
+    await flushPromises()
+    expect(sheetContent.className).toContain('w-screen')
+
+    // Dirty input -> Cancel triggers unsaved-changes confirmation inside ActionModalHost
+    const input = document.body.querySelector('form input') as HTMLInputElement
+    input.value = '已修改值'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+
+    const cancelBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('取消'),
+    )
+    cancelBtn!.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('放弃未保存的更改')
+
+    const discardBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('放弃并关闭'),
+    )
+    discardBtn!.click()
+    await flushPromises()
+    expect(document.body.querySelector('form')).toBeNull()
+    wrapper.unmount()
+  })
 })

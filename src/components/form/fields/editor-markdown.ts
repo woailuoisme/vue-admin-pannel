@@ -1,4 +1,5 @@
-import { h, type VNode } from 'vue'
+import { defineComponent, h, nextTick, type Component, type PropType, type VNode } from 'vue'
+import { Bold, Code, Heading2, Italic, Link, List, ListOrdered, Quote } from '@lucide/vue'
 
 export interface TextSnippetSpec {
   prefix: string
@@ -6,6 +7,111 @@ export interface TextSnippetSpec {
   placeholder: string
   linePrefix?: boolean
 }
+
+export interface MarkdownToolbarPreset {
+  key: string
+  icon: Component
+  label: string
+  shortLabel: string
+  spec: TextSnippetSpec
+}
+
+export const MARKDOWN_TOOLBAR_PRESETS: readonly MarkdownToolbarPreset[] = [
+  {
+    key: 'heading',
+    icon: Heading2,
+    label: 'Heading',
+    shortLabel: 'H2',
+    spec: { prefix: '## ', placeholder: 'Heading', linePrefix: true },
+  },
+  {
+    key: 'bold',
+    icon: Bold,
+    label: 'Bold',
+    shortLabel: 'Bold',
+    spec: { prefix: '**', suffix: '**', placeholder: 'bold' },
+  },
+  {
+    key: 'italic',
+    icon: Italic,
+    label: 'Italic',
+    shortLabel: 'Italic',
+    spec: { prefix: '_', suffix: '_', placeholder: 'italic' },
+  },
+  {
+    key: 'quote',
+    icon: Quote,
+    label: 'Blockquote',
+    shortLabel: 'Quote',
+    spec: { prefix: '> ', placeholder: 'quote', linePrefix: true },
+  },
+  {
+    key: 'ul',
+    icon: List,
+    label: 'Unordered list',
+    shortLabel: 'Bullet list',
+    spec: { prefix: '- ', placeholder: 'item', linePrefix: true },
+  },
+  {
+    key: 'ol',
+    icon: ListOrdered,
+    label: 'Ordered list',
+    shortLabel: 'Numbered list',
+    spec: { prefix: '1. ', placeholder: 'item', linePrefix: true },
+  },
+  {
+    key: 'code',
+    icon: Code,
+    label: 'Inline code',
+    shortLabel: 'Code',
+    spec: { prefix: '`', suffix: '`', placeholder: 'code' },
+  },
+  {
+    key: 'link',
+    icon: Link,
+    label: 'Link',
+    shortLabel: 'Link',
+    spec: { prefix: '[', suffix: '](https://example.com)', placeholder: 'link' },
+  },
+]
+
+/**
+ * 将片段插入到容器内的 textarea 中，并异步恢复焦点与选区。
+ */
+export async function insertSnippetIntoTextarea(
+  container: HTMLElement | null,
+  source: string,
+  spec: TextSnippetSpec,
+  onUpdate: (nextValue: string) => void,
+): Promise<void> {
+  const textareaEl = container?.querySelector('textarea') ?? null
+  const start = textareaEl?.selectionStart ?? source.length
+  const end = textareaEl?.selectionEnd ?? source.length
+  const result = applyTextSnippet(source, start, end, spec)
+  onUpdate(result.nextValue)
+  await nextTick()
+  if (textareaEl) {
+    textareaEl.focus()
+    textareaEl.setSelectionRange(result.nextCursorStart, result.nextCursorEnd)
+  }
+}
+
+export const MarkdownDocumentPreview = defineComponent({
+  name: 'MarkdownDocumentPreview',
+  props: {
+    source: { type: String as PropType<string>, required: true },
+    emptyText: { type: String as PropType<string>, required: true },
+  },
+  setup(p) {
+    return () => {
+      const vnodes = renderMarkdownVNodes(p.source)
+      if (vnodes.length === 0) {
+        return h('p', { class: 'text-xs text-muted-foreground italic' }, p.emptyText)
+      }
+      return h('div', { class: 'flex flex-col gap-2' }, vnodes)
+    }
+  },
+})
 
 export function applyTextSnippet(
   source: string,

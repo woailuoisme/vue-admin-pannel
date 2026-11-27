@@ -19,7 +19,8 @@ import {
   type DataProvider,
   type RestHttpClient,
 } from '@/components/resource'
-import { textColumn } from '@/components/table'
+import { customColumn, textColumn } from '@/components/table'
+import { usersResource } from '@/features/users/resource'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { i18n } from '@/locales'
 
@@ -486,6 +487,216 @@ describe('Refine + Filament 5 Resource Engine', () => {
     discardBtn!.click()
     await flushPromises()
     expect(document.body.querySelector('form')).toBeNull()
+
+    wrapper.unmount()
+  })
+
+  it('applies differentiated createOverlay / editOverlay and show.previewOverlay configurations', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const router = createMemoryTestRouter()
+    await router.push('/widgets')
+    await router.isReady()
+
+    const baseRes = createDemoResource()
+    const customRes = defineResource<
+      DemoItem,
+      DemoItem,
+      { name: string },
+      { status: 'draft' | 'active' },
+      { name: string }
+    >({
+      ...baseRes,
+      form: {
+        ...baseRes.form!,
+        presentation: 'dialog',
+        size: 'md',
+        createOverlay: { presentation: 'dialog', size: 'sm' },
+        editOverlay: { presentation: 'sheet', size: '3xl', fullscreen: 'toggle' },
+      },
+      table: {
+        ...baseRes.table,
+        columns: ({ helpers }) => [
+          textColumn<DemoItem, string>({ accessorKey: 'name', header: '名称' }),
+          customColumn<DemoItem, string>({
+            accessorKey: 'id',
+            header: '操作',
+            cell: ({ row }) =>
+              h('div', [
+                h(
+                  'button',
+                  { 'data-test': 'edit-row', onClick: () => helpers.openEdit(row.original) },
+                  '编辑',
+                ),
+                h(
+                  'button',
+                  { 'data-test': 'view-row', onClick: () => helpers.openPreview(row.original.id) },
+                  '预览',
+                ),
+              ]),
+          }),
+        ],
+      },
+      show: {
+        ...baseRes.show!,
+        previewOverlay: {
+          presentation: 'dialog',
+          size: '4xl',
+          fullscreen: 'toggle',
+          scrollable: 'page',
+        },
+      },
+    })
+
+    const wrapper = mount(ResourceListPage, {
+      props: { resource: customRes },
+      attachTo: document.body,
+      global: {
+        plugins: [
+          i18n,
+          router,
+          [VueQueryPlugin, { queryClient }],
+          createResourcePlugin({
+            dataProvider: wrapDataProvider({
+              getList: async () => ({
+                items: [{ id: 'w1', name: '智能节点', status: 'active' }],
+                meta: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+              }),
+              getOne: async () => ({ id: 'w1', name: '智能节点', status: 'active' }),
+            }),
+            accessControlProvider: { can: () => true },
+            resources: [customRes],
+          }),
+        ],
+      },
+    })
+    await flushPromises()
+
+    // 1. Create uses createOverlay -> sm Dialog
+    const createBtn = wrapper.findAll('button').find((b) => b.text().includes('新建组件'))
+    await createBtn!.trigger('click')
+    await flushPromises()
+    const createDialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
+    expect(createDialog.className).toContain('sm:max-w-sm')
+    Array.from(document.body.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('取消'))!
+      .click()
+    await flushPromises()
+
+    // 2. Edit uses editOverlay -> 3xl Sheet with fullscreen toggle
+    await wrapper.find('[data-test="edit-row"]').trigger('click')
+    await flushPromises()
+    const editSheet = document.body.querySelector('[data-slot="sheet-content"]') as HTMLElement
+    expect(editSheet).toBeTruthy()
+    expect(editSheet.className).toContain('data-[side=right]:sm:max-w-3xl')
+    expect(document.body.querySelector('[data-slot="overlay-fullscreen-toggle"]')).toBeTruthy()
+    Array.from(document.body.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('取消'))!
+      .click()
+    await flushPromises()
+
+    // 3. Preview uses show.previewOverlay -> 4xl page-scroll Dialog
+    await wrapper.find('[data-test="view-row"]').trigger('click')
+    await vi.waitFor(() => {
+      const previewDialog = document.body.querySelector(
+        '[data-slot="dialog-content"]',
+      ) as HTMLElement
+      expect(previewDialog).toBeTruthy()
+      expect(previewDialog.className).toContain('sm:max-w-4xl')
+    })
+
+    wrapper.unmount()
+  })
+
+  it('compiles all zh-CN / en-US locale strings and opens create & edit dialogs on usersResource without i18n errors', async () => {
+    const flattenKeys = (obj: unknown, prefix = ''): string[] => {
+      if (!obj || typeof obj !== 'object') return prefix ? [prefix] : []
+      return Object.entries(obj as Record<string, unknown>).flatMap(([k, v]) =>
+        flattenKeys(v, prefix ? `${prefix}.${k}` : k),
+      )
+    }
+
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      i18n.global.locale.value = locale
+      const catalog = i18n.global.getLocaleMessage(locale)
+      for (const key of flattenKeys(catalog)) {
+        expect(() => i18n.global.t(key)).not.toThrow()
+      }
+    }
+    i18n.global.locale.value = 'zh-CN'
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const router = createMemoryTestRouter()
+    await router.push('/widgets')
+    await router.isReady()
+
+    const wrapper = mount(ResourceListPage, {
+      props: { resource: usersResource },
+      attachTo: document.body,
+      global: {
+        plugins: [
+          i18n,
+          router,
+          [VueQueryPlugin, { queryClient }],
+          createResourcePlugin({
+            dataProvider: wrapDataProvider({
+              getList: async () => ({
+                items: [
+                  {
+                    id: 'u1',
+                    name: '林知夏',
+                    email: 'admin@example.com',
+                    role: 'admin',
+                    status: 'active',
+                    emailVerified: true,
+                    lastLoginAt: null,
+                    createdAt: '2026-01-01T00:00:00Z',
+                  },
+                ],
+                meta: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+              }),
+            }),
+            accessControlProvider: { can: () => true },
+            resources: [usersResource],
+          }),
+        ],
+      },
+    })
+    await flushPromises()
+
+    // Click Create User -> Dialog mounts cleanly with email placeholder
+    const createBtn = wrapper.findAll('button').find((b) => b.text().includes('新建用户'))
+    expect(createBtn).toBeTruthy()
+    await createBtn!.trigger('click')
+    await flushPromises()
+
+    const createDialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
+    expect(createDialog).toBeTruthy()
+    expect(createDialog.textContent).toContain('新建用户')
+    expect(createDialog.querySelector('input[type="email"]')?.getAttribute('placeholder')).toBe(
+      '例如：user@example.com',
+    )
+
+    Array.from(document.body.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('取消'))!
+      .click()
+    await flushPromises()
+
+    // Click Edit User -> Dialog mounts cleanly with prefilled user values
+    const editBtn = wrapper.find('button[aria-label="编辑"]')
+    expect(editBtn.exists()).toBe(true)
+    await editBtn.trigger('click')
+    await flushPromises()
+
+    const editDialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
+    expect(editDialog).toBeTruthy()
+    expect(editDialog.textContent).toContain('编辑用户 · 林知夏')
+    expect((editDialog.querySelector('input[type="email"]') as HTMLInputElement).value).toBe(
+      'admin@example.com',
+    )
 
     wrapper.unmount()
   })

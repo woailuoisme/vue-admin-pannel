@@ -17,14 +17,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import TableFilterPanel from './TableFilterPanel.vue'
 import { useFilterDraft } from './useFilterDraft'
 
-const props = withDefaults(
-  defineProps<{
-    placement?: 'toolbar' | 'above-content'
-  }>(),
-  {
-    placement: 'toolbar',
-  },
-)
+const { placement = 'toolbar' } = defineProps<{
+  placement?: 'toolbar' | 'above-content'
+}>()
 
 const { t } = useI18n()
 const collapsibleOpen = shallowRef(false)
@@ -47,7 +42,7 @@ const {
 <template>
   <template v-if="allFilters.length > 0">
     <!-- Toolbar-based layouts: dropdown & modal -->
-    <template v-if="props.placement === 'toolbar'">
+    <template v-if="placement === 'toolbar'">
       <Popover v-if="layout === 'dropdown'" v-model:open="open">
         <PopoverTrigger as-child>
           <Button variant="outline" size="sm">
@@ -103,7 +98,7 @@ const {
     </template>
 
     <!-- Inline above-content layouts -->
-    <template v-else-if="props.placement === 'above-content'">
+    <template v-else-if="placement === 'above-content'">
       <div v-if="layout === 'above-content'" class="rounded-lg border bg-card p-4">
         <TableFilterPanel
           :filters="allFilters"

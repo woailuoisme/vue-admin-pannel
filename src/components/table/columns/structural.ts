@@ -7,10 +7,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { i18n } from '@/locales'
 import { cn } from 'cn'
 import type { AdminTableFeatures } from '../composables/useResourceTable'
@@ -22,7 +24,7 @@ import {
   type CommonColumnOptions,
 } from './cell-wrapper'
 
-export function createSelectionColumn<TData extends object>(
+export function selectionColumn<TData extends object>(
   selectAllLabel: () => string,
   selectRowLabel: () => string,
   // eslint-disable-next-line typescript/no-explicit-any
@@ -74,8 +76,6 @@ export function createSelectionColumn<TData extends object>(
   })
 }
 
-export const selectionColumn = createSelectionColumn
-
 function resolveActionLabel<TData>(action: RowActionItem<TData>, row: TData): string {
   return typeof action.label === 'function' ? action.label(row) : action.label
 }
@@ -85,47 +85,56 @@ function renderInlineAction<TData>(action: RowActionItem<TData>, row: TData): VN
   const IconComp = resolveIconComponent(action.icon, action.resolveIcon, row)
   const disabled = action.disabled ? action.disabled(row) : false
 
-  if (action.to) {
-    return h(
-      Button,
-      {
-        key: action.key,
-        variant: 'ghost',
-        size: 'icon-sm',
-        asChild: true,
-      },
-      () =>
-        h(
-          RouterLink,
-          {
-            to: action.to!(row),
-            'aria-label': label,
-            title: label,
-            onClick: (event: MouseEvent) => event.stopPropagation(),
+  const triggerButton = action.to
+    ? h(
+        Button,
+        {
+          key: action.key,
+          variant: 'ghost',
+          size: 'icon-sm',
+          disabled,
+          asChild: !disabled,
+          'aria-label': disabled ? label : undefined,
+        },
+        () =>
+          disabled
+            ? IconComp
+              ? h(IconComp)
+              : null
+            : h(
+                RouterLink,
+                {
+                  to: action.to!(row),
+                  'aria-label': label,
+                  onClick: (event: MouseEvent) => event.stopPropagation(),
+                },
+                () => (IconComp ? h(IconComp) : null),
+              ),
+      )
+    : h(
+        Button,
+        {
+          key: action.key,
+          variant: 'ghost',
+          size: 'icon-sm',
+          disabled,
+          'aria-label': label,
+          class:
+            action.variant === 'destructive'
+              ? 'text-destructive hover:text-destructive'
+              : undefined,
+          onClick: (event: MouseEvent) => {
+            event.stopPropagation()
+            action.onClick?.(row)
           },
-          () => (IconComp ? h(IconComp) : null),
-        ),
-    )
-  }
+        },
+        () => (IconComp ? h(IconComp) : null),
+      )
 
-  return h(
-    Button,
-    {
-      key: action.key,
-      variant: 'ghost',
-      size: 'icon-sm',
-      disabled,
-      'aria-label': label,
-      title: label,
-      class:
-        action.variant === 'destructive' ? 'text-destructive hover:text-destructive' : undefined,
-      onClick: (event: MouseEvent) => {
-        event.stopPropagation()
-        action.onClick?.(row)
-      },
-    },
-    () => (IconComp ? h(IconComp) : null),
-  )
+  return h(Tooltip, { key: action.key }, () => [
+    h(TooltipTrigger, { asChild: true }, () => triggerButton),
+    h(TooltipContent, null, () => label),
+  ])
 }
 
 function renderGroupedActionMenu<TData>(
@@ -193,15 +202,19 @@ function renderGroupedActionMenu<TData>(
         ),
       ),
       h(DropdownMenuContent, { align: 'end' }, () => [
-        ...regularItems.map(renderMenuItem),
+        regularItems.length > 0
+          ? h(DropdownMenuGroup, () => regularItems.map(renderMenuItem))
+          : null,
         regularItems.length > 0 && destructiveItems.length > 0 ? h(DropdownMenuSeparator) : null,
-        ...destructiveItems.map(renderMenuItem),
+        destructiveItems.length > 0
+          ? h(DropdownMenuGroup, () => destructiveItems.map(renderMenuItem))
+          : null,
       ]),
     ]),
   )
 }
 
-export function createActionsColumn<TData extends object>(options: {
+export function actionsColumn<TData extends object>(options: {
   header: string | (() => string)
   actions: readonly RowActionItem<TData>[]
   // eslint-disable-next-line typescript/no-explicit-any
@@ -231,8 +244,6 @@ export function createActionsColumn<TData extends object>(options: {
     },
   })
 }
-
-export const actionsColumn = createActionsColumn
 
 export interface CustomColumnOptions<
   TData extends object,

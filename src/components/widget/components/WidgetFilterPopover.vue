@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidgetFilters } from '../composables/useWidgetFilters'
@@ -85,16 +86,20 @@ function handleReset() {
           :reset="handleReset"
           :is-dirty="filterState.isDirty.value"
         >
-          <div v-for="field in fields" :key="field.key" class="flex flex-col gap-1.5">
-            <template v-if="field.kind === 'switch' || field.kind === 'checkbox'">
-              <div class="flex items-center justify-between gap-2">
+          <FieldGroup class="gap-4">
+            <template v-for="field in fields" :key="field.key">
+              <Field
+                v-if="field.kind === 'switch' || field.kind === 'checkbox'"
+                orientation="horizontal"
+                class="justify-between"
+              >
                 <div class="flex flex-col gap-0.5">
-                  <Label :for="`wf-${field.key}`" class="text-xs font-medium">
+                  <FieldLabel :for="`wf-${field.key}`" class="text-xs font-medium">
                     {{ field.label }}
-                  </Label>
-                  <span v-if="field.description" class="text-[11px] text-muted-foreground">
+                  </FieldLabel>
+                  <FieldDescription v-if="field.description" class="text-[11px]">
                     {{ field.description }}
-                  </span>
+                  </FieldDescription>
                 </div>
 
                 <Switch
@@ -109,68 +114,73 @@ function handleReset() {
                   :model-value="Boolean(filterState.draft.value[field.key])"
                   @update:model-value="(val) => filterState.setFieldValue(field.key, Boolean(val))"
                 />
-              </div>
-            </template>
+              </Field>
 
-            <template v-else-if="field.kind === 'toggle-group' && field.options">
-              <Label class="text-xs font-medium">{{ field.label }}</Label>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                :model-value="String(filterState.draft.value[field.key] ?? '')"
-                @update:model-value="
-                  (val) => val && filterState.setFieldValue(field.key, String(val))
-                "
-              >
-                <ToggleGroupItem
-                  v-for="opt in field.options"
-                  :key="opt.value"
-                  :value="opt.value"
-                  class="flex-1 text-xs"
+              <Field v-else-if="field.kind === 'toggle-group' && field.options">
+                <FieldLabel :id="`wf-${field.key}-label`" class="text-xs font-medium">
+                  {{ field.label }}
+                </FieldLabel>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  :aria-labelledby="`wf-${field.key}-label`"
+                  :model-value="String(filterState.draft.value[field.key] ?? '')"
+                  @update:model-value="
+                    (val) => val && filterState.setFieldValue(field.key, String(val))
+                  "
                 >
-                  {{ opt.label }}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </template>
+                  <ToggleGroupItem
+                    v-for="opt in field.options"
+                    :key="opt.value"
+                    :value="opt.value"
+                    class="flex-1 text-xs"
+                  >
+                    {{ opt.label }}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </Field>
 
-            <template v-else-if="field.options">
-              <Label :for="`wf-${field.key}`" class="text-xs font-medium">{{ field.label }}</Label>
-              <Select
-                :model-value="String(filterState.draft.value[field.key] ?? '')"
-                @update:model-value="(val) => filterState.setFieldValue(field.key, String(val))"
-              >
-                <SelectTrigger :id="`wf-${field.key}`" class="h-8 w-full text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem v-for="opt in field.options" :key="opt.value" :value="opt.value">
-                      {{ opt.label }}
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <Field v-else-if="field.options">
+                <FieldLabel :for="`wf-${field.key}`" class="text-xs font-medium">
+                  {{ field.label }}
+                </FieldLabel>
+                <Select
+                  :model-value="String(filterState.draft.value[field.key] ?? '')"
+                  @update:model-value="(val) => filterState.setFieldValue(field.key, String(val))"
+                >
+                  <SelectTrigger :id="`wf-${field.key}`" class="h-8 w-full text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem v-for="opt in field.options" :key="opt.value" :value="opt.value">
+                        {{ opt.label }}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
             </template>
-          </div>
+          </FieldGroup>
         </slot>
 
-        <div
-          v-if="deferred || filterState.activeFilterCount.value > 0"
-          class="flex items-center justify-end gap-2 border-t pt-3"
-        >
-          <Button type="button" variant="ghost" size="xs" @click="handleReset">
-            {{ t('widget.reset') }}
-          </Button>
-          <Button
-            v-if="deferred"
-            type="button"
-            size="xs"
-            :disabled="!filterState.isDirty.value"
-            @click="handleApply"
-          >
-            {{ t('widget.apply') }}
-          </Button>
-        </div>
+        <template v-if="deferred || filterState.activeFilterCount.value > 0">
+          <Separator />
+          <div class="flex items-center justify-end gap-2">
+            <Button type="button" variant="ghost" size="xs" @click="handleReset">
+              {{ t('widget.reset') }}
+            </Button>
+            <Button
+              v-if="deferred"
+              type="button"
+              size="xs"
+              :disabled="!filterState.isDirty.value"
+              @click="handleApply"
+            >
+              {{ t('widget.apply') }}
+            </Button>
+          </div>
+        </template>
       </div>
     </PopoverContent>
   </Popover>

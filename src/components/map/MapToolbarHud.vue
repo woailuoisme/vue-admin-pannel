@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
-import { cn } from '@/lib/utils'
+import { cn } from 'cn'
 import type { LngLatTuple, MapLayerToggleItem, MapThemePreset } from './types'
 import { tryUseMapContext } from './useMapContext'
 
@@ -28,15 +28,17 @@ export interface MapToolbarHudProps {
   class?: string
 }
 
-const props = withDefaults(defineProps<MapToolbarHudProps>(), {
-  search: '',
-  showSearch: false,
-  showStylePicker: true,
-  showMeasure: true,
-  showFitBounds: true,
-  fitTargets: () => [],
-  layers: () => [],
-})
+const {
+  search = '',
+  showSearch = false,
+  searchPlaceholder = undefined,
+  showStylePicker = true,
+  showMeasure = true,
+  showFitBounds = true,
+  fitTargets = [],
+  layers = [],
+  class: className = undefined,
+} = defineProps<MapToolbarHudProps>()
 
 const emit = defineEmits<{
   'update:search': [value: string]
@@ -58,7 +60,7 @@ const THEME_PRESETS: readonly MapThemePreset[] = [
 
 const currentPreset = computed(() => mapContext?.activePreset.value ?? 'auto')
 const isMeasuring = computed(() => mapContext?.measuring.value ?? false)
-const visibleLayerCount = computed(() => props.layers.filter((l) => l.visible).length)
+const visibleLayerCount = computed(() => layers.filter((l) => l.visible).length)
 
 function selectPreset(preset: MapThemePreset) {
   if (mapContext) {
@@ -68,8 +70,8 @@ function selectPreset(preset: MapThemePreset) {
 }
 
 function handleFitClick() {
-  if (mapContext && props.fitTargets.length > 0) {
-    mapContext.fitPoints(props.fitTargets)
+  if (mapContext && fitTargets.length > 0) {
+    mapContext.fitPoints(fitTargets)
   }
   emit('fit')
 }
@@ -80,35 +82,36 @@ function handleFitClick() {
     :class="
       cn(
         'flex flex-wrap items-center gap-1.5 rounded-lg border bg-popover/90 p-1.5 text-popover-foreground shadow-md backdrop-blur-md',
-        props.class,
+        className,
       )
     "
     data-slot="map-toolbar-hud"
   >
     <!-- 可选搜索输入框：在宽容器内展开 -->
-    <InputGroup v-if="props.showSearch" class="h-8 w-40 bg-background/90 @[560px]:w-52">
+    <InputGroup v-if="showSearch" class="h-8 w-40 bg-background/90 @[560px]:w-52">
       <InputGroupAddon>
-        <Search class="size-3.5 text-muted-foreground" />
+        <Search />
       </InputGroupAddon>
       <InputGroupInput
-        :model-value="props.search"
-        :placeholder="props.searchPlaceholder ?? t('map.searchPlaceholder')"
+        :model-value="search"
+        :placeholder="searchPlaceholder ?? t('map.searchPlaceholder')"
         class="h-8 text-xs"
         @update:model-value="(val: string | number) => emit('update:search', String(val))"
       />
-      <InputGroupButton
-        v-if="props.search"
-        size="icon-xs"
-        :aria-label="t('map.clear')"
-        @click="emit('update:search', '')"
-      >
-        <X />
-      </InputGroupButton>
+      <InputGroupAddon v-if="search" align="inline-end">
+        <InputGroupButton
+          size="icon-xs"
+          :aria-label="t('map.clear')"
+          @click="emit('update:search', '')"
+        >
+          <X />
+        </InputGroupButton>
+      </InputGroupAddon>
     </InputGroup>
 
     <!-- 一键拟合视野 -->
     <Button
-      v-if="props.showFitBounds"
+      v-if="showFitBounds"
       type="button"
       size="sm"
       variant="ghost"
@@ -122,7 +125,7 @@ function handleFitClick() {
 
     <!-- 交互测距 -->
     <Button
-      v-if="props.showMeasure && mapContext"
+      v-if="showMeasure && mapContext"
       type="button"
       size="sm"
       :variant="isMeasuring ? 'secondary' : 'ghost'"
@@ -135,7 +138,7 @@ function handleFitClick() {
     </Button>
 
     <!-- 图层管理开关 -->
-    <Popover v-if="props.layers.length > 0">
+    <Popover v-if="layers.length > 0">
       <PopoverTrigger as-child>
         <Button type="button" size="sm" variant="ghost" class="h-8 px-2 text-xs">
           <Layers data-icon="inline-start" />
@@ -149,7 +152,7 @@ function handleFitClick() {
         <div class="flex flex-col gap-2.5">
           <p class="text-xs font-semibold text-muted-foreground">{{ t('map.layerControl') }}</p>
           <div
-            v-for="layer in props.layers"
+            v-for="layer in layers"
             :key="layer.id"
             class="flex items-center justify-between gap-2"
           >
@@ -177,7 +180,7 @@ function handleFitClick() {
     </Popover>
 
     <!-- 底图主题切换 -->
-    <Popover v-if="props.showStylePicker">
+    <Popover v-if="showStylePicker">
       <PopoverTrigger as-child>
         <Button type="button" size="sm" variant="ghost" class="h-8 px-2 text-xs">
           <Palette data-icon="inline-start" />

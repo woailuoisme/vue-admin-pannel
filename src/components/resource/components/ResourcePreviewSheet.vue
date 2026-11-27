@@ -4,15 +4,8 @@ import { ExternalLink } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import DetailSkeleton from '@/components/feedback/DetailSkeleton.vue'
+import { AdaptiveOverlay, resolveOverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { useResourceOne } from '../composables/useResourceQueries'
 import type {
   AnyResourceDefinition,
@@ -50,48 +43,52 @@ const showUrl = computed(() => {
     props.resource.routes?.show?.(props.recordId) ?? `/${props.resource.name}/${props.recordId}`
   )
 })
+
+const previewOverlayOptions = computed(() =>
+  resolveOverlayOptions(showConfig.value.previewOverlay, undefined, {
+    presentation: 'sheet',
+    size: 'xl',
+    fullscreen: 'toggle',
+    scrollable: 'body',
+    responsive: 'drawer',
+  }),
+)
 </script>
 
 <template>
-  <Sheet v-model:open="open">
-    <SheetContent class="sm:max-w-xl overflow-y-auto">
-      <SheetHeader>
-        <SheetTitle>{{ showConfig.previewTitle?.() ?? resource.meta.title() }}</SheetTitle>
-        <SheetDescription v-if="showConfig.previewDescription">
-          {{ showConfig.previewDescription() }}
-        </SheetDescription>
-      </SheetHeader>
+  <AdaptiveOverlay
+    v-model:open="open"
+    :title="showConfig.previewTitle?.() ?? resource.meta.title()"
+    :description="showConfig.previewDescription?.()"
+    :options="previewOverlayOptions"
+  >
+    <DetailSkeleton
+      v-if="detailState.showSkeleton.value"
+      :with-map="Boolean(showConfig.skeletonWithMap)"
+      :rows="showConfig.skeletonRows ?? 3"
+    />
+    <ResourceErrorAlert
+      v-else-if="detailState.isError.value"
+      :title="showConfig.loadFailedTitle?.()"
+      :description="detailState.error.value?.message || showConfig.loadFailedDesc?.()"
+      @retry="detailState.refetch()"
+    />
+    <ResourceShowView
+      v-else-if="detailState.data.value"
+      :record="detailState.data.value"
+      :config="showConfig"
+      :updating="updating"
+      :on-optimistic-patch="onOptimisticPatch"
+      :can="can"
+    />
 
-      <div class="flex-1 px-4 pb-4">
-        <DetailSkeleton
-          v-if="detailState.showSkeleton.value"
-          :with-map="Boolean(showConfig.skeletonWithMap)"
-          :rows="showConfig.skeletonRows ?? 3"
-        />
-        <ResourceErrorAlert
-          v-else-if="detailState.isError.value"
-          :title="showConfig.loadFailedTitle?.()"
-          :description="detailState.error.value?.message || showConfig.loadFailedDesc?.()"
-          @retry="detailState.refetch()"
-        />
-        <ResourceShowView
-          v-else-if="detailState.data.value"
-          :record="detailState.data.value"
-          :config="showConfig"
-          :updating="updating"
-          :on-optimistic-patch="onOptimisticPatch"
-          :can="can"
-        />
-      </div>
-
-      <SheetFooter v-if="recordId && showUrl">
-        <Button variant="outline" as-child @click="open = false">
-          <RouterLink :to="showUrl">
-            <ExternalLink data-icon="inline-start" />
-            {{ showConfig.openDetailLabel?.() ?? t('actions.view') }}
-          </RouterLink>
-        </Button>
-      </SheetFooter>
-    </SheetContent>
-  </Sheet>
+    <template v-if="recordId && showUrl" #footer="{ requestClose }">
+      <Button variant="outline" as-child @click="requestClose">
+        <RouterLink :to="showUrl">
+          <ExternalLink data-icon="inline-start" />
+          {{ showConfig.openDetailLabel?.() ?? t('actions.view') }}
+        </RouterLink>
+      </Button>
+    </template>
+  </AdaptiveOverlay>
 </template>

@@ -1,19 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useColorMode } from '@vueuse/core'
 import { Languages, Moon, Sun } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { toggleAppLocale } from '@/locales'
+import { useThemeToggle } from './useThemeToggle'
 
-const mode = useColorMode()
 const { t, locale } = useI18n()
-
-const isDark = computed(() => mode.state.value === 'dark')
-
-function toggleTheme() {
-  mode.value = isDark.value ? 'light' : 'dark'
-}
+const { isDark, toggleTheme } = useThemeToggle()
 </script>
 
 <template>

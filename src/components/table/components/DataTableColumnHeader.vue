@@ -43,6 +43,7 @@ const isSystemCol = computed(
     column.value.id === 'actions' ||
     column.value.id === '__index__',
 )
+const isActionsCol = computed(() => column.value.id === 'actions')
 
 const canSort = computed(() => column.value.getCanSort())
 const canHide = computed(() => column.value.getCanHide())
@@ -56,6 +57,10 @@ const showMenu = computed(
   () =>
     !isSystemCol.value && (canSort.value || canPin.value || canHide.value || hasCustomSize.value),
 )
+
+function toggleActionsPin() {
+  column.value.pin(isPinned.value === 'end' ? false : 'end')
+}
 
 const headerAlignClass = computed(() => {
   if (meta.value?.align === 'end') return 'justify-end'
@@ -82,6 +87,29 @@ const headerAlignClass = computed(() => {
     <span v-else class="truncate">
       <FlexRender :render="column.columnDef.header" :props="header.getContext()" />
     </span>
+
+    <Button
+      v-if="isActionsCol && canPin"
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      :aria-label="
+        isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')
+      "
+      :title="isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')"
+      :class="
+        cn(
+          'transition-opacity',
+          isPinned === 'end'
+            ? 'text-primary opacity-100'
+            : 'text-muted-foreground opacity-45 hover:opacity-100 focus-visible:opacity-100',
+        )
+      "
+      @click="toggleActionsPin"
+    >
+      <PinOff v-if="isPinned === 'end'" />
+      <Pin v-else />
+    </Button>
 
     <TooltipProvider v-if="meta?.headerTooltip" :delay-duration="200">
       <Tooltip>

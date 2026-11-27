@@ -13,19 +13,13 @@ import TableQueryBuilder from './TableQueryBuilder.vue'
 import TableSelectFilter from './TableSelectFilter.vue'
 import TableTernaryFilter from './TableTernaryFilter.vue'
 
-withDefaults(
-  defineProps<{
-    filters: readonly TableFilterConfig[]
-    workingFilters: Record<string, FilterValue>
-    deferFilters: boolean
-    inline?: boolean
-    hideFooter?: boolean
-  }>(),
-  {
-    inline: false,
-    hideFooter: false,
-  },
-)
+const { inline = false, hideFooter = false } = defineProps<{
+  filters: readonly TableFilterConfig[]
+  workingFilters: Record<string, FilterValue>
+  deferFilters: boolean
+  inline?: boolean
+  hideFooter?: boolean
+}>()
 
 const emit = defineEmits<{
   'update:deferFilters': [next: boolean]

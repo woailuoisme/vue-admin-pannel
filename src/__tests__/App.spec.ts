@@ -32,5 +32,6 @@ describe('App', () => {
     })
 
     expect(wrapper.text()).toContain('Vue Admin Ready')
+    wrapper.unmount()
   })
 })

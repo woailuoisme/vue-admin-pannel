@@ -2,7 +2,6 @@
 import { LayoutDashboard } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import type { ResourceNavGroup } from '@/components/resource'
 import {
   Sidebar,
   SidebarContent,
@@ -15,11 +14,12 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import AppSidebarNavItem from './AppSidebarNavItem.vue'
 import AppSidebarUserMenu from './AppSidebarUserMenu.vue'
+import type { ResolvedNavGroup } from './navigation'
 
 defineProps<{
-  navGroups: readonly ResourceNavGroup[]
-  isRouteActive: (to: string) => boolean
+  navGroups: readonly ResolvedNavGroup[]
 }>()
 
 const { t } = useI18n()
@@ -51,17 +51,10 @@ const { t } = useI18n()
 
     <SidebarContent>
       <SidebarGroup v-for="group in navGroups" :key="group.key">
-        <SidebarGroupLabel>{{ group.label }}</SidebarGroupLabel>
+        <SidebarGroupLabel v-if="group.label">{{ group.label }}</SidebarGroupLabel>
         <SidebarGroupContent>
           <SidebarMenu>
-            <SidebarMenuItem v-for="item in group.items" :key="item.to">
-              <SidebarMenuButton as-child :is-active="isRouteActive(item.to)" :tooltip="item.title">
-                <RouterLink :to="item.to">
-                  <component :is="item.icon" />
-                  <span>{{ item.title }}</span>
-                </RouterLink>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <AppSidebarNavItem v-for="item in group.items" :key="item.id" :item="item" />
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>

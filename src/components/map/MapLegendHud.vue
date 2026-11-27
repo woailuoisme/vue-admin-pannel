@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { shallowRef } from 'vue'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn } from 'cn'
 import type { MapLegendItem } from './types'
 
 export interface MapLegendHudProps {
@@ -14,17 +14,20 @@ export interface MapLegendHudProps {
   class?: string
 }
 
-const props = withDefaults(defineProps<MapLegendHudProps>(), {
-  interactive: true,
-  defaultCollapsed: false,
-})
+const {
+  title = undefined,
+  items,
+  interactive = true,
+  defaultCollapsed = false,
+  class: className = undefined,
+} = defineProps<MapLegendHudProps>()
 
 const emit = defineEmits<{
   toggleItem: [id: string]
 }>()
 
 const { t } = useI18n()
-const collapsed = ref(props.defaultCollapsed)
+const collapsed = shallowRef(defaultCollapsed)
 </script>
 
 <template>
@@ -32,13 +35,13 @@ const collapsed = ref(props.defaultCollapsed)
     :class="
       cn(
         'flex flex-col gap-1.5 rounded-lg border bg-popover/90 p-2.5 text-xs text-popover-foreground shadow-md backdrop-blur-md',
-        props.class,
+        className,
       )
     "
     data-slot="map-legend-hud"
   >
     <div class="flex items-center justify-between gap-3">
-      <span class="font-semibold">{{ props.title ?? t('map.legend') }}</span>
+      <span class="font-semibold">{{ title ?? t('map.legend') }}</span>
       <Button
         type="button"
         variant="ghost"
@@ -53,18 +56,18 @@ const collapsed = ref(props.defaultCollapsed)
 
     <div v-if="!collapsed" class="flex flex-col gap-1">
       <button
-        v-for="item in props.items"
+        v-for="item in items"
         :key="item.id"
         type="button"
-        :disabled="!props.interactive"
+        :disabled="!interactive"
         :class="
           cn(
             'flex items-center justify-between gap-3 rounded px-1.5 py-1 text-left transition-colors',
-            props.interactive && 'cursor-pointer hover:bg-accent/70',
+            interactive && 'cursor-pointer hover:bg-accent/70',
             item.active === false && 'opacity-45',
           )
         "
-        @click="props.interactive && emit('toggleItem', item.id)"
+        @click="interactive && emit('toggleItem', item.id)"
       >
         <span class="flex items-center gap-2">
           <span

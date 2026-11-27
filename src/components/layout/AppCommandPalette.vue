@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import { useColorMode, useMagicKeys } from '@vueuse/core'
+import { watch } from 'vue'
+import { useMagicKeys } from '@vueuse/core'
 import { Languages, Moon, Sun } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { useResourceGlobalSearch, type ResourceNavItem } from '@/components/resource'
+import { useResourceGlobalSearch } from '@/components/resource'
 import {
   CommandDialog,
   CommandEmpty,
@@ -13,18 +13,20 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { cn } from 'cn'
 import { toggleAppLocale } from '@/locales'
+import type { NavFlatLeafItem } from './navigation'
+import { useThemeToggle } from './useThemeToggle'
 
 const open = defineModel<boolean>('open', { default: false })
 
 defineProps<{
-  navItems: readonly ResourceNavItem[]
+  navItems: readonly NavFlatLeafItem[]
 }>()
 
 const router = useRouter()
 const { t } = useI18n()
-const colorMode = useColorMode()
-const isDarkMode = computed(() => colorMode.state.value === 'dark')
+const { isDark: isDarkMode, toggleTheme } = useThemeToggle()
 const commandSearch = useResourceGlobalSearch()
 
 watch(open, (isOpen) => {
@@ -57,7 +59,7 @@ async function navigateTo(to: string) {
 }
 
 function handleToggleTheme() {
-  colorMode.value = isDarkMode.value ? 'light' : 'dark'
+  toggleTheme()
   open.value = false
 }
 
@@ -86,11 +88,14 @@ function handleToggleLocale() {
         <CommandItem
           v-for="item in navItems"
           :key="item.to"
-          :value="item.title"
+          :value="`${item.title} ${item.parentTitle ?? ''}`.trim()"
           @select="navigateTo(item.to)"
         >
           <component :is="item.icon" />
           <span>{{ item.title }}</span>
+          <span v-if="item.parentTitle" class="ml-auto text-xs text-muted-foreground">
+            {{ item.parentTitle }}
+          </span>
         </CommandItem>
       </CommandGroup>
 
@@ -106,7 +111,7 @@ function handleToggleLocale() {
           @select="navigateTo(item.to)"
         >
           <component :is="group.icon" />
-          <span :class="item.monoTitle ? 'font-mono' : undefined">{{ item.title }}</span>
+          <span :class="cn(item.monoTitle && 'font-mono')">{{ item.title }}</span>
           <span v-if="item.subtitle" class="text-xs text-muted-foreground">
             {{ item.subtitle }}
           </span>

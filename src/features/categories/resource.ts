@@ -7,6 +7,7 @@ import {
   actionsColumn,
   dateTimeColumn,
   indexColumn,
+  numberColumn,
   selectionColumn,
   textColumn,
   textInputColumn,
@@ -140,20 +141,12 @@ export const categoriesResource = defineResource<
         badge: { variant: 'outline' },
         placeholder: t('categories.rootLevel'),
       }),
-      textColumn<CategoryItem, number>({
+      numberColumn<CategoryItem, number>({
         accessorKey: 'productCount',
         header: () => t('categories.columns.productCount'),
         sortable: true,
-        numeric: true,
-        align: 'end',
-        format: (val) => t('categories.productUnit', { count: Number(val ?? 0) }),
-        summarizers: [
-          {
-            id: 'totalProducts',
-            type: 'sum',
-            accessor: (row) => row.productCount,
-          },
-        ],
+        format: (val) => t('categories.productUnit', { count: val }),
+        summary: ['sum'],
       }),
       textInputColumn<CategoryItem, number>({
         accessorKey: 'sortOrder',
@@ -290,6 +283,9 @@ export const categoriesResource = defineResource<
   },
   form: {
     presentation: 'dialog',
+    size: 'lg',
+    scrollable: 'body',
+    responsive: 'drawer',
     validationSchema: categoryFormSchema,
     createTitle: () => i18n.global.t('categories.form.createTitle'),
     editTitle: (editing) => i18n.global.t('categories.form.editTitle', { name: editing.name }),

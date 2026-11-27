@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useI18n } from 'vue-i18n'
 import {
+  actionsColumn,
   DataTableRoot,
   selectionColumn,
   textColumn,
@@ -39,6 +40,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
   afterEach(() => {
     i18n.global.locale.value = 'zh-CN'
     localStorage.clear()
+    vi.restoreAllMocks()
   })
 
   it('syncs URL filters via Tabs, renders active chips, toggles BulkBar, and reacts to i18n', async () => {
@@ -185,6 +187,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     expect(wrapper.text()).toContain('1 selected')
     expect(wrapper.text()).toContain('2 records total')
     expect(wrapper.text()).toContain('Product')
+    wrapper.unmount()
   })
 
   it('supports Custom data mode, Grouping rows + groupsOnly, Grid layout toggle, and EmptyState actions', async () => {
@@ -289,5 +292,115 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     expect(addBtn).toBeDefined()
     await addBtn!.trigger('click')
     expect(emptyActionSpy).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('pins actions column right by default with toggle, renders summary strip, and localizes pagination', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/items', component: { template: '<div />' } }],
+    })
+    await router.push('/items')
+    await router.isReady()
+
+    const Host = defineComponent({
+      setup() {
+        const { t } = useI18n()
+        // eslint-disable-next-line typescript/no-explicit-any
+        const columns = computed<ColumnDef<AdminTableFeatures, DemoRow, any>[]>(() => [
+          selectionColumn<DemoRow>(
+            () => t('table.selectAll'),
+            () => t('table.selectRow'),
+          ),
+          textColumn<DemoRow, string>({
+            accessorKey: 'name',
+            header: () => t('products.columns.name'),
+          }),
+          textColumn<DemoRow, number>({
+            accessorKey: 'amount',
+            header: () => t('products.columns.priceCents'),
+            numeric: true,
+            summarizers: [{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }],
+          }),
+          actionsColumn<DemoRow>({
+            header: () => t('products.columns.actions'),
+            actions: [{ key: 'view', label: () => t('actions.view'), onClick: () => {} }],
+          }),
+        ])
+
+        const list = useResourceTable({
+          resource: 'pinned-localized-demo',
+          columns,
+          data: ref([...ALL_ROWS]),
+        })
+
+        return { list }
+      },
+      components: { DataTableRoot },
+      template: '<DataTableRoot :list="list" />',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: {
+        plugins: [
+          [
+            VueQueryPlugin,
+            { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          ],
+          i18n,
+          router,
+        ],
+      },
+    })
+
+    await flushPromises()
+
+    // 1. Summary strip renders outside <table> with localized column title and KPI badge
+    const summaryBar = wrapper.find('[data-slot="table-summary-bar"]')
+    expect(summaryBar.exists()).toBe(true)
+    expect(wrapper.find('table tfoot').exists()).toBe(false)
+    expect(summaryBar.text()).toContain('当前页汇总')
+    expect(summaryBar.text()).toContain('共 3 条')
+    expect(summaryBar.text()).toContain('单价')
+    expect(summaryBar.text()).toContain('合计')
+    expect(summaryBar.text()).toContain('600')
+
+    // 2. Pagination controls render localized zh-CN text
+    const paginationNav = wrapper.find('[data-slot="pagination"]')
+    expect(paginationNav.exists()).toBe(true)
+    expect(paginationNav.text()).toContain('上一页')
+    expect(paginationNav.text()).toContain('下一页')
+    expect(paginationNav.text()).not.toContain('Previous')
+    expect(paginationNav.text()).not.toContain('Next')
+
+    // 3. Actions column is pinned right ('end') by default and toggleable via header button
+    const headers = wrapper.findAll('thead th')
+    const actionsHeader = headers[headers.length - 1]!
+    expect(actionsHeader.classes()).toContain('sticky')
+    expect(actionsHeader.attributes('style')).toContain('right: 0px')
+
+    const unpinBtn = actionsHeader.find('button[aria-label="取消固定"]')
+    expect(unpinBtn.exists()).toBe(true)
+    await unpinBtn.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('thead th').at(-1)!.classes()).not.toContain('sticky')
+
+    const rePinBtn = wrapper.findAll('thead th').at(-1)!.find('button[aria-label="固定到右侧"]')
+    expect(rePinBtn.exists()).toBe(true)
+    await rePinBtn.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('thead th').at(-1)!.classes()).toContain('sticky')
+
+    // 4. Switching locale updates summary strip & pagination
+    i18n.global.locale.value = 'en-US'
+    await flushPromises()
+    expect(summaryBar.text()).toContain('Page Summary')
+    expect(summaryBar.text()).toContain('3 rows')
+    expect(summaryBar.text()).toContain('Price · Sum')
+    expect(paginationNav.text()).toContain('Previous')
+    expect(paginationNav.text()).toContain('Next')
+
+    wrapper.unmount()
   })
 })

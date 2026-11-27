@@ -199,7 +199,7 @@ describe('DataTable composables, client engine, summaries & export utilities', (
       template: '<div />',
     })
 
-    mount(Host, {
+    const hostWrapper = mount(Host, {
       global: {
         plugins: [[VueQueryPlugin, { queryClient }], i18n],
       },
@@ -225,5 +225,6 @@ describe('DataTable composables, client engine, summaries & export utilities', (
     expect(forbiddenResult.forbidden).toBe(true)
     expect(forbiddenResult.failed).toBe(4)
     expect(spy).toHaveBeenCalledTimes(2)
+    hostWrapper.unmount()
   })
 })

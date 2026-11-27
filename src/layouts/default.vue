@@ -3,7 +3,13 @@ import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterView } from 'vue-router'
 import TopProgressBar from '@/components/feedback/TopProgressBar.vue'
-import { AppCommandPalette, AppSidebar, AppTopbar, useAppNavigation } from '@/components/layout'
+import {
+  AppCommandPalette,
+  AppSidebar,
+  AppTopbar,
+  provideSidebarNav,
+  useAppNavigation,
+} from '@/components/layout'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
@@ -11,18 +17,38 @@ import { useAuthStore } from '@/stores/auth'
 const { t } = useI18n()
 const authStore = useAuthStore()
 const commandOpen = shallowRef(false)
-const { navGroups, allNavItems, activeSectionTitle, isRouteActive } = useAppNavigation()
+const {
+  navGroups,
+  allNavItems,
+  breadcrumbs,
+  activeSectionTitle,
+  isRouteActive,
+  isItemActive,
+  isNodeOpen,
+  setNodeOpen,
+} = useAppNavigation()
+
+provideSidebarNav({
+  isRouteActive,
+  isItemActive,
+  isNodeOpen,
+  setNodeOpen,
+})
 </script>
 
 <template>
   <TopProgressBar />
   <SidebarProvider>
-    <AppSidebar :nav-groups="navGroups" :is-route-active="isRouteActive" />
+    <AppSidebar :nav-groups="navGroups" />
 
-    <SidebarInset>
-      <AppTopbar :section-title="activeSectionTitle" @open-command="commandOpen = true" />
+    <SidebarInset class="min-w-0">
+      <AppTopbar
+        :section-title="activeSectionTitle"
+        :breadcrumbs="breadcrumbs"
+        @open-command="commandOpen = true"
+      />
 
-      <main class="flex flex-1 flex-col gap-6 p-6">
+      <main class="flex min-w-0 flex-1 flex-col gap-6 p-6">
         <Alert v-if="authStore.user && !authStore.isAdmin">
           <AlertTitle>{{ t('auth.viewerTitle') }}</AlertTitle>
           <AlertDescription>{{ t('auth.viewerBanner') }}</AlertDescription>

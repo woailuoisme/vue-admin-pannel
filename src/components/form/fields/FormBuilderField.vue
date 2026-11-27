@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Plus, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
@@ -22,6 +22,7 @@ import type {
 } from '../types'
 import { useFormSchemaContext } from '../useFormSchema'
 import FieldControlSwitch from './FieldControlSwitch.vue'
+import { moveArrayItem, useKeyedCollapsibleItems } from './useKeyedCollapsibleItems'
 
 const props = defineProps<{
   id: string
@@ -38,7 +39,17 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const formCtx = useFormSchemaContext()
-const toggledSet = ref<Set<number>>(new Set())
+const {
+  getKey: getBlockKey,
+  bindReplacementKey,
+  clearKey,
+  toggleCollapse,
+  isCollapsed,
+} = useKeyedCollapsibleItems<BuilderFieldValueItem>({
+  keyPrefix: 'builder',
+  isCollapsible: () => Boolean(props.config.collapsible),
+  defaultCollapsed: () => Boolean(props.config.collapsed),
+})
 
 const items = computed<BuilderFieldValueItem[]>(() =>
   Array.isArray(props.modelValue) ? (props.modelValue as BuilderFieldValueItem[]) : [],
@@ -75,6 +86,7 @@ function addBlock(block: BuilderBlockConfig) {
 
 function removeBlock(index: number) {
   if (props.disabled || items.value.length <= minItems.value) return
+  clearKey(items.value[index])
   emit(
     'update:modelValue',
     items.value.filter((_, idx) => idx !== index),
@@ -98,39 +110,20 @@ function cloneBlock(index: number) {
 
 function moveBlock(index: number, delta: -1 | 1) {
   if (props.disabled) return
-  const targetIdx = index + delta
-  if (targetIdx < 0 || targetIdx >= items.value.length) return
-  const next = [...items.value]
-  const cur = next[index]!
-  next[index] = next[targetIdx]!
-  next[targetIdx] = cur
+  const next = moveArrayItem(items.value, index, delta)
+  if (!next) return
   emit('update:modelValue', next)
   emit('blur')
-}
-
-function toggleCollapse(index: number) {
-  const next = new Set(toggledSet.value)
-  if (next.has(index)) {
-    next.delete(index)
-  } else {
-    next.add(index)
-  }
-  toggledSet.value = next
-}
-
-function isCollapsed(index: number): boolean {
-  if (!props.config.collapsible) return false
-  return props.config.collapsed ? !toggledSet.value.has(index) : toggledSet.value.has(index)
 }
 
 function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
   const next = [...items.value]
   const current = next[index]
   if (!current) return
-  next[index] = {
+  next[index] = bindReplacementKey(current, {
     type: current.type,
     data: { ...current.data, [fieldName]: nextVal },
-  }
+  })
   formCtx.clearServerError(`${props.config.name}.${index}.data.${fieldName}`)
   emit('update:modelValue', next)
 }
@@ -140,7 +133,7 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
   <div class="flex flex-col gap-3">
     <div
       v-for="(item, index) in items"
-      :key="index"
+      :key="getBlockKey(item)"
       class="flex flex-col gap-3 rounded-lg border bg-card p-3"
     >
       <div class="flex items-center justify-between gap-2">
@@ -149,10 +142,10 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
             v-if="config.collapsible"
             type="button"
             class="inline-flex items-center gap-1.5 text-xs font-medium hover:text-primary"
-            @click="toggleCollapse(index)"
+            @click="toggleCollapse(item)"
           >
             <ChevronDown
-              :class="cn('size-3.5 transition-transform', isCollapsed(index) && '-rotate-90')"
+              :class="cn('size-3.5 transition-transform', isCollapsed(item) && '-rotate-90')"
             />
             <span>{{ resolveLabel(blockMap.get(item.type)?.label) || item.type }}</span>
           </button>
@@ -219,7 +212,7 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
       </div>
 
       <div
-        v-if="!isCollapsed(index) && blockMap.get(item.type)"
+        v-if="!isCollapsed(item) && blockMap.get(item.type)"
         :class="cn('grid gap-3', resolveGridColumnsClass(blockMap.get(item.type)?.columns ?? 1))"
       >
         <FormFieldShell

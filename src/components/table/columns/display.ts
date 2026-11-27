@@ -1,20 +1,24 @@
 import { h, type Component, type VNodeChild } from 'vue'
-import { CheckCircle2, XCircle } from '@lucide/vue'
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
-  AvatarImage,
-} from '@/components/ui/avatar'
+import { CheckCircle2, ExternalLink, Mail, Phone, XCircle } from '@lucide/vue'
 import { Badge, type BadgeVariants } from '@/components/ui/badge'
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
+import { i18n } from '@/locales'
 import { cn } from 'cn'
 import {
   createAccessorColumn,
+  resolveHeaderText,
   resolveIconComponent,
   wrapCellContent,
+  type CellImageInput,
+  type CellImageItem,
   type CommonColumnOptions,
+  type ImageColumnAspect,
+  type ImageColumnLayout,
+  type ImageColumnShape,
+  type ImageColumnSize,
+  type StatusDotTone,
 } from './cell-wrapper'
+import CellImageGallery from './CellImageGallery.vue'
 
 export interface TextColumnBadgeOptions<TData, TValue> {
   variant?: BadgeVariants['variant'] | ((value: TValue, row: TData) => BadgeVariants['variant'])
@@ -31,7 +35,7 @@ export interface TextColumnOptions<
   resolveIcon?: (value: TValue, row: TData) => Component | undefined
   iconPosition?: 'before' | 'after'
   limit?: number
-  /** Collapse multi-tag arrays to at most N pills + "+M" badge */
+  /** Collapse multi-tag arrays to at most N pills + HoverCard "+M" badge */
   limitList?: number
   mono?: boolean
   numeric?: boolean
@@ -50,16 +54,31 @@ export function textColumn<TData extends object, TValue = unknown>(
       const listLimit = options.limitList ?? 3
       const visible = items.slice(0, listLimit)
       const overflow = Math.max(items.length - visible.length, 0)
+      const overflowBadge =
+        overflow > 0
+          ? h(HoverCard, { openDelay: 180, closeDelay: 100 }, () => [
+              h(HoverCardTrigger, { asChild: true }, () =>
+                h(Badge, { variant: 'outline', class: 'cursor-default' }, () => `+${overflow}`),
+              ),
+              h(HoverCardContent, { class: 'w-64' }, () =>
+                h(
+                  'div',
+                  { class: 'flex flex-wrap gap-1.5' },
+                  items.map((item) => h(Badge, { variant: 'secondary' }, () => item)),
+                ),
+              ),
+            ])
+          : null
+
       const coreListNode = h('div', { class: 'flex flex-wrap items-center gap-1' }, [
         ...visible.map((item) => h(Badge, { variant: 'secondary' }, () => item)),
-        overflow > 0 ? h(Badge, { variant: 'outline' }, () => `+${overflow}`) : null,
+        overflowBadge,
       ])
       return wrapCellContent(
         original,
         (items.length > 0 ? raw : null) as TValue,
         coreListNode,
         options,
-        overflow > 0 ? items.join(', ') : undefined,
       )
     }
 
@@ -118,6 +137,191 @@ export function textColumn<TData extends object, TValue = unknown>(
   })
 }
 
+export interface StatusColumnEntry {
+  label: string | (() => string)
+  variant?: BadgeVariants['variant']
+  dot?: StatusDotTone
+  icon?: Component
+}
+
+export interface StatusColumnOptions<
+  TData extends object,
+  TValue extends string = string,
+> extends CommonColumnOptions<TData, TValue> {
+  options:
+    | Partial<Record<TValue, StatusColumnEntry>>
+    | ((row: TData) => Partial<Record<TValue, StatusColumnEntry>>)
+  fallbackLabel?: string | ((value: TValue, row: TData) => string)
+}
+
+export function statusColumn<TData extends object, TValue extends string = string>(
+  options: StatusColumnOptions<TData, TValue>,
+) {
+  return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
+    const raw = getValue()
+    const original = row.original
+    const map = typeof options.options === 'function' ? options.options(original) : options.options
+    const entry = raw != null ? map[raw] : undefined
+
+    const labelText = entry
+      ? typeof entry.label === 'function'
+        ? entry.label()
+        : entry.label
+      : options.fallbackLabel
+        ? typeof options.fallbackLabel === 'function'
+          ? options.fallbackLabel(raw, original)
+          : options.fallbackLabel
+        : String(raw ?? '')
+
+    const coreNode = h(Badge, { variant: entry?.variant ?? 'secondary' }, () => [
+      entry?.icon ? h(entry.icon, { 'data-icon': 'inline-start' }) : null,
+      labelText,
+    ])
+
+    return wrapCellContent(original, raw, coreNode, {
+      ...options,
+      statusDot: options.statusDot ?? entry?.dot,
+    })
+  })
+}
+
+export interface BooleanColumnOptions<
+  TData extends object,
+  TValue = boolean,
+> extends CommonColumnOptions<TData, TValue> {
+  variant?: 'badge' | 'icon' | 'text'
+  trueLabel?: string | (() => string)
+  falseLabel?: string | (() => string)
+  trueIcon?: Component
+  falseIcon?: Component
+  trueBadgeVariant?: BadgeVariants['variant']
+  falseBadgeVariant?: BadgeVariants['variant']
+}
+
+export function booleanColumn<TData extends object, TValue = boolean>(
+  options: BooleanColumnOptions<TData, TValue>,
+) {
+  const mergedAlign = options.align ?? 'center'
+  return createAccessorColumn<TData, TValue>(
+    { ...options, align: mergedAlign },
+    ({ getValue, row }) => {
+      const raw = getValue()
+      const original = row.original
+      const truthy = Boolean(raw)
+      const style = options.variant ?? 'badge'
+      const labelText = truthy
+        ? options.trueLabel
+          ? typeof options.trueLabel === 'function'
+            ? options.trueLabel()
+            : options.trueLabel
+          : i18n.global.t('table.ternary.yes')
+        : options.falseLabel
+          ? typeof options.falseLabel === 'function'
+            ? options.falseLabel()
+            : options.falseLabel
+          : i18n.global.t('table.ternary.no')
+
+      const IconComp = truthy ? (options.trueIcon ?? CheckCircle2) : (options.falseIcon ?? XCircle)
+
+      let coreNode: VNodeChild
+      if (style === 'icon') {
+        coreNode = h('span', { class: 'inline-flex items-center gap-1.5', title: labelText }, [
+          h(IconComp, {
+            class: cn('size-4 shrink-0', truthy ? 'text-primary' : 'text-muted-foreground'),
+            'aria-hidden': 'true',
+          }),
+          h('span', { class: 'sr-only' }, labelText),
+        ])
+      } else if (style === 'text') {
+        coreNode = h(
+          'span',
+          {
+            class: cn('text-sm', truthy ? 'font-medium text-foreground' : 'text-muted-foreground'),
+          },
+          labelText,
+        )
+      } else {
+        coreNode = h(
+          Badge,
+          {
+            variant: truthy
+              ? (options.trueBadgeVariant ?? 'secondary')
+              : (options.falseBadgeVariant ?? 'outline'),
+          },
+          () => [h(IconComp, { 'data-icon': 'inline-start' }), labelText],
+        )
+      }
+
+      return wrapCellContent(original, raw, coreNode, {
+        ...options,
+        align: mergedAlign,
+      })
+    },
+  )
+}
+
+export interface LinkColumnOptions<
+  TData extends object,
+  TValue = string | null,
+> extends CommonColumnOptions<TData, TValue> {
+  kind?: 'url' | 'email' | 'phone'
+  href?: (value: TValue, row: TData) => string | undefined
+  label?: (value: TValue, row: TData) => string
+  external?: boolean
+  stripProtocol?: boolean
+}
+
+export function linkColumn<TData extends object, TValue = string | null>(
+  options: LinkColumnOptions<TData, TValue>,
+) {
+  return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
+    const raw = getValue()
+    const original = row.original
+    const rawStr = raw == null ? '' : String(raw).trim()
+    const kind = options.kind ?? 'url'
+    const external = options.external ?? kind === 'url'
+
+    let targetHref = options.href ? options.href(raw, original) : rawStr
+    if (targetHref) {
+      if (kind === 'email' && !targetHref.startsWith('mailto:')) {
+        targetHref = `mailto:${targetHref}`
+      } else if (kind === 'phone' && !targetHref.startsWith('tel:')) {
+        targetHref = `tel:${targetHref}`
+      } else if (kind === 'url' && !/^(https?:\/\/|\/|mailto:|tel:)/i.test(targetHref)) {
+        targetHref = `https://${targetHref}`
+      }
+    }
+
+    let displayText = options.label ? options.label(raw, original) : rawStr
+    if (options.stripProtocol && kind === 'url') {
+      displayText = displayText.replace(/^https?:\/\//i, '').replace(/\/$/, '')
+    }
+
+    const LeadingIcon = kind === 'email' ? Mail : kind === 'phone' ? Phone : null
+    const coreNode = targetHref
+      ? h(
+          'a',
+          {
+            href: targetHref,
+            ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
+            class:
+              'inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline',
+            onClick: (event: MouseEvent) => event.stopPropagation(),
+          },
+          [
+            LeadingIcon
+              ? h(LeadingIcon, { class: 'size-3.5 shrink-0 text-muted-foreground' })
+              : null,
+            h('span', { class: 'truncate' }, displayText),
+            external ? h(ExternalLink, { class: 'size-3 shrink-0 text-muted-foreground' }) : null,
+          ],
+        )
+      : null
+
+    return wrapCellContent(original, (rawStr || null) as TValue, coreNode, options)
+  })
+}
+
 export interface IconColumnOptions<
   TData extends object,
   TValue = unknown,
@@ -134,7 +338,7 @@ export function iconColumn<TData extends object, TValue = unknown>(
   options: IconColumnOptions<TData, TValue>,
 ) {
   return createAccessorColumn<TData, TValue>(
-    { align: options.align ?? 'center', ...options },
+    { ...options, align: options.align ?? 'center' },
     ({ getValue, row }) => {
       const raw = getValue()
       const original = row.original
@@ -151,7 +355,7 @@ export function iconColumn<TData extends object, TValue = unknown>(
           : (options.color ??
             (options.boolean
               ? truthy
-                ? 'text-emerald-600 dark:text-emerald-400'
+                ? 'text-primary'
                 : 'text-muted-foreground'
               : 'text-foreground'))
 
@@ -168,8 +372,8 @@ export function iconColumn<TData extends object, TValue = unknown>(
         : h('span', { class: 'text-muted-foreground' }, options.placeholder ?? '—')
 
       return wrapCellContent(original, raw, coreNode, {
-        align: options.align ?? 'center',
         ...options,
+        align: options.align ?? 'center',
       })
     },
   )
@@ -177,93 +381,99 @@ export function iconColumn<TData extends object, TValue = unknown>(
 
 export interface ImageColumnOptions<
   TData extends object,
-  TValue = unknown,
+  TValue = CellImageInput | readonly CellImageInput[] | null,
 > extends CommonColumnOptions<TData, TValue> {
   alt?: string | ((row: TData) => string)
   fallback?: string | ((row: TData) => string)
+  shape?: ImageColumnShape
+  aspect?: ImageColumnAspect
+  thumbSize?: ImageColumnSize
+  layout?: ImageColumnLayout
+  preview?: boolean
   circular?: boolean
   stacked?: boolean
   ring?: boolean
-  avatarSize?: 'sm' | 'default' | 'lg'
+  avatarSize?: ImageColumnSize
   limit?: number
 }
 
-function renderSingleAvatar<TData extends object>(
-  src: string,
-  original: TData,
-  options: Pick<
-    ImageColumnOptions<TData, unknown>,
-    'alt' | 'fallback' | 'circular' | 'ring' | 'avatarSize'
-  >,
-): VNodeChild {
-  const altText = typeof options.alt === 'function' ? options.alt(original) : (options.alt ?? '')
-  const fallbackText =
-    typeof options.fallback === 'function' ? options.fallback(original) : (options.fallback ?? '')
-  return h(
-    Avatar,
-    {
-      size: options.avatarSize ?? 'default',
-      class: cn(
-        !options.circular && 'rounded-md after:rounded-md',
-        options.ring && 'ring-2 ring-background',
-      ),
-    },
-    () => [
-      src
-        ? h(AvatarImage, { src, alt: altText, class: !options.circular ? 'rounded-md' : undefined })
-        : null,
-      h(
-        AvatarFallback,
-        { class: !options.circular ? 'rounded-md' : undefined },
-        () => fallbackText,
-      ),
-    ],
-  )
+function toImageItem(
+  entry: CellImageInput | null | undefined,
+  fallbackAlt: string,
+): CellImageItem | null {
+  if (!entry) return null
+  if (typeof entry === 'string') {
+    const src = entry.trim()
+    return src ? { src, alt: fallbackAlt } : null
+  }
+  const src = (entry.src ?? entry.url ?? '').trim()
+  if (!src) return null
+  return { src, alt: entry.alt?.trim() || fallbackAlt }
 }
 
-export function imageColumn<TData extends object, TValue = unknown>(
-  options: ImageColumnOptions<TData, TValue>,
-) {
+function normalizeImageItems(raw: unknown, fallbackAlt: string): CellImageItem[] {
+  const entries: (CellImageInput | null | undefined)[] = Array.isArray(raw)
+    ? raw
+    : raw != null
+      ? [raw as CellImageInput]
+      : []
+
+  const items: CellImageItem[] = []
+  for (const entry of entries) {
+    const item = toImageItem(entry, fallbackAlt)
+    if (item) items.push(item)
+  }
+  return items
+}
+
+export function imageColumn<
+  TData extends object,
+  TValue = CellImageInput | readonly CellImageInput[] | null,
+>(options: ImageColumnOptions<TData, TValue>) {
   return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
     const raw = getValue()
     const original = row.original
+    const isMultiple = Array.isArray(raw)
+    const defaultAlt =
+      typeof options.alt === 'function' ? options.alt(original) : (options.alt ?? '')
+    const fallbackText =
+      typeof options.fallback === 'function' ? options.fallback(original) : (options.fallback ?? '')
+    const items = normalizeImageItems(raw, defaultAlt)
 
-    if (Array.isArray(raw)) {
-      const urls = raw.map(String).filter(Boolean)
-      const limit = options.limit ?? 3
-      const visibleUrls = urls.slice(0, limit)
-      const overflow = Math.max(urls.length - visibleUrls.length, 0)
-      const avatarNodes = visibleUrls.map((url) =>
-        renderSingleAvatar(url, original, {
-          alt: options.alt,
-          fallback: options.fallback,
-          circular: options.circular ?? true,
-          ring: true,
-          avatarSize: options.avatarSize ?? 'sm',
-        }),
-      )
+    const resolvedLayout: ImageColumnLayout =
+      options.layout ?? (options.stacked === false ? 'strip' : 'stacked')
+    const resolvedShape: ImageColumnShape =
+      options.shape ??
+      (options.circular === true
+        ? 'circle'
+        : options.circular === false
+          ? 'rounded'
+          : isMultiple && resolvedLayout === 'stacked'
+            ? 'circle'
+            : 'rounded')
+    const resolvedSize: ImageColumnSize =
+      options.thumbSize ?? options.avatarSize ?? (isMultiple ? 'sm' : 'default')
 
-      const children = [
-        ...avatarNodes,
-        overflow > 0 ? h(AvatarGroupCount, null, () => `+${overflow}`) : null,
-      ]
+    const coreNode = h(CellImageGallery, {
+      items,
+      multiple: isMultiple,
+      shape: resolvedShape,
+      aspect: options.aspect ?? 'square',
+      size: resolvedSize,
+      layout: resolvedLayout,
+      limit: options.limit ?? 3,
+      ring: options.ring ?? false,
+      fallback: fallbackText,
+      preview: options.preview ?? true,
+      columnTitle: resolveHeaderText(options.header),
+    })
 
-      const groupNode =
-        options.stacked === false
-          ? h('div', { class: 'flex items-center gap-1' }, children)
-          : h(AvatarGroup, null, () => children)
+    const hasRenderableFallback = Boolean(fallbackText)
+    const normalizedRaw = (
+      items.length > 0 ? items[0]!.src : hasRenderableFallback ? fallbackText : null
+    ) as TValue
 
-      return wrapCellContent(
-        original,
-        (urls.length > 0 ? urls[0] : null) as TValue,
-        groupNode,
-        options,
-      )
-    }
-
-    const src = raw == null ? '' : String(raw)
-    const coreNode = renderSingleAvatar(src, original, options)
-    return wrapCellContent(original, (src || null) as TValue, coreNode, options)
+    return wrapCellContent(original, normalizedRaw, coreNode, options)
   })
 }
 

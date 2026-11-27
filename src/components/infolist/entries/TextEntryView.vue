@@ -10,10 +10,10 @@ import type { InfoStatusTone, TextEntryConfig } from '../types'
 import InfolistEntryShell from './InfolistEntryShell.vue'
 
 const STATUS_DOT_MAP: Record<InfoStatusTone, string> = {
-  success: 'bg-emerald-500',
-  warning: 'bg-amber-500',
+  success: 'bg-chart-2',
+  warning: 'bg-chart-1',
   danger: 'bg-destructive',
-  info: 'bg-sky-500',
+  info: 'bg-primary',
   neutral: 'bg-muted-foreground/50',
 }
 

@@ -1,23 +1,36 @@
 export {
-  buildColumnMeta,
+  buildFormattedSummarizers,
   copyTextWithToast,
   createAccessorColumn,
   wrapCellContent,
+  type CellImageInput,
+  type CellImageItem,
   type CommonColumnOptions,
   type CopyableMode,
   type CopyableOption,
   type DescriptionOption,
+  type ImageColumnAspect,
+  type ImageColumnLayout,
+  type ImageColumnShape,
+  type ImageColumnSize,
   type LeadingAvatarOption,
   type StatusDotTone,
 } from './columns/cell-wrapper'
 export {
+  booleanColumn,
   colorColumn,
   iconColumn,
   imageColumn,
+  linkColumn,
+  statusColumn,
   textColumn,
+  type BooleanColumnOptions,
   type ColorColumnOptions,
   type IconColumnOptions,
   type ImageColumnOptions,
+  type LinkColumnOptions,
+  type StatusColumnEntry,
+  type StatusColumnOptions,
   type TextColumnBadgeOptions,
   type TextColumnOptions,
 } from './columns/display'
@@ -25,11 +38,17 @@ export {
   dateTimeColumn,
   indexColumn,
   moneyColumn,
+  numberColumn,
   progressColumn,
+  ratingColumn,
+  sparklineColumn,
   type DateTimeColumnOptions,
   type IndexColumnOptions,
   type MoneyColumnOptions,
+  type NumberColumnOptions,
   type ProgressColumnOptions,
+  type RatingColumnOptions,
+  type SparklineColumnOptions,
 } from './columns/domain'
 export {
   checkboxColumn,
@@ -43,15 +62,12 @@ export {
 } from './columns/editable'
 export {
   actionsColumn,
-  createActionsColumn,
-  createSelectionColumn,
   customColumn,
   selectionColumn,
   type CustomColumnOptions,
 } from './columns/structural'
 
 export { useBulkActions, type UseBulkActionsOptions } from './composables/useBulkActions'
-export { useConfirmDelete } from './composables/useConfirmDelete'
 export {
   adminTableFeatures,
   useResourceTable,

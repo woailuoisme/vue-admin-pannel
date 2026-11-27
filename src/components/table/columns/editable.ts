@@ -29,6 +29,7 @@ async function runCellMutation(
   tracker: EditablePendingState,
   rowKey: string,
   task: () => Promise<void> | void,
+  rethrow = false,
 ): Promise<void> {
   if (tracker.pendingKeys.has(rowKey)) return
   tracker.pendingKeys.add(rowKey)
@@ -40,6 +41,9 @@ async function runCellMutation(
         ? error.message
         : i18n.global.t('table.editable.updateFailed')
     notify.error(msg)
+    if (rethrow) {
+      throw error
+    }
   } finally {
     tracker.pendingKeys.delete(rowKey)
   }
@@ -97,7 +101,7 @@ export function checkboxColumn<TData extends object, TValue = boolean>(
 ) {
   const tracker = createPendingTracker()
   return createAccessorColumn<TData, TValue>(
-    { align: options.align ?? 'center', ...options },
+    { ...options, align: options.align ?? 'center' },
     ({ getValue, row }) => {
       const original = row.original
       const checked = Boolean(getValue())
@@ -120,8 +124,8 @@ export function checkboxColumn<TData extends object, TValue = boolean>(
       )
 
       return wrapCellContent(original, checked as TValue, coreNode, {
-        align: options.align ?? 'center',
         ...options,
+        align: options.align ?? 'center',
       })
     },
   )
@@ -141,6 +145,7 @@ export interface SelectColumnOptions<
 export function selectColumn<TData extends object, TValue = string>(
   options: SelectColumnOptions<TData, TValue>,
 ) {
+  const tracker = createPendingTracker()
   return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
     const raw = getValue()
     const original = row.original
@@ -157,20 +162,10 @@ export function selectColumn<TData extends object, TValue = string>(
       editMode: options.editMode ?? 'click',
       badgeVariant: options.badgeVariant?.(raw, original),
       statusDot: resolvedDot,
-      disabled: Boolean(options.disabled?.(original)),
+      disabled: tracker.pendingKeys.has(row.id) || Boolean(options.disabled?.(original)),
       ariaLabel: resolveHeaderText(options.header),
-      onCommit: async (nextVal: string) => {
-        try {
-          await options.onUpdate(original, nextVal)
-        } catch (error) {
-          const msg =
-            error instanceof Error && error.message
-              ? error.message
-              : i18n.global.t('table.editable.updateFailed')
-          notify.error(msg)
-          throw error
-        }
-      },
+      onCommit: (nextVal: string) =>
+        runCellMutation(tracker, row.id, () => options.onUpdate(original, nextVal), true),
     })
 
     // Omit statusDot from wrapper when EditableSelectCell already renders it inside the trigger
@@ -198,6 +193,7 @@ export interface TextInputColumnOptions<
 export function textInputColumn<TData extends object, TValue = string | number>(
   options: TextInputColumnOptions<TData, TValue>,
 ) {
+  const tracker = createPendingTracker()
   return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
     const original = row.original
     const raw = getValue()
@@ -214,21 +210,11 @@ export function textInputColumn<TData extends object, TValue = string | number>(
       max: options.max,
       step: options.step,
       placeholder: options.inputPlaceholder,
-      disabled: Boolean(options.disabled?.(original)),
+      disabled: tracker.pendingKeys.has(row.id) || Boolean(options.disabled?.(original)),
       ariaLabel: resolveHeaderText(options.header),
       validate: options.validate ? (val: string) => options.validate!(val, original) : undefined,
-      onCommit: async (nextValue: string) => {
-        try {
-          await options.onUpdate(original, nextValue)
-        } catch (error) {
-          const msg =
-            error instanceof Error && error.message
-              ? error.message
-              : i18n.global.t('table.editable.updateFailed')
-          notify.error(msg)
-          throw error
-        }
-      },
+      onCommit: (nextValue: string) =>
+        runCellMutation(tracker, row.id, () => options.onUpdate(original, nextValue), true),
     })
 
     return wrapCellContent(original, raw, coreNode, options)

@@ -58,34 +58,34 @@ export const MAP_TONE_CLASSES: Record<
   { dot: string; ring: string; badge: string; softBg: string }
 > = {
   primary: {
-    dot: 'bg-sky-500 text-white border-white dark:border-zinc-950',
-    ring: 'bg-sky-500/30',
-    badge: 'border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300',
-    softBg: 'bg-sky-500',
+    dot: 'bg-primary text-primary-foreground border-background',
+    ring: 'bg-primary/30',
+    badge: 'border-primary/30 bg-primary/15 text-primary',
+    softBg: 'bg-primary',
   },
   success: {
-    dot: 'bg-emerald-500 text-white border-white dark:border-zinc-950',
-    ring: 'bg-emerald-500/30',
-    badge: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-    softBg: 'bg-emerald-500',
+    dot: 'bg-chart-2 text-primary-foreground border-background',
+    ring: 'bg-chart-2/30',
+    badge: 'border-chart-2/30 bg-chart-2/15 text-chart-2',
+    softBg: 'bg-chart-2',
   },
   warning: {
-    dot: 'bg-amber-500 text-white border-white dark:border-zinc-950',
-    ring: 'bg-amber-500/30',
-    badge: 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300',
-    softBg: 'bg-amber-500',
+    dot: 'bg-chart-1 text-primary-foreground border-background',
+    ring: 'bg-chart-1/30',
+    badge: 'border-chart-1/30 bg-chart-1/15 text-chart-1',
+    softBg: 'bg-chart-1',
   },
   danger: {
-    dot: 'bg-rose-500 text-white border-white dark:border-zinc-950',
-    ring: 'bg-rose-500/30',
-    badge: 'border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300',
-    softBg: 'bg-rose-500',
+    dot: 'bg-destructive text-primary-foreground border-background',
+    ring: 'bg-destructive/30',
+    badge: 'border-destructive/30 bg-destructive/15 text-destructive',
+    softBg: 'bg-destructive',
   },
   neutral: {
-    dot: 'bg-slate-600 text-white border-white dark:border-zinc-950',
-    ring: 'bg-slate-500/30',
+    dot: 'bg-muted-foreground text-background border-background',
+    ring: 'bg-muted-foreground/30',
     badge: 'border-border bg-muted text-muted-foreground',
-    softBg: 'bg-slate-500',
+    softBg: 'bg-muted-foreground',
   },
 }
 

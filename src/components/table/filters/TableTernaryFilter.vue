@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { FilterValue } from '@/lib/api-types'
 import type { TernaryFilterConfig } from '../types'
 import { parseTernaryChoice, serializeTernaryChoice, type TernaryChoice } from './filter-state'
@@ -39,7 +39,8 @@ const choices = computed<{ value: TernaryChoice; label: string }[]>(() => [
   },
 ])
 
-function selectChoice(choice: TernaryChoice) {
+function selectChoice(choice: unknown) {
+  if (choice !== 'all' && choice !== 'true' && choice !== 'false') return
   emit('update:modelValue', serializeTernaryChoice(choice, mode.value))
 }
 </script>
@@ -47,22 +48,17 @@ function selectChoice(choice: TernaryChoice) {
 <template>
   <div class="flex flex-col gap-2">
     <span class="text-xs font-medium text-muted-foreground">{{ filter.label }}</span>
-    <div
-      role="radiogroup"
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
       :aria-label="filter.label"
-      class="inline-flex w-fit items-center rounded-md border bg-muted/40 p-0.5"
+      :model-value="activeChoice"
+      @update:model-value="selectChoice"
     >
-      <Button
-        v-for="item in choices"
-        :key="item.value"
-        type="button"
-        size="xs"
-        :variant="activeChoice === item.value ? 'secondary' : 'ghost'"
-        :aria-pressed="activeChoice === item.value"
-        @click="selectChoice(item.value)"
-      >
+      <ToggleGroupItem v-for="item in choices" :key="item.value" :value="item.value">
         {{ item.label }}
-      </Button>
-    </div>
+      </ToggleGroupItem>
+    </ToggleGroup>
   </div>
 </template>

@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import type { ActionConfig } from '@/components/action'
 import type { FormSchemaNode, FormValues } from '@/components/form'
 import type { InfolistNode } from '@/components/infolist'
+import type { OverlayOptions, OverlayPresentation } from '@/components/overlay'
 import type {
   AdminTableFeatures,
   CsvColumnDef,
@@ -132,9 +133,12 @@ export interface ResourceFormConfig<
   TPatch,
   TForm extends FormValues,
   TDeps,
-> {
-  presentation: 'dialog' | 'sheet'
-  contentClass?: string
+> extends OverlayOptions {
+  presentation?: OverlayPresentation
+  /** 新建弹窗/抽屉的差异化覆盖层配置（可选，优先级高于基础配置） */
+  createOverlay?: OverlayOptions
+  /** 编辑弹窗/抽屉的差异化覆盖层配置（可选，优先级高于基础配置） */
+  editOverlay?: OverlayOptions
   validationSchema?: z.ZodType<unknown>
   schema: (editing: TItem | null, ctx: ResourceFormContext<TDeps>) => FormSchemaNode<TForm>[]
   toFormValues: (editing: TItem | null, ctx: ResourceFormContext<TDeps>) => TForm
@@ -163,6 +167,8 @@ export interface ResourceShowConfig<TDetail extends ResourceRecord, TPatch exten
   cardDescription?: () => string
   previewTitle?: () => string
   previewDescription?: () => string
+  /** 列表页快速预览容器配置，支持 sheet / dialog、size、fullscreen 与 responsive */
+  previewOverlay?: OverlayOptions
   openDetailLabel?: () => string
   loadFailedTitle?: () => string
   loadFailedDesc?: () => string

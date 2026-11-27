@@ -1,6 +1,5 @@
 <script setup lang="ts" generic="TContext = void">
-import { computed, shallowRef, watch } from 'vue'
-import { createReusableTemplate } from '@vueuse/core'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   AlertDialog,
@@ -11,24 +10,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { SchemaForm } from '@/components/form'
+import {
+  AdaptiveOverlay,
+  resolveOverlayOptions,
+  type ResolvedOverlayOptions,
+} from '@/components/overlay'
 import { resolveActionValue } from './defineAction'
 import type { ActionRunner } from './useActionRunner'
 
@@ -37,7 +26,12 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const [DefineModalForm, ReuseModalForm] = createReusableTemplate()
+
+const formRef = useTemplateRef<{
+  submit: () => Promise<void>
+  isDirty: boolean
+  isSubmitting: boolean
+}>('actionFormRef')
 
 const confirmAction = computed(() => props.runner.confirmState.value?.action ?? null)
 const confirmCtx = computed(() => props.runner.confirmState.value?.context as TContext)
@@ -55,20 +49,28 @@ const modalBadgeText = computed(() =>
     ? resolveActionValue(modalMounted.value.action.badge, modalCtx.value)
     : undefined,
 )
+const modalTitle = computed(() =>
+  modalConfig.value ? (resolveActionValue(modalConfig.value.title, modalCtx.value) ?? '') : '',
+)
+const modalDescription = computed(() =>
+  modalConfig.value?.description
+    ? resolveActionValue(modalConfig.value.description, modalCtx.value)
+    : undefined,
+)
+const hasWizard = computed(() =>
+  Boolean(modalConfig.value?.schema.some((node) => node.kind === 'wizard')),
+)
 
-// Keep the container type stable while close animations run after modalState resets to null
-const lastSlideOver = shallowRef(false)
+// Keep the resolved container options stable while closing animations run after modalState resets
+const cachedOverlayOptions = shallowRef<ResolvedOverlayOptions | undefined>(undefined)
 watch(
   modalConfig,
   (cfg) => {
     if (cfg) {
-      lastSlideOver.value = Boolean(cfg.slideOver)
+      cachedOverlayOptions.value = resolveOverlayOptions(cfg)
     }
   },
   { immediate: true },
-)
-const isSlideOver = computed(() =>
-  modalConfig.value ? Boolean(modalConfig.value.slideOver) : lastSlideOver.value,
 )
 
 async function handleConfirmClick() {
@@ -81,34 +83,6 @@ async function handleConfirmClick() {
 </script>
 
 <template>
-  <DefineModalForm>
-    <SchemaForm
-      v-if="modalMounted && modalConfig"
-      :key="`${modalMounted.action.key}-${runner.modalInstanceKey.value}`"
-      :schema="modalConfig.schema"
-      :validation-schema="modalConfig.validationSchema"
-      :default-values="modalDefaultValues"
-      :on-submit="(values) => runner.submitModal(values)"
-    >
-      <template #footer="{ isSubmitting }">
-        <div class="flex items-center justify-end gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            :disabled="isSubmitting"
-            @click="runner.modalOpen.value = false"
-          >
-            {{ t('actions.cancel') }}
-          </Button>
-          <Button type="submit" :disabled="isSubmitting">
-            <Spinner v-if="isSubmitting" data-icon="inline-start" />
-            {{ resolveActionValue(modalConfig.submitLabel, modalCtx) || t('actions.save') }}
-          </Button>
-        </div>
-      </template>
-    </SchemaForm>
-  </DefineModalForm>
-
   <AlertDialog
     :open="runner.confirmOpen.value"
     @update:open="(val) => (runner.confirmOpen.value = val)"
@@ -133,6 +107,7 @@ async function handleConfirmClick() {
         <AlertDialogCancel :disabled="runner.isConfirmPending.value">
           {{ t('actions.cancel') }}
         </AlertDialogCancel>
+        <!-- 使用 Button 保留异步确认期间弹窗打开与 Spinner 态，待 confirmExecute 结束后关闭 -->
         <Button
           data-slot="alert-dialog-action"
           type="button"
@@ -151,45 +126,40 @@ async function handleConfirmClick() {
     </AlertDialogContent>
   </AlertDialog>
 
-  <Sheet
-    v-if="isSlideOver"
+  <AdaptiveOverlay
     :open="runner.modalOpen.value"
+    :title="modalTitle"
+    :description="modalDescription"
+    :badge="modalBadgeText"
+    :options="cachedOverlayOptions"
+    :dirty="Boolean(formRef?.isDirty)"
+    :busy="Boolean(formRef?.isSubmitting || runner.isModalPending.value)"
     @update:open="(val) => (runner.modalOpen.value = val)"
   >
-    <SheetContent v-if="modalConfig" class="sm:max-w-lg overflow-y-auto">
-      <SheetHeader>
-        <SheetTitle class="flex items-center gap-2">
-          <span>{{ resolveActionValue(modalConfig.title, modalCtx) }}</span>
-          <Badge v-if="modalBadgeText" variant="secondary">{{ modalBadgeText }}</Badge>
-        </SheetTitle>
-        <SheetDescription v-if="modalConfig.description">
-          {{ resolveActionValue(modalConfig.description, modalCtx) }}
-        </SheetDescription>
-      </SheetHeader>
+    <SchemaForm
+      v-if="modalMounted && modalConfig"
+      :key="`${modalMounted.action.key}-${runner.modalInstanceKey.value}`"
+      ref="actionFormRef"
+      :schema="modalConfig.schema"
+      :validation-schema="modalConfig.validationSchema"
+      :default-values="modalDefaultValues"
+      :on-submit="(values) => runner.submitModal(values)"
+      hide-submit-footer
+    />
 
-      <div class="flex-1 px-4 pb-4">
-        <ReuseModalForm />
-      </div>
-    </SheetContent>
-  </Sheet>
-
-  <Dialog
-    v-else
-    :open="runner.modalOpen.value"
-    @update:open="(val) => (runner.modalOpen.value = val)"
-  >
-    <DialogContent v-if="modalConfig" class="sm:max-w-lg">
-      <DialogHeader>
-        <DialogTitle class="flex items-center gap-2">
-          <span>{{ resolveActionValue(modalConfig.title, modalCtx) }}</span>
-          <Badge v-if="modalBadgeText" variant="secondary">{{ modalBadgeText }}</Badge>
-        </DialogTitle>
-        <DialogDescription v-if="modalConfig.description">
-          {{ resolveActionValue(modalConfig.description, modalCtx) }}
-        </DialogDescription>
-      </DialogHeader>
-
-      <ReuseModalForm />
-    </DialogContent>
-  </Dialog>
+    <template v-if="modalConfig && !hasWizard" #footer="{ requestClose }">
+      <Button
+        type="button"
+        variant="outline"
+        :disabled="Boolean(formRef?.isSubmitting)"
+        @click="requestClose"
+      >
+        {{ t('actions.cancel') }}
+      </Button>
+      <Button type="button" :disabled="Boolean(formRef?.isSubmitting)" @click="formRef?.submit()">
+        <Spinner v-if="formRef?.isSubmitting" data-icon="inline-start" />
+        {{ resolveActionValue(modalConfig.submitLabel, modalCtx) || t('actions.save') }}
+      </Button>
+    </template>
+  </AdaptiveOverlay>
 </template>

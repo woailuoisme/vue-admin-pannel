@@ -46,6 +46,7 @@ export function useResourceMutations<
 >(options: UseResourceMutationsOptions) {
   const queryClient = useQueryClient()
   const dataProvider = options.dataProvider ?? useDataProvider()
+  const optimisticVersions = new Map<string, number>()
 
   async function invalidateAll() {
     const targets: (readonly unknown[])[] = [
@@ -109,6 +110,9 @@ export function useResourceMutations<
     input: ResourceOptimisticPatchInput<TItem, TPatchPayload>,
     isUndo = false,
   ): Promise<TItem> {
+    const nextVersion = (optimisticVersions.get(input.id) ?? 0) + 1
+    optimisticVersions.set(input.id, nextVersion)
+
     await queryClient.cancelQueries({ queryKey: [...resourceKeys.all(options.resource)] })
 
     const snapshots: Array<[QueryKey, unknown]> = queryClient.getQueriesData({
@@ -124,7 +128,10 @@ export function useResourceMutations<
         input.id,
         input.data,
       )
-      void invalidateAll()
+      if (optimisticVersions.get(input.id) === nextVersion) {
+        optimisticVersions.delete(input.id)
+        void invalidateAll()
+      }
 
       if (!isUndo && input.successMessage) {
         if (input.undoData) {
@@ -156,8 +163,11 @@ export function useResourceMutations<
 
       return updated
     } catch (error) {
-      for (const [key, data] of snapshots) {
-        queryClient.setQueryData(key, data)
+      if (optimisticVersions.get(input.id) === nextVersion) {
+        optimisticVersions.delete(input.id)
+        for (const [key, data] of snapshots) {
+          queryClient.setQueryData(key, data)
+        }
       }
       handleMutationError(error, options.suppressValidationToast)
       throw error

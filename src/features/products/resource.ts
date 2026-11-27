@@ -389,6 +389,13 @@ export const productsResource = defineResource<
   },
   form: {
     presentation: 'sheet',
+    size: 'lg',
+    fullscreen: 'toggle',
+    scrollable: 'body',
+    responsive: 'drawer',
+    editOverlay: {
+      size: 'xl',
+    },
     validationSchema: productFormSchema,
     createTitle: () => i18n.global.t('products.form.createTitle'),
     editTitle: (editing) => i18n.global.t('products.form.editTitle', { sku: editing.sku }),

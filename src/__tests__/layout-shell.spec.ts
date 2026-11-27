@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { AppCommandPalette, AppSidebarUserMenu, AppTopbar } from '@/components/layout'
+import { resolveNavigationTree, type AppNavigationSchema } from '@/components/layout'
 import { createResourcePlugin, defineResource, type DataProvider } from '@/components/resource'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import DefaultLayout from '@/layouts/default.vue'
@@ -88,6 +89,8 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    localStorage.clear()
+    vi.restoreAllMocks()
   })
 
   it('renders breadcrumb section title and emits openCommand in AppTopbar', async () => {
@@ -115,6 +118,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     expect(searchBtn).toBeTruthy()
     await searchBtn!.trigger('click')
     expect(onOpenCommand).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 
   it('renders current user and clears cache + redirects to /login on signOut in AppSidebarUserMenu', async () => {
@@ -259,9 +263,108 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     expect(wrapper.text()).toContain('商品管理')
     expect(wrapper.text()).toContain('只读演示模式')
     expect(wrapper.find('[data-test="route-body"]').text()).toBe('Products')
+    expect(wrapper.find('[data-slot="sidebar-inset"]').classes()).toContain('min-w-0')
+    expect(wrapper.find('[data-slot="sidebar-inset"] main').classes()).toContain('min-w-0')
 
     authStore.user = { ...authStore.user, role: 'admin' }
     await flushPromises()
     expect(wrapper.text()).not.toContain('只读演示模式')
+    wrapper.unmount()
+  })
+
+  it('supports collapsible sidebar branches, localStorage persistence, hierarchical breadcrumbs, and permission pruning', async () => {
+    localStorage.clear()
+    const queryClient = new QueryClient()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div>Home</div>' } },
+        { path: '/products', component: { template: '<div>Products</div>' } },
+        { path: '/showcase/table', component: { template: '<div>ShowcaseTable</div>' } },
+      ],
+    })
+    await router.push('/')
+    await router.isReady()
+
+    const getListSpy = vi.fn<() => Promise<PaginatedResponse<unknown>>>(async () => ({
+      items: [],
+      meta: { page: 1, pageSize: 4, total: 0, totalPages: 0 },
+    }))
+    const { resource, dataProvider } = createSampleResource(getListSpy)
+
+    // 1. Permission pruning filters out denied resources and empty parent groups
+    const testSchema: AppNavigationSchema = {
+      groups: [
+        {
+          key: 'catalog',
+          label: 'Catalog',
+          items: [
+            {
+              id: 'catalog-parent',
+              title: 'CatalogParent',
+              children: [{ id: 'products', resource: 'products' }],
+            },
+          ],
+        },
+      ],
+    }
+    const deniedResult = resolveNavigationTree(testSchema, [resource], () => false)
+    expect(deniedResult.groups).toHaveLength(0)
+
+    const allowedResult = resolveNavigationTree(testSchema, [resource], () => true)
+    expect(allowedResult.groups).toHaveLength(1)
+    expect(allowedResult.groups[0]?.items[0]?.children[0]?.title).toBe('商品管理')
+
+    // 2. Mount DefaultLayout at '/' -> showcase branch starts collapsed (defaultOpen: false)
+    const authStore = useAuthStore()
+    authStore.user = {
+      id: 'u1',
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      status: 'active',
+      emailVerified: true,
+      lastLoginAt: null,
+      createdAt: '2026-01-01T00:00:00Z',
+    }
+
+    const wrapper = mount(DefaultLayout, {
+      attachTo: document.body,
+      global: {
+        plugins: [
+          i18n,
+          router,
+          [VueQueryPlugin, { queryClient }],
+          createResourcePlugin({ dataProvider, resources: [resource] }),
+        ],
+        stubs: { TopProgressBar: true },
+      },
+    })
+    await flushPromises()
+
+    const showcaseTrigger = wrapper.find('[data-nav-node="showcase-root"]')
+    expect(showcaseTrigger.exists()).toBe(true)
+    expect(wrapper.find('a[href="/showcase/table"]').exists()).toBe(false)
+
+    // Click showcase trigger to expand & persist open state
+    await showcaseTrigger.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('a[href="/showcase/table"]').exists()).toBe(true)
+    expect(localStorage.getItem('vue-admin:nav:open:v1')).toContain('"showcase-root":true')
+
+    // Collapse back manually
+    await showcaseTrigger.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('a[href="/showcase/table"]').exists()).toBe(false)
+
+    // Navigating to /showcase/table auto-expands parent branch and updates hierarchical breadcrumb
+    await router.push('/showcase/table')
+    await flushPromises()
+    expect(wrapper.find('a[href="/showcase/table"]').exists()).toBe(true)
+    expect(wrapper.find('header').text()).toContain('组件演示')
+    expect(wrapper.find('header').text()).toContain('数据表格 Table')
+
+    wrapper.unmount()
+    localStorage.clear()
   })
 })

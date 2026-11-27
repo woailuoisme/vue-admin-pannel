@@ -126,11 +126,7 @@ function clearAll() {
                 :disabled="opt.disabled"
                 @select="selectOption(opt.value)"
               >
-                <Check
-                  :class="
-                    cn('mr-2 size-4', selectedSet.has(opt.value) ? 'opacity-100' : 'opacity-0')
-                  "
-                />
+                <Check :class="cn(selectedSet.has(opt.value) ? 'opacity-100' : 'opacity-0')" />
                 <div class="flex min-w-0 flex-col">
                   <span class="truncate">{{ opt.label }}</span>
                   <span v-if="opt.description" class="truncate text-xs text-muted-foreground">

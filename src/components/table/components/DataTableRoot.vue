@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="TData extends object">
 import type { BulkProgressState } from '../composables/useBulkActions'
 import type { UseResourceTableReturn } from '../composables/useResourceTable'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { provideDataTableContext } from '../context'
 import { TableFilterContainer } from '../filters'
 import type {
@@ -69,19 +70,21 @@ provideDataTableContext<TData>({
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <slot>
-      <DataTableTabs />
-      <DataTableToolbar>
-        <template #extra-actions>
-          <slot name="extra-actions" />
-        </template>
-      </DataTableToolbar>
-      <TableFilterContainer placement="above-content" />
-      <DataTableFilterIndicators />
-      <DataTableBulkBar />
-      <DataTableGrid v-if="list.viewMode.value === 'grid' && gridConfig" />
-      <DataTable v-else />
-    </slot>
+  <div class="flex min-w-0 flex-col gap-4">
+    <TooltipProvider :delay-duration="200">
+      <slot>
+        <DataTableTabs />
+        <DataTableToolbar>
+          <template #extra-actions>
+            <slot name="extra-actions" />
+          </template>
+        </DataTableToolbar>
+        <TableFilterContainer placement="above-content" />
+        <DataTableFilterIndicators />
+        <DataTableBulkBar />
+        <DataTableGrid v-if="list.viewMode.value === 'grid' && gridConfig" />
+        <DataTable v-else />
+      </slot>
+    </TooltipProvider>
   </div>
 </template>

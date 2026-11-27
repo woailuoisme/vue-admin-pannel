@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, shallowRef, useTemplateRef } from 'vue'
 import { List, Map as MapIcon, MapPin, Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { cn } from '@/lib/utils'
+import { cn } from 'cn'
 import { formatLngLat, MAP_TONE_CLASSES } from './geo'
 import MapCanvas from './MapCanvas.vue'
 import MapRichMarker from './MapRichMarker.vue'
@@ -26,15 +27,18 @@ export interface MapInspectorLayoutProps {
   class?: string
 }
 
-const props = withDefaults(defineProps<MapInspectorLayoutProps>(), {
-  selectedId: null,
-  center: () => [112.0, 33.5],
-  zoom: 4,
-  heightClass: 'h-[440px]',
-  searchable: true,
-  defaultMobileView: 'map',
-  renderDefaultMarkers: true,
-})
+const {
+  points,
+  selectedId = null,
+  center = [112.0, 33.5],
+  zoom = 4,
+  heightClass = 'h-[440px]',
+  searchable = true,
+  searchPlaceholder = undefined,
+  defaultMobileView = 'map',
+  renderDefaultMarkers = true,
+  class: className = undefined,
+} = defineProps<MapInspectorLayoutProps>()
 
 const emit = defineEmits<{
   'update:selectedId': [id: string | null]
@@ -42,14 +46,14 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const canvasRef = ref<MapCanvasExpose | null>(null)
-const keyword = ref('')
-const mobileView = ref<'map' | 'list'>(props.defaultMobileView)
+const canvasRef = useTemplateRef<MapCanvasExpose>('canvasRef')
+const keyword = shallowRef('')
+const mobileView = shallowRef<'map' | 'list'>(defaultMobileView)
 
 const filteredPoints = computed(() => {
   const q = keyword.value.trim().toLowerCase()
-  if (!q) return props.points
-  return props.points.filter(
+  if (!q) return points
+  return points.filter(
     (pt) =>
       pt.title.toLowerCase().includes(q) ||
       (pt.subtitle?.toLowerCase().includes(q) ?? false) ||
@@ -93,12 +97,12 @@ function onMobileViewChange(val: unknown) {
 
 defineExpose({
   fitAll: () => canvasRef.value?.fitPoints(fitCoords.value),
-  flyTo: (coords: LngLatTuple, zoom?: number) => canvasRef.value?.flyTo(coords, zoom),
+  flyTo: (coords: LngLatTuple, targetZoom?: number) => canvasRef.value?.flyTo(coords, targetZoom),
 })
 </script>
 
 <template>
-  <div :class="cn('@container flex flex-col gap-3', props.class)" data-slot="map-inspector-layout">
+  <div :class="cn('@container flex flex-col gap-3', className)" data-slot="map-inspector-layout">
     <!-- 窄容器顶部视图切换栏 -->
     <div class="flex items-center justify-between gap-2 @[760px]:hidden">
       <span class="text-xs font-medium text-muted-foreground">
@@ -130,18 +134,18 @@ defineExpose({
           cn(
             'flex flex-col gap-2 rounded-lg border bg-card p-3 @[760px]:col-span-4 @[760px]:flex',
             mobileView === 'list' ? 'flex' : 'hidden',
-            props.heightClass,
+            heightClass,
           )
         "
       >
-        <div v-if="props.searchable" class="flex items-center gap-2">
+        <div v-if="searchable" class="flex items-center gap-2">
           <InputGroup class="h-8">
             <InputGroupAddon>
-              <Search class="size-3.5 text-muted-foreground" />
+              <Search />
             </InputGroupAddon>
             <InputGroupInput
               v-model="keyword"
-              :placeholder="props.searchPlaceholder ?? t('map.searchPointsPlaceholder')"
+              :placeholder="searchPlaceholder ?? t('map.searchPointsPlaceholder')"
               class="h-8 text-xs"
             />
           </InputGroup>
@@ -159,13 +163,12 @@ defineExpose({
               :class="
                 cn(
                   'flex w-full cursor-pointer flex-col gap-1 rounded-md border p-2.5 text-left transition-colors hover:bg-accent/50',
-                  props.selectedId === pt.id &&
-                    'border-primary bg-primary/5 ring-1 ring-primary/30',
+                  selectedId === pt.id && 'border-primary bg-primary/5 ring-1 ring-primary/30',
                 )
               "
               @click="selectPoint(pt)"
             >
-              <slot name="list-item" :point="pt" :selected="props.selectedId === pt.id">
+              <slot name="list-item" :point="pt" :selected="selectedId === pt.id">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex min-w-0 items-center gap-2">
                     <span
@@ -199,13 +202,16 @@ defineExpose({
               </slot>
             </button>
 
-            <div
-              v-if="filteredPoints.length === 0"
-              class="flex flex-col items-center justify-center gap-1.5 py-10 text-center text-xs text-muted-foreground"
-            >
-              <MapPin class="size-5 opacity-50" />
-              <span>{{ t('map.emptyPoints') }}</span>
-            </div>
+            <Empty v-if="filteredPoints.length === 0" class="border-0 py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <MapPin />
+                </EmptyMedia>
+                <EmptyTitle class="text-xs font-normal text-muted-foreground">
+                  {{ t('map.emptyPoints') }}
+                </EmptyTitle>
+              </EmptyHeader>
+            </Empty>
           </div>
         </ScrollArea>
       </div>
@@ -216,12 +222,12 @@ defineExpose({
       >
         <MapCanvas
           ref="canvasRef"
-          :center="props.center"
-          :zoom="props.zoom"
+          :center="center"
+          :zoom="zoom"
           :fit-coordinates="fitCoords"
-          :height-class="props.heightClass"
+          :height-class="heightClass"
         >
-          <template v-if="props.renderDefaultMarkers">
+          <template v-if="renderDefaultMarkers">
             <MapRichMarker
               v-for="pt in filteredPoints"
               :id="pt.id"
@@ -234,8 +240,8 @@ defineExpose({
               :metric-label="pt.metricLabel"
               :metric-value="pt.metricValue"
               :tone="pt.tone"
-              :selected="props.selectedId === pt.id"
-              :variant="props.selectedId === pt.id ? 'pin' : 'badge'"
+              :selected="selectedId === pt.id"
+              :variant="selectedId === pt.id ? 'pin' : 'badge'"
               @click="selectPoint(pt)"
             />
           </template>
@@ -243,7 +249,7 @@ defineExpose({
           <slot
             name="layers"
             :points="filteredPoints"
-            :selected-id="props.selectedId"
+            :selected-id="selectedId"
             :select-point="selectPoint"
           ></slot>
 

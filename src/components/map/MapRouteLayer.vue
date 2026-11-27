@@ -3,7 +3,7 @@ import { computed, useId } from 'vue'
 import { VLayerMaplibreRoute } from '@geoql/v-maplibre'
 import { Navigation, Truck } from '@lucide/vue'
 import { MapMarker } from '@/components/ui/map'
-import { cn } from '@/lib/utils'
+import { cn } from 'cn'
 import { computeRouteDistanceKm, interpolateRoutePosition } from './geo'
 import type { LngLatTuple } from './types'
 
@@ -26,38 +26,44 @@ export interface MapRouteLayerProps {
   endLabel?: string
 }
 
-const props = withDefaults(defineProps<MapRouteLayerProps>(), {
-  color: '#0ea5e9',
-  activeColor: '#0284c7',
-  width: 3.5,
-  activeWidth: 5,
-  opacity: 0.88,
-  visible: true,
-  interactive: true,
-  active: false,
-  showEndpoints: true,
-})
+const {
+  id = undefined,
+  coordinates,
+  color = '#0ea5e9',
+  activeColor = '#0284c7',
+  width = 3.5,
+  activeWidth = 5,
+  opacity = 0.88,
+  dashArray = undefined,
+  visible = true,
+  interactive = true,
+  active = false,
+  progress = undefined,
+  showEndpoints = true,
+  startLabel = undefined,
+  endLabel = undefined,
+} = defineProps<MapRouteLayerProps>()
 
 const emit = defineEmits<{
   click: [coords: LngLatTuple, distanceKm: number]
 }>()
 
 const uid = useId()
-const resolvedId = computed(() => props.id ?? `route-${uid}`)
-const mutableCoords = computed<LngLatTuple[]>(() => [...props.coordinates])
+const resolvedId = computed(() => id ?? `route-${uid}`)
+const mutableCoords = computed<LngLatTuple[]>(() => [...coordinates])
 
-const resolvedColor = computed(() => (props.active ? props.activeColor : props.color))
-const resolvedWidth = computed(() => (props.active ? props.activeWidth : props.width))
-const resolvedOpacity = computed(() => (props.active ? 0.96 : props.opacity))
+const resolvedColor = computed(() => (active ? activeColor : color))
+const resolvedWidth = computed(() => (active ? activeWidth : width))
+const resolvedOpacity = computed(() => (active ? 0.96 : opacity))
 
-const distanceKm = computed(() => computeRouteDistanceKm(props.coordinates))
-const startCoord = computed(() => props.coordinates[0] ?? null)
+const distanceKm = computed(() => computeRouteDistanceKm(coordinates))
+const startCoord = computed(() => coordinates[0] ?? null)
 const endCoord = computed(() =>
-  props.coordinates.length > 1 ? (props.coordinates[props.coordinates.length - 1] ?? null) : null,
+  coordinates.length > 1 ? (coordinates[coordinates.length - 1] ?? null) : null,
 )
 const progressCoord = computed(() => {
-  if (props.progress === undefined) return null
-  return interpolateRoutePosition(props.coordinates, props.progress)
+  if (progress === undefined) return null
+  return interpolateRoutePosition(coordinates, progress)
 })
 
 function handleRouteClick(e: { coordinates: { lng: number; lat: number } }) {
@@ -66,66 +72,66 @@ function handleRouteClick(e: { coordinates: { lng: number; lat: number } }) {
 </script>
 
 <template>
-  <template v-if="props.visible && mutableCoords.length >= 2">
+  <template v-if="visible && mutableCoords.length >= 2">
     <VLayerMaplibreRoute
       :id="resolvedId"
       :coordinates="mutableCoords"
       :color="resolvedColor"
       :width="resolvedWidth"
       :opacity="resolvedOpacity"
-      :dash-array="props.dashArray"
-      :interactive="props.interactive"
+      :dash-array="dashArray"
+      :interactive="interactive"
       @click="handleRouteClick"
     />
 
-    <MapMarker v-if="props.showEndpoints && startCoord" :coordinates="startCoord" anchor="center">
+    <MapMarker v-if="showEndpoints && startCoord" :coordinates="startCoord" anchor="center">
       <div class="flex flex-col items-center gap-0.5">
         <span
-          class="flex size-6 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-white shadow-md dark:border-zinc-950"
+          class="flex size-6 items-center justify-center rounded-full border-2 border-background bg-chart-2 text-primary-foreground shadow-md"
         >
           <Navigation class="size-3" />
         </span>
         <span
-          v-if="props.startLabel"
+          v-if="startLabel"
           class="rounded bg-popover/95 px-1.5 py-0.5 text-[10px] font-medium text-popover-foreground shadow-sm"
         >
-          {{ props.startLabel }}
+          {{ startLabel }}
         </span>
       </div>
     </MapMarker>
 
     <MapMarker
-      v-if="progressCoord && props.progress !== undefined && props.progress < 1"
+      v-if="progressCoord && progress !== undefined && progress < 1"
       :coordinates="progressCoord"
       anchor="center"
     >
       <div class="relative flex items-center justify-center">
-        <span class="absolute size-8 animate-ping rounded-full bg-sky-500/35" />
+        <span class="absolute size-8 animate-ping rounded-full bg-primary/35" />
         <span
-          class="relative flex size-6 items-center justify-center rounded-full border-2 border-white bg-sky-600 text-white shadow-md dark:border-zinc-950"
+          class="relative flex size-6 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-md"
         >
           <Truck class="size-3" />
         </span>
       </div>
     </MapMarker>
 
-    <MapMarker v-if="props.showEndpoints && endCoord" :coordinates="endCoord" anchor="center">
+    <MapMarker v-if="showEndpoints && endCoord" :coordinates="endCoord" anchor="center">
       <div class="flex flex-col items-center gap-0.5">
         <span
           :class="
             cn(
-              'flex size-6 items-center justify-center rounded-full border-2 border-white text-white shadow-md dark:border-zinc-950',
-              props.progress === 1 ? 'bg-emerald-600' : 'bg-rose-600',
+              'flex size-6 items-center justify-center rounded-full border-2 border-background text-primary-foreground shadow-md',
+              progress === 1 ? 'bg-chart-2' : 'bg-destructive',
             )
           "
         >
-          <span class="size-2 rounded-full bg-white" />
+          <span class="size-2 rounded-full bg-background" />
         </span>
         <span
-          v-if="props.endLabel"
+          v-if="endLabel"
           class="rounded bg-popover/95 px-1.5 py-0.5 text-[10px] font-medium text-popover-foreground shadow-sm"
         >
-          {{ props.endLabel }}
+          {{ endLabel }}
         </span>
       </div>
     </MapMarker>

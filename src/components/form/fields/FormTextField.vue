@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { useClipboard } from '@vueuse/core'
 import { Check, Copy, Eye, EyeOff, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { notify } from '@/components/notification'
 import { Input } from '@/components/ui/input'
 import {
   InputGroup,
@@ -12,6 +10,7 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@/components/ui/input-group'
+import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { resolveLabel, resolveReactiveOpt } from '../factories'
 import type { FieldInlineAction, FormValues, TextInputFieldConfig } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
@@ -33,7 +32,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const formCtx = tryUseFormSchemaContext()
 const revealed = shallowRef(false)
-const { copy, copied } = useClipboard({ copiedDuring: 1500, legacy: true })
+const { copyText, copied } = useCopyWithToast()
 
 const stringValue = computed(() => (props.modelValue == null ? '' : String(props.modelValue)))
 const placeholderText = computed(() => resolveLabel(props.config.placeholder))
@@ -87,14 +86,8 @@ async function handleInlineAction(action: FieldInlineAction<FormValues>) {
   })
 }
 
-async function handleCopy() {
-  if (!stringValue.value) return
-  try {
-    await copy(stringValue.value)
-    notify.success(t('table.copyable.copied'))
-  } catch {
-    notify.error(t('table.copyable.failed'))
-  }
+function handleCopy() {
+  void copyText(stringValue.value)
 }
 
 function handleClear() {

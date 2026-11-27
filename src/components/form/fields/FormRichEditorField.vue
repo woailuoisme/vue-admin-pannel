@@ -1,48 +1,18 @@
 <script setup lang="ts">
-import {
-  computed,
-  defineComponent,
-  h,
-  nextTick,
-  shallowRef,
-  useTemplateRef,
-  type PropType,
-} from 'vue'
-import {
-  Bold,
-  Code,
-  Eye,
-  Heading2,
-  Italic,
-  Link,
-  List,
-  ListOrdered,
-  Pencil,
-  Quote,
-} from '@lucide/vue'
+import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
+import { Eye, Pencil } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from 'cn'
 import { resolveLabel } from '../factories'
 import type { RichEditorFieldConfig } from '../types'
-import { applyTextSnippet, renderMarkdownVNodes, type TextSnippetSpec } from './editor-markdown'
-
-const RichDocumentView = defineComponent({
-  props: {
-    source: { type: String as PropType<string>, required: true },
-    emptyText: { type: String as PropType<string>, required: true },
-  },
-  setup(p) {
-    return () => {
-      const vnodes = renderMarkdownVNodes(p.source)
-      if (vnodes.length === 0) {
-        return h('p', { class: 'text-xs text-muted-foreground italic' }, p.emptyText)
-      }
-      return h('div', { class: 'flex flex-col gap-2' }, vnodes)
-    }
-  },
-})
+import {
+  MARKDOWN_TOOLBAR_PRESETS,
+  MarkdownDocumentPreview,
+  insertSnippetIntoTextarea,
+  type TextSnippetSpec,
+} from './editor-markdown'
 
 const props = defineProps<{
   id: string
@@ -64,76 +34,15 @@ const hostRef = useTemplateRef<HTMLDivElement>('richHostRef')
 const stringValue = computed(() => (props.modelValue == null ? '' : String(props.modelValue)))
 const placeholderText = computed(() => resolveLabel(props.config.placeholder))
 
-const toolbarButtons: Array<{
-  key: string
-  icon: typeof Bold
-  label: string
-  spec: TextSnippetSpec
-}> = [
-  {
-    key: 'heading',
-    icon: Heading2,
-    label: 'Heading',
-    spec: { prefix: '## ', placeholder: 'Heading', linePrefix: true },
-  },
-  {
-    key: 'bold',
-    icon: Bold,
-    label: 'Bold',
-    spec: { prefix: '**', suffix: '**', placeholder: 'bold' },
-  },
-  {
-    key: 'italic',
-    icon: Italic,
-    label: 'Italic',
-    spec: { prefix: '_', suffix: '_', placeholder: 'italic' },
-  },
-  {
-    key: 'quote',
-    icon: Quote,
-    label: 'Blockquote',
-    spec: { prefix: '> ', placeholder: 'quote', linePrefix: true },
-  },
-  {
-    key: 'ul',
-    icon: List,
-    label: 'Unordered list',
-    spec: { prefix: '- ', placeholder: 'item', linePrefix: true },
-  },
-  {
-    key: 'ol',
-    icon: ListOrdered,
-    label: 'Ordered list',
-    spec: { prefix: '1. ', placeholder: 'item', linePrefix: true },
-  },
-  {
-    key: 'code',
-    icon: Code,
-    label: 'Inline code',
-    spec: { prefix: '`', suffix: '`', placeholder: 'code' },
-  },
-  {
-    key: 'link',
-    icon: Link,
-    label: 'Link',
-    spec: { prefix: '[', suffix: '](https://example.com)', placeholder: 'link' },
-  },
-]
-
 async function applyFormat(spec: TextSnippetSpec) {
   if (props.disabled) return
-  if (previewing.value) previewing.value = false
-  await nextTick()
-  const textareaEl = hostRef.value?.querySelector('textarea') ?? null
-  const start = textareaEl?.selectionStart ?? stringValue.value.length
-  const end = textareaEl?.selectionEnd ?? stringValue.value.length
-  const result = applyTextSnippet(stringValue.value, start, end, spec)
-  emit('update:modelValue', result.nextValue)
-  await nextTick()
-  if (textareaEl) {
-    textareaEl.focus()
-    textareaEl.setSelectionRange(result.nextCursorStart, result.nextCursorEnd)
+  if (previewing.value) {
+    previewing.value = false
+    await nextTick()
   }
+  await insertSnippetIntoTextarea(hostRef.value, stringValue.value, spec, (next) =>
+    emit('update:modelValue', next),
+  )
 }
 </script>
 
@@ -149,7 +58,7 @@ async function applyFormat(spec: TextSnippetSpec) {
     >
       <div class="flex flex-wrap items-center gap-0.5">
         <Button
-          v-for="item in toolbarButtons"
+          v-for="item in MARKDOWN_TOOLBAR_PRESETS"
           :key="item.key"
           type="button"
           variant="ghost"
@@ -170,7 +79,7 @@ async function applyFormat(spec: TextSnippetSpec) {
     </div>
 
     <div v-if="previewing" :class="cn('overflow-y-auto p-3', config.minHeightClass ?? 'min-h-40')">
-      <RichDocumentView :source="stringValue" :empty-text="t('form.emptyPreview')" />
+      <MarkdownDocumentPreview :source="stringValue" :empty-text="t('form.emptyPreview')" />
     </div>
 
     <Textarea

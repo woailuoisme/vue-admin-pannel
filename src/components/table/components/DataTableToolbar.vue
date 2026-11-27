@@ -39,10 +39,13 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
+import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDataTableContext } from '../context'
 import { TableFilterContainer } from '../filters'
 import type { TableDensity } from '../types'
 import { exportRowsToCsv } from '../utils/csv'
+import { resolveColumnLabel } from '../utils/summary'
 
 const ctx = useDataTableContext()
 const { t } = useI18n()
@@ -131,13 +134,11 @@ const manageableColumns = computed(() => {
 
 const manageableColumnIds = computed(() => manageableColumns.value.map((col) => col.id))
 
-function resolveColumnTitle(col: (typeof manageableColumns.value)[number]): string {
-  const header = col.columnDef.header
-  if (typeof header === 'function') {
-    const resolved = (header as () => unknown)()
-    return typeof resolved === 'string' ? resolved : col.id
-  }
-  return typeof header === 'string' ? header : col.id
+const actionsColumnRef = computed(() => ctx.list.table.getColumn('actions'))
+const isActionsPinnedEnd = computed(() => actionsColumnRef.value?.getIsPinned() === 'end')
+
+function togglePinActionsEnd(pinned: boolean) {
+  actionsColumnRef.value?.pin(pinned ? 'end' : false)
 }
 
 function onDensityChange(value: unknown) {
@@ -166,10 +167,7 @@ function handleExportCsv() {
     <div class="flex flex-1 flex-wrap items-center gap-2">
       <InputGroup class="w-full sm:max-w-72">
         <InputGroupAddon>
-          <Spinner
-            v-if="searchDebouncer.state.value.isPending"
-            class="size-3.5 text-muted-foreground"
-          />
+          <Spinner v-if="searchDebouncer.state.value.isPending" />
           <Search v-else />
         </InputGroupAddon>
         <InputGroupInput
@@ -190,28 +188,29 @@ function handleExportCsv() {
     <div class="flex flex-wrap items-center gap-2">
       <slot name="extra-actions" />
 
-      <div v-if="hasGridView" class="inline-flex items-center rounded-md border bg-muted/40 p-0.5">
-        <Button
-          type="button"
-          size="icon-xs"
-          :variant="ctx.list.viewMode.value === 'table' ? 'secondary' : 'ghost'"
+      <ToggleGroup
+        v-if="hasGridView"
+        type="single"
+        variant="outline"
+        size="sm"
+        :model-value="ctx.list.viewMode.value"
+        @update:model-value="(val) => val && ctx.list.setViewMode(val as 'table' | 'grid')"
+      >
+        <ToggleGroupItem
+          value="table"
           :aria-label="t('table.layout.tableView')"
           :title="t('table.layout.tableView')"
-          @click="ctx.list.setViewMode('table')"
         >
           <Table2 />
-        </Button>
-        <Button
-          type="button"
-          size="icon-xs"
-          :variant="ctx.list.viewMode.value === 'grid' ? 'secondary' : 'ghost'"
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          value="grid"
           :aria-label="t('table.layout.gridView')"
           :title="t('table.layout.gridView')"
-          @click="ctx.list.setViewMode('grid')"
         >
           <LayoutGrid />
-        </Button>
-      </div>
+        </ToggleGroupItem>
+      </ToggleGroup>
 
       <DropdownMenu v-if="groupingOptions.length > 0">
         <DropdownMenuTrigger as-child>
@@ -243,12 +242,14 @@ function handleExportCsv() {
 
           <template v-if="ctx.list.grouping.value.length > 0">
             <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem
-              :model-value="ctx.list.groupsOnly.value"
-              @update:model-value="(val) => ctx.list.setGroupsOnly(Boolean(val))"
-            >
-              {{ t('table.grouping.groupsOnly') }}
-            </DropdownMenuCheckboxItem>
+            <DropdownMenuGroup>
+              <DropdownMenuCheckboxItem
+                :model-value="ctx.list.groupsOnly.value"
+                @update:model-value="(val) => ctx.list.setGroupsOnly(Boolean(val))"
+              >
+                {{ t('table.grouping.groupsOnly') }}
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuGroup>
           </template>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -337,7 +338,7 @@ function handleExportCsv() {
                     :disabled="!column.getCanHide()"
                     @update:model-value="(val) => column.toggleVisibility(Boolean(val))"
                   />
-                  <span class="truncate">{{ resolveColumnTitle(column) }}</span>
+                  <span class="truncate">{{ resolveColumnLabel(column) }}</span>
                 </label>
                 <div class="flex items-center gap-0.5">
                   <Button
@@ -361,6 +362,17 @@ function handleExportCsv() {
                 </div>
               </div>
             </div>
+            <template v-if="actionsColumnRef?.getCanPin()">
+              <Separator />
+              <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+                <span>{{ t('table.pinActions') }}</span>
+                <Switch
+                  :model-value="isActionsPinnedEnd"
+                  :aria-label="t('table.pinActions')"
+                  @update:model-value="togglePinActionsEnd"
+                />
+              </label>
+            </template>
           </div>
         </PopoverContent>
       </Popover>

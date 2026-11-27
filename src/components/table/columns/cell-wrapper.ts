@@ -1,18 +1,35 @@
 import { h, type Component, type VNodeChild } from 'vue'
 import { RouterLink } from 'vue-router'
 import { createColumnHelper, type CellContext, type ColumnDef } from '@tanstack/vue-table'
-import { Copy } from '@lucide/vue'
 import { notify } from '@/components/notification'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { i18n } from '@/locales'
 import { cn } from 'cn'
 import type { AdminTableFeatures } from '../composables/useResourceTable'
-import type { TableColumnMeta, TableSummarizerConfig } from '../types'
+import type { SummaryType, TableColumnMeta, TableSummarizerConfig } from '../types'
+import CellCopyButton from './CellCopyButton.vue'
+import CellImageThumb from './CellImageThumb.vue'
 
 export type CopyableMode = 'always' | 'hover'
 export type StatusDotTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+export type ImageColumnShape = 'rounded' | 'circle' | 'square'
+export type ImageColumnAspect = 'square' | 'landscape' | 'video' | 'portrait'
+export type ImageColumnSize = 'sm' | 'default' | 'lg'
+export type ImageColumnLayout = 'stacked' | 'strip'
+
+export interface CellImageItem {
+  src: string
+  alt?: string
+}
+
+export type CellImageInput =
+  | string
+  | {
+      src?: string | null
+      url?: string | null
+      alt?: string | null
+    }
 
 export interface CopyableOption<TData> {
   format?: (row: TData) => string
@@ -62,10 +79,10 @@ export interface CommonColumnOptions<TData extends object, TValue = unknown> {
 }
 
 export const STATUS_DOT_CLASSES: Record<StatusDotTone, string> = {
-  success: 'bg-emerald-500',
-  warning: 'bg-amber-500',
+  success: 'bg-chart-2',
+  warning: 'bg-chart-1',
   danger: 'bg-destructive',
-  info: 'bg-sky-500',
+  info: 'bg-primary',
   neutral: 'bg-muted-foreground/50',
 }
 
@@ -107,36 +124,52 @@ export function buildColumnMeta<TData extends object>(
   }
 }
 
-export async function copyTextWithToast(text: string, customMessage?: string): Promise<void> {
+/** 复制文本并反馈结果；剪贴板不可用时返回失败，避免出现「已复制」的假成功 */
+export async function copyTextWithToast(text: string, customMessage?: string): Promise<boolean> {
   try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      throw new Error('Clipboard API unavailable')
     }
+    await navigator.clipboard.writeText(text)
     notify.success(customMessage || i18n.global.t('table.copyable.copied'))
+    return true
   } catch {
     notify.error(i18n.global.t('table.copyable.failed'))
+    return false
   }
 }
 
-function renderCopyButton(text: string, mode: CopyableMode, customMessage?: string): VNodeChild {
-  const label = i18n.global.t('table.copyable.copyAria', { value: text })
-  return h(
-    'button',
-    {
-      type: 'button',
-      class: cn(
-        'inline-flex shrink-0 items-center rounded p-0.5 text-muted-foreground transition-all hover:bg-muted hover:text-foreground',
-        mode === 'hover' && 'opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100',
-      ),
-      'aria-label': label,
-      title: i18n.global.t('table.copyable.copyTooltip'),
-      onClick: (event: MouseEvent) => {
-        event.stopPropagation()
-        void copyTextWithToast(text, customMessage)
-      },
+export function buildFormattedSummarizers<TData extends object>(
+  idPrefix: string,
+  types: readonly SummaryType[] | undefined,
+  options: {
+    accessorFn?: (row: TData) => unknown
+    accessorKey?: string
+    formatValue: (value: number) => string
+    customSummarizers?: readonly TableSummarizerConfig<TData>[]
+  },
+): readonly TableSummarizerConfig<TData>[] | undefined {
+  if (options.customSummarizers) return options.customSummarizers
+  if (!types?.length) return undefined
+
+  return types.map((type) => ({
+    id: `${idPrefix}-${type}`,
+    type,
+    accessor: options.accessorFn
+      ? (row: TData) => Number(options.accessorFn!(row))
+      : options.accessorKey
+        ? (row: TData) => Number((row as Record<string, unknown>)[options.accessorKey!])
+        : undefined,
+    formatter: (v) => {
+      if (v === null) return '—'
+      if (typeof v === 'number') return type === 'count' ? String(v) : options.formatValue(v)
+      return `${options.formatValue(v.min)} ~ ${options.formatValue(v.max)}`
     },
-    h(Copy, { class: 'size-3' }),
-  )
+  }))
+}
+
+function renderCopyButton(text: string, mode: CopyableMode, customMessage?: string): VNodeChild {
+  return h(CellCopyButton, { text, mode, customMessage })
 }
 
 function renderLeadingNode<TData extends object, TValue>(
@@ -152,11 +185,15 @@ function renderLeadingNode<TData extends object, TValue>(
       : (leading.fallback ?? '')
 
   if (imageSrc || fallbackText) {
-    const roundedClass = leading.circular === false ? 'rounded-md after:rounded-md' : undefined
-    return h(Avatar, { size: 'sm', class: cn('shrink-0', roundedClass) }, () => [
-      imageSrc ? h(AvatarImage, { src: imageSrc, alt: fallbackText ?? '' }) : null,
-      h(AvatarFallback, { class: cn('text-[10px] font-medium', roundedClass) }, () => fallbackText),
-    ])
+    return h(CellImageThumb, {
+      src: imageSrc,
+      alt: fallbackText,
+      fallback: fallbackText,
+      shape: leading.circular === false ? 'rounded' : 'circle',
+      aspect: 'square',
+      size: 'sm',
+      interactive: false,
+    })
   }
 
   if (leading.icon) {
@@ -259,14 +296,12 @@ export function wrapCellContent<TData extends object, TValue = unknown>(
       h(HoverCardContent, { class: 'w-72 text-xs' }, () => hoverContent),
     ])
   } else if (tooltipText) {
-    overlayNode = h(TooltipProvider, { delayDuration: 250 }, () =>
-      h(Tooltip, null, () => [
-        h(TooltipTrigger, { asChild: true }, () =>
-          h('span', { class: 'inline-flex max-w-full' }, inlineRow),
-        ),
-        h(TooltipContent, null, () => tooltipText),
-      ]),
-    )
+    overlayNode = h(Tooltip, null, () => [
+      h(TooltipTrigger, { asChild: true }, () =>
+        h('span', { class: 'inline-flex max-w-full' }, inlineRow),
+      ),
+      h(TooltipContent, null, () => tooltipText),
+    ])
   }
 
   const descOpt = options.description

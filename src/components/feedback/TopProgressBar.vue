@@ -48,7 +48,7 @@ const showBar = useDelayedLoading(isBusy, { delayMs: 120, minDurationMs: 220 })
   </Transition>
 </template>
 
-<style>
+<style scoped>
 @keyframes progress-slide {
   0% {
     transform: translateX(-100%);

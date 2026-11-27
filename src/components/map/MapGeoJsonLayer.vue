@@ -21,34 +21,39 @@ export interface MapGeoJsonLayerProps {
   before?: string
 }
 
-const props = withDefaults(defineProps<MapGeoJsonLayerProps>(), {
-  mode: 'fill',
-  visible: true,
-  color: '#0ea5e9',
-  opacity: 0.32,
-  lineWidth: 1.5,
-  circleRadius: 6,
-  heatmapIntensity: 1.1,
-  heatmapRadius: 28,
-})
+const {
+  sourceId = undefined,
+  layerId = undefined,
+  data,
+  mode = 'fill',
+  visible = true,
+  color = '#0ea5e9',
+  opacity = 0.32,
+  lineWidth = 1.5,
+  circleRadius = 6,
+  heatmapIntensity = 1.1,
+  heatmapRadius = 28,
+  layerOverride = undefined,
+  before = undefined,
+} = defineProps<MapGeoJsonLayerProps>()
 
 const emit = defineEmits<{
   click: [feature: GeoJSON.Feature | null, coordinates: LngLatTuple, rawFeatures: GeoJSON.Feature[]]
 }>()
 
 const uid = useId()
-const resolvedSourceId = computed(() => props.sourceId ?? `geojson-source-${uid}`)
-const resolvedLayerId = computed(() => props.layerId ?? `geojson-layer-${uid}`)
+const resolvedSourceId = computed(() => sourceId ?? `geojson-source-${uid}`)
+const resolvedLayerId = computed(() => layerId ?? `geojson-layer-${uid}`)
 
 const geojsonSource = computed<GeoJSONSourceSpecification>(() => ({
   type: 'geojson',
-  data: props.data,
+  data,
 }))
 
 const layerSpec = computed<LayerSpecification>(() => {
-  const visibility = props.visible ? ('visible' as const) : ('none' as const)
+  const visibility = visible ? ('visible' as const) : ('none' as const)
 
-  if (props.mode === 'heatmap') {
+  if (mode === 'heatmap') {
     return {
       id: resolvedLayerId.value,
       type: 'heatmap',
@@ -56,9 +61,9 @@ const layerSpec = computed<LayerSpecification>(() => {
       layout: { visibility },
       paint: {
         'heatmap-weight': ['coalesce', ['to-number', ['get', 'metricValue'], 1], 1],
-        'heatmap-intensity': props.heatmapIntensity,
-        'heatmap-radius': props.heatmapRadius,
-        'heatmap-opacity': Math.min(1, Math.max(0.25, props.opacity + 0.45)),
+        'heatmap-intensity': heatmapIntensity,
+        'heatmap-radius': heatmapRadius,
+        'heatmap-opacity': Math.min(1, Math.max(0.25, opacity + 0.45)),
         'heatmap-color': [
           'interpolate',
           ['linear'],
@@ -75,39 +80,39 @@ const layerSpec = computed<LayerSpecification>(() => {
           'rgba(239,68,68,0.95)',
         ],
       },
-      ...props.layerOverride,
+      ...layerOverride,
     } as LayerSpecification
   }
 
-  if (props.mode === 'line') {
+  if (mode === 'line') {
     return {
       id: resolvedLayerId.value,
       type: 'line',
       source: resolvedSourceId.value,
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': props.color,
-        'line-width': props.lineWidth,
-        'line-opacity': Math.min(1, props.opacity + 0.5),
+        'line-color': color,
+        'line-width': lineWidth,
+        'line-opacity': Math.min(1, opacity + 0.5),
       },
-      ...props.layerOverride,
+      ...layerOverride,
     } as LayerSpecification
   }
 
-  if (props.mode === 'circle') {
+  if (mode === 'circle') {
     return {
       id: resolvedLayerId.value,
       type: 'circle',
       source: resolvedSourceId.value,
       layout: { visibility },
       paint: {
-        'circle-color': props.color,
-        'circle-radius': props.circleRadius,
+        'circle-color': color,
+        'circle-radius': circleRadius,
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 1.5,
-        'circle-opacity': Math.min(1, props.opacity + 0.55),
+        'circle-opacity': Math.min(1, opacity + 0.55),
       },
-      ...props.layerOverride,
+      ...layerOverride,
     } as LayerSpecification
   }
 
@@ -117,11 +122,11 @@ const layerSpec = computed<LayerSpecification>(() => {
     source: resolvedSourceId.value,
     layout: { visibility },
     paint: {
-      'fill-color': props.color,
-      'fill-opacity': props.opacity,
-      'fill-outline-color': props.color,
+      'fill-color': color,
+      'fill-opacity': opacity,
+      'fill-outline-color': color,
     },
-    ...props.layerOverride,
+    ...layerOverride,
   } as LayerSpecification
 })
 
@@ -144,7 +149,7 @@ function handleLayerClick(event: {
     :layer-id="resolvedLayerId"
     :source="geojsonSource"
     :layer="layerSpec"
-    :before="props.before"
+    :before="before"
     @on-click="handleLayerClick"
   />
 </template>

@@ -27,9 +27,10 @@ import {
   actionsColumn,
   dateTimeColumn,
   moneyColumn,
+  numberColumn,
   selectionColumn,
+  statusColumn,
   textColumn,
-  type StatusDotTone,
 } from '@/components/table'
 import type { ProductItem } from '@/features/products/resource'
 import type { UserItem } from '@/features/users/resource'
@@ -137,14 +138,6 @@ export const ORDER_TRANSITIONS: Record<
   shipped: [{ target: 'completed', variant: 'default' }],
   completed: [],
   cancelled: [],
-}
-
-const ORDER_STATUS_DOT: Record<OrderStatus, StatusDotTone> = {
-  pending: 'warning',
-  paid: 'info',
-  shipped: 'info',
-  completed: 'success',
-  cancelled: 'danger',
 }
 
 const TRANSITION_ICONS: Record<OrderStatus, typeof Check> = {
@@ -264,19 +257,11 @@ export const ordersResource = defineResource<
         },
         description: (row) => row.customerEmail,
       }),
-      textColumn<OrderListItem, number>({
+      numberColumn<OrderListItem, number>({
         accessorKey: 'itemCount',
         header: () => t('orders.columns.itemCount'),
-        numeric: true,
-        align: 'end',
-        format: (val) => t('orders.itemUnit', { count: Number(val ?? 0) }),
-        summarizers: [
-          {
-            id: 'itemsSum',
-            type: 'sum',
-            accessor: (row) => row.itemCount,
-          },
-        ],
+        format: (val) => t('orders.itemUnit', { count: val }),
+        summary: ['sum'],
       }),
       moneyColumn<OrderListItem, number>({
         accessorKey: 'totalCents',
@@ -285,13 +270,35 @@ export const ordersResource = defineResource<
         sortable: true,
         summary: ['sum', 'average'],
       }),
-      textColumn<OrderListItem, OrderStatus>({
+      statusColumn<OrderListItem, OrderStatus>({
         accessorKey: 'status',
         header: () => t('orders.columns.status'),
-        statusDot: (val) => ORDER_STATUS_DOT[val],
-        badge: {
-          variant: (val) => ORDER_STATUS_META[val].variant,
-          label: (val) => t(`orders.status.${val}`),
+        options: {
+          pending: {
+            label: () => t('orders.status.pending'),
+            variant: ORDER_STATUS_META.pending.variant,
+            dot: 'warning',
+          },
+          paid: {
+            label: () => t('orders.status.paid'),
+            variant: ORDER_STATUS_META.paid.variant,
+            dot: 'info',
+          },
+          shipped: {
+            label: () => t('orders.status.shipped'),
+            variant: ORDER_STATUS_META.shipped.variant,
+            dot: 'info',
+          },
+          completed: {
+            label: () => t('orders.status.completed'),
+            variant: ORDER_STATUS_META.completed.variant,
+            dot: 'success',
+          },
+          cancelled: {
+            label: () => t('orders.status.cancelled'),
+            variant: ORDER_STATUS_META.cancelled.variant,
+            dot: 'danger',
+          },
         },
       }),
       dateTimeColumn<OrderListItem, string>({
@@ -440,7 +447,10 @@ export const ordersResource = defineResource<
   },
   form: {
     presentation: 'dialog',
-    contentClass: 'sm:max-w-xl max-h-[90vh] overflow-y-auto',
+    size: 'xl',
+    fullscreen: 'toggle',
+    scrollable: 'body',
+    responsive: 'drawer',
     validationSchema: createOrderSchema,
     createTitle: () => i18n.global.t('orders.form.createTitle'),
     description: () => i18n.global.t('orders.form.description'),
@@ -567,6 +577,13 @@ export const ordersResource = defineResource<
     cardDescription: () => i18n.global.t('orders.detail.cardDesc'),
     previewTitle: () => i18n.global.t('orders.preview.title'),
     previewDescription: () => i18n.global.t('orders.preview.description'),
+    previewOverlay: {
+      presentation: 'sheet',
+      size: '2xl',
+      fullscreen: 'toggle',
+      scrollable: 'body',
+      responsive: 'drawer',
+    },
     openDetailLabel: () => i18n.global.t('orders.preview.openDetail'),
     loadFailedTitle: () => i18n.global.t('orders.detail.loadFailedTitle'),
     loadFailedDesc: () => i18n.global.t('orders.detail.loadFailedDesc'),

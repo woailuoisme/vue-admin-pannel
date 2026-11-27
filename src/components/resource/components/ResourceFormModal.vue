@@ -1,35 +1,9 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef } from 'vue'
-import { createReusableTemplate } from '@vueuse/core'
+import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SchemaForm, type FormSchemaNode, type FormValues } from '@/components/form'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { AdaptiveOverlay, resolveOverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import type { ResourceFormConfig, ResourceFormContext, ResourceRecord } from '../types'
 
@@ -44,10 +18,13 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-const [DefineFormBody, ReuseFormBody] = createReusableTemplate<{ inSheet: boolean }>()
 
-const formRef = useTemplateRef<{ isDirty: boolean }>('resourceFormRef')
-const discardConfirmOpen = shallowRef(false)
+const formRef = useTemplateRef<{
+  submit: () => Promise<void>
+  reset: (next?: FormValues) => void
+  isDirty: boolean
+  isSubmitting: boolean
+}>('resourceFormRef')
 
 const formCtx = computed<ResourceFormContext<unknown>>(() => ({
   t,
@@ -59,9 +36,16 @@ const schema = computed<FormSchemaNode<FormValues>[]>(() =>
   props.config.schema(props.editing, formCtx.value),
 )
 
+const hasWizard = computed(() => schema.value.some((node) => node.kind === 'wizard'))
+
 const defaultValues = computed<FormValues>(() =>
   props.config.toFormValues(props.editing, formCtx.value),
 )
+
+watch(defaultValues, (next) => {
+  if (!open.value || props.editing || !formRef.value || formRef.value.isDirty) return
+  formRef.value.reset(next)
+})
 
 const modalTitle = computed(() =>
   props.editing
@@ -75,32 +59,13 @@ const submitLabel = computed(() =>
     : (props.config.createSubmitLabel?.() ?? t('actions.save')),
 )
 
-const isSheet = computed(() => props.config.presentation === 'sheet')
-const contentClass = computed(
-  () =>
-    props.config.contentClass ?? (isSheet.value ? 'sm:max-w-lg overflow-y-auto' : 'sm:max-w-lg'),
+const overlayOptions = computed(() =>
+  resolveOverlayOptions(
+    props.config,
+    props.editing ? props.config.editOverlay : props.config.createOverlay,
+    { presentation: 'dialog', size: 'lg', scrollable: 'body', responsive: 'drawer' },
+  ),
 )
-
-function requestClose() {
-  if (formRef.value?.isDirty) {
-    discardConfirmOpen.value = true
-    return
-  }
-  open.value = false
-}
-
-function handleOpenChange(next: boolean) {
-  if (next) {
-    open.value = true
-    return
-  }
-  requestClose()
-}
-
-function confirmDiscard() {
-  discardConfirmOpen.value = false
-  open.value = false
-}
 
 async function handleSubmit(values: FormValues) {
   const payload =
@@ -114,7 +79,14 @@ async function handleSubmit(values: FormValues) {
 </script>
 
 <template>
-  <DefineFormBody v-slot="{ inSheet }">
+  <AdaptiveOverlay
+    v-model:open="open"
+    :title="modalTitle"
+    :description="config.description?.()"
+    :options="overlayOptions"
+    :dirty="Boolean(formRef?.isDirty)"
+    :busy="Boolean(formRef?.isSubmitting)"
+  >
     <SchemaForm
       v-if="open"
       ref="resourceFormRef"
@@ -123,64 +95,22 @@ async function handleSubmit(values: FormValues) {
       :default-values="defaultValues"
       :validation-schema="config.validationSchema"
       :on-submit="handleSubmit"
-    >
-      <template #footer="{ isSubmitting }">
-        <component
-          :is="inSheet ? SheetFooter : DialogFooter"
-          :class="inSheet ? 'px-0 pt-2' : 'pt-2'"
-        >
-          <Button type="button" variant="outline" :disabled="isSubmitting" @click="requestClose">
-            {{ t('actions.cancel') }}
-          </Button>
-          <Button type="submit" :disabled="isSubmitting">
-            <Spinner v-if="isSubmitting" data-icon="inline-start" />
-            {{ submitLabel }}
-          </Button>
-        </component>
-      </template>
-    </SchemaForm>
-  </DefineFormBody>
+      hide-submit-footer
+    />
 
-  <Sheet v-if="isSheet" :open="open" @update:open="handleOpenChange">
-    <SheetContent :class="contentClass">
-      <SheetHeader>
-        <SheetTitle>{{ modalTitle }}</SheetTitle>
-        <SheetDescription v-if="config.description">
-          {{ config.description() }}
-        </SheetDescription>
-      </SheetHeader>
-
-      <div class="flex-1 px-4 pb-4">
-        <ReuseFormBody :in-sheet="true" />
-      </div>
-    </SheetContent>
-  </Sheet>
-
-  <Dialog v-else :open="open" @update:open="handleOpenChange">
-    <DialogContent :class="contentClass">
-      <DialogHeader>
-        <DialogTitle>{{ modalTitle }}</DialogTitle>
-        <DialogDescription v-if="config.description">
-          {{ config.description() }}
-        </DialogDescription>
-      </DialogHeader>
-
-      <ReuseFormBody :in-sheet="false" />
-    </DialogContent>
-  </Dialog>
-
-  <AlertDialog v-model:open="discardConfirmOpen">
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{{ t('form.unsavedTitle') }}</AlertDialogTitle>
-        <AlertDialogDescription>{{ t('form.unsavedDescription') }}</AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>{{ t('form.keepEditing') }}</AlertDialogCancel>
-        <AlertDialogAction @click="confirmDiscard">
-          {{ t('form.discardChanges') }}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+    <template v-if="!hasWizard" #footer="{ requestClose }">
+      <Button
+        type="button"
+        variant="outline"
+        :disabled="Boolean(formRef?.isSubmitting)"
+        @click="requestClose"
+      >
+        {{ t('actions.cancel') }}
+      </Button>
+      <Button type="button" :disabled="Boolean(formRef?.isSubmitting)" @click="formRef?.submit()">
+        <Spinner v-if="formRef?.isSubmitting" data-icon="inline-start" />
+        {{ submitLabel }}
+      </Button>
+    </template>
+  </AdaptiveOverlay>
 </template>

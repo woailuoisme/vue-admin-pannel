@@ -61,7 +61,11 @@ export function useCan() {
   return { can }
 }
 
-/** 根据 Resource 注册表与权限状态自动派生侧边栏分组、激活状态与面包屑标题 */
+/**
+ * 根据 Resource 注册表与权限状态自动派生侧边栏分组、激活状态与面包屑标题
+ * @deprecated 应用外壳已改用 `src/components/layout/useAppNavigation`（声明式 `src/navigation.ts` + 权限裁决）。
+ * 保留该组合式函数仅供资源引擎独立复用与既有测试，新代码请勿依赖。
+ */
 export function useResourceNavigation(options?: {
   staticGroups?: () => ResourceNavGroup[]
   extraRoutes?: () => ResourceNavItem[]

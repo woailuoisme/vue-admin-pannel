@@ -1,50 +1,49 @@
 <script setup lang="ts">
-import { nextTick, ref, shallowRef, watch } from 'vue'
+import { nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { Pencil } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 
-const props = withDefaults(
-  defineProps<{
-    value: string | number
-    displayText?: string
-    editMode?: 'click' | 'always'
-    type?: 'text' | 'number'
-    disabled?: boolean
-    min?: number
-    max?: number
-    step?: number | string
-    placeholder?: string
-    ariaLabel?: string
-    validate?: (nextValue: string) => string | null | undefined
-    onCommit: (nextValue: string) => Promise<void> | void
-  }>(),
-  {
-    displayText: undefined,
-    editMode: 'click',
-    type: 'text',
-    disabled: false,
-    min: undefined,
-    max: undefined,
-    step: undefined,
-    placeholder: undefined,
-    ariaLabel: undefined,
-    validate: undefined,
-  },
-)
+const {
+  value,
+  displayText = undefined,
+  editMode = 'click',
+  type = 'text',
+  disabled = false,
+  min = undefined,
+  max = undefined,
+  step = undefined,
+  placeholder = undefined,
+  ariaLabel = undefined,
+  validate = undefined,
+  onCommit,
+} = defineProps<{
+  value: string | number
+  displayText?: string
+  editMode?: 'click' | 'always'
+  type?: 'text' | 'number'
+  disabled?: boolean
+  min?: number
+  max?: number
+  step?: number | string
+  placeholder?: string
+  ariaLabel?: string
+  validate?: (nextValue: string) => string | null | undefined
+  onCommit: (nextValue: string) => Promise<void> | void
+}>()
 
 const { t } = useI18n()
 
-const editing = shallowRef(props.editMode === 'always')
-const draft = shallowRef<string | number>(String(props.value ?? ''))
+const editing = shallowRef(editMode === 'always')
+const draft = shallowRef<string | number>(String(value ?? ''))
 const errorMessage = shallowRef<string | null>(null)
 const pending = shallowRef(false)
-const inputWrapperRef = ref<HTMLElement | null>(null)
+const inputWrapperRef = useTemplateRef<HTMLElement>('inputWrapperRef')
 
 watch(
-  () => props.value,
+  () => value,
   (next) => {
     if (!pending.value) {
       draft.value = String(next ?? '')
@@ -54,15 +53,15 @@ watch(
 )
 
 watch(
-  () => props.editMode,
+  () => editMode,
   (nextMode) => {
     editing.value = nextMode === 'always'
   },
 )
 
 async function startEditing() {
-  if (props.disabled || pending.value) return
-  draft.value = String(props.value ?? '')
+  if (disabled || pending.value) return
+  draft.value = String(value ?? '')
   errorMessage.value = null
   editing.value = true
   await nextTick()
@@ -73,17 +72,17 @@ async function startEditing() {
 
 async function commit() {
   const raw = String(draft.value ?? '').trim()
-  const original = String(props.value ?? '').trim()
+  const original = String(value ?? '').trim()
   if (raw === original) {
     errorMessage.value = null
-    if (props.editMode === 'click') {
+    if (editMode === 'click') {
       editing.value = false
     }
     return
   }
 
-  if (props.validate) {
-    const err = props.validate(raw)
+  if (validate) {
+    const err = validate(raw)
     if (err) {
       errorMessage.value = err
       return
@@ -93,21 +92,21 @@ async function commit() {
   errorMessage.value = null
   pending.value = true
   try {
-    await props.onCommit(raw)
-    if (props.editMode === 'click') {
+    await onCommit(raw)
+    if (editMode === 'click') {
       editing.value = false
     }
   } catch {
-    draft.value = String(props.value ?? '')
+    draft.value = String(value ?? '')
   } finally {
     pending.value = false
   }
 }
 
 function revert() {
-  draft.value = String(props.value ?? '')
+  draft.value = String(value ?? '')
   errorMessage.value = null
-  if (props.editMode === 'click') {
+  if (editMode === 'click') {
     editing.value = false
   }
 }

@@ -140,6 +140,7 @@ describe('Features: auth & overview modules', () => {
       expect(router.currentRoute.value.fullPath).toBe('/orders')
     })
     expect(mockToastSuccess).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 
   it('renders empty state and recent order rows in OverviewRecentOrdersCard', async () => {
@@ -152,6 +153,7 @@ describe('Features: auth & overview modules', () => {
       global: { plugins: [i18n, router] },
     })
     expect(emptyWrapper.text()).toContain('暂无最近订单')
+    emptyWrapper.unmount()
 
     const filledWrapper = mount(OverviewRecentOrdersCard, {
       props: {
@@ -162,6 +164,7 @@ describe('Features: auth & overview modules', () => {
     })
     expect(filledWrapper.text()).toContain('ORD-2026-101')
     expect(filledWrapper.text()).toContain('王芳')
+    filledWrapper.unmount()
   })
 
   it('loads overview metrics and refetches when range switches in OverviewDashboard', async () => {
@@ -198,5 +201,6 @@ describe('Features: auth & overview modules', () => {
     await vi.waitFor(() => {
       expect(mockFetchOverview).toHaveBeenCalledWith('7d', expect.any(AbortSignal))
     })
+    wrapper.unmount()
   })
 })

@@ -1,17 +1,20 @@
 import { h } from 'vue'
 import { createColumnHelper, type ColumnDef } from '@tanstack/vue-table'
+import { Star, TrendingDown, TrendingUp } from '@lucide/vue'
 import { Progress } from '@/components/ui/progress'
 import { formatCurrencyCents, formatRelativeTime, formatUtcDateTime } from '@/lib/format'
 import { i18n } from '@/locales'
 import { cn } from 'cn'
 import type { AdminTableFeatures } from '../composables/useResourceTable'
-import type { SummaryType, TableSummarizerConfig } from '../types'
+import type { SummaryType } from '../types'
 import {
+  buildFormattedSummarizers,
   createAccessorColumn,
   resolveHeaderText,
   wrapCellContent,
   type CommonColumnOptions,
 } from './cell-wrapper'
+import CellSparkline from './CellSparkline.vue'
 
 export interface DateTimeColumnOptions<
   TData extends object,
@@ -57,9 +60,99 @@ export function dateTimeColumn<TData extends object, TValue = string | null>(
       original,
       raw,
       coreNode,
-      { placeholder: options.placeholder ?? '—', ...options },
+      { ...options, placeholder: options.placeholder ?? '—' },
       options.since && exactFormatted !== '—' ? exactFormatted : undefined,
     )
+  })
+}
+
+export interface NumberColumnOptions<
+  TData extends object,
+  TValue = number,
+> extends CommonColumnOptions<TData, TValue> {
+  decimals?: number
+  locale?: string
+  prefix?: string | ((value: number, row: TData) => string)
+  suffix?: string | ((value: number, row: TData) => string)
+  delta?: boolean
+  format?: (value: number, row: TData) => string
+  summary?: boolean | readonly SummaryType[]
+}
+
+function formatNumericValue(value: number, locale: string, decimals?: number): string {
+  const options: Intl.NumberFormatOptions =
+    decimals !== undefined
+      ? { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+      : { maximumFractionDigits: 2 }
+  return new Intl.NumberFormat(locale, options).format(value)
+}
+
+export function numberColumn<TData extends object, TValue = number>(
+  options: NumberColumnOptions<TData, TValue>,
+) {
+  const summaryTypes = options.summary === true ? (['sum', 'average'] as const) : options.summary
+  const summarizers = buildFormattedSummarizers('number', summaryTypes || undefined, {
+    accessorFn: options.accessorFn,
+    accessorKey: options.accessorKey ? String(options.accessorKey) : undefined,
+    customSummarizers: options.summarizers,
+    formatValue: (val) => {
+      const activeLocale = options.locale ?? i18n.global.locale.value
+      const base = formatNumericValue(val, activeLocale, options.decimals)
+      const staticPrefix = typeof options.prefix === 'string' ? options.prefix : ''
+      const staticSuffix = typeof options.suffix === 'string' ? options.suffix : ''
+      return `${staticPrefix}${base}${staticSuffix}`
+    },
+  })
+
+  const mergedOptions: NumberColumnOptions<TData, TValue> = {
+    ...options,
+    align: options.align ?? 'end',
+    summarizers,
+  }
+
+  return createAccessorColumn<TData, TValue>(mergedOptions, ({ getValue, row }) => {
+    const raw = getValue()
+    const original = row.original
+    const num = typeof raw === 'number' ? raw : Number(raw)
+    const hasValue = raw !== null && raw !== undefined && Number.isFinite(num)
+    const activeLocale = options.locale ?? i18n.global.locale.value
+
+    let formatted = ''
+    if (hasValue) {
+      if (options.format) {
+        formatted = options.format(num, original)
+      } else {
+        const coreNum = formatNumericValue(num, activeLocale, options.decimals)
+        const signPrefix = options.delta && num > 0 ? '+' : ''
+        const prefixText =
+          typeof options.prefix === 'function'
+            ? options.prefix(num, original)
+            : (options.prefix ?? '')
+        const suffixText =
+          typeof options.suffix === 'function'
+            ? options.suffix(num, original)
+            : (options.suffix ?? '')
+        formatted = `${prefixText}${signPrefix}${coreNum}${suffixText}`
+      }
+    }
+
+    const isPositive = Boolean(options.delta && hasValue && num > 0)
+    const isNegative = Boolean(options.delta && hasValue && num < 0)
+    const TrendIcon = isPositive ? TrendingUp : isNegative ? TrendingDown : null
+
+    const coreNode = h(
+      'span',
+      {
+        class: cn(
+          'inline-flex items-center gap-1 font-medium tabular-nums',
+          isPositive && 'text-primary',
+          isNegative && 'text-destructive',
+        ),
+      },
+      [TrendIcon ? h(TrendIcon, { class: 'size-3.5 shrink-0' }) : null, formatted],
+    )
+
+    return wrapCellContent(original, raw, coreNode, mergedOptions)
   })
 }
 
@@ -75,48 +168,28 @@ export interface MoneyColumnOptions<
   summary?: boolean | readonly Exclude<SummaryType, 'count'>[]
 }
 
-function buildMoneySummarizers<TData extends object, TValue>(
-  options: MoneyColumnOptions<TData, TValue>,
-  isCents: boolean,
-  currency: string,
-): readonly TableSummarizerConfig<TData>[] | undefined {
-  if (options.summarizers) return options.summarizers
-  if (!options.summary) return undefined
-
-  const types: readonly Exclude<SummaryType, 'count'>[] =
-    options.summary === true ? ['sum', 'average'] : options.summary
-
-  const formatNum = (val: number) => {
-    const activeLocale = options.locale ?? i18n.global.locale.value
-    const minorCents = isCents ? Math.round(val) : Math.round(val * 100)
-    return formatCurrencyCents(minorCents, activeLocale, currency)
-  }
-
-  return types.map((type) => ({
-    id: `money-${type}`,
-    type,
-    accessor: options.accessorFn
-      ? (row: TData) => Number(options.accessorFn!(row))
-      : options.accessorKey
-        ? (row: TData) => Number((row as Record<string, unknown>)[options.accessorKey!])
-        : undefined,
-    formatter: (v) => {
-      if (v === null) return '—'
-      if (typeof v === 'number') return formatNum(v)
-      return `${formatNum(v.min)} ~ ${formatNum(v.max)}`
-    },
-  }))
-}
-
 export function moneyColumn<TData extends object, TValue = number>(
   options: MoneyColumnOptions<TData, TValue>,
 ) {
   const isCents = options.cents ?? true
   const currency = options.currency ?? 'CNY'
+  const summaryTypes = options.summary === true ? (['sum', 'average'] as const) : options.summary
+
+  const summarizers = buildFormattedSummarizers('money', summaryTypes || undefined, {
+    accessorFn: options.accessorFn,
+    accessorKey: options.accessorKey ? String(options.accessorKey) : undefined,
+    customSummarizers: options.summarizers,
+    formatValue: (val) => {
+      const activeLocale = options.locale ?? i18n.global.locale.value
+      const minorCents = isCents ? Math.round(val) : Math.round(val * 100)
+      return formatCurrencyCents(minorCents, activeLocale, currency)
+    },
+  })
+
   const mergedOptions: MoneyColumnOptions<TData, TValue> = {
-    align: options.align ?? 'end',
     ...options,
-    summarizers: buildMoneySummarizers(options, isCents, currency),
+    align: options.align ?? 'end',
+    summarizers,
   }
 
   return createAccessorColumn<TData, TValue>(mergedOptions, ({ getValue, row }) => {
@@ -174,6 +247,89 @@ export function progressColumn<TData extends object, TValue = number>(
         labelText,
       ),
     ])
+
+    return wrapCellContent(original, raw, coreNode, options)
+  })
+}
+
+export interface RatingColumnOptions<
+  TData extends object,
+  TValue = number,
+> extends CommonColumnOptions<TData, TValue> {
+  max?: number
+  showValue?: boolean
+  reviewCount?: (row: TData) => number | null | undefined
+}
+
+export function ratingColumn<TData extends object, TValue = number>(
+  options: RatingColumnOptions<TData, TValue>,
+) {
+  return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
+    const raw = getValue()
+    const original = row.original
+    const maxStars = Math.max(1, options.max ?? 5)
+    const num = typeof raw === 'number' ? raw : Number(raw)
+    const hasValue = raw !== null && raw !== undefined && Number.isFinite(num)
+    const clamped = hasValue ? Math.max(0, Math.min(maxStars, num)) : 0
+    const filledCount = Math.round(clamped)
+    const count = options.reviewCount?.(original)
+
+    const stars = Array.from({ length: maxStars }, (_, idx) =>
+      h(Star, {
+        class: cn(
+          'size-3.5 shrink-0',
+          idx < filledCount ? 'fill-primary text-primary' : 'text-muted-foreground/30',
+        ),
+        'aria-hidden': 'true',
+      }),
+    )
+
+    const coreNode = hasValue
+      ? h('span', { class: 'inline-flex items-center gap-1.5' }, [
+          h('span', { class: 'inline-flex items-center gap-0.5' }, stars),
+          options.showValue !== false
+            ? h('span', { class: 'text-xs font-medium tabular-nums' }, clamped.toFixed(1))
+            : null,
+          typeof count === 'number'
+            ? h('span', { class: 'text-xs text-muted-foreground tabular-nums' }, `(${count})`)
+            : null,
+        ])
+      : null
+
+    return wrapCellContent(original, raw, coreNode, options)
+  })
+}
+
+export interface SparklineColumnOptions<
+  TData extends object,
+  TValue = readonly number[],
+> extends CommonColumnOptions<TData, TValue> {
+  showLatest?: boolean
+  showDelta?: boolean
+  formatValue?: (value: number, row: TData) => string
+  tone?: 'auto' | 'primary' | 'destructive' | 'neutral'
+}
+
+export function sparklineColumn<TData extends object, TValue = readonly number[]>(
+  options: SparklineColumnOptions<TData, TValue>,
+) {
+  return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
+    const raw = getValue()
+    const original = row.original
+    const values = Array.isArray(raw) ? raw.map((item) => Number(item)) : []
+    const latest = values.at(-1)
+    const formattedLatest =
+      latest !== undefined && Number.isFinite(latest) && options.formatValue
+        ? options.formatValue(latest, original)
+        : undefined
+
+    const coreNode = h(CellSparkline, {
+      values,
+      showLatest: options.showLatest ?? true,
+      showDelta: options.showDelta ?? true,
+      formattedLatest,
+      tone: options.tone ?? 'auto',
+    })
 
     return wrapCellContent(original, raw, coreNode, options)
   })

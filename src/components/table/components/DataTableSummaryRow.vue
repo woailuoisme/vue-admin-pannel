@@ -1,32 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Sigma } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { TableCell, TableFooter, TableRow } from '@/components/ui/table'
-import { cn } from 'cn'
+import { Badge } from '@/components/ui/badge'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta, TableSummarizerConfig } from '../types'
-import { formatSummaryValue } from '../utils/summary'
-
-const props = defineProps<{
-  cellClass?: string
-}>()
+import { formatSummaryValue, resolveColumnLabel } from '../utils/summary'
 
 const ctx = useDataTableContext()
 const { t } = useI18n()
 
 const visibleColumns = computed(() => ctx.list.table.getVisibleLeafColumns())
 const rows = computed(() => ctx.list.items.value)
-
-function getSummarizers(
-  col: (typeof visibleColumns.value)[number],
-): readonly TableSummarizerConfig[] {
-  return ((col.columnDef.meta as TableColumnMeta | undefined)?.summarizers ??
-    []) as readonly TableSummarizerConfig[]
-}
-
-const hasSummarizers = computed(() =>
-  visibleColumns.value.some((col) => getSummarizers(col).length > 0),
-)
 
 function defaultLabel(type: TableSummarizerConfig['type']): string {
   switch (type) {
@@ -41,59 +26,69 @@ function defaultLabel(type: TableSummarizerConfig['type']): string {
   }
 }
 
-function getAlignClass(col: (typeof visibleColumns.value)[number]): string {
-  const align = (col.columnDef.meta as TableColumnMeta | undefined)?.align
-  if (align === 'end') return 'text-right'
-  if (align === 'center') return 'text-center'
-  return 'text-left'
+interface SummaryMetricItem {
+  key: string
+  columnLabel: string
+  metricLabel: string
+  value: string
 }
 
-function resolveDisplayValue(colId: string, summarizer: TableSummarizerConfig): string {
-  return formatSummaryValue(rows.value, summarizer, (row) => {
-    const raw = row[colId]
-    return typeof raw === 'number' ? raw : Number(raw)
-  })
-}
+const summaryMetrics = computed<readonly SummaryMetricItem[]>(() => {
+  if (rows.value.length === 0) return []
+  const items: SummaryMetricItem[] = []
+  for (const col of visibleColumns.value) {
+    const meta = col.columnDef.meta as TableColumnMeta | undefined
+    const summarizers = (meta?.summarizers ?? []) as readonly TableSummarizerConfig[]
+    if (summarizers.length === 0) continue
+    const columnLabel = resolveColumnLabel(col)
+    for (const item of summarizers) {
+      const value = formatSummaryValue(rows.value, item, (row) => {
+        const raw = row[col.id]
+        return typeof raw === 'number' ? raw : Number(raw)
+      })
+      items.push({
+        key: `${col.id}-${item.id}`,
+        columnLabel,
+        metricLabel: item.label || defaultLabel(item.type),
+        value,
+      })
+    }
+  }
+  return items
+})
 </script>
 
 <template>
-  <TableFooter v-if="hasSummarizers && rows.length > 0">
-    <TableRow class="bg-muted/40 hover:bg-muted/40">
-      <TableCell
-        v-for="(col, colIdx) in visibleColumns"
-        :key="col.id"
-        :class="cn('align-top text-xs', props.cellClass, getAlignClass(col))"
+  <div
+    v-if="summaryMetrics.length > 0 && rows.length > 0"
+    data-slot="table-summary-bar"
+    class="flex flex-col gap-3 border-t bg-muted/25 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+  >
+    <div class="flex shrink-0 items-center gap-2">
+      <div class="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
+        <Sigma class="size-3.5" />
+      </div>
+      <span class="text-xs font-medium text-foreground">
+        {{ t('table.summaries.title') }}
+      </span>
+      <Badge variant="secondary" class="font-normal tabular-nums">
+        {{ t('table.summaries.pageScope', { count: rows.length }) }}
+      </Badge>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div
+        v-for="metric in summaryMetrics"
+        :key="metric.key"
+        class="inline-flex items-center gap-2 rounded-md border bg-card px-2.5 py-1 text-xs"
       >
-        <template v-if="getSummarizers(col).length > 0">
-          <div
-            class="flex flex-col gap-0.5"
-            :class="
-              (col.columnDef.meta as TableColumnMeta | undefined)?.align === 'end'
-                ? 'items-end'
-                : 'items-start'
-            "
-          >
-            <div
-              v-for="item in getSummarizers(col)"
-              :key="item.id"
-              class="flex items-baseline gap-1.5 whitespace-nowrap"
-            >
-              <span class="text-muted-foreground"
-                >{{ item.label || defaultLabel(item.type) }}:</span
-              >
-              <span class="font-medium text-foreground tabular-nums">
-                {{ resolveDisplayValue(col.id, item) }}
-              </span>
-            </div>
-          </div>
-        </template>
-        <span
-          v-else-if="colIdx === 0 || (colIdx === 1 && visibleColumns[0]?.id === 'select')"
-          class="font-medium text-muted-foreground"
-        >
-          {{ t('table.summaries.title') }}
+        <span class="text-muted-foreground">
+          {{ metric.columnLabel }} · {{ metric.metricLabel }}
         </span>
-      </TableCell>
-    </TableRow>
-  </TableFooter>
+        <span class="font-semibold text-foreground tabular-nums">
+          {{ metric.value }}
+        </span>
+      </div>
+    </div>
+  </div>
 </template>

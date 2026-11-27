@@ -3,10 +3,12 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { FlexRender, type Row } from '@tanstack/vue-table'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
 import type { AdminTableFeatures } from '../composables/useResourceTable'
 import { useDataTableContext } from '../context'
+import { handleTableRowActivation } from '../utils/row-click'
 import DataTableEmptyState from './DataTableEmptyState.vue'
 import DataTablePagination from './DataTablePagination.vue'
 import { RenderContent } from './RenderContent'
@@ -36,18 +38,7 @@ function findActionCell(row: Row<AdminTableFeatures, Record<string, unknown>>) {
 }
 
 function handleCardClick(event: MouseEvent, original: Record<string, unknown>) {
-  const target = event.target as HTMLElement | null
-  if (target?.closest('a,button,input,select,[role=checkbox],[role=switch],[role=menuitem]')) {
-    return
-  }
-  if (ctx.onRowClick) {
-    ctx.onRowClick(original)
-    return
-  }
-  const url = ctx.recordUrl?.(original)
-  if (url) {
-    void router.push(url)
-  }
+  handleTableRowActivation(event, original, ctx, router)
 }
 
 const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
@@ -100,30 +91,32 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
             </div>
           </div>
 
-          <div v-if="gridConfig.stack?.length" class="flex flex-col gap-1.5 border-t pt-2.5">
-            <div
-              v-for="(field, idx) in gridConfig.stack"
-              :key="idx"
-              class="flex items-center justify-between gap-2 text-xs"
-            >
-              <span v-if="field.label" class="text-muted-foreground">{{ field.label }}</span>
-              <span class="font-medium text-foreground">
-                <RenderContent :content="field.render(row.original)" />
-              </span>
+          <template v-if="gridConfig.stack?.length">
+            <Separator />
+            <div class="flex flex-col gap-1.5">
+              <div
+                v-for="(field, idx) in gridConfig.stack"
+                :key="idx"
+                class="flex items-center justify-between gap-2 text-xs"
+              >
+                <span v-if="field.label" class="text-muted-foreground">{{ field.label }}</span>
+                <span class="font-medium text-foreground">
+                  <RenderContent :content="field.render(row.original)" />
+                </span>
+              </div>
             </div>
-          </div>
+          </template>
         </div>
 
-        <div
-          v-if="findActionCell(row)"
-          class="flex items-center justify-end border-t pt-2"
-          @click.stop
-        >
-          <FlexRender
-            :render="findActionCell(row)!.column.columnDef.cell"
-            :props="findActionCell(row)!.getContext()"
-          />
-        </div>
+        <template v-if="findActionCell(row)">
+          <Separator />
+          <div class="flex items-center justify-end" @click.stop>
+            <FlexRender
+              :render="findActionCell(row)!.column.columnDef.cell"
+              :props="findActionCell(row)!.getContext()"
+            />
+          </div>
+        </template>
       </div>
     </div>
 

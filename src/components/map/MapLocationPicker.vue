@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useClipboard } from '@vueuse/core'
+import { computed, shallowRef, useTemplateRef } from 'vue'
 import { Check, Copy, LocateFixed, MapPin, RotateCcw, Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { cn } from '@/lib/utils'
+import { useCopyWithToast } from '@/composables/useCopyWithToast'
+import { cn } from 'cn'
 import { formatLngLat } from './geo'
 import MapCanvas from './MapCanvas.vue'
 import MapRichMarker from './MapRichMarker.vue'
@@ -26,15 +25,17 @@ export interface MapLocationPickerProps {
   class?: string
 }
 
-const props = withDefaults(defineProps<MapLocationPickerProps>(), {
-  modelValue: null,
-  presets: () => [],
-  defaultCenter: () => [121.4737, 31.2304],
-  defaultZoom: 11,
-  heightClass: 'h-[260px]',
-  disabled: false,
-  readonly: false,
-})
+const {
+  modelValue = null,
+  presets = [],
+  defaultCenter = [121.4737, 31.2304],
+  defaultZoom = 11,
+  heightClass = 'h-[260px]',
+  disabled = false,
+  readonly = false,
+  placeholder = undefined,
+  class: className = undefined,
+} = defineProps<MapLocationPickerProps>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: MapPickedLocation | null]
@@ -42,23 +43,23 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const canvasRef = ref<MapCanvasExpose | null>(null)
-const keyword = ref('')
-const { copy, copied } = useClipboard({ copiedDuring: 1500, legacy: true })
+const canvasRef = useTemplateRef<MapCanvasExpose>('canvasRef')
+const keyword = shallowRef('')
+const { copyText, copied } = useCopyWithToast()
 
-const isInteractive = computed(() => !props.disabled && !props.readonly)
+const isInteractive = computed(() => !disabled && !readonly)
 
 const activeCoords = computed<LngLatTuple>(() => {
-  if (props.modelValue) {
-    return [props.modelValue.lng, props.modelValue.lat]
+  if (modelValue) {
+    return [modelValue.lng, modelValue.lat]
   }
-  return props.defaultCenter
+  return defaultCenter
 })
 
 const filteredPresets = computed(() => {
   const q = keyword.value.trim().toLowerCase()
-  if (!q) return props.presets
-  return props.presets.filter(
+  if (!q) return presets
+  return presets.filter(
     (item) =>
       item.label.toLowerCase().includes(q) ||
       item.address.toLowerCase().includes(q) ||
@@ -71,8 +72,8 @@ function updateLocation(coords: LngLatTuple, meta?: { label?: string; address?: 
   const next: MapPickedLocation = {
     lng: Number(coords[0].toFixed(6)),
     lat: Number(coords[1].toFixed(6)),
-    label: meta?.label ?? props.modelValue?.label,
-    address: meta?.address ?? props.modelValue?.address,
+    label: meta?.label ?? modelValue?.label,
+    address: meta?.address ?? modelValue?.address,
   }
   emit('update:modelValue', next)
   emit('pick', next)
@@ -87,7 +88,7 @@ function handleCanvasClick(coords: LngLatTuple) {
 
 function handleMarkerDrag(coords: LngLatTuple) {
   updateLocation(coords, {
-    label: props.modelValue?.label ?? t('map.customPoint'),
+    label: modelValue?.label ?? t('map.customPoint'),
     address: `${t('map.coordinateLabel')}: ${formatLngLat(coords)}`,
   })
 }
@@ -104,31 +105,26 @@ function selectPreset(preset: MapLocationPreset) {
 function handleReset() {
   if (!isInteractive.value) return
   emit('update:modelValue', null)
-  canvasRef.value?.flyTo(props.defaultCenter, props.defaultZoom)
+  canvasRef.value?.flyTo(defaultCenter, defaultZoom)
 }
 
-async function handleCopyCoords() {
-  if (!props.modelValue) return
-  try {
-    await copy(formatLngLat([props.modelValue.lng, props.modelValue.lat], 6))
-    notify.success(t('map.copiedCoords'))
-  } catch {
-    // 忽略无剪贴板权限环境
-  }
+function handleCopyCoords() {
+  if (!modelValue) return
+  void copyText(formatLngLat([modelValue.lng, modelValue.lat], 6), t('map.copiedCoords'))
 }
 </script>
 
 <template>
-  <div :class="cn('flex flex-col gap-2.5', props.class)" data-slot="map-location-picker">
+  <div :class="cn('flex flex-col gap-2.5', className)" data-slot="map-location-picker">
     <!-- 搜索候选与快捷网点条 -->
-    <div v-if="props.presets.length > 0 && isInteractive" class="flex flex-col gap-2">
+    <div v-if="presets.length > 0 && isInteractive" class="flex flex-col gap-2">
       <InputGroup class="h-8">
         <InputGroupAddon>
-          <Search class="size-3.5 text-muted-foreground" />
+          <Search />
         </InputGroupAddon>
         <InputGroupInput
           v-model="keyword"
-          :placeholder="props.placeholder ?? t('map.searchPresetPlaceholder')"
+          :placeholder="placeholder ?? t('map.searchPresetPlaceholder')"
           class="h-8 text-xs"
         />
       </InputGroup>
@@ -140,7 +136,7 @@ async function handleCopyCoords() {
             :key="preset.id"
             type="button"
             size="sm"
-            :variant="props.modelValue?.label === preset.label ? 'secondary' : 'outline'"
+            :variant="modelValue?.label === preset.label ? 'secondary' : 'outline'"
             class="h-7 gap-1 px-2 text-xs"
             @click="selectPreset(preset)"
           >
@@ -158,18 +154,18 @@ async function handleCopyCoords() {
     <MapCanvas
       ref="canvasRef"
       :center="activeCoords"
-      :zoom="props.defaultZoom"
-      :height-class="props.heightClass"
+      :zoom="defaultZoom"
+      :height-class="heightClass"
       :show-fullscreen="false"
       :show-scale="false"
       @click="handleCanvasClick"
     >
       <MapRichMarker
-        v-if="props.modelValue"
+        v-if="modelValue"
         id="location-picker-pin"
-        :coordinates="[props.modelValue.lng, props.modelValue.lat]"
-        :title="props.modelValue.label ?? t('map.selectedLocation')"
-        :address="props.modelValue.address"
+        :coordinates="[modelValue.lng, modelValue.lat]"
+        :title="modelValue.label ?? t('map.selectedLocation')"
+        :address="modelValue.address"
         variant="pin"
         tone="primary"
         :draggable="isInteractive"
@@ -197,7 +193,7 @@ async function handleCopyCoords() {
             <LocateFixed />
           </Button>
           <Button
-            v-if="props.modelValue && isInteractive"
+            v-if="modelValue && isInteractive"
             type="button"
             variant="ghost"
             size="icon-xs"
@@ -214,24 +210,21 @@ async function handleCopyCoords() {
     <div
       class="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs"
     >
-      <div v-if="props.modelValue" class="flex min-w-0 flex-col gap-0.5">
+      <div v-if="modelValue" class="flex min-w-0 flex-col gap-0.5">
         <span class="truncate font-medium">
-          {{ props.modelValue.label ?? t('map.selectedLocation') }}
+          {{ modelValue.label ?? t('map.selectedLocation') }}
         </span>
         <span class="truncate text-muted-foreground">
-          {{
-            props.modelValue.address ??
-            formatLngLat([props.modelValue.lng, props.modelValue.lat], 5)
-          }}
+          {{ modelValue.address ?? formatLngLat([modelValue.lng, modelValue.lat], 5) }}
         </span>
       </div>
       <span v-else class="text-muted-foreground">
         {{ t('map.noLocationPicked') }}
       </span>
 
-      <div v-if="props.modelValue" class="flex items-center gap-1.5">
+      <div v-if="modelValue" class="flex items-center gap-1.5">
         <Badge variant="outline" class="font-mono text-[11px] tabular-nums">
-          {{ formatLngLat([props.modelValue.lng, props.modelValue.lat], 4) }}
+          {{ formatLngLat([modelValue.lng, modelValue.lat], 4) }}
         </Badge>
         <Button
           type="button"
@@ -240,7 +233,7 @@ async function handleCopyCoords() {
           :title="t('map.copyCoords')"
           @click="handleCopyCoords"
         >
-          <Check v-if="copied" class="text-emerald-500" />
+          <Check v-if="copied" class="text-chart-2" />
           <Copy v-else />
         </Button>
       </div>

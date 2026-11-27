@@ -22,17 +22,21 @@ export interface MapClusterLayerProps {
   autoZoomCluster?: boolean
 }
 
-const props = withDefaults(defineProps<MapClusterLayerProps>(), {
-  points: () => [],
-  visible: true,
-  clusterRadius: 48,
-  clusterMaxZoom: 13,
-  clusterColors: () => ['#38bdf8', '#0284c7', '#0369a1'],
-  clusterRadii: () => [18, 24, 30],
-  clusterThresholds: () => [10, 50],
-  pointRadius: 7,
-  autoZoomCluster: true,
-})
+const {
+  sourceId = undefined,
+  baseLayerId = undefined,
+  points = [],
+  source = undefined,
+  visible = true,
+  clusterRadius = 48,
+  clusterMaxZoom = 13,
+  clusterColors = ['#38bdf8', '#0284c7', '#0369a1'],
+  clusterRadii = [18, 24, 30],
+  clusterThresholds = [10, 50],
+  pointColor = undefined,
+  pointRadius = 7,
+  autoZoomCluster = true,
+} = defineProps<MapClusterLayerProps>()
 
 const emit = defineEmits<{
   'point-click': [
@@ -45,22 +49,22 @@ const emit = defineEmits<{
 
 const mapContext = tryUseMapContext()
 const uid = useId()
-const resolvedSourceId = computed(() => props.sourceId ?? `cluster-source-${uid}`)
-const resolvedBaseLayerId = computed(() => props.baseLayerId ?? `cluster-layer-${uid}`)
+const resolvedSourceId = computed(() => sourceId ?? `cluster-source-${uid}`)
+const resolvedBaseLayerId = computed(() => baseLayerId ?? `cluster-layer-${uid}`)
 
 const resolvedSource = computed<GeoJSONSourceSpecification>(() => {
-  if (props.source) return props.source
+  if (source) return source
   return {
     type: 'geojson',
-    data: pointsToGeoJson(props.points),
+    data: pointsToGeoJson(points),
     cluster: true,
-    clusterRadius: props.clusterRadius,
-    clusterMaxZoom: props.clusterMaxZoom,
+    clusterRadius,
+    clusterMaxZoom,
   }
 })
 
 const resolvedPointColor = computed<DataDrivenPropertyValueSpecification<string>>(
-  () => props.pointColor ?? ['coalesce', ['get', 'toneColor'], '#0ea5e9'],
+  () => pointColor ?? ['coalesce', ['get', 'toneColor'], '#0ea5e9'],
 )
 
 async function handleClusterClick(event: {
@@ -72,19 +76,19 @@ async function handleClusterClick(event: {
   const count = Number(firstFeature?.properties?.point_count ?? event.features.length)
   const clusterId = Number(firstFeature?.properties?.cluster_id)
 
-  if (props.autoZoomCluster && mapContext) {
+  if (autoZoomCluster && mapContext) {
     const map = mapContext.map.value
-    const source = map?.getSource(resolvedSourceId.value) as
+    const mapSource = map?.getSource(resolvedSourceId.value) as
       | { getClusterExpansionZoom?: (id: number) => Promise<number> }
       | undefined
 
     if (
-      source &&
-      typeof source.getClusterExpansionZoom === 'function' &&
+      mapSource &&
+      typeof mapSource.getClusterExpansionZoom === 'function' &&
       Number.isFinite(clusterId)
     ) {
       try {
-        const nextZoom = await source.getClusterExpansionZoom(clusterId)
+        const nextZoom = await mapSource.getClusterExpansionZoom(clusterId)
         mapContext.flyTo(coords, { zoom: nextZoom, duration: 500 })
       } catch {
         mapContext.flyTo(coords, { zoom: (map?.getZoom() ?? 4) + 2, duration: 500 })
@@ -105,7 +109,7 @@ function handlePointClick(event: {
   if (!raw) return
   const coords: LngLatTuple = [event.coordinates.lng, event.coordinates.lat]
   const featureId = String(raw.properties?.id ?? raw.id ?? '')
-  const matched = props.points.find((pt) => pt.id === featureId) ?? null
+  const matched = points.find((pt) => pt.id === featureId) ?? null
   emit('point-click', matched, coords, raw)
 }
 </script>
@@ -115,15 +119,15 @@ function handlePointClick(event: {
     :source-id="resolvedSourceId"
     :base-layer-id="resolvedBaseLayerId"
     :source="resolvedSource"
-    :visibility="props.visible"
+    :visibility="visible"
     :cluster-paint="{
-      colors: props.clusterColors,
-      radii: props.clusterRadii,
-      breakpoints: props.clusterThresholds,
+      colors: clusterColors,
+      radii: clusterRadii,
+      breakpoints: clusterThresholds,
     }"
     :unclustered-paint="{
       color: resolvedPointColor,
-      radius: props.pointRadius,
+      radius: pointRadius,
     }"
     :text-paint="{
       color: '#ffffff',

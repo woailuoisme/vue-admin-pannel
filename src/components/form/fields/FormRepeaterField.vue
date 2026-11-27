@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Plus, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { resolveGridColumnsClass, resolveLabel } from '../factories'
 import type { FormValues, RepeaterFieldConfig } from '../types'
 import { useFormSchemaContext } from '../useFormSchema'
 import FieldControlSwitch from './FieldControlSwitch.vue'
+import { moveArrayItem, useKeyedCollapsibleItems } from './useKeyedCollapsibleItems'
 
 const props = defineProps<{
   id: string
@@ -25,7 +26,17 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const formCtx = useFormSchemaContext()
-const collapsedSet = ref<Set<number>>(new Set())
+const {
+  getKey: getItemKey,
+  bindReplacementKey,
+  clearKey,
+  toggleCollapse,
+  isCollapsed,
+} = useKeyedCollapsibleItems<FormValues>({
+  keyPrefix: 'repeater',
+  isCollapsible: () => Boolean(props.config.collapsible),
+  defaultCollapsed: () => Boolean(props.config.collapsed),
+})
 
 const items = computed<FormValues[]>(() =>
   Array.isArray(props.modelValue) ? (props.modelValue as FormValues[]) : [],
@@ -48,9 +59,11 @@ function addItem() {
 
 function removeItem(index: number) {
   if (props.disabled || items.value.length <= minItems.value) return
-  const next = items.value.filter((_, idx) => idx !== index)
-  collapsedSet.value.delete(index)
-  emit('update:modelValue', next)
+  clearKey(items.value[index])
+  emit(
+    'update:modelValue',
+    items.value.filter((_, idx) => idx !== index),
+  )
   emit('blur')
 }
 
@@ -66,35 +79,16 @@ function cloneItem(index: number) {
 
 function moveItem(index: number, delta: -1 | 1) {
   if (props.disabled) return
-  const targetIndex = index + delta
-  if (targetIndex < 0 || targetIndex >= items.value.length) return
-  const next = [...items.value]
-  const current = next[index]!
-  next[index] = next[targetIndex]!
-  next[targetIndex] = current
+  const next = moveArrayItem(items.value, index, delta)
+  if (!next) return
   emit('update:modelValue', next)
   emit('blur')
-}
-
-function toggleCollapse(index: number) {
-  const next = new Set(collapsedSet.value)
-  if (next.has(index)) {
-    next.delete(index)
-  } else {
-    next.add(index)
-  }
-  collapsedSet.value = next
-}
-
-function isCollapsed(index: number): boolean {
-  if (!props.config.collapsible) return false
-  return props.config.collapsed ? !collapsedSet.value.has(index) : collapsedSet.value.has(index)
 }
 
 function updateItemField(index: number, fieldName: string, nextVal: unknown) {
   const next = [...items.value]
   const current = next[index] ?? {}
-  next[index] = { ...current, [fieldName]: nextVal }
+  next[index] = bindReplacementKey(current, { ...current, [fieldName]: nextVal })
   formCtx.clearServerError(`${props.config.name}.${index}.${fieldName}`)
   emit('update:modelValue', next)
 }
@@ -114,7 +108,7 @@ function resolveItemTitle(index: number, item: FormValues): string {
   <div class="flex flex-col gap-3">
     <div
       v-for="(item, index) in items"
-      :key="index"
+      :key="getItemKey(item)"
       class="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3"
     >
       <div class="flex items-center justify-between gap-2">
@@ -122,10 +116,10 @@ function resolveItemTitle(index: number, item: FormValues): string {
           v-if="config.collapsible"
           type="button"
           class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-          @click="toggleCollapse(index)"
+          @click="toggleCollapse(item)"
         >
           <ChevronDown
-            :class="cn('size-3.5 transition-transform', isCollapsed(index) && '-rotate-90')"
+            :class="cn('size-3.5 transition-transform', isCollapsed(item) && '-rotate-90')"
           />
           <span>{{ resolveItemTitle(index, item) }}</span>
         </button>
@@ -182,7 +176,7 @@ function resolveItemTitle(index: number, item: FormValues): string {
         </div>
       </div>
 
-      <div v-if="!isCollapsed(index)" :class="cn('grid gap-3', gridClass)">
+      <div v-if="!isCollapsed(item)" :class="cn('grid gap-3', gridClass)">
         <FormFieldShell
           v-for="subField in config.fields"
           :key="subField.name"

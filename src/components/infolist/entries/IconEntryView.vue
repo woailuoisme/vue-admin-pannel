@@ -27,7 +27,7 @@ const colorClass = computed(() => {
   }
   if (props.config.color) return props.config.color
   if (props.config.boolean) {
-    return truthy.value ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
+    return truthy.value ? 'text-chart-2' : 'text-muted-foreground'
   }
   return 'text-foreground'
 })

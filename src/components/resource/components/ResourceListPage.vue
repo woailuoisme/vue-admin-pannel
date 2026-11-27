@@ -183,7 +183,7 @@ async function handleShowOptimisticPatch(
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex min-w-0 flex-col gap-6">
     <PageHeader :title="resource.meta.title()" :description="resource.meta.description?.() ?? ''">
       <template v-if="canCreate" #actions>
         <Button @click="openCreate">

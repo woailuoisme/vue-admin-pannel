@@ -3,6 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { ArrowLeft, ArrowRight, Check } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import {
   Stepper,
@@ -105,7 +106,9 @@ function goPrev() {
       />
     </div>
 
-    <div class="flex items-center justify-between gap-2 border-t pt-4">
+    <Separator />
+
+    <div class="flex items-center justify-between gap-2">
       <Button
         type="button"
         variant="outline"

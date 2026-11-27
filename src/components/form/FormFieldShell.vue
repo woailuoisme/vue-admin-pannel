@@ -3,35 +3,32 @@ import { computed } from 'vue'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { cn } from 'cn'
 
-const props = withDefaults(
-  defineProps<{
-    id?: string
-    name: string
-    label?: string
-    description?: string
-    hint?: string
-    required?: boolean
-    disabled?: boolean
-    inlineLabel?: boolean
-    errors?: readonly { message: string }[]
-    touched?: boolean
-    orientation?: 'vertical' | 'horizontal' | 'responsive'
-  }>(),
-  {
-    id: undefined,
-    label: undefined,
-    description: undefined,
-    hint: undefined,
-    required: false,
-    disabled: false,
-    inlineLabel: false,
-    errors: () => [],
-    touched: false,
-    orientation: 'vertical',
-  },
-)
+const {
+  id = undefined,
+  label = undefined,
+  description = undefined,
+  hint = undefined,
+  required = false,
+  disabled = false,
+  inlineLabel = false,
+  errors = [],
+  touched = false,
+  orientation = 'vertical',
+} = defineProps<{
+  id?: string
+  name: string
+  label?: string
+  description?: string
+  hint?: string
+  required?: boolean
+  disabled?: boolean
+  inlineLabel?: boolean
+  errors?: readonly { message: string }[]
+  touched?: boolean
+  orientation?: 'vertical' | 'horizontal' | 'responsive'
+}>()
 
-const errorList = computed(() => [...(props.errors ?? [])])
+const errorList = computed(() => [...(errors ?? [])])
 const isInvalid = computed(() => errorList.value.length > 0)
 </script>
 

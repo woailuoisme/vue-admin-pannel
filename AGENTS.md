@@ -1,43 +1,72 @@
-# Repository Guidelines (`vue-admin`)
+# AGENTS.md
 
-## 1. Strictly Read-Only UI & CSS Boundary (Zero Additions)
+Vue 3 + TypeScript admin architecture (`Vite`, `Tailwind v4`, `shadcn-vue`, `TanStack Query/Table/Form/Pacer`, `Pinia`, `Vue Router`, `vue-i18n`, `MSW`).
 
-- **Read-Only Directories & Files**:
-  - `src/components/ui/` — **STRICTLY READ-ONLY, ZERO NEW FILES OR EDITS.**
-  - `src/style.css` — **STRICTLY READ-ONLY, ZERO EDITS OR NEW GLOBAL CSS RULES.**
-- **UI & Styling Reuse Policy**:
-  - Always prioritize composing existing primitives from `src/components/ui/` (`Button`, `Card`, `Dialog`, `Sheet`, `Alert`, `AlertDialog`, `Badge`, `Skeleton`, `Spinner`, `Empty`, `Separator`, `Table`, `Field`/`FieldGroup`, `Command`, `Sidebar`, `Breadcrumb`, etc.) rather than writing custom markup or duplicate UI wrappers.
-  - Always use the semantic Tailwind v4 tokens and utility classes provided via `src/style.css` (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border`, `bg-primary`, `bg-destructive`, `gap-*`, `size-*`, `truncate`, `data-icon="inline-start"`).
-  - Never introduce raw palette colors (`bg-blue-500`, `text-emerald-600`, etc.), `space-x-*` / `space-y-*`, or manual `dark:` color overrides where semantic tokens already exist.
+## Architecture Map
 
-## 2. Project Skills Registry (`.agents/skills/`)
+- `src/components/ui/` — **READ-ONLY** `shadcn-vue` primitives (zero edits or additions).
+- `src/style.css` — **READ-ONLY** Tailwind v4 theme tokens & base layer (zero edits).
+- `src/components/resource/` — Generic Refine + Filament + TanStack CRUD engine (`DataProvider`, `AccessControlProvider`, `resourceKeys`, list/form/show shells).
+- `src/components/layout/` — App shell modules (sidebar, topbar, command palette, navigation composable).
+- `src/components/notification/` — Dual-channel toast & inbox engine (`notify`, `useNotificationCenter`).
+- `src/components/` — Domain-agnostic building blocks (`table`, `form`, `infolist`, `action`, `widget`, `feedback`, etc.).
+- `src/features/<domain>/` — Declarative `resource.ts` and domain-specific views.
+- `src/pages/` — Thin file-based route shells (~10 lines each) delegating to resource or feature views.
+- `src/layouts/` — Route layouts only (`vite-plugin-vue-layouts-next` auto-registers every `.vue` file here).
+- `src/resources.ts` — Central resource registry installed in `src/main.ts`.
+- `src/locales/` — i18n catalogs; `src/mocks/` — MSW handlers & seed DB matching `api.md`.
 
-Always read and follow the matching skill under `.agents/skills/` before implementing or reviewing code in its area:
+<important if="running build, format, lint, type-check, or test commands">
 
-- **Vue Core & Reactivity**: `.agents/skills/vue-best-practices/SKILL.md` (including `references/reactivity.md`, `references/sfc.md`, `references/component-data-flow.md`, `references/composables.md`)
-- **shadcn-vue & Tailwind v4 UI**: `.agents/skills/shadcn-vue/SKILL.md` (including `rules/styling.md`, `rules/forms.md`, `rules/composition.md`, `rules/icons.md`)
-- **Composable Design**: `.agents/skills/create-adaptable-composable/SKILL.md`
-- **Pinia State Management**: `.agents/skills/vue-pinia-best-practices/SKILL.md`
-- **Vue Router**: `.agents/skills/vue-router-best-practices/SKILL.md`
-- **Vitest / Vue Test Utils**: `.agents/skills/vue-testing-best-practices/SKILL.md`
-- **Debugging**: `.agents/skills/vue-debug-guides/SKILL.md`
-- **Vue JSX** (if JSX is used): `.agents/skills/vue-jsx-best-practices/SKILL.md`
-- **Options API** (only for legacy Options API; project default is Composition API `<script setup lang="ts">`): `.agents/skills/vue-options-api-best-practices/SKILL.md`
+Run from repo root (never `cd`), prefixed with `rtk`:
 
-## 3. Architecture & Coding Conventions
+- `rtk bun run dev` — Vite dev server
+- `rtk bun run format` — `oxfmt src/`
+- `rtk bun run lint` — `oxlint` (0 warnings / 0 errors required)
+- `rtk bun run type-check` — `vue-tsc --build`
+- `rtk bun run test:unit --run` — Vitest single run
+- `rtk bun run build-only` — Production Vite build
 
-- **Refine + Filament 5 + TanStack Pattern**:
-  - `src/components/resource/`: Generic Resource engine (`DataProvider`, `AccessControlProvider`, `ResourceRegistry` plugin, `resourceKeys`, TanStack Query/Pacer composables, and declarative `ResourceListPage` / `ResourceFormModal` / `ResourceShowView` / `ResourcePreviewSheet` / `ResourceShowPage` shells).
-  - `src/components/table/`, `src/components/form/`, `src/components/infolist/`, `src/components/action/`, `src/components/widget/`, `src/components/map/`, `src/components/feedback/`: Domain-agnostic building blocks.
-  - `src/features/<domain>/`: Concise declarative `resource.ts` (schema, types, table/form/show/globalSearch config) plus only genuinely unique domain UI components. No duplicate CRUD API wrappers or generic dialog/sheet shells.
-  - `src/pages/`: Thin route shells delegating directly to Resource / Feature views.
+Verification gate before finishing any code change:
 
-- **TypeScript & Lint Discipline**:
-  - Use `<script setup lang="ts">`, `shallowRef` for primitives and opaque handles, `import type` for type-only imports, and explicit generic type parameters on `vi.fn<...>()`.
-  - Keep `src/locales/zh-CN.ts` and `src/locales/en-US.ts` keys in exact parity.
+```bash
+rtk bun run format && rtk bun run lint && rtk bun run type-check && rtk bun run test:unit --run && rtk bun run build-only
+```
 
-- **Verification Gate** (always run with `rtk`, never use `cd`):
+</important>
 
-  ```bash
-  rtk bun run format && rtk bun run lint && rtk bun run type-check && rtk bun run test:unit --run && rtk bun run build-only
-  ```
+<important if="building UI, styling, or forms">
+
+Read `.agents/skills/shadcn-vue/SKILL.md` first.
+
+- Compose existing `src/components/ui/` primitives; never edit or add files in `src/components/ui/` or `src/style.css`.
+- Style with semantic Tailwind v4 tokens (`bg-background`, `bg-card`, `bg-accent`, `text-foreground`, `text-muted-foreground`, `border`, `bg-primary`, `bg-destructive`, `gap-*`, `size-*`, `data-icon="inline-start"`) and `cn()`; avoid raw palette colors and `space-x-*`/`space-y-*`.
+- Bind Reka UI v2 `Switch` and `Checkbox` with `:model-value` and `@update:model-value`.
+- Use `SchemaForm` + `useFormSchema` with static Zod schemas and lazy `{ error: () => i18n.global.t(...) }` so locale switching updates errors.
+
+</important>
+
+<important if="adding or modifying features, resources, routes, layouts, or notifications">
+
+- Keep schemas, table/form/show configs, and domain UI in `src/features/<domain>/`; register resources in `src/resources.ts` with no duplicate CRUD wrappers or modal shells.
+- Keep `src/pages/` thin; reuse `resourceKeys` for query keys; register non-sidebar pages via `extraRoutes` in `src/navigation.ts`.
+- Place layout sub-components in `src/components/layout/`, never in `src/layouts/`.
+- Dispatch all toasts and inbox alerts via `@/components/notification`; never import `vue-sonner` directly outside it.
+
+</important>
+
+<important if="writing Vue components, composables, Pinia stores, or Router guards">
+
+Read the matching skill under `.agents/skills/`: `vue-best-practices`, `create-adaptable-composable`, `vue-pinia-best-practices`, `vue-router-best-practices`, or `vue-debug-guides` (plus `vue-jsx-best-practices` / `vue-options-api-best-practices` only if used).
+
+- Default to `<script setup lang="ts">`, `shallowRef` for primitives/handles, and `import type` for type-only imports.
+
+</important>
+
+<important if="editing API contracts, MSW mocks, locales, or Vitest tests">
+
+- Follow `api.md` for REST conventions (`{ items, meta }`, `422 VALIDATION_FAILED`, `204` empty body, UTC ISO `Z` timestamps, integer minor currency units).
+- Keep all locale files in `src/locales/` at exact 1:1 key parity; escape literal `@` as `{'@'}`.
+- For tests, read `.agents/skills/vue-testing-best-practices/SKILL.md`: specify explicit generics on `vi.fn<(...)>()`, and activate Reka UI `TabsTrigger` in jsdom with `new MouseEvent('mousedown', { bubbles: true, button: 0 })`.
+
+</important>

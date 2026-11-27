@@ -27,19 +27,17 @@ interface ResolvedDropdownAction<T> {
   disabled: boolean
 }
 
-const props = withDefaults(
-  defineProps<{
-    actions: readonly ActionConfig<TContext>[]
-    context?: TContext
-    runner?: ActionRunner<TContext>
-    dropdownLabel?: string
-  }>(),
-  {
-    context: undefined,
-    runner: undefined,
-    dropdownLabel: undefined,
-  },
-)
+const {
+  actions,
+  context = undefined,
+  runner = undefined,
+  dropdownLabel = undefined,
+} = defineProps<{
+  actions: readonly ActionConfig<TContext>[]
+  context?: TContext
+  runner?: ActionRunner<TContext>
+  dropdownLabel?: string
+}>()
 
 const { t } = useI18n()
 const [DefineDropdownItems, ReuseDropdownItems] = createReusableTemplate<{
@@ -47,17 +45,17 @@ const [DefineDropdownItems, ReuseDropdownItems] = createReusableTemplate<{
   destructive?: boolean
 }>()
 
-const internalRunner = props.runner ? null : useActionRunner<TContext>()
-const activeRunner = props.runner ?? internalRunner!
+const internalRunner = runner ? null : useActionRunner<TContext>()
+const activeRunner = runner ?? internalRunner!
 
-const ctx = computed(() => props.context as TContext)
+const ctx = computed(() => context as TContext)
 const visibleActions = computed(() =>
-  props.actions.filter((act) => resolveActionValue(act.visible, ctx.value) ?? true),
+  actions.filter((act) => resolveActionValue(act.visible, ctx.value) ?? true),
 )
 const inlineActions = computed(() => visibleActions.value.filter((act) => !act.grouped))
 
-function resolveDropdownItems(actions: readonly ActionConfig<TContext>[]) {
-  return actions.map((action) => ({
+function resolveDropdownItems(list: readonly ActionConfig<TContext>[]) {
+  return list.map((action) => ({
     action,
     label: resolveActionValue(action.label, ctx.value) ?? '',
     icon: resolveActionValue(action.resolveIcon, ctx.value) ?? action.icon,

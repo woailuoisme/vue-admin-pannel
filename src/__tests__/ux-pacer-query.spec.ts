@@ -158,7 +158,7 @@ describe('UX Pacer & Query composables', () => {
       template: '<div />',
     })
 
-    mount(Host, {
+    const hostWrapper = mount(Host, {
       global: {
         plugins: [[VueQueryPlugin, { queryClient }], i18n],
       },
@@ -213,6 +213,7 @@ describe('UX Pacer & Query composables', () => {
     )
     expect(queryClient.getQueryData<DemoRow>(detailKey)?.status).toBe('active')
     expect(mockToastError).toHaveBeenCalledWith('Network failure')
+    hostWrapper.unmount()
   })
 
   it('bounds concurrency and emits settled/total progress in useBulkActions', async () => {
@@ -228,7 +229,7 @@ describe('UX Pacer & Query composables', () => {
       template: '<div />',
     })
 
-    mount(Host, {
+    const hostWrapper = mount(Host, {
       global: {
         plugins: [[VueQueryPlugin, { queryClient }], i18n],
       },
@@ -256,6 +257,7 @@ describe('UX Pacer & Query composables', () => {
     expect(maxInFlight).toBeLessThanOrEqual(2)
     expect(settledSnapshots).toContain(5)
     expect(runner.progress.value).toEqual({ total: 0, settled: 0 })
+    hostWrapper.unmount()
   })
 
   it('prefetches target page cache and ignores invalid or current pages in useResourceTable', async () => {
@@ -289,7 +291,7 @@ describe('UX Pacer & Query composables', () => {
       template: '<div />',
     })
 
-    mount(Host, {
+    const hostWrapper = mount(Host, {
       global: {
         plugins: [[VueQueryPlugin, { queryClient }], i18n],
       },
@@ -314,6 +316,7 @@ describe('UX Pacer & Query composables', () => {
       expect.objectContaining({ page: 2 }),
       expect.any(AbortSignal),
     )
+    hostWrapper.unmount()
   })
 
   it('debounces concurrent cross-entity search in useResourceGlobalSearch and resets cleanly', async () => {
@@ -400,7 +403,7 @@ describe('UX Pacer & Query composables', () => {
       template: '<div />',
     })
 
-    mount(Host, {
+    const searchHostWrapper = mount(Host, {
       global: {
         plugins: [
           i18n,
@@ -430,5 +433,6 @@ describe('UX Pacer & Query composables', () => {
     commandSearch.resetSearch()
     expect(commandSearch.keyword.value).toBe('')
     expect(commandSearch.groups.value).toEqual([])
+    searchHostWrapper.unmount()
   })
 })

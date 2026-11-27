@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import {
   Table,
   TableBody,
@@ -63,12 +64,13 @@ function alignClass(align?: 'start' | 'center' | 'end'): string {
     </div>
 
     <dd class="min-w-0">
-      <div
-        v-if="items.length === 0"
-        class="rounded-lg border border-dashed px-4 py-6 text-center text-xs text-muted-foreground"
-      >
-        {{ resolveInfoText(config.emptyText) || t('table.emptyTitle') }}
-      </div>
+      <Empty v-if="items.length === 0" class="py-6">
+        <EmptyHeader>
+          <EmptyTitle class="text-xs font-normal text-muted-foreground">
+            {{ resolveInfoText(config.emptyText) || t('table.emptyTitle') }}
+          </EmptyTitle>
+        </EmptyHeader>
+      </Empty>
 
       <div v-else-if="config.layout === 'table'" class="overflow-hidden rounded-lg border bg-card">
         <Table>

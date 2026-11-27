@@ -7,6 +7,7 @@ import {
   checkboxColumn,
   dateTimeColumn,
   selectionColumn,
+  statusColumn,
   textColumn,
 } from '@/components/table'
 import type { AuthUser, UserRole, UserStatus } from '@/lib/api-types'
@@ -105,21 +106,20 @@ export const usersResource = defineResource<
         copyable: { format: (row) => row.email, mode: 'hover' },
         description: (row) => row.email,
       }),
-      textColumn<UserItem, UserItem['role']>({
+      statusColumn<UserItem, UserItem['role']>({
         accessorKey: 'role',
         header: () => t('users.columns.role'),
-        badge: {
-          variant: (val) => (val === 'admin' ? 'default' : 'secondary'),
-          label: (val) => t(`users.role.${val}`),
+        options: {
+          admin: { label: () => t('users.role.admin'), variant: 'default' },
+          viewer: { label: () => t('users.role.viewer'), variant: 'secondary' },
         },
       }),
-      textColumn<UserItem, UserItem['status']>({
+      statusColumn<UserItem, UserItem['status']>({
         accessorKey: 'status',
         header: () => t('users.columns.status'),
-        statusDot: (val) => (val === 'active' ? 'success' : 'danger'),
-        badge: {
-          variant: (val) => (val === 'active' ? 'outline' : 'destructive'),
-          label: (val) => t(`users.status.${val}`),
+        options: {
+          active: { label: () => t('users.status.active'), variant: 'outline', dot: 'success' },
+          banned: { label: () => t('users.status.banned'), variant: 'destructive', dot: 'danger' },
         },
       }),
       checkboxColumn<UserItem, boolean>({
@@ -261,6 +261,9 @@ export const usersResource = defineResource<
   },
   form: {
     presentation: 'dialog',
+    size: 'lg',
+    scrollable: 'body',
+    responsive: 'drawer',
     validationSchema: userFormSchema,
     createTitle: () => i18n.global.t('users.form.createTitle'),
     editTitle: (editing) => i18n.global.t('users.form.editTitle', { name: editing.name }),

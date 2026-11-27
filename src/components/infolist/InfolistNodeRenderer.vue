@@ -42,33 +42,28 @@ const RenderCustomEntry = defineComponent({
   },
 })
 
-const props = withDefaults(
-  defineProps<{
-    node: InfolistNode
-    record: Record<string, unknown>
-    hideLabel?: boolean
-  }>(),
-  {
-    hideLabel: false,
-  },
-)
+const {
+  node,
+  record,
+  hideLabel = false,
+} = defineProps<{
+  node: InfolistNode
+  record: Record<string, unknown>
+  hideLabel?: boolean
+}>()
 
 const isHidden = computed(() =>
-  typeof props.node.hidden === 'function'
-    ? props.node.hidden(props.record)
-    : Boolean(props.node.hidden),
+  typeof node.hidden === 'function' ? node.hidden(record) : Boolean(node.hidden),
 )
-const spanClass = computed(() => resolveInfoSpanClass(props.node.columnSpan))
-const sectionOpen = shallowRef(
-  props.node.kind === 'section' ? (props.node.defaultOpen ?? true) : true,
-)
-const activeTab = shallowRef(props.node.kind === 'tabs' ? (props.node.tabs[0]?.key ?? '') : '')
+const spanClass = computed(() => resolveInfoSpanClass(node.columnSpan))
+const sectionOpen = shallowRef(node.kind === 'section' ? (node.defaultOpen ?? true) : true)
+const activeTab = shallowRef(node.kind === 'tabs' ? (node.tabs[0]?.key ?? '') : '')
 
 function getEntryValue(entry: InfolistEntryConfig): unknown {
   if (entry.getState) {
-    return entry.getState(props.record)
+    return entry.getState(record)
   }
-  return resolvePathValue(props.record, entry.name)
+  return resolvePathValue(record, entry.name)
 }
 </script>
 
