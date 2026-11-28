@@ -1,4 +1,6 @@
+import { clamp } from 'es-toolkit/math'
 import { isFilterAndGroup, type FilterValue, type PaginatedResponse } from '@/lib/api-types'
+import { compareBySortKeys } from '@/lib/sort-comparator'
 import type { SortingState } from '@tanstack/vue-table'
 
 function parseClientOperator(raw: string): {
@@ -130,34 +132,18 @@ export function executeClientQuery<TData extends object>(
   })
 
   const sorting = options.sorting ?? []
+  const sortKeys = sorting.map((spec) => ({ key: spec.id, desc: spec.desc }))
   const sorted =
     sorting.length === 0
       ? filtered
-      : filtered.toSorted((a, b) => {
-          const recA = a as Record<string, unknown>
-          const recB = b as Record<string, unknown>
-          for (const spec of sorting) {
-            const av = recA[spec.id]
-            const bv = recB[spec.id]
-            let cmp = 0
-            if (typeof av === 'number' && typeof bv === 'number') {
-              cmp = av - bv
-            } else if (typeof av === 'boolean' && typeof bv === 'boolean') {
-              cmp = Number(av) - Number(bv)
-            } else {
-              cmp = String(av ?? '').localeCompare(String(bv ?? ''))
-            }
-            if (cmp !== 0) {
-              return spec.desc ? -cmp : cmp
-            }
-          }
-          return 0
-        })
+      : filtered.toSorted((a, b) =>
+          compareBySortKeys(a as Record<string, unknown>, b as Record<string, unknown>, sortKeys),
+        )
 
   const total = sorted.length
   const pageSize = Math.max(1, options.pageSize)
   const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize)
-  const page = totalPages > 0 ? Math.min(Math.max(1, options.page), totalPages) : 1
+  const page = totalPages > 0 ? clamp(options.page, 1, totalPages) : 1
   const start = (page - 1) * pageSize
 
   return {

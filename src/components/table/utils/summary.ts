@@ -1,3 +1,5 @@
+import { maxBy, minBy } from 'es-toolkit/array'
+import { mean, sum } from 'es-toolkit/math'
 import type { SummaryType, TableSummarizerConfig } from '../types'
 
 export type SummaryResult = number | { min: number; max: number } | null
@@ -24,21 +26,14 @@ export function computeSummaryValue<TData extends object>(
   }
 
   if (type === 'sum') {
-    return values.reduce((acc, v) => acc + v, 0)
+    return sum(values)
   }
 
   if (type === 'average') {
-    const total = values.reduce((acc, v) => acc + v, 0)
-    return total / values.length
+    return mean(values)
   }
 
-  let min = values[0]!
-  let max = values[0]!
-  for (const v of values) {
-    if (v < min) min = v
-    if (v > max) max = v
-  }
-  return { min, max }
+  return { min: minBy(values, (v) => v)!, max: maxBy(values, (v) => v)! }
 }
 
 export function resolveColumnLabel(col: {

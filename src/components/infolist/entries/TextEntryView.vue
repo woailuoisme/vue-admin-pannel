@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
+import { compact } from 'es-toolkit/array'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrencyCents, formatRelativeTime, formatUtcDateTime } from '@/lib/format'
 import { cn } from 'cn'
@@ -32,7 +33,7 @@ const isEmpty = computed(
 
 const isList = computed(() => Array.isArray(props.value))
 const listItems = computed(() =>
-  Array.isArray(props.value) ? props.value.map(String).filter(Boolean) : [],
+  Array.isArray(props.value) ? compact(props.value.map(String)) : [],
 )
 const listLimit = computed(() => props.config.limitList ?? 3)
 const visibleList = computed(() => listItems.value.slice(0, listLimit.value))

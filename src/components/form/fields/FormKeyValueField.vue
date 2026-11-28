@@ -1,19 +1,18 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/vue'
+import { computed, shallowRef, watch } from 'vue'
+import { Plus } from '@lucide/vue'
+import { compact, countBy } from 'es-toolkit/array'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { resolveLabel } from '../factories'
 import type { KeyValueFieldConfig } from '../types'
+import SortableItemActions from './SortableItemActions.vue'
+import SortableItemRow from './SortableItemRow.vue'
+import SortableListContainer from './SortableListContainer.vue'
+import { moveArrayItem, reorderArrayItem } from './sortable-utils'
+import { toKeyValueRecord } from './string-record'
 
 interface KeyValueEntryRow {
   rowId: number
@@ -21,29 +20,32 @@ interface KeyValueEntryRow {
   value: string
 }
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   config: KeyValueFieldConfig
   disabled?: boolean
 }>()
 
+const modelValue = defineModel<Record<string, string>>({ default: () => ({}) })
+
 const emit = defineEmits<{
-  'update:modelValue': [value: Record<string, string>]
   blur: []
 }>()
 
 const { t } = useI18n()
 
 let nextRowId = 1
-const rows = ref<KeyValueEntryRow[]>([])
+const rows = shallowRef<readonly KeyValueEntryRow[]>([])
 
 function objectToRows(record: unknown): KeyValueEntryRow[] {
-  if (!record || typeof record !== 'object' || Array.isArray(record)) return []
-  return Object.entries(record as Record<string, unknown>).map(([k, v]) => ({
+  return Object.entries(toKeyValueRecord(record) ?? {}).map(([k, v]) => ({
     rowId: nextRowId++,
     key: k,
-    value: v == null ? '' : String(v),
+    value: v,
   }))
 }
 
@@ -59,18 +61,10 @@ function rowsToObject(list: readonly KeyValueEntryRow[]): Record<string, string>
 }
 
 watch(
-  () => props.modelValue,
+  () => modelValue.value,
   (external) => {
-    const incomingObj =
-      external && typeof external === 'object' && !Array.isArray(external)
-        ? (external as Record<string, unknown>)
-        : {}
     const currentSerialized = JSON.stringify(rowsToObject(rows.value))
-    const externalSerialized = JSON.stringify(
-      Object.fromEntries(
-        Object.entries(incomingObj).map(([k, v]) => [k, v == null ? '' : String(v)]),
-      ),
-    )
+    const externalSerialized = JSON.stringify(toKeyValueRecord(external) ?? {})
     if (currentSerialized !== externalSerialized) {
       rows.value = objectToRows(external)
     }
@@ -78,23 +72,25 @@ watch(
   { immediate: true, deep: true },
 )
 
+const isReorderable = computed(() => Boolean(config.reorderable))
+
 const duplicateKeys = computed(() => {
-  const counts = new Map<string, number>()
-  for (const row of rows.value) {
-    const trimmed = row.key.trim()
-    if (!trimmed) continue
-    counts.set(trimmed, (counts.get(trimmed) ?? 0) + 1)
-  }
-  return new Set([...counts.entries()].filter(([, cnt]) => cnt > 1).map(([k]) => k))
+  const counts = countBy(compact(rows.value.map((row) => row.key.trim())), (key) => key)
+  return new Set(
+    Object.entries(counts)
+      .filter(([, count]) => count > 1)
+      .map(([key]) => key),
+  )
 })
 
-const canEditKeys = computed(() => !props.disabled && props.config.editableKeys !== false)
-const canEditValues = computed(() => !props.disabled && props.config.editableValues !== false)
-const canAdd = computed(() => !props.disabled && props.config.addable !== false)
-const canDelete = computed(() => !props.disabled && props.config.deletable !== false)
+const canEditKeys = computed(() => !disabled && config.editableKeys !== false)
+const canEditValues = computed(() => !disabled && config.editableValues !== false)
+const canAdd = computed(() => !disabled && config.addable !== false)
+const canDelete = computed(() => !disabled && config.deletable !== false)
 
-function commitRows() {
-  emit('update:modelValue', rowsToObject(rows.value))
+function commitRows(nextRows: readonly KeyValueEntryRow[]) {
+  rows.value = nextRows
+  modelValue.value = rowsToObject(nextRows)
   emit('blur')
 }
 
@@ -105,116 +101,102 @@ function addRow() {
 
 function removeRow(idx: number) {
   if (!canDelete.value) return
-  rows.value = rows.value.filter((_, i) => i !== idx)
-  commitRows()
+  commitRows(rows.value.filter((_, i) => i !== idx))
 }
 
 function moveRow(idx: number, delta: -1 | 1) {
-  if (props.disabled) return
-  const target = idx + delta
-  if (target < 0 || target >= rows.value.length) return
-  const next = [...rows.value]
-  const cur = next[idx]!
-  next[idx] = next[target]!
-  next[target] = cur
-  rows.value = next
-  commitRows()
+  if (disabled) return
+  const next = moveArrayItem(rows.value, idx, delta)
+  if (next) commitRows(next)
+}
+
+function reorderRows(fromIndex: number, toIndex: number) {
+  if (disabled || !isReorderable.value) return
+  const next = reorderArrayItem(rows.value, fromIndex, toIndex)
+  if (next) commitRows(next)
 }
 
 function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
-  const row = rows.value[idx]
-  if (!row) return
-  row[field] = String(val)
-  commitRows()
+  const current = rows.value[idx]
+  if (!current) return
+  const next = [...rows.value]
+  next[idx] = { ...current, [field]: String(val) }
+  commitRows(next)
 }
 </script>
 
 <template>
   <div :id="id" class="flex flex-col gap-2">
     <div class="overflow-hidden rounded-lg border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{{ resolveLabel(config.keyLabel) || t('infolist.keyHeader') }}</TableHead>
-            <TableHead>{{
-              resolveLabel(config.valueLabel) || t('infolist.valueHeader')
-            }}</TableHead>
-            <TableHead v-if="canDelete || config.reorderable" class="w-24 text-right" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-if="rows.length === 0">
-            <TableCell
-              :colspan="canDelete || config.reorderable ? 3 : 2"
-              class="py-6 text-center text-xs text-muted-foreground"
-            >
-              {{ t('table.emptyTitle') }}
-            </TableCell>
-          </TableRow>
-          <TableRow v-for="(row, idx) in rows" :key="row.rowId">
-            <TableCell class="align-top">
-              <Input
-                :model-value="row.key"
-                :disabled="!canEditKeys"
-                :placeholder="resolveLabel(config.keyPlaceholder)"
-                :aria-invalid="duplicateKeys.has(row.key.trim()) ? true : undefined"
-                class="h-8 font-mono text-xs"
-                @update:model-value="(val) => updateRow(idx, 'key', val)"
-              />
-            </TableCell>
-            <TableCell class="align-top">
-              <Input
-                :model-value="row.value"
-                :disabled="!canEditValues"
-                :placeholder="resolveLabel(config.valuePlaceholder)"
-                class="h-8 text-xs"
-                @update:model-value="(val) => updateRow(idx, 'value', val)"
-              />
-            </TableCell>
-            <TableCell v-if="canDelete || config.reorderable" class="text-right">
-              <div class="inline-flex items-center gap-0.5">
-                <template v-if="config.reorderable">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    :disabled="disabled || idx === 0"
-                    :aria-label="t('table.moveUp')"
-                    @click="moveRow(idx, -1)"
-                  >
-                    <ArrowUp />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    :disabled="disabled || idx === rows.length - 1"
-                    :aria-label="t('table.moveDown')"
-                    @click="moveRow(idx, 1)"
-                  >
-                    <ArrowDown />
-                  </Button>
-                </template>
-                <Button
-                  v-if="canDelete"
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  :aria-label="t('actions.delete')"
-                  @click="removeRow(idx)"
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+      <div
+        class="hidden items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground sm:flex"
+      >
+        <span v-if="isReorderable" class="w-6 shrink-0" aria-hidden="true" />
+        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+          <span>{{ resolveLabel(config.keyLabel) || t('infolist.keyHeader') }}</span>
+          <span>{{ resolveLabel(config.valueLabel) || t('infolist.valueHeader') }}</span>
+        </div>
+        <span v-if="canDelete || isReorderable" class="w-20 shrink-0" aria-hidden="true" />
+      </div>
+
+      <div v-if="rows.length === 0" class="px-3 py-6 text-center text-xs text-muted-foreground">
+        {{ t('table.emptyTitle') }}
+      </div>
+
+      <SortableListContainer
+        v-else
+        :reorderable="isReorderable"
+        :disabled="disabled"
+        class="gap-0 divide-y"
+        @reorder="reorderRows"
+      >
+        <SortableItemRow
+          v-for="(row, idx) in rows"
+          :key="row.rowId"
+          :item-id="String(row.rowId)"
+          :index="idx"
+          :can-drag="isReorderable"
+          :drag-disabled="disabled"
+          variant="attachment-row"
+          class="px-3 py-2"
+        >
+          <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+            <Input
+              :model-value="row.key"
+              :disabled="!canEditKeys"
+              :placeholder="resolveLabel(config.keyPlaceholder)"
+              :aria-label="resolveLabel(config.keyLabel) || t('infolist.keyHeader')"
+              :aria-invalid="duplicateKeys.has(row.key.trim()) ? true : undefined"
+              @update:model-value="(val) => updateRow(idx, 'key', val)"
+            />
+            <Input
+              :model-value="row.value"
+              :disabled="!canEditValues"
+              :placeholder="resolveLabel(config.valuePlaceholder)"
+              :aria-label="resolveLabel(config.valueLabel) || t('infolist.valueHeader')"
+              @update:model-value="(val) => updateRow(idx, 'value', val)"
+            />
+          </div>
+
+          <template v-if="canDelete || isReorderable" #actions>
+            <SortableItemActions
+              :index="idx"
+              :total="rows.length"
+              :reorderable="isReorderable"
+              :can-delete="canDelete"
+              :disabled="disabled"
+              @move-up="moveRow(idx, -1)"
+              @move-down="moveRow(idx, 1)"
+              @remove="removeRow(idx)"
+            />
+          </template>
+        </SortableItemRow>
+      </SortableListContainer>
     </div>
 
-    <span v-if="duplicateKeys.size > 0" class="text-xs text-destructive">
-      {{ t('form.duplicateKeyError') }}
-    </span>
+    <Field v-if="duplicateKeys.size > 0" data-invalid>
+      <FieldError>{{ t('form.duplicateKeyError') }}</FieldError>
+    </Field>
 
     <div v-if="canAdd">
       <Button type="button" variant="outline" size="sm" @click="addRow">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { clamp } from 'es-toolkit/math'
 import { Textarea } from '@/components/ui/textarea'
 import { resolveLabel } from '../factories'
 import type { TextareaFieldConfig } from '../types'
@@ -25,7 +26,7 @@ const computedRows = computed(() => {
   if (!props.config.autosize) return minRows
   const lineCount = stringValue.value.split('\n').length
   const maxRows = props.config.maxRows ?? 10
-  return Math.max(minRows, Math.min(maxRows, lineCount))
+  return clamp(lineCount, minRows, maxRows)
 })
 </script>
 

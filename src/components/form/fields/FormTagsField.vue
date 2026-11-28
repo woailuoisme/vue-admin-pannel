@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Plus } from '@lucide/vue'
+import { compact } from 'es-toolkit/array'
 import {
   TagsInput,
   TagsInputInput,
@@ -40,7 +41,7 @@ const isMaxReached = computed(
 )
 
 function onUpdate(val: unknown[]) {
-  const clean = val.map((item) => String(item).trim()).filter(Boolean)
+  const clean = compact(val.map((item) => String(item).trim()))
   const limited = typeof props.config.max === 'number' ? clean.slice(0, props.config.max) : clean
   emit('update:modelValue', limited)
   emit('blur')

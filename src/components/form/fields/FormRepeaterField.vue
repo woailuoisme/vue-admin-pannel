@@ -1,104 +1,102 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDown, ArrowUp, ChevronDown, Copy, Plus, Trash2 } from '@lucide/vue'
+import { ChevronDown, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
-import FormFieldShell from '../FormFieldShell.vue'
-import { resolveGridColumnsClass, resolveLabel } from '../factories'
+import { resolveLabel } from '../factories'
 import type { FormValues, RepeaterFieldConfig } from '../types'
 import { useFormSchemaContext } from '../useFormSchema'
-import FieldControlSwitch from './FieldControlSwitch.vue'
-import { moveArrayItem, useKeyedCollapsibleItems } from './useKeyedCollapsibleItems'
+import FormSubFieldGrid from './FormSubFieldGrid.vue'
+import SortableItemActions from './SortableItemActions.vue'
+import SortableItemRow from './SortableItemRow.vue'
+import SortableListContainer from './SortableListContainer.vue'
+import { useKeyedCollapsibleItems } from './useKeyedCollapsibleItems'
+import { useListFieldItems } from './useListFieldItems'
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
-  values: FormValues
   config: RepeaterFieldConfig
   disabled?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: FormValues[]]
   blur: []
 }>()
 
 const { t } = useI18n()
 const formCtx = useFormSchemaContext()
+
 const {
   getKey: getItemKey,
   bindReplacementKey,
-  clearKey,
+  clearCollapseState,
   toggleCollapse,
   isCollapsed,
 } = useKeyedCollapsibleItems<FormValues>({
   keyPrefix: 'repeater',
-  isCollapsible: () => Boolean(props.config.collapsible),
-  defaultCollapsed: () => Boolean(props.config.collapsed),
+  isCollapsible: () => Boolean(config.collapsible) && !config.compact,
+  defaultCollapsed: () => Boolean(config.collapsed),
 })
 
 const items = computed<FormValues[]>(() =>
-  Array.isArray(props.modelValue) ? (props.modelValue as FormValues[]) : [],
+  Array.isArray(modelValue.value) ? (modelValue.value as FormValues[]) : [],
 )
 
-const minItems = computed(() => props.config.minItems ?? 0)
-const canAdd = computed(
-  () =>
-    !props.disabled &&
-    (props.config.maxItems === undefined || items.value.length < props.config.maxItems),
-)
-const gridClass = computed(() => resolveGridColumnsClass(props.config.columns ?? 2))
+const isReorderable = computed(() => Boolean(config.reorderable))
+const isCompact = computed(() => Boolean(config.compact))
 
-function addItem() {
-  if (!canAdd.value) return
-  const next = [...items.value, props.config.defaultItem()]
-  emit('update:modelValue', next)
+function commitItems(next: FormValues[]) {
+  modelValue.value = next
   emit('blur')
 }
 
-function removeItem(index: number) {
-  if (props.disabled || items.value.length <= minItems.value) return
-  clearKey(items.value[index])
-  emit(
-    'update:modelValue',
-    items.value.filter((_, idx) => idx !== index),
-  )
-  emit('blur')
+const {
+  minItems,
+  canAddItem: canAdd,
+  insertItem,
+  removeItem,
+  cloneItem: cloneItemAt,
+  moveItem,
+  reorderItems,
+} = useListFieldItems<FormValues>({
+  items: () => items.value,
+  commit: commitItems,
+  minItems: () => config.minItems,
+  maxItems: () => config.maxItems,
+  reorderable: () => isReorderable.value,
+  disabled: () => disabled,
+  onRemove: (item) => clearCollapseState(item),
+})
+
+function addItem() {
+  insertItem(config.defaultItem())
 }
 
 function cloneItem(index: number) {
-  if (!canAdd.value) return
-  const target = items.value[index]
-  if (!target) return
-  const next = [...items.value]
-  next.splice(index + 1, 0, { ...target })
-  emit('update:modelValue', next)
-  emit('blur')
-}
-
-function moveItem(index: number, delta: -1 | 1) {
-  if (props.disabled) return
-  const next = moveArrayItem(items.value, index, delta)
-  if (!next) return
-  emit('update:modelValue', next)
-  emit('blur')
+  cloneItemAt(index, (item) => ({ ...item }))
 }
 
 function updateItemField(index: number, fieldName: string, nextVal: unknown) {
   const next = [...items.value]
   const current = next[index] ?? {}
   next[index] = bindReplacementKey(current, { ...current, [fieldName]: nextVal })
-  formCtx.clearServerError(`${props.config.name}.${index}.${fieldName}`)
-  emit('update:modelValue', next)
+  formCtx.clearServerError(`${config.name}.${index}.${fieldName}`)
+  modelValue.value = next
 }
 
 function resolveItemTitle(index: number, item: FormValues): string {
-  if (typeof props.config.itemLabel === 'function') {
-    return props.config.itemLabel(index, item)
+  if (typeof config.itemLabel === 'function') {
+    return config.itemLabel(index, item)
   }
-  if (props.config.itemLabel) {
-    return `${props.config.itemLabel} #${index + 1}`
+  if (config.itemLabel) {
+    return `${config.itemLabel} #${index + 1}`
   }
   return `#${index + 1}`
 }
@@ -106,104 +104,68 @@ function resolveItemTitle(index: number, item: FormValues): string {
 
 <template>
   <div class="flex flex-col gap-3">
-    <div
-      v-for="(item, index) in items"
-      :key="getItemKey(item)"
-      class="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3"
+    <SortableListContainer
+      :reorderable="isReorderable"
+      :disabled="disabled"
+      @reorder="reorderItems"
     >
-      <div class="flex items-center justify-between gap-2">
-        <button
-          v-if="config.collapsible"
-          type="button"
-          class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-          @click="toggleCollapse(item)"
-        >
-          <ChevronDown
-            :class="cn('size-3.5 transition-transform', isCollapsed(item) && '-rotate-90')"
-          />
-          <span>{{ resolveItemTitle(index, item) }}</span>
-        </button>
-        <span v-else class="text-xs font-medium text-muted-foreground">
-          {{ resolveItemTitle(index, item) }}
-        </span>
-
-        <div class="flex items-center gap-1">
-          <template v-if="config.reorderable">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              :disabled="disabled || index === 0"
-              :aria-label="t('table.moveUp')"
-              @click="moveItem(index, -1)"
-            >
-              <ArrowUp />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              :disabled="disabled || index === items.length - 1"
-              :aria-label="t('table.moveDown')"
-              @click="moveItem(index, 1)"
-            >
-              <ArrowDown />
-            </Button>
-          </template>
-
-          <Button
-            v-if="config.cloneable"
+      <SortableItemRow
+        v-for="(item, index) in items"
+        :key="getItemKey(item)"
+        :item-id="getItemKey(item)"
+        :index="index"
+        :can-drag="isReorderable"
+        :drag-disabled="disabled"
+        :variant="isCompact ? 'compact-rail' : 'header-card'"
+      >
+        <template v-if="!isCompact" #header>
+          <button
+            v-if="config.collapsible"
             type="button"
-            variant="ghost"
-            size="icon-xs"
-            :disabled="!canAdd"
-            :aria-label="t('form.cloneItem')"
-            @click="cloneItem(index)"
+            class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            @click="toggleCollapse(item)"
           >
-            <Copy />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            :disabled="disabled || items.length <= minItems"
-            :aria-label="t('actions.delete')"
-            @click="removeItem(index)"
-          >
-            <Trash2 />
-          </Button>
-        </div>
-      </div>
-
-      <div v-if="!isCollapsed(item)" :class="cn('grid gap-3', gridClass)">
-        <FormFieldShell
-          v-for="subField in config.fields"
-          :key="subField.name"
-          :id="`${id}-${index}-${subField.name}`"
-          :name="`${config.name}.${index}.${subField.name}`"
-          :label="resolveLabel(subField.kind === 'hidden' ? undefined : subField.label)"
-          :description="resolveLabel(subField.kind === 'hidden' ? undefined : subField.description)"
-          :hint="resolveLabel(subField.kind === 'hidden' ? undefined : subField.hint)"
-          :required="subField.kind === 'hidden' ? false : subField.required"
-          :disabled="disabled"
-          :errors="formCtx.getFieldErrors(`${config.name}.${index}.${subField.name}`, [])"
-        >
-          <template #default="{ id: subId, invalid: subInvalid }">
-            <FieldControlSwitch
-              :id="subId"
-              :model-value="item[subField.name]"
-              :values="item"
-              :config="subField"
-              :disabled="disabled"
-              :invalid="subInvalid"
-              @update:model-value="(val) => updateItemField(index, subField.name, val)"
-              @blur="emit('blur')"
+            <ChevronDown
+              :class="cn('size-3.5 transition-transform', isCollapsed(item) && '-rotate-90')"
             />
-          </template>
-        </FormFieldShell>
-      </div>
-    </div>
+            <span>{{ resolveItemTitle(index, item) }}</span>
+          </button>
+          <span v-else class="text-xs font-medium text-muted-foreground">
+            {{ resolveItemTitle(index, item) }}
+          </span>
+        </template>
+
+        <template #actions>
+          <SortableItemActions
+            :index="index"
+            :total="items.length"
+            :reorderable="isReorderable"
+            :cloneable="config.cloneable"
+            :can-clone="canAdd"
+            :can-delete="items.length > minItems"
+            :disabled="disabled"
+            :vertical="isCompact"
+            @move-up="moveItem(index, -1)"
+            @move-down="moveItem(index, 1)"
+            @clone="cloneItem(index)"
+            @remove="removeItem(index)"
+          />
+        </template>
+
+        <FormSubFieldGrid
+          v-if="isCompact || !isCollapsed(item)"
+          :id-prefix="`${id}-${index}`"
+          :field-path-prefix="`${config.name}.${index}`"
+          :fields="config.fields"
+          :row-values="item"
+          :columns="config.columns ?? 2"
+          :disabled="disabled"
+          :class="!isCompact && 'pt-3'"
+          @update-field="(fieldName, val) => updateItemField(index, fieldName, val)"
+          @blur="emit('blur')"
+        />
+      </SortableItemRow>
+    </SortableListContainer>
 
     <div>
       <Button type="button" variant="outline" size="sm" :disabled="!canAdd" @click="addItem">

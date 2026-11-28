@@ -1,3 +1,4 @@
+import { compact } from 'es-toolkit/array'
 import type {
   BaseFormNode,
   BuilderFieldConfig,
@@ -83,15 +84,13 @@ function breakpointColClass(prefix: string, val?: 1 | 2 | 3 | 4): string {
 export function resolveGridColumnsClass(columns?: 1 | 2 | 3 | 4 | FormGridColumns): string {
   if (!columns) return 'grid-cols-1'
   if (typeof columns === 'number') return DEFAULT_COLS_MAP[columns]
-  return [
+  return compact([
     breakpointColClass('', columns.default ?? 1),
     breakpointColClass('sm', columns.sm),
     breakpointColClass('md', columns.md),
     breakpointColClass('lg', columns.lg),
     breakpointColClass('xl', columns.xl),
-  ]
-    .filter(Boolean)
-    .join(' ')
+  ]).join(' ')
 }
 
 export function resolveSpanClass(span?: 1 | 2 | 3 | 4 | 'full'): string {

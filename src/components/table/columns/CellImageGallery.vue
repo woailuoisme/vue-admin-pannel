@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import { clamp } from 'es-toolkit/math'
 import { ChevronLeft, ChevronRight, ExternalLink, ImageOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
@@ -98,7 +99,7 @@ watch(
 
 function openAt(index: number) {
   if (!previewEnabled.value || items.length === 0) return
-  const clamped = Math.max(0, Math.min(index, items.length - 1))
+  const clamped = clamp(index, 0, items.length - 1)
   activeIndex.value = clamped
   lightboxOpen.value = true
 }

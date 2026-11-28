@@ -1,3 +1,4 @@
+import { compact } from 'es-toolkit/array'
 import type { ChartConfig } from '@/components/ui/chart'
 import { downloadCsvText, escapeCsvCell } from '@/lib/csv'
 import type {
@@ -93,7 +94,7 @@ export function resolveStatsGridClass(columns: StatsOverviewColumns = 4): string
     columns.lg ? GRID_LG_MAP[columns.lg] : '',
     columns.xl ? GRID_XL_MAP[columns.xl] : '',
   ]
-  return parts.filter(Boolean).join(' ')
+  return compact(parts).join(' ')
 }
 
 export function parsePollingIntervalMs(

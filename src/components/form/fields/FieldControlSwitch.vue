@@ -22,6 +22,7 @@ import FormTagsField from './FormTagsField.vue'
 import FormTextField from './FormTextField.vue'
 import FormTextareaField from './FormTextareaField.vue'
 import FormToggleButtonsField from './FormToggleButtonsField.vue'
+import { toKeyValueRecord } from './string-record'
 
 const RenderCustomField = defineComponent({
   props: {
@@ -233,7 +234,7 @@ function forwardUpdate(val: unknown) {
   <FormKeyValueField
     v-else-if="config.kind === 'key-value'"
     :id="id"
-    :model-value="modelValue"
+    :model-value="toKeyValueRecord(modelValue)"
     :config="config"
     :disabled="isDisabled"
     @update:model-value="forwardUpdate"
@@ -254,7 +255,7 @@ function forwardUpdate(val: unknown) {
   <FormMarkdownField
     v-else-if="config.kind === 'markdown'"
     :id="id"
-    :model-value="modelValue"
+    :model-value="modelValue == null ? '' : String(modelValue)"
     :config="config"
     :disabled="isDisabled"
     :invalid="invalid"
@@ -288,7 +289,6 @@ function forwardUpdate(val: unknown) {
     v-else-if="config.kind === 'repeater'"
     :id="id"
     :model-value="modelValue"
-    :values="values"
     :config="config"
     :disabled="isDisabled"
     @update:model-value="forwardUpdate"
@@ -299,7 +299,6 @@ function forwardUpdate(val: unknown) {
     v-else-if="config.kind === 'builder'"
     :id="id"
     :model-value="modelValue"
-    :values="values"
     :config="config"
     :disabled="isDisabled"
     @update:model-value="forwardUpdate"

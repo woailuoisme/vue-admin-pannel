@@ -7,7 +7,7 @@ export interface UseKeyedCollapsibleItemsOptions {
 }
 
 /**
- * 为可重复/可排序的对象数组提供基于 WeakMap 的稳定渲染键、折叠态跟踪与数组换位工具。
+ * 为可重复/可排序的对象数组提供基于 WeakMap 的稳定渲染键与折叠态跟踪。
  */
 export function useKeyedCollapsibleItems<T extends object>(
   options: UseKeyedCollapsibleItemsOptions,
@@ -29,12 +29,12 @@ export function useKeyedCollapsibleItems<T extends object>(
     return next
   }
 
-  function clearKey(item: T | undefined) {
+  function clearCollapseState(item: T | undefined) {
     if (!item) return
-    const key = getKey(item)
-    if (toggledSet.value.has(key)) {
+    const existingKey = keys.get(item)
+    if (existingKey && toggledSet.value.has(existingKey)) {
       const next = new Set(toggledSet.value)
-      next.delete(key)
+      next.delete(existingKey)
       toggledSet.value = next
     }
   }
@@ -59,19 +59,8 @@ export function useKeyedCollapsibleItems<T extends object>(
   return {
     getKey,
     bindReplacementKey,
-    clearKey,
+    clearCollapseState,
     toggleCollapse,
     isCollapsed,
   }
-}
-
-/** 生成与原数组等长并交换指定相邻位置元素的新数组 */
-export function moveArrayItem<T>(items: readonly T[], index: number, delta: -1 | 1): T[] | null {
-  const targetIndex = index + delta
-  if (targetIndex < 0 || targetIndex >= items.length) return null
-  const next = [...items]
-  const current = next[index]!
-  next[index] = next[targetIndex]!
-  next[targetIndex] = current
-  return next
 }

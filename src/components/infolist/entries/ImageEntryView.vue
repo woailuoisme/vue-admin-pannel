@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { compact } from 'es-toolkit/array'
 import {
   Avatar,
   AvatarFallback,
@@ -21,7 +22,7 @@ const props = defineProps<{
 
 const urls = computed(() =>
   Array.isArray(props.value)
-    ? props.value.map(String).filter(Boolean)
+    ? compact(props.value.map(String))
     : props.value
       ? [String(props.value)]
       : [],

@@ -1,20 +1,34 @@
-const currencyFormatters = new Map<string, Intl.NumberFormat>()
-const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
-const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>()
+import { memoize } from 'es-toolkit/function'
+
+/** memoize 仅支持单参数，缓存键统一用 `locale:currency` */
+const currencyFormatters = memoize((cacheKey: string) => {
+  const [locale, currency] = cacheKey.split(':')
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+})
+
+const dateTimeFormatters = memoize(
+  (locale: string) =>
+    new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    }),
+)
+
+const relativeFormatters = memoize(
+  (locale: string) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
+)
 
 export function formatCurrencyCents(cents: number, locale = 'zh-CN', currency = 'CNY'): string {
-  const key = `${locale}:${currency}`
-  let formatter = currencyFormatters.get(key)
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
-    currencyFormatters.set(key, formatter)
-  }
-  return formatter.format(cents / 100)
+  return currencyFormatters(`${locale}:${currency}`).format(cents / 100)
 }
 
 export function centsToDecimalString(cents: number): string {
@@ -46,19 +60,7 @@ export function formatUtcDateTime(iso: string | null | undefined, locale = 'zh-C
   if (Number.isNaN(date.getTime())) {
     return '—'
   }
-  let formatter = dateTimeFormatters.get(locale)
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'UTC',
-    })
-    dateTimeFormatters.set(locale, formatter)
-  }
-  return formatter.format(date)
+  return dateTimeFormatters(locale).format(date)
 }
 
 export function formatRelativeTime(
@@ -71,11 +73,7 @@ export function formatRelativeTime(
 
   const diffSec = Math.round((target.getTime() - Date.now()) / 1000)
   const absSec = Math.abs(diffSec)
-  let rtf = relativeFormatters.get(locale)
-  if (!rtf) {
-    rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-    relativeFormatters.set(locale, rtf)
-  }
+  const rtf = relativeFormatters(locale)
 
   if (absSec < 60) return rtf.format(diffSec, 'second')
   if (absSec < 3600) return rtf.format(Math.round(diffSec / 60), 'minute')

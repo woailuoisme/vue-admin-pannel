@@ -17,6 +17,11 @@ export function registerHttpAuthHandlers(handlers: HttpAuthHandlers): void {
   authHandlers = handlers
 }
 
+/** 读取当前鉴权令牌，供上传等非 ofetch 请求复用同一鉴权来源 */
+export function getAuthAccessToken(): string | null {
+  return authHandlers?.getAccessToken() ?? null
+}
+
 export interface RequestOptions extends Omit<FetchOptions<'json'>, 'body' | 'method' | 'query'> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown

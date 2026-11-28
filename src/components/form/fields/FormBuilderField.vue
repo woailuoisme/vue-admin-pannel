@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDown, ArrowUp, ChevronDown, Copy, Plus, Trash2 } from '@lucide/vue'
+import { ChevronDown, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,57 +12,76 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from 'cn'
-import FormFieldShell from '../FormFieldShell.vue'
-import { resolveGridColumnsClass, resolveLabel } from '../factories'
-import type {
-  BuilderBlockConfig,
-  BuilderFieldConfig,
-  BuilderFieldValueItem,
-  FormValues,
-} from '../types'
+import { resolveLabel } from '../factories'
+import type { BuilderBlockConfig, BuilderFieldConfig, BuilderFieldValueItem } from '../types'
 import { useFormSchemaContext } from '../useFormSchema'
-import FieldControlSwitch from './FieldControlSwitch.vue'
-import { moveArrayItem, useKeyedCollapsibleItems } from './useKeyedCollapsibleItems'
+import FormSubFieldGrid from './FormSubFieldGrid.vue'
+import SortableItemActions from './SortableItemActions.vue'
+import SortableItemRow from './SortableItemRow.vue'
+import SortableListContainer from './SortableListContainer.vue'
+import { useKeyedCollapsibleItems } from './useKeyedCollapsibleItems'
+import { useListFieldItems } from './useListFieldItems'
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
-  values: FormValues
   config: BuilderFieldConfig
   disabled?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: BuilderFieldValueItem[]]
   blur: []
 }>()
 
 const { t } = useI18n()
 const formCtx = useFormSchemaContext()
+
 const {
   getKey: getBlockKey,
   bindReplacementKey,
-  clearKey,
+  clearCollapseState,
   toggleCollapse,
   isCollapsed,
 } = useKeyedCollapsibleItems<BuilderFieldValueItem>({
   keyPrefix: 'builder',
-  isCollapsible: () => Boolean(props.config.collapsible),
-  defaultCollapsed: () => Boolean(props.config.collapsed),
+  isCollapsible: () => Boolean(config.collapsible),
+  defaultCollapsed: () => Boolean(config.collapsed),
 })
 
 const items = computed<BuilderFieldValueItem[]>(() =>
-  Array.isArray(props.modelValue) ? (props.modelValue as BuilderFieldValueItem[]) : [],
+  Array.isArray(modelValue.value) ? (modelValue.value as BuilderFieldValueItem[]) : [],
 )
 
-const blockMap = computed(() => new Map(props.config.blocks.map((b) => [b.type, b] as const)))
+const blockMap = computed(() => new Map(config.blocks.map((b) => [b.type, b] as const)))
+const isReorderable = computed(() => config.reorderable !== false)
 
-const minItems = computed(() => props.config.minItems ?? 0)
-const canAddTotal = computed(
-  () =>
-    !props.disabled &&
-    (props.config.maxItems === undefined || items.value.length < props.config.maxItems),
-)
+function commitBlocks(next: BuilderFieldValueItem[]) {
+  modelValue.value = next
+  emit('blur')
+}
+
+const {
+  minItems,
+  canAddItem: canAddTotal,
+  insertItem,
+  removeItem,
+  cloneItem: cloneItemAt,
+  moveItem,
+  reorderItems,
+} = useListFieldItems<BuilderFieldValueItem>({
+  items: () => items.value,
+  commit: commitBlocks,
+  minItems: () => config.minItems,
+  maxItems: () => config.maxItems,
+  reorderable: () => isReorderable.value,
+  disabled: () => disabled,
+  onRemove: (item) => clearCollapseState(item),
+})
 
 function countOfType(blockType: string): number {
   return items.value.filter((item) => item.type === blockType).length
@@ -74,46 +93,35 @@ function canAddBlock(block: BuilderBlockConfig): boolean {
   return true
 }
 
+const resolvedItems = computed(() =>
+  items.value.map((item, index) => {
+    const block = blockMap.value.get(item.type)
+    return {
+      key: getBlockKey(item),
+      item,
+      index,
+      block,
+      label: resolveLabel(block?.label) || item.type,
+      collapsed: isCollapsed(item),
+      canClone: Boolean(block && canAddBlock(block)),
+    }
+  }),
+)
+
 function addBlock(block: BuilderBlockConfig) {
   if (!canAddBlock(block)) return
-  const next: BuilderFieldValueItem = {
+  insertItem({
     type: block.type,
     data: block.defaultData ? block.defaultData() : {},
-  }
-  emit('update:modelValue', [...items.value, next])
-  emit('blur')
-}
-
-function removeBlock(index: number) {
-  if (props.disabled || items.value.length <= minItems.value) return
-  clearKey(items.value[index])
-  emit(
-    'update:modelValue',
-    items.value.filter((_, idx) => idx !== index),
-  )
-  emit('blur')
-}
-
-function cloneBlock(index: number) {
-  const target = items.value[index]
-  if (!target) return
-  const blockDef = blockMap.value.get(target.type)
-  if (!blockDef || !canAddBlock(blockDef)) return
-  const next = [...items.value]
-  next.splice(index + 1, 0, {
-    type: target.type,
-    data: { ...target.data },
   })
-  emit('update:modelValue', next)
-  emit('blur')
 }
 
-function moveBlock(index: number, delta: -1 | 1) {
-  if (props.disabled) return
-  const next = moveArrayItem(items.value, index, delta)
-  if (!next) return
-  emit('update:modelValue', next)
-  emit('blur')
+function cloneItem(index: number) {
+  cloneItemAt(index, (target) => {
+    const blockDef = blockMap.value.get(target.type)
+    if (!blockDef || !canAddBlock(blockDef)) return null
+    return { type: target.type, data: { ...target.data } }
+  })
 }
 
 function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
@@ -124,124 +132,82 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
     type: current.type,
     data: { ...current.data, [fieldName]: nextVal },
   })
-  formCtx.clearServerError(`${props.config.name}.${index}.data.${fieldName}`)
-  emit('update:modelValue', next)
+  formCtx.clearServerError(`${config.name}.${index}.data.${fieldName}`)
+  modelValue.value = next
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-3">
-    <div
-      v-for="(item, index) in items"
-      :key="getBlockKey(item)"
-      class="flex flex-col gap-3 rounded-lg border bg-card p-3"
+    <SortableListContainer
+      :reorderable="isReorderable"
+      :disabled="disabled"
+      @reorder="reorderItems"
     >
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <button
-            v-if="config.collapsible"
-            type="button"
-            class="inline-flex items-center gap-1.5 text-xs font-medium hover:text-primary"
-            @click="toggleCollapse(item)"
-          >
-            <ChevronDown
-              :class="cn('size-3.5 transition-transform', isCollapsed(item) && '-rotate-90')"
-            />
-            <span>{{ resolveLabel(blockMap.get(item.type)?.label) || item.type }}</span>
-          </button>
-          <template v-else>
-            <component
-              :is="blockMap.get(item.type)?.icon"
-              v-if="blockMap.get(item.type)?.icon"
-              class="size-4 text-muted-foreground"
-            />
-            <span class="text-xs font-medium">
-              {{ resolveLabel(blockMap.get(item.type)?.label) || item.type }}
-            </span>
-          </template>
-          <Badge variant="outline" class="font-mono text-[10px]">#{{ index + 1 }}</Badge>
-        </div>
-
-        <div class="flex items-center gap-1">
-          <template v-if="config.reorderable !== false">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              :disabled="disabled || index === 0"
-              :aria-label="t('table.moveUp')"
-              @click="moveBlock(index, -1)"
-            >
-              <ArrowUp />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              :disabled="disabled || index === items.length - 1"
-              :aria-label="t('table.moveDown')"
-              @click="moveBlock(index, 1)"
-            >
-              <ArrowDown />
-            </Button>
-          </template>
-
-          <Button
-            v-if="config.cloneable"
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            :disabled="!blockMap.get(item.type) || !canAddBlock(blockMap.get(item.type)!)"
-            :aria-label="t('form.cloneItem')"
-            @click="cloneBlock(index)"
-          >
-            <Copy />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            :disabled="disabled || items.length <= minItems"
-            :aria-label="t('actions.delete')"
-            @click="removeBlock(index)"
-          >
-            <Trash2 />
-          </Button>
-        </div>
-      </div>
-
-      <div
-        v-if="!isCollapsed(item) && blockMap.get(item.type)"
-        :class="cn('grid gap-3', resolveGridColumnsClass(blockMap.get(item.type)?.columns ?? 1))"
+      <SortableItemRow
+        v-for="entry in resolvedItems"
+        :key="entry.key"
+        :item-id="entry.key"
+        :index="entry.index"
+        :can-drag="isReorderable"
+        :drag-disabled="disabled"
+        variant="header-card"
       >
-        <FormFieldShell
-          v-for="subField in blockMap.get(item.type)!.fields"
-          :key="subField.name"
-          :id="`${id}-${index}-${subField.name}`"
-          :name="`${config.name}.${index}.data.${subField.name}`"
-          :label="resolveLabel(subField.kind === 'hidden' ? undefined : subField.label)"
-          :description="resolveLabel(subField.kind === 'hidden' ? undefined : subField.description)"
-          :hint="resolveLabel(subField.kind === 'hidden' ? undefined : subField.hint)"
-          :required="subField.kind === 'hidden' ? false : subField.required"
+        <template #header>
+          <div class="flex items-center gap-2">
+            <button
+              v-if="config.collapsible"
+              type="button"
+              class="inline-flex items-center gap-1.5 text-xs font-medium hover:text-primary"
+              @click="toggleCollapse(entry.item)"
+            >
+              <ChevronDown
+                :class="cn('size-3.5 transition-transform', entry.collapsed && '-rotate-90')"
+              />
+              <span>{{ entry.label }}</span>
+            </button>
+            <template v-else>
+              <component
+                :is="entry.block.icon"
+                v-if="entry.block?.icon"
+                class="size-4 text-muted-foreground"
+              />
+              <span class="text-xs font-medium">{{ entry.label }}</span>
+            </template>
+            <Badge variant="outline">#{{ entry.index + 1 }}</Badge>
+          </div>
+        </template>
+
+        <template #actions>
+          <SortableItemActions
+            :index="entry.index"
+            :total="resolvedItems.length"
+            :reorderable="isReorderable"
+            :cloneable="config.cloneable"
+            :can-clone="entry.canClone"
+            :can-delete="resolvedItems.length > minItems"
+            :disabled="disabled"
+            @move-up="moveItem(entry.index, -1)"
+            @move-down="moveItem(entry.index, 1)"
+            @clone="cloneItem(entry.index)"
+            @remove="removeItem(entry.index)"
+          />
+        </template>
+
+        <FormSubFieldGrid
+          v-if="!entry.collapsed && entry.block"
+          :id-prefix="`${id}-${entry.index}`"
+          :field-path-prefix="`${config.name}.${entry.index}.data`"
+          :fields="entry.block.fields"
+          :row-values="entry.item.data"
+          :columns="entry.block.columns ?? 1"
           :disabled="disabled"
-          :errors="formCtx.getFieldErrors(`${config.name}.${index}.data.${subField.name}`, [])"
-        >
-          <template #default="{ id: subId, invalid: subInvalid }">
-            <FieldControlSwitch
-              :id="subId"
-              :model-value="item.data[subField.name]"
-              :values="item.data"
-              :config="subField"
-              :disabled="disabled"
-              :invalid="subInvalid"
-              @update:model-value="(val) => updateBlockField(index, subField.name, val)"
-              @blur="emit('blur')"
-            />
-          </template>
-        </FormFieldShell>
-      </div>
-    </div>
+          class="pt-3"
+          @update-field="(fieldName, val) => updateBlockField(entry.index, fieldName, val)"
+          @blur="emit('blur')"
+        />
+      </SortableItemRow>
+    </SortableListContainer>
 
     <div>
       <DropdownMenu>

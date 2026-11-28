@@ -1,4 +1,6 @@
 import { http } from 'msw'
+import { groupBy } from 'es-toolkit/array'
+import { sumBy } from 'es-toolkit/math'
 import {
   categoriesCollection,
   orderItemsCollection,
@@ -91,18 +93,18 @@ export const overviewHandlers = [
     const categoryMap = new Map(allCategories.map((c) => [c.id, c]))
     const currentOrderIds = new Set(currentOrders.map((o) => o.id))
 
-    const categoryTotals = new Map<string, number>()
-    for (const item of allItems) {
-      if (!currentOrderIds.has(item.orderId)) continue
-      const product = productMap.get(item.productId)
-      const catName = (product && categoryMap.get(product.categoryId)?.name) || '其他'
-      categoryTotals.set(catName, (categoryTotals.get(catName) ?? 0) + item.subtotalCents)
-    }
+    const itemsByCategory = groupBy(
+      allItems.filter((item) => currentOrderIds.has(item.orderId)),
+      (item) => {
+        const product = productMap.get(item.productId)
+        return (product && categoryMap.get(product.categoryId)?.name) || '其他'
+      },
+    )
 
-    const categoryDistribution = Array.from(categoryTotals.entries())
-      .map(([category, cents]) => ({
+    const categoryDistribution = Object.entries(itemsByCategory)
+      .map(([category, items]) => ({
         category,
-        revenueYuan: Number((cents / 100).toFixed(2)),
+        revenueYuan: Number((sumBy(items, (item) => item.subtotalCents) / 100).toFixed(2)),
       }))
       .toSorted((a, b) => b.revenueYuan - a.revenueYuan)
 

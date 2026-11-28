@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { clamp } from 'es-toolkit/math'
 import { Info, TrendingDown, TrendingUp } from '@lucide/vue'
 import { useRouter } from 'vue-router'
 import { Badge } from '@/components/ui/badge'
@@ -51,7 +52,7 @@ const progressPercentage = computed(() => {
   if (!stat.progress) return null
   const max = stat.progress.max && stat.progress.max > 0 ? stat.progress.max : 100
   const pct = (stat.progress.value / max) * 100
-  return Math.max(0, Math.min(100, Math.round(pct)))
+  return clamp(Math.round(pct), 0, 100)
 })
 
 const isClickable = computed(() => Boolean(stat.to || stat.onClick))

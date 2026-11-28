@@ -3,6 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { Sparkles, Type } from '@lucide/vue'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
+  readSortableReorder,
+  reorderArrayItem,
+  type SortableDragEndEvent,
+} from '@/components/form/fields/sortable-utils'
+import {
   builderField,
   checkboxList,
   codeEditor,
@@ -44,6 +49,32 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         disconnect() {}
       },
     )
+    if (typeof document !== 'undefined' && typeof document.getAnimations !== 'function') {
+      Object.defineProperty(document, 'getAnimations', {
+        value: () => [],
+        configurable: true,
+      })
+    }
+    if (typeof Element !== 'undefined') {
+      if (typeof Element.prototype.getAnimations !== 'function') {
+        Object.defineProperty(Element.prototype, 'getAnimations', {
+          value: () => [],
+          configurable: true,
+        })
+      }
+      if (typeof Element.prototype.animate !== 'function') {
+        Object.defineProperty(Element.prototype, 'animate', {
+          value: () => ({
+            playState: 'finished',
+            cancel: () => {},
+            finish: () => {},
+            addEventListener: () => {},
+            finished: Promise.resolve(),
+          }),
+          configurable: true,
+        })
+      }
+    }
   })
 
   afterAll(() => {
@@ -276,8 +307,22 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     const keyInputs = kvWrapper.findAll('input')
     // Existing row + new row = 4 inputs (2 keys, 2 values)
     expect(keyInputs).toHaveLength(4)
+    expect(
+      kvWrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`),
+    ).toHaveLength(2)
     await keyInputs[2]!.setValue('env')
     expect(kvWrapper.text()).toContain(i18n.global.t('form.duplicateKeyError'))
+
+    // Fix duplicate key -> reorder & delete row cleanly
+    await keyInputs[2]!.setValue('region')
+    await keyInputs[3]!.setValue('cn-east')
+    const kvMoveUp = kvWrapper.findAll(`button[aria-label="${i18n.global.t('table.moveUp')}"]`)
+    await kvMoveUp[1]!.trigger('click')
+    expect(Object.keys(kvSpy.mock.calls.at(-1)?.[0] ?? {})).toEqual(['region', 'env'])
+
+    const kvDeletes = kvWrapper.findAll(`button[aria-label="${i18n.global.t('actions.delete')}"]`)
+    await kvDeletes[0]!.trigger('click')
+    expect(kvSpy.mock.calls.at(-1)?.[0]).toEqual({ env: 'prod' })
     kvWrapper.unmount()
 
     const fileWrapper = mount(FormFileUploadField, {
@@ -289,9 +334,8 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       global: { plugins: [i18n] },
     })
     const bigFile = new File(['x'.repeat(2048)], 'big.png', { type: 'image/png' })
-    const fileComp = fileWrapper.findComponent(FormFileUploadField)
-    const fileInput = fileComp.find('input[type="file"]')
-    Object.defineProperty(fileInput.element, 'files', { value: [bigFile] })
+    const fileInput = fileWrapper.find('input[type="file"]')
+    Object.defineProperty(fileInput.element, 'files', { value: [bigFile], configurable: true })
     await fileInput.trigger('change')
     await flushPromises()
     expect(fileWrapper.text()).toContain(i18n.global.t('form.fileTooLarge', { size: 1 }))
@@ -307,12 +351,15 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       },
       global: { plugins: [i18n] },
     })
-    const previewBtn = mdWrapper.find(`button[aria-label="${i18n.global.t('form.editorPreview')}"]`)
-    await previewBtn.trigger('click')
+    await flushPromises()
     await nextTick()
     expect(mdWrapper.find('strong').text()).toBe('hello')
-    // Unsafe javascript: href is stripped cleanly
+    // Unsafe javascript: links are stripped completely at Markdown parse & render layers
     expect(mdWrapper.find('a').exists()).toBe(false)
+    const sourceBtn = mdWrapper.find(`button[aria-label="${i18n.global.t('form.editorSource')}"]`)
+    await sourceBtn.trigger('click')
+    await nextTick()
+    expect((mdWrapper.find('textarea').element as HTMLTextAreaElement).value).toContain('**hello**')
     mdWrapper.unmount()
 
     const codeSpy = vi.fn<(val: string) => void>()
@@ -405,12 +452,97 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     await cloneRowBtn.trigger('click')
     await flushPromises()
     expect(repeaterComp.text()).toContain('#2')
+    expect(
+      repeaterComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`),
+    ).toHaveLength(2)
+    expect(
+      builderComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`),
+    ).toHaveLength(2)
+
+    // Repeater collapse toggles subfields visibility cleanly
+    const collapseBtn = repeaterComp.findAll('button').find((b) => b.text().includes('#1'))
+    expect(collapseBtn).toBeDefined()
+    expect(repeaterComp.findAll('input')).toHaveLength(2)
+    await collapseBtn!.trigger('click')
+    expect(repeaterComp.findAll('input')).toHaveLength(1)
+    await collapseBtn!.trigger('click')
+    expect(repeaterComp.findAll('input')).toHaveLength(2)
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit.mock.calls[0]?.[0]?.sections).toHaveLength(2)
     expect(onSubmit.mock.calls[0]?.[0]?.tags).toHaveLength(2)
+
+    // Delete second repeater item
+    const repeaterDeleteBtns = repeaterComp.findAll(
+      `button[aria-label="${i18n.global.t('actions.delete')}"]`,
+    )
+    await repeaterDeleteBtns[1]!.trigger('click')
+    expect(repeaterComp.findAll('input')).toHaveLength(1)
     wrapper.unmount()
+  })
+
+  it('supports compact Repeater rail layout, explicit reorder buttons, drag handles, and reorderArrayItem boundaries', async () => {
+    expect(reorderArrayItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
+    expect(reorderArrayItem(['a', 'b'], 0, 0)).toBeNull()
+    expect(reorderArrayItem(['a', 'b'], -1, 1)).toBeNull()
+    expect(reorderArrayItem(['a', 'b'], 0, 5)).toBeNull()
+
+    expect(
+      readSortableReorder({
+        canceled: true,
+        operation: { source: null },
+      } as unknown as SortableDragEndEvent),
+    ).toBeNull()
+    expect(
+      readSortableReorder({
+        canceled: false,
+        operation: { source: { id: 'x', manager: null } },
+      } as unknown as SortableDragEndEvent),
+    ).toBeNull()
+
+    const onSubmit = vi.fn<(vals: FormValues) => void>()
+    const compactWrapper = mount(SchemaForm, {
+      attachTo: document.body,
+      props: {
+        schema: [
+          repeater({
+            name: 'ingredients',
+            label: 'Ingredients',
+            compact: true,
+            reorderable: true,
+            columns: 1,
+            defaultItem: () => ({ name: 'Gamma' }),
+            fields: [textInput({ name: 'name', label: 'Name' })],
+          }),
+        ],
+        defaultValues: {
+          ingredients: [{ name: 'Alpha' }, { name: 'Beta' }],
+        },
+        onSubmit,
+      },
+      global: { plugins: [i18n] },
+    })
+
+    await flushPromises()
+    const repeaterComp = compactWrapper.findComponent(FormRepeaterField)
+
+    // Compact mode renders left drag handles without top card titles (#1 / #2)
+    expect(repeaterComp.text()).not.toContain('#1')
+    const dragHandles = repeaterComp.findAll(
+      `button[aria-label="${i18n.global.t('form.dragToReorder')}"]`,
+    )
+    expect(dragHandles).toHaveLength(2)
+
+    const moveDownButtons = repeaterComp.findAll(
+      `button[aria-label="${i18n.global.t('table.moveDown')}"]`,
+    )
+    await moveDownButtons[0]!.trigger('click')
+    await compactWrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0]?.[0]?.ingredients).toEqual([{ name: 'Beta' }, { name: 'Alpha' }])
+    compactWrapper.unmount()
   })
 })

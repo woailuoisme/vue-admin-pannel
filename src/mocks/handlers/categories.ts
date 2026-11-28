@@ -1,4 +1,5 @@
 import { http } from 'msw'
+import { countBy } from 'es-toolkit/array'
 import { z } from 'zod'
 import { categoriesCollection, productsCollection } from '../db'
 import {
@@ -47,16 +48,13 @@ export const categoryHandlers = [
     try {
       const allCategories = categoriesCollection.all()
       const allProducts = productsCollection.all()
-      const productCounts = new Map<string, number>()
-      for (const p of allProducts) {
-        productCounts.set(p.categoryId, (productCounts.get(p.categoryId) ?? 0) + 1)
-      }
+      const productCounts = countBy(allProducts, (product) => product.categoryId)
       const catNames = new Map(allCategories.map((c) => [c.id, c.name]))
 
       const enriched = allCategories.map((cat) =>
         Object.assign({}, cat, {
           parentName: cat.parentId ? (catNames.get(cat.parentId) ?? null) : null,
-          productCount: productCounts.get(cat.id) ?? 0,
+          productCount: productCounts[cat.id] ?? 0,
         }),
       )
 

@@ -1,9 +1,11 @@
+import { compact } from 'es-toolkit/array'
+
 export function extractFormFieldErrors(
   fieldName: string,
   metaErrors: readonly unknown[],
   serverErrors?: Record<string, string[]>,
 ): Array<{ message: string }> {
-  const client = metaErrors.filter(Boolean).map((err) => ({
+  const client = compact(metaErrors).map((err) => ({
     message:
       typeof err === 'string'
         ? err

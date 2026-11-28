@@ -77,6 +77,7 @@ export interface FormShowcaseValues extends FormValues {
   webhookSnippet: string
   richContent: string
   milestones: Array<{ title: string; owner: string; hours: number }>
+  ingredients: Array<{ name: string; quantity: number; unit: string }>
   contentBlocks: BuilderFieldValueItem[]
   ratingScore: number
   internalVersion: string
@@ -125,12 +126,33 @@ export function createDefaultFormShowcaseValues(): FormShowcaseValues {
         url: 'https://example.com/product-spec.pdf',
       },
     ],
-    markdownDoc: '### 交付说明\n\n- 支持多仓库自动路由\n- 附带 **TypeScript** 强类型契约',
+    markdownDoc: [
+      '### 交付说明',
+      '',
+      '- [x] 支持多仓库自动路由',
+      '- [ ] 附带 **TypeScript** 强类型契约',
+      '',
+      '| 环境 | 区域 | 延迟目标 |',
+      '| --- | --- | --- |',
+      '| Prod | CN-East | <= 30ms |',
+      '',
+      '```ts',
+      'export interface UploadConfig {',
+      "  endpoint: '/uploads'",
+      '  maxFiles: 4',
+      '}',
+      '```',
+    ].join('\n'),
     webhookSnippet: '{\n  "event": "order.paid",\n  "retry": 3\n}',
-    richContent: '<p>支持实时富文本编辑与 <strong>HTML</strong> 内容回显。</p>',
+    richContent:
+      '<p>支持 <strong>Tiptap v3</strong> 富文本编辑、表格、任务清单与 Uppy 图片上传。</p>',
     milestones: [
       { title: '原型设计评审', owner: 'Alice', hours: 8 },
       { title: '联调与单测验收', owner: 'Bob', hours: 12 },
+    ],
+    ingredients: [
+      { name: 'Pumpkin Puree', quantity: 2, unit: 'cup' },
+      { name: 'Heavy Cream', quantity: 1, unit: 'cup' },
     ],
     contentBlocks: [
       { type: 'hero', data: { heading: '冬季新品发布专题', badge: 'NEW' } },
@@ -352,7 +374,10 @@ export function buildAdvancedFormSchema(): FormSchemaNode<FormShowcaseValues>[] 
         }),
         fileUpload<FormShowcaseValues>({
           name: 'attachments',
-          label: '附件上传 (FileUpload)',
+          label: '附件上传 (Uppy v6)',
+          endpoint: '/uploads',
+          accept: 'image/*,.pdf,.docx',
+          maxSizeKb: 5120,
           multiple: true,
           imagePreview: true,
           reorderable: true,
@@ -366,7 +391,8 @@ export function buildAdvancedFormSchema(): FormSchemaNode<FormShowcaseValues>[] 
       children: [
         markdownEditor<FormShowcaseValues>({
           name: 'markdownDoc',
-          label: 'Markdown 文档编辑器',
+          label: 'Markdown 文档编辑器 (Tiptap Markdown)',
+          uploadEndpoint: '/uploads',
           maxLength: 2000,
         }),
         codeEditor<FormShowcaseValues>({
@@ -378,7 +404,11 @@ export function buildAdvancedFormSchema(): FormSchemaNode<FormShowcaseValues>[] 
         }),
         richEditor<FormShowcaseValues>({
           name: 'richContent',
-          label: '富文本编辑器 (RichEditor)',
+          label: '富文本编辑器 (Tiptap v3)',
+          uploadEndpoint: '/uploads',
+          enableTables: true,
+          enableBubbleMenu: true,
+          enableFloatingMenu: true,
         }),
       ],
     }),
@@ -388,7 +418,7 @@ export function buildAdvancedFormSchema(): FormSchemaNode<FormShowcaseValues>[] 
       children: [
         repeater<FormShowcaseValues>({
           name: 'milestones',
-          label: '交付里程碑 (Repeater)',
+          label: '交付里程碑 (Repeater · 顶栏折叠拖拽)',
           columns: 3,
           reorderable: true,
           collapsible: true,
@@ -399,6 +429,27 @@ export function buildAdvancedFormSchema(): FormSchemaNode<FormShowcaseValues>[] 
             textInput({ name: 'title', label: '阶段名称', required: true }),
             textInput({ name: 'owner', label: '负责人' }),
             numberInput({ name: 'hours', label: '工时 (h)', min: 1 }),
+          ],
+        }),
+        repeater<FormShowcaseValues>({
+          name: 'ingredients',
+          label: '规格配方清单 (Repeater · Compact 紧凑拖拽)',
+          columns: 3,
+          compact: true,
+          reorderable: true,
+          defaultItem: () => ({ name: 'New Item', quantity: 1, unit: 'cup' }),
+          fields: [
+            textInput({ name: 'name', label: '名称', required: true }),
+            numberInput({ name: 'quantity', label: '数量', min: 1 }),
+            selectField({
+              name: 'unit',
+              label: '单位',
+              options: [
+                { label: 'cup', value: 'cup' },
+                { label: 'gram', value: 'gram' },
+                { label: 'tbsp', value: 'tbsp' },
+              ],
+            }),
           ],
         }),
         builderField<FormShowcaseValues>({

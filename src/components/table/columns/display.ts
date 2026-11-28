@@ -1,5 +1,6 @@
 import { h, type Component, type VNodeChild } from 'vue'
 import { CheckCircle2, ExternalLink, Mail, Phone, XCircle } from '@lucide/vue'
+import { compact } from 'es-toolkit/array'
 import { Badge, type BadgeVariants } from '@/components/ui/badge'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { i18n } from '@/locales'
@@ -50,7 +51,7 @@ export function textColumn<TData extends object, TValue = unknown>(
     const original = row.original
 
     if (Array.isArray(raw)) {
-      const items = raw.map(String).filter(Boolean)
+      const items = compact(raw.map(String))
       const listLimit = options.limitList ?? 3
       const visible = items.slice(0, listLimit)
       const overflow = Math.max(items.length - visible.length, 0)

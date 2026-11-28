@@ -1,6 +1,7 @@
 import { nextTick, watch, type Ref } from 'vue'
 import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
 import type { SortingState } from '@tanstack/vue-table'
+import { compact } from 'es-toolkit/array'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
 
 export interface UrlQuerySyncOptions {
@@ -23,14 +24,10 @@ function parseSort(raw: string | undefined, fallback: SortingState): SortingStat
   if (!raw) {
     return [...fallback]
   }
-  const parsed = raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => {
-      const desc = part.startsWith('-')
-      return { id: desc ? part.slice(1) : part, desc }
-    })
+  const parsed = compact(raw.split(',').map((part) => part.trim())).map((part) => {
+    const desc = part.startsWith('-')
+    return { id: desc ? part.slice(1) : part, desc }
+  })
   return parsed.length > 0 ? parsed : [...fallback]
 }
 
@@ -47,7 +44,7 @@ function parseFilterEntries(raw: string | (string | null)[]): FilterValue {
 function parseSingleOrComma(raw: string): FilterValue {
   if (!raw) return undefined
   if (raw.includes(',') && !/^(isNull:|>=|<=|<>|==|\^=|\$=|!~|>|<)/.test(raw)) {
-    const parts = raw.split(',').filter(Boolean)
+    const parts = compact(raw.split(','))
     return parts.length > 0 ? parts : undefined
   }
   return raw
@@ -55,12 +52,12 @@ function parseSingleOrComma(raw: string): FilterValue {
 
 function serializeFilterEntry(value: FilterValue): string | string[] | undefined {
   if (isFilterAndGroup(value)) {
-    const clean = value.and.filter(Boolean)
+    const clean = compact(value.and)
     if (clean.length === 0) return undefined
     return clean.length === 1 ? clean[0] : clean
   }
   if (Array.isArray(value)) {
-    const clean = value.map((item) => String(item)).filter(Boolean)
+    const clean = compact(value.map((item) => String(item)))
     return clean.length > 0 ? clean.join(',') : undefined
   }
   if (value === undefined || value === null || value === '') {

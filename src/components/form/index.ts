@@ -112,6 +112,7 @@ export type {
   ReactiveOpt,
   RepeaterFieldConfig,
   RichEditorFieldConfig,
+  RichEditorOutputFormat,
   SelectFieldConfig,
   SelectOption,
   SelectOptionGroup,

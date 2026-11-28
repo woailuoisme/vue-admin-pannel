@@ -1,4 +1,7 @@
 import type { Component, VNodeChild } from 'vue'
+import type { SharedFileUploadOptions, UploadedFileItem } from '@/lib/upload-types'
+
+export type { SharedFileUploadOptions, UploadedFileItem }
 
 export type FormValues = Record<string, unknown>
 
@@ -242,24 +245,15 @@ export interface KeyValueFieldConfig<
   reorderable?: boolean
 }
 
-export interface UploadedFileItem {
-  id: string
-  name: string
-  size: number
-  type: string
-  url: string
-}
+export type RichEditorOutputFormat = 'html' | 'json' | 'markdown'
 
-export interface FileUploadFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface FileUploadFieldConfig<TValues extends FormValues = FormValues>
+  extends BaseFormField<TValues>, SharedFileUploadOptions {
   kind: 'file-upload'
-  multiple?: boolean
-  accept?: string
-  maxSizeKb?: number
-  maxFiles?: number
   imagePreview?: boolean
   reorderable?: boolean
+  valueMode?: 'object' | 'url'
+  /** 自定义上传实现；提供时替代内置 XHR 上传 */
   onUpload?: (file: File) => Promise<UploadedFileItem | string>
 }
 
@@ -270,6 +264,8 @@ export interface MarkdownEditorFieldConfig<
   placeholder?: string | (() => string)
   minHeightClass?: string
   maxLength?: number
+  uploadEndpoint?: string
+  defaultViewMode?: 'wysiwyg' | 'split' | 'source'
 }
 
 export interface RichEditorFieldConfig<
@@ -278,6 +274,12 @@ export interface RichEditorFieldConfig<
   kind: 'rich-editor'
   placeholder?: string | (() => string)
   minHeightClass?: string
+  outputFormat?: RichEditorOutputFormat
+  maxLength?: number
+  uploadEndpoint?: string
+  enableTables?: boolean
+  enableBubbleMenu?: boolean
+  enableFloatingMenu?: boolean
 }
 
 export interface CodeEditorFieldConfig<
@@ -300,6 +302,7 @@ export interface RepeaterFieldConfig<
   minItems?: number
   maxItems?: number
   columns?: 1 | 2 | 3 | 4
+  compact?: boolean
   reorderable?: boolean
   collapsible?: boolean
   collapsed?: boolean
