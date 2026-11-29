@@ -1,24 +1,30 @@
 import { h } from 'vue'
 import { Archive, CheckCircle2, FileEdit, Package, Pencil, Sparkles, Trash2 } from '@lucide/vue'
 import { z } from 'zod'
+import { Action } from '@/components/action'
 import {
-  combobox,
-  formSection,
-  numberInput,
-  textarea,
-  textInput,
-  toggleButtons,
+  ComboboxField,
+  NumberInput,
+  Section,
+  TextareaInput,
+  TextInput,
+  ToggleButtonsField,
 } from '@/components/form'
 import { defineResource, useResourceSelect } from '@/components/resource'
 import {
-  actionsColumn,
-  dateTimeColumn,
-  moneyColumn,
-  progressColumn,
-  selectColumn,
-  selectionColumn,
-  textColumn,
-  textInputColumn,
+  ActionsColumn,
+  DateTimeColumn,
+  MoneyColumn,
+  NumberConstraint,
+  ProgressColumn,
+  QueryBuilder,
+  SelectColumn,
+  SelectFilter,
+  SelectionColumn,
+  TableTab,
+  TextColumn,
+  TextConstraint,
+  TextInputColumn,
   type StatusDotTone,
 } from '@/components/table'
 import { Badge } from '@/components/ui/badge'
@@ -163,81 +169,69 @@ export const productsResource = defineResource<
       'createdAt',
     ],
     columns: ({ t, helpers }) => [
-      selectionColumn<ProductItem>(
-        () => t('table.selectAll'),
-        () => t('table.selectRow'),
-      ),
-      textColumn<ProductItem, string>({
-        accessorKey: 'name',
-        header: () => t('products.columns.name'),
-        sortable: true,
-        minSize: 220,
-        limit: 36,
-        leading: {
+      SelectionColumn.make<ProductItem>()
+        .selectAllLabel(() => t('table.selectAll'))
+        .selectRowLabel(() => t('table.selectRow')),
+      TextColumn.make<ProductItem, string>('name')
+        .label(() => t('products.columns.name'))
+        .sortable()
+        .minSize(220)
+        .limit(36)
+        .leading({
           circular: false,
           fallback: (val) =>
             String(val ?? '')
               .slice(0, 2)
               .toUpperCase(),
-        },
-        copyable: { format: (row) => row.sku, mode: 'hover' },
-        description: (row) => row.sku,
-      }),
-      textColumn<ProductItem, string>({
-        accessorKey: 'categoryName',
-        header: () => t('products.columns.categoryName'),
-        badge: { variant: 'outline' },
-      }),
-      moneyColumn<ProductItem, number>({
-        accessorKey: 'priceCents',
-        header: () => t('products.columns.priceCents'),
-        headerTooltip: () => t('products.priceTooltip'),
-        sortable: true,
-        summary: ['average', 'range'],
-      }),
-      progressColumn<ProductItem, number>({
-        id: 'stockLevel',
-        accessorFn: (row) => row.stock,
-        header: () => t('products.columns.stockLevel'),
-        max: 200,
-        lowThreshold: 14,
-      }),
-      textInputColumn<ProductItem, number>({
-        accessorKey: 'stock',
-        header: () => t('products.columns.stock'),
-        sortable: true,
-        type: 'number',
-        min: 0,
-        disabled: (row) => !helpers.can('edit', row),
-        displayFormat: (val) => (val < 15 ? t('products.lowStock', { stock: val }) : String(val)),
-        validate: (val) => (/^\d+$/.test(val) ? null : t('table.editable.mustBeNonNegativeInt')),
-        summarizers: [
+        })
+        .copyable({ format: (row) => row.sku, mode: 'hover' })
+        .description((row) => row.sku),
+      TextColumn.make<ProductItem, string>('categoryName')
+        .label(() => t('products.columns.categoryName'))
+        .badge({ variant: 'outline' }),
+      MoneyColumn.make<ProductItem>('priceCents')
+        .label(() => t('products.columns.priceCents'))
+        .headerTooltip(() => t('products.priceTooltip'))
+        .sortable()
+        .summary(['average', 'range']),
+      ProgressColumn.make<ProductItem>('stockLevel', (row) => row.stock)
+        .label(() => t('products.columns.stockLevel'))
+        .max(200)
+        .lowThreshold(14)
+        .exportable(false),
+      TextInputColumn.make<ProductItem, number>('stock')
+        .label(() => t('products.columns.stock'))
+        .sortable()
+        .inputType('number')
+        .min(0)
+        .disabled((row) => !helpers.can('edit', row))
+        .displayFormat((val) => (val < 15 ? t('products.lowStock', { stock: val }) : String(val)))
+        .validate((val) => (/^\d+$/.test(val) ? null : t('table.editable.mustBeNonNegativeInt')))
+        .summarizers([
           {
             id: 'stockSum',
             type: 'sum',
             accessor: (row) => row.stock,
           },
-        ],
-        onUpdate: async (item, next) => {
+        ])
+        .onUpdate(async (item, next) => {
           await helpers.optimisticPatch({
             id: item.id,
             data: { stock: Number(next) },
             successMessage: t('products.messages.updated'),
           })
-        },
-      }),
-      selectColumn<ProductItem, ProductStatus>({
-        accessorKey: 'status',
-        header: () => t('products.columns.status'),
-        statusDot: (val) => STATUS_DOT[val],
-        badgeVariant: (val) => STATUS_VARIANT[val],
-        disabled: (row) => !helpers.can('edit', row),
-        options: [
+        }),
+      SelectColumn.make<ProductItem, ProductStatus>('status')
+        .label(() => t('products.columns.status'))
+        .statusDot((val) => STATUS_DOT[val])
+        .badgeVariant((val) => STATUS_VARIANT[val])
+        .disabled((row) => !helpers.can('edit', row))
+        .options([
           { label: t('products.status.active'), value: 'active' },
           { label: t('products.status.draft'), value: 'draft' },
           { label: t('products.status.archived'), value: 'archived' },
-        ],
-        onUpdate: async (item, next) => {
+        ])
+        .onUpdate(async (item, next) => {
           const nextStatus = next as ProductStatus
           await helpers.optimisticPatch({
             id: item.id,
@@ -247,75 +241,57 @@ export const productsResource = defineResource<
               ? { undoData: { status: item.status } }
               : {}),
           })
-        },
-      }),
-      dateTimeColumn<ProductItem, string>({
-        accessorKey: 'createdAt',
-        header: () => t('products.columns.createdAt'),
-        sortable: true,
-        since: true,
-      }),
-      actionsColumn<ProductItem>({
-        header: () => t('products.columns.actions'),
-        actions: [
-          {
-            key: 'edit',
-            label: () => t('actions.edit'),
-            icon: Pencil,
-            visible: (row) => helpers.can('edit', row),
-            onClick: (item) => helpers.openEdit(item),
-          },
-          {
-            key: 'delete',
-            label: () => t('actions.delete'),
-            icon: Trash2,
-            grouped: true,
-            variant: 'destructive',
-            visible: (row) => helpers.can('delete', row),
-            onClick: (item) => helpers.confirmDelete(item),
-          },
-        ],
-      }),
+        }),
+      DateTimeColumn.make<ProductItem>('createdAt')
+        .label(() => t('products.columns.createdAt'))
+        .sortable()
+        .since(),
+      ActionsColumn.make<ProductItem>(() => t('products.columns.actions')).actions([
+        Action.make<ProductItem>('edit')
+          .label(() => t('actions.edit'))
+          .icon(Pencil)
+          .visible((row) => helpers.can('edit', row))
+          .handler((item) => helpers.openEdit(item)),
+        Action.make<ProductItem>('delete')
+          .label(() => t('actions.delete'))
+          .icon(Trash2)
+          .grouped()
+          .variant('destructive')
+          .visible((row) => helpers.can('delete', row))
+          .handler((item) => helpers.confirmDelete(item)),
+      ]),
     ],
     tabs: ({ t }) => [
-      { key: 'all', label: t('products.tabs.all') },
-      { key: 'active', label: t('products.tabs.active'), filterKey: 'status', value: 'active' },
-      { key: 'draft', label: t('products.tabs.draft'), filterKey: 'status', value: 'draft' },
-      {
-        key: 'archived',
-        label: t('products.tabs.archived'),
-        filterKey: 'status',
-        value: 'archived',
-      },
+      TableTab.make('all').label(() => t('products.tabs.all')),
+      TableTab.make('active')
+        .label(() => t('products.tabs.active'))
+        .filter('status', 'active'),
+      TableTab.make('draft')
+        .label(() => t('products.tabs.draft'))
+        .filter('status', 'draft'),
+      TableTab.make('archived')
+        .label(() => t('products.tabs.archived'))
+        .filter('status', 'archived'),
     ],
     filters: ({ t, deps }) => [
-      {
-        kind: 'select',
-        key: 'categoryId',
-        label: t('products.facets.categoryId'),
-        searchable: true,
-        options: deps.categories.items.value.map((c) => ({ label: c.name, value: c.id })),
-      },
-      {
-        kind: 'select',
-        key: 'status',
-        label: t('products.facets.status'),
-        options: [
-          { label: t('products.status.active'), value: 'active' },
-          { label: t('products.status.draft'), value: 'draft' },
-          { label: t('products.status.archived'), value: 'archived' },
-        ],
-      },
-      {
-        kind: 'query-builder',
-        key: 'advanced',
-        label: t('table.queryBuilder.label'),
-        constraints: [
-          { field: 'name', label: t('products.columns.name'), type: 'text' },
-          { field: 'priceCents', label: t('products.columns.priceCents'), type: 'number' },
-          { field: 'stock', label: t('products.columns.stock'), type: 'number' },
-        ],
-      },
+      SelectFilter.make('categoryId')
+        .label(() => t('products.facets.categoryId'))
+        .searchable()
+        .options(deps.categories.items.value.map((c) => ({ label: c.name, value: c.id }))),
+      SelectFilter.make('status')
+        .label(() => t('products.facets.status'))
+        .options([
+          { label: () => t('products.status.active'), value: 'active' },
+          { label: () => t('products.status.draft'), value: 'draft' },
+          { label: () => t('products.status.archived'), value: 'archived' },
+        ]),
+      QueryBuilder.make('advanced')
+        .label(() => t('table.queryBuilder.label'))
+        .constraints([
+          TextConstraint.make('name').label(() => t('products.columns.name')),
+          NumberConstraint.make('priceCents').label(() => t('products.columns.priceCents')),
+          NumberConstraint.make('stock').label(() => t('products.columns.stock')),
+        ]),
     ],
     gridConfig: ({ t, locale }) => ({
       columns: { sm: 1, md: 2, xl: 3 },
@@ -333,38 +309,32 @@ export const productsResource = defineResource<
       ],
     }),
     bulkActions: ({ t, helpers }) => [
-      {
-        key: 'publish',
-        label: t('products.bulk.publish'),
-        icon: CheckCircle2,
-        handler: async (ids) => {
+      Action.make<readonly string[]>('publish')
+        .label(() => t('products.bulk.publish'))
+        .icon(CheckCircle2)
+        .handler(async (ids) => {
           await helpers.runBulk('publish', ids, (id) =>
             helpers.dataProvider.update('products', id, { status: 'active' }),
           )
-        },
-      },
-      {
-        key: 'archive',
-        label: t('products.bulk.archive'),
-        icon: Archive,
-        handler: async (ids) => {
+        }),
+      Action.make<readonly string[]>('archive')
+        .label(() => t('products.bulk.archive'))
+        .icon(Archive)
+        .handler(async (ids) => {
           await helpers.runBulk('archive', ids, (id) =>
             helpers.dataProvider.update('products', id, { status: 'archived' }),
           )
-        },
-      },
-      {
-        key: 'delete',
-        label: t('products.bulk.delete'),
-        icon: Trash2,
-        variant: 'destructive',
-        requireConfirm: true,
-        handler: async (ids) => {
+        }),
+      Action.make<readonly string[]>('delete')
+        .label(() => t('products.bulk.delete'))
+        .icon(Trash2)
+        .variant('destructive')
+        .requiresConfirmation()
+        .handler(async (ids) => {
           await helpers.runBulk('delete', ids, (id) =>
             helpers.dataProvider.deleteOne('products', id),
           )
-        },
-      },
+        }),
     ],
     exportColumns: ({ t }) => [
       { key: 'sku', header: 'SKU', accessor: (row) => row.sku },
@@ -414,91 +384,76 @@ export const productsResource = defineResource<
     toCreatePayload: (values) => toProductPayload(values),
     toUpdatePayload: (values) => toProductPayload(values),
     schema: (editing, { t, deps }) => [
-      formSection({
-        heading: () => t('products.form.tabBasic'),
-        columns: 2,
-        children: [
-          textInput<ProductFormValues>({
-            name: 'sku',
-            label: () => t('products.form.skuLabel'),
-            placeholder: () => t('products.form.skuPlaceholder'),
-            uppercase: true,
-            required: true,
-            disabled: () => Boolean(editing),
-            suffixAction: editing
-              ? undefined
-              : {
-                  icon: Sparkles,
-                  tooltip: () => t('products.form.generateSku'),
-                  onClick: ({ setValue }) => {
-                    const suffix = String(Math.floor(1000 + Math.random() * 9000))
-                    setValue(`PRD-${suffix}`)
+      Section.make<ProductFormValues>(() => t('products.form.tabBasic'))
+        .columns(2)
+        .schema([
+          TextInput.make<ProductFormValues>('sku')
+            .label(() => t('products.form.skuLabel'))
+            .placeholder(() => t('products.form.skuPlaceholder'))
+            .uppercase()
+            .required()
+            .disabled(() => Boolean(editing))
+            .suffixAction(
+              editing
+                ? undefined
+                : {
+                    icon: Sparkles,
+                    tooltip: () => t('products.form.generateSku'),
+                    onClick: ({ setValue }) => {
+                      const suffix = String(Math.floor(1000 + Math.random() * 9000))
+                      setValue(`PRD-${suffix}`)
+                    },
                   },
-                },
-          }),
-          toggleButtons<ProductFormValues>({
-            name: 'status',
-            label: () => t('products.form.statusLabel'),
-            required: true,
-            options: () => [
+            ),
+          ToggleButtonsField.make<ProductFormValues, ProductStatus>('status')
+            .label(() => t('products.form.statusLabel'))
+            .required()
+            .options(() => [
               { label: t('products.status.active'), value: 'active', icon: CheckCircle2 },
               { label: t('products.status.draft'), value: 'draft', icon: FileEdit },
               { label: t('products.status.archived'), value: 'archived', icon: Archive },
-            ],
-            colors: {
+            ])
+            .colors({
               active: 'success',
               draft: 'warning',
               archived: 'neutral',
-            },
-          }),
-          textInput<ProductFormValues>({
-            name: 'name',
-            label: () => t('products.form.nameLabel'),
-            placeholder: () => t('products.form.namePlaceholder'),
-            required: true,
-            columnSpan: 'full',
-          }),
-          combobox<ProductFormValues>({
-            name: 'categoryId',
-            label: () => t('products.form.categoryLabel'),
-            placeholder: () => t('products.form.categoryPlaceholder'),
-            emptyText: () => t('products.form.categoryEmpty'),
-            required: true,
-            columnSpan: 'full',
-            options: () =>
+            }),
+          TextInput.make<ProductFormValues>('name')
+            .label(() => t('products.form.nameLabel'))
+            .placeholder(() => t('products.form.namePlaceholder'))
+            .required()
+            .columnSpan('full'),
+          ComboboxField.make<ProductFormValues, string>('categoryId')
+            .label(() => t('products.form.categoryLabel'))
+            .placeholder(() => t('products.form.categoryPlaceholder'))
+            .emptyText(() => t('products.form.categoryEmpty'))
+            .required()
+            .columnSpan('full')
+            .options(() =>
               deps.categories.items.value.map((cat) => ({ label: cat.name, value: cat.id })),
-          }),
-          textarea<ProductFormValues>({
-            name: 'description',
-            label: () => t('products.form.descLabel'),
-            placeholder: () => t('products.form.descPlaceholder'),
-            rows: 3,
-            maxRows: 6,
-            autosize: true,
-            columnSpan: 'full',
-          }),
-        ],
-      }),
-      formSection({
-        heading: () => t('products.form.tabPricing'),
-        columns: 2,
-        children: [
-          textInput<ProductFormValues>({
-            name: 'priceYuan',
-            label: () => t('products.form.priceLabel'),
-            prefix: '¥',
-            hint: () => t('products.form.priceHint'),
-            required: true,
-          }),
-          numberInput<ProductFormValues>({
-            name: 'stock',
-            label: () => t('products.form.stockLabel'),
-            min: 0,
-            step: 1,
-            required: true,
-          }),
-        ],
-      }),
+            ),
+          TextareaInput.make<ProductFormValues>('description')
+            .label(() => t('products.form.descLabel'))
+            .placeholder(() => t('products.form.descPlaceholder'))
+            .rows(3)
+            .maxRows(6)
+            .autosize()
+            .columnSpan('full'),
+        ]),
+      Section.make<ProductFormValues>(() => t('products.form.tabPricing'))
+        .columns(2)
+        .schema([
+          TextInput.make<ProductFormValues>('priceYuan')
+            .label(() => t('products.form.priceLabel'))
+            .prefix('¥')
+            .hint(() => t('products.form.priceHint'))
+            .required(),
+          NumberInput.make<ProductFormValues>('stock')
+            .label(() => t('products.form.stockLabel'))
+            .min(0)
+            .step(1)
+            .required(),
+        ]),
     ],
   },
 })

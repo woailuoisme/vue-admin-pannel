@@ -1,91 +1,89 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { compact } from 'es-toolkit/array'
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
-  AvatarImage,
-} from '@/components/ui/avatar'
-import { cn } from 'cn'
-import { resolveInfoText } from '../factories'
+  ImageGallery,
+  normalizeDisplayImages,
+  type ImageDisplayLayout,
+  type ImageDisplayShape,
+  type ImageDisplaySize,
+} from '@/components/display'
+import { resolveLabel } from '@/lib/layout-grid'
 import type { ImageEntryConfig } from '../types'
 import InfolistEntryShell from './InfolistEntryShell.vue'
 
-const props = defineProps<{
+const {
+  config,
+  value,
+  record,
+  hideLabel = false,
+} = defineProps<{
   config: ImageEntryConfig
   value: unknown
   record: Record<string, unknown>
   hideLabel?: boolean
 }>()
 
-const urls = computed(() =>
-  Array.isArray(props.value)
-    ? compact(props.value.map(String))
-    : props.value
-      ? [String(props.value)]
-      : [],
+const labelText = computed(() => resolveLabel(config.label))
+const hintText = computed(() => resolveLabel(config.hint))
+const placeholderText = computed(() => resolveLabel(config.placeholder) || '—')
+const descriptionText = computed(() =>
+  typeof config.description === 'function' ? config.description(record) : config.description,
 )
 
-const limit = computed(() => props.config.limit ?? 3)
-const visibleUrls = computed(() => urls.value.slice(0, limit.value))
-const overflow = computed(() => Math.max(urls.value.length - visibleUrls.value.length, 0))
 const altText = computed(() =>
-  typeof props.config.alt === 'function'
-    ? props.config.alt(props.record)
-    : (props.config.alt ?? ''),
+  typeof config.alt === 'function' ? config.alt(record) : (config.alt ?? ''),
 )
 const fallbackText = computed(() =>
-  typeof props.config.fallback === 'function'
-    ? props.config.fallback(props.record)
-    : (props.config.fallback ?? ''),
+  typeof config.fallback === 'function' ? config.fallback(record) : (config.fallback ?? ''),
 )
-const shapeClass = computed(() =>
-  props.config.circular ? undefined : 'rounded-md after:rounded-md',
+
+const isMultiple = computed(() => Array.isArray(value))
+const items = computed(() => normalizeDisplayImages(value, altText.value))
+
+const resolvedLayout = computed<ImageDisplayLayout>(
+  () => config.layout ?? (config.stacked === false ? 'strip' : 'stacked'),
+)
+
+const resolvedShape = computed<ImageDisplayShape>(() => {
+  if (config.shape) return config.shape
+  if (config.circular === true) return 'circle'
+  if (config.circular === false) return 'rounded'
+  return isMultiple.value && resolvedLayout.value === 'stacked' ? 'circle' : 'rounded'
+})
+
+const resolvedSize = computed<ImageDisplaySize>(
+  () => config.avatarSize ?? (isMultiple.value ? 'sm' : 'default'),
 )
 </script>
 
 <template>
   <InfolistEntryShell
-    :label="resolveInfoText(config.label)"
-    :hint="resolveInfoText(config.hint)"
+    :label="labelText"
+    :hint="hintText"
+    :description="descriptionText"
+    :tooltip="typeof config.tooltip === 'function' ? config.tooltip(value, record) : config.tooltip"
     :align="config.align"
     :hide-label="hideLabel"
+    :action="config.action"
+    :record="record"
   >
-    <span v-if="visibleUrls.length === 0 && !fallbackText" class="text-muted-foreground">
-      {{ resolveInfoText(config.placeholder) || '—' }}
+    <span v-if="items.length === 0 && !fallbackText" class="text-muted-foreground">
+      {{ placeholderText }}
     </span>
 
-    <AvatarGroup v-else-if="Array.isArray(value) && config.stacked !== false">
-      <Avatar
-        v-for="(src, idx) in visibleUrls"
-        :key="idx"
-        :size="config.avatarSize ?? 'sm'"
-        :class="cn('ring-2 ring-background', shapeClass)"
-      >
-        <AvatarImage
-          :src="src"
-          :alt="altText"
-          :class="!config.circular ? 'rounded-md' : undefined"
-        />
-        <AvatarFallback :class="!config.circular ? 'rounded-md' : undefined">
-          {{ fallbackText }}
-        </AvatarFallback>
-      </Avatar>
-      <AvatarGroupCount v-if="overflow > 0">+{{ overflow }}</AvatarGroupCount>
-    </AvatarGroup>
-
-    <Avatar v-else :size="config.avatarSize ?? 'default'" :class="shapeClass">
-      <AvatarImage
-        v-if="visibleUrls[0]"
-        :src="visibleUrls[0]"
-        :alt="altText"
-        :class="!config.circular ? 'rounded-md' : undefined"
-      />
-      <AvatarFallback :class="!config.circular ? 'rounded-md' : undefined">
-        {{ fallbackText }}
-      </AvatarFallback>
-    </Avatar>
+    <ImageGallery
+      v-else
+      :items="items"
+      :multiple="isMultiple"
+      :shape="resolvedShape"
+      :aspect="config.aspect ?? 'square'"
+      :size="resolvedSize"
+      :layout="resolvedLayout"
+      :limit="config.limit ?? 3"
+      :ring="Boolean(config.ring)"
+      :fallback="fallbackText"
+      :preview="config.preview !== false"
+      :title="labelText"
+    />
   </InfolistEntryShell>
 </template>

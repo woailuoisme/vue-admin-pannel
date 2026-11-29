@@ -1,17 +1,15 @@
-import { h, reactive } from 'vue'
+import { h, reactive, type VNodeChild } from 'vue'
+import type { CellContext } from '@tanstack/vue-table'
 import { notify } from '@/components/notification'
 import type { BadgeVariants } from '@/components/ui/badge'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Switch } from '@/components/ui/switch'
+import type { DeepKeyOf } from '@/lib/path'
 import { i18n } from '@/locales'
+import type { StatusDotTone } from '@/components/display'
+import type { AdminTableFeatures } from '../features'
 import type { FilterOption } from '../types'
-import {
-  createAccessorColumn,
-  resolveHeaderText,
-  wrapCellContent,
-  type CommonColumnOptions,
-  type StatusDotTone,
-} from './cell-wrapper'
+import { BaseColumn } from './base-column'
+import { renderCellShell, resolveRowOption, resolveText } from './cell-render'
+import EditableBooleanCell from './EditableBooleanCell.vue'
 import EditableSelectCell from './EditableSelectCell.vue'
 import EditableTextInputCell from './EditableTextInputCell.vue'
 
@@ -49,174 +47,270 @@ async function runCellMutation(
   }
 }
 
-export interface ToggleColumnOptions<
-  TData extends object,
-  TValue = boolean,
-> extends CommonColumnOptions<TData, TValue> {
-  onUpdate: (row: TData, nextValue: boolean) => Promise<void> | void
-  disabled?: (row: TData) => boolean
-  ariaLabel?: (row: TData) => string
+abstract class EditableColumn<TData extends object, TValue, TNext> extends BaseColumn<
+  TData,
+  TValue
+> {
+  protected readonly tracker = createPendingTracker()
+  protected updateHandler?: (row: TData, nextValue: TNext) => Promise<void> | void
+  protected disabledResolver?: (row: TData) => boolean
+
+  onUpdate(handler: (row: TData, nextValue: TNext) => Promise<void> | void): this {
+    this.updateHandler = handler
+    return this
+  }
+
+  disabled(predicate: boolean | ((row: TData) => boolean) = true): this {
+    this.disabledResolver = typeof predicate === 'function' ? predicate : () => predicate
+    return this
+  }
+
+  protected isRowDisabled(rowId: string, row: TData): boolean {
+    return this.tracker.pendingKeys.has(rowId) || Boolean(this.disabledResolver?.(row))
+  }
 }
 
-export function toggleColumn<TData extends object, TValue = boolean>(
-  options: ToggleColumnOptions<TData, TValue>,
-) {
-  const tracker = createPendingTracker()
-  return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
-    const original = row.original
-    const checked = Boolean(getValue())
-    const isDisabled = tracker.pendingKeys.has(row.id) || Boolean(options.disabled?.(original))
+abstract class EditableBooleanColumn<TData extends object, TValue = boolean> extends EditableColumn<
+  TData,
+  TValue,
+  boolean
+> {
+  protected abstract readonly controlKind: 'switch' | 'checkbox'
+  protected ariaLabelResolver?: (row: TData) => string
 
-    const coreNode = h(
-      'div',
-      {
-        class: 'inline-flex items-center',
-        onClick: (event: MouseEvent) => event.stopPropagation(),
+  ariaLabel(resolver: string | ((row: TData) => string)): this {
+    this.ariaLabelResolver = typeof resolver === 'function' ? resolver : () => resolver
+    return this
+  }
+
+  protected renderCell(
+    row: TData,
+    value: TValue,
+    ctx: CellContext<AdminTableFeatures, TData, unknown>,
+  ): VNodeChild {
+    const checked = Boolean(value)
+    const rowId = ctx.row.id
+    const coreNode = h(EditableBooleanCell, {
+      control: this.controlKind,
+      modelValue: checked,
+      disabled: this.isRowDisabled(rowId, row),
+      ariaLabel: this.ariaLabelResolver?.(row) ?? resolveText(this.headerText),
+      onToggle: (nextVal: boolean) => {
+        if (!this.updateHandler) return
+        void runCellMutation(this.tracker, rowId, () => this.updateHandler!(row, nextVal))
       },
-      h(Switch, {
-        modelValue: checked,
-        disabled: isDisabled,
-        'aria-label': options.ariaLabel?.(original) ?? resolveHeaderText(options.header),
-        'onUpdate:modelValue': (val: boolean) => {
-          void runCellMutation(tracker, row.id, () => options.onUpdate(original, Boolean(val)))
-        },
-      }),
-    )
+    })
 
-    return wrapCellContent(original, checked as TValue, coreNode, options)
-  })
+    return renderCellShell(row, checked as TValue, coreNode, this.getShellOptions())
+  }
 }
 
-export interface CheckboxColumnOptions<
-  TData extends object,
+export class ToggleColumn<
+  TData extends object = Record<string, unknown>,
   TValue = boolean,
-> extends CommonColumnOptions<TData, TValue> {
-  onUpdate: (row: TData, nextValue: boolean) => Promise<void> | void
-  disabled?: (row: TData) => boolean
-  ariaLabel?: (row: TData) => string
+> extends EditableBooleanColumn<TData, TValue> {
+  protected readonly controlKind = 'switch' as const
+
+  static make<TData extends object = Record<string, unknown>, TValue = boolean>(
+    key: DeepKeyOf<TData>,
+  ): ToggleColumn<TData, TValue>
+  static make<TData extends object = Record<string, unknown>, TValue = boolean>(
+    id: string,
+    accessorFn: (row: TData) => TValue,
+  ): ToggleColumn<TData, TValue>
+  static make<TData extends object = Record<string, unknown>, TValue = boolean>(
+    keyOrId: string,
+    accessorFn?: (row: TData) => TValue,
+  ): ToggleColumn<TData, TValue> {
+    return new ToggleColumn<TData, TValue>(keyOrId, accessorFn)
+  }
 }
 
-export function checkboxColumn<TData extends object, TValue = boolean>(
-  options: CheckboxColumnOptions<TData, TValue>,
-) {
-  const tracker = createPendingTracker()
-  return createAccessorColumn<TData, TValue>(
-    { ...options, align: options.align ?? 'center' },
-    ({ getValue, row }) => {
-      const original = row.original
-      const checked = Boolean(getValue())
-      const isDisabled = tracker.pendingKeys.has(row.id) || Boolean(options.disabled?.(original))
+export class CheckboxColumn<
+  TData extends object = Record<string, unknown>,
+  TValue = boolean,
+> extends EditableBooleanColumn<TData, TValue> {
+  protected readonly controlKind = 'checkbox' as const
 
-      const coreNode = h(
-        'div',
-        {
-          class: 'inline-flex items-center',
-          onClick: (event: MouseEvent) => event.stopPropagation(),
-        },
-        h(Checkbox, {
-          modelValue: checked,
-          disabled: isDisabled,
-          'aria-label': options.ariaLabel?.(original) ?? resolveHeaderText(options.header),
-          'onUpdate:modelValue': (val: boolean | 'indeterminate') => {
-            void runCellMutation(tracker, row.id, () => options.onUpdate(original, Boolean(val)))
-          },
-        }),
-      )
+  constructor(keyOrId: string, accessorFn?: (row: TData) => TValue) {
+    super(keyOrId, accessorFn)
+    this.cellAlign = 'center'
+  }
 
-      return wrapCellContent(original, checked as TValue, coreNode, {
-        ...options,
-        align: options.align ?? 'center',
-      })
-    },
-  )
+  static make<TData extends object = Record<string, unknown>, TValue = boolean>(
+    key: DeepKeyOf<TData>,
+  ): CheckboxColumn<TData, TValue>
+  static make<TData extends object = Record<string, unknown>, TValue = boolean>(
+    id: string,
+    accessorFn: (row: TData) => TValue,
+  ): CheckboxColumn<TData, TValue>
+  static make<TData extends object = Record<string, unknown>, TValue = boolean>(
+    keyOrId: string,
+    accessorFn?: (row: TData) => TValue,
+  ): CheckboxColumn<TData, TValue> {
+    return new CheckboxColumn<TData, TValue>(keyOrId, accessorFn)
+  }
 }
 
-export interface SelectColumnOptions<
-  TData extends object,
+export class SelectColumn<
+  TData extends object = Record<string, unknown>,
   TValue = string,
-> extends CommonColumnOptions<TData, TValue> {
-  options: readonly FilterOption[] | ((row: TData) => readonly FilterOption[])
-  editMode?: 'click' | 'always'
-  badgeVariant?: (value: TValue, row: TData) => BadgeVariants['variant']
-  onUpdate: (row: TData, nextValue: string) => Promise<void> | void
-  disabled?: (row: TData) => boolean
-}
+> extends EditableColumn<TData, TValue, string> {
+  private optionsSource: readonly FilterOption[] | ((row: TData) => readonly FilterOption[]) = []
+  private editModeOpt: 'click' | 'always' = 'click'
+  private badgeVariantResolver?: (value: TValue, row: TData) => BadgeVariants['variant']
 
-export function selectColumn<TData extends object, TValue = string>(
-  options: SelectColumnOptions<TData, TValue>,
-) {
-  const tracker = createPendingTracker()
-  return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
-    const raw = getValue()
-    const original = row.original
-    const currentValue = raw == null ? '' : String(raw)
+  static make<TData extends object = Record<string, unknown>, TValue = string>(
+    key: DeepKeyOf<TData>,
+  ): SelectColumn<TData, TValue>
+  static make<TData extends object = Record<string, unknown>, TValue = string>(
+    id: string,
+    accessorFn: (row: TData) => TValue,
+  ): SelectColumn<TData, TValue>
+  static make<TData extends object = Record<string, unknown>, TValue = string>(
+    keyOrId: string,
+    accessorFn?: (row: TData) => TValue,
+  ): SelectColumn<TData, TValue> {
+    return new SelectColumn<TData, TValue>(keyOrId, accessorFn)
+  }
+
+  options(source: readonly FilterOption[] | ((row: TData) => readonly FilterOption[])): this {
+    this.optionsSource = source
+    return this
+  }
+
+  editMode(mode: 'click' | 'always'): this {
+    this.editModeOpt = mode
+    return this
+  }
+
+  badgeVariant(resolver: (value: TValue, row: TData) => BadgeVariants['variant']): this {
+    this.badgeVariantResolver = resolver
+    return this
+  }
+
+  protected renderCell(
+    row: TData,
+    value: TValue,
+    ctx: CellContext<AdminTableFeatures, TData, unknown>,
+  ): VNodeChild {
+    const rowId = ctx.row.id
+    const currentValue = value == null ? '' : String(value)
     const selectOptions =
-      typeof options.options === 'function' ? options.options(original) : options.options
-    const resolvedDot: StatusDotTone | undefined =
-      typeof options.statusDot === 'function' ? options.statusDot(raw, original) : options.statusDot
+      typeof this.optionsSource === 'function' ? this.optionsSource(row) : this.optionsSource
+    const resolvedDot: StatusDotTone | undefined = resolveRowOption(this.statusDotOpt, value, row)
 
     const coreNode = h(EditableSelectCell, {
-      key: row.id,
+      key: rowId,
       value: currentValue,
       options: selectOptions,
-      editMode: options.editMode ?? 'click',
-      badgeVariant: options.badgeVariant?.(raw, original),
+      editMode: this.editModeOpt,
+      badgeVariant: this.badgeVariantResolver?.(value, row),
       statusDot: resolvedDot,
-      disabled: tracker.pendingKeys.has(row.id) || Boolean(options.disabled?.(original)),
-      ariaLabel: resolveHeaderText(options.header),
+      disabled: this.isRowDisabled(rowId, row),
+      ariaLabel: resolveText(this.headerText),
       onCommit: (nextVal: string) =>
-        runCellMutation(tracker, row.id, () => options.onUpdate(original, nextVal), true),
+        runCellMutation(this.tracker, rowId, () => this.updateHandler?.(row, nextVal), true),
     })
 
     // Omit statusDot from wrapper when EditableSelectCell already renders it inside the trigger
-    const { statusDot: _dot, ...wrapperOpts } = options
-    return wrapCellContent(original, raw, coreNode, wrapperOpts)
-  })
+    return renderCellShell(row, value, coreNode, this.getShellOptions({ statusDot: undefined }))
+  }
 }
 
-export interface TextInputColumnOptions<
-  TData extends object,
+export class TextInputColumn<
+  TData extends object = Record<string, unknown>,
   TValue = string | number,
-> extends CommonColumnOptions<TData, TValue> {
-  editMode?: 'click' | 'always'
-  type?: 'text' | 'number'
-  min?: number
-  max?: number
-  step?: number | string
-  inputPlaceholder?: string
-  displayFormat?: (value: TValue, row: TData) => string
-  validate?: (nextValue: string, row: TData) => string | null | undefined
-  onUpdate: (row: TData, nextValue: string) => Promise<void> | void
-  disabled?: (row: TData) => boolean
-}
+> extends EditableColumn<TData, TValue, string> {
+  private editModeOpt: 'click' | 'always' = 'click'
+  private inputKind: 'text' | 'number' = 'text'
+  private minVal?: number
+  private maxVal?: number
+  private stepVal?: number | string
+  private inputPlaceholderText?: string
+  private displayFormatFn?: (value: TValue, row: TData) => string
+  private validateFn?: (nextValue: string, row: TData) => string | null | undefined
 
-export function textInputColumn<TData extends object, TValue = string | number>(
-  options: TextInputColumnOptions<TData, TValue>,
-) {
-  const tracker = createPendingTracker()
-  return createAccessorColumn<TData, TValue>(options, ({ getValue, row }) => {
-    const original = row.original
-    const raw = getValue()
-    const currentVal = raw == null ? '' : typeof raw === 'number' ? raw : String(raw)
-    const displayText = options.displayFormat ? options.displayFormat(raw, original) : undefined
+  static make<TData extends object = Record<string, unknown>, TValue = string | number>(
+    key: DeepKeyOf<TData>,
+  ): TextInputColumn<TData, TValue>
+  static make<TData extends object = Record<string, unknown>, TValue = string | number>(
+    id: string,
+    accessorFn: (row: TData) => TValue,
+  ): TextInputColumn<TData, TValue>
+  static make<TData extends object = Record<string, unknown>, TValue = string | number>(
+    keyOrId: string,
+    accessorFn?: (row: TData) => TValue,
+  ): TextInputColumn<TData, TValue> {
+    return new TextInputColumn<TData, TValue>(keyOrId, accessorFn)
+  }
+
+  editMode(mode: 'click' | 'always'): this {
+    this.editModeOpt = mode
+    return this
+  }
+
+  inputType(type: 'text' | 'number'): this {
+    this.inputKind = type
+    return this
+  }
+
+  min(value: number): this {
+    this.minVal = value
+    return this
+  }
+
+  max(value: number): this {
+    this.maxVal = value
+    return this
+  }
+
+  step(value: number | string): this {
+    this.stepVal = value
+    return this
+  }
+
+  inputPlaceholder(text: string): this {
+    this.inputPlaceholderText = text
+    return this
+  }
+
+  displayFormat(formatter: (value: TValue, row: TData) => string): this {
+    this.displayFormatFn = formatter
+    return this
+  }
+
+  validate(validator: (nextValue: string, row: TData) => string | null | undefined): this {
+    this.validateFn = validator
+    return this
+  }
+
+  protected renderCell(
+    row: TData,
+    value: TValue,
+    ctx: CellContext<AdminTableFeatures, TData, unknown>,
+  ): VNodeChild {
+    const rowId = ctx.row.id
+    const currentVal = value == null ? '' : typeof value === 'number' ? value : String(value)
+    const displayText = this.displayFormatFn ? this.displayFormatFn(value, row) : undefined
 
     const coreNode = h(EditableTextInputCell, {
-      key: row.id,
+      key: rowId,
       value: currentVal,
       displayText,
-      editMode: options.editMode ?? 'click',
-      type: options.type ?? 'text',
-      min: options.min,
-      max: options.max,
-      step: options.step,
-      placeholder: options.inputPlaceholder,
-      disabled: tracker.pendingKeys.has(row.id) || Boolean(options.disabled?.(original)),
-      ariaLabel: resolveHeaderText(options.header),
-      validate: options.validate ? (val: string) => options.validate!(val, original) : undefined,
+      editMode: this.editModeOpt,
+      type: this.inputKind,
+      min: this.minVal,
+      max: this.maxVal,
+      step: this.stepVal,
+      placeholder: this.inputPlaceholderText,
+      disabled: this.isRowDisabled(rowId, row),
+      ariaLabel: resolveText(this.headerText),
+      validate: this.validateFn ? (val: string) => this.validateFn!(val, row) : undefined,
       onCommit: (nextValue: string) =>
-        runCellMutation(tracker, row.id, () => options.onUpdate(original, nextValue), true),
+        runCellMutation(this.tracker, rowId, () => this.updateHandler?.(row, nextValue), true),
     })
 
-    return wrapCellContent(original, raw, coreNode, options)
-  })
+    return renderCellShell(row, value, coreNode, this.getShellOptions())
+  }
 }

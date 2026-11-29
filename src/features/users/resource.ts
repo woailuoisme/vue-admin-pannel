@@ -1,14 +1,18 @@
 import { Ban, Pencil, ShieldAlert, ShieldCheck, Trash2, Users } from '@lucide/vue'
 import { z } from 'zod'
-import { formGrid, selectField, textInput, toggle } from '@/components/form'
+import { Action } from '@/components/action'
+import { Grid, SelectField, TextInput, ToggleField } from '@/components/form'
 import { defineResource } from '@/components/resource'
 import {
-  actionsColumn,
-  checkboxColumn,
-  dateTimeColumn,
-  selectionColumn,
-  statusColumn,
-  textColumn,
+  ActionsColumn,
+  CheckboxColumn,
+  DateTimeColumn,
+  SelectFilter,
+  SelectionColumn,
+  StatusColumn,
+  TableTab,
+  TernaryFilter,
+  TextColumn,
 } from '@/components/table'
 import type { AuthUser, UserRole, UserStatus } from '@/lib/api-types'
 import { i18n } from '@/locales'
@@ -88,175 +92,144 @@ export const usersResource = defineResource<
     defaultStriped: true,
     defaultColumnOrder: ['name', 'role', 'status', 'emailVerified', 'lastLoginAt'],
     columns: ({ t, helpers }) => [
-      selectionColumn<UserItem>(
-        () => t('table.selectAll'),
-        () => t('table.selectRow'),
-      ),
-      textColumn<UserItem, string>({
-        accessorKey: 'name',
-        header: () => t('users.columns.name'),
-        minSize: 200,
-        leading: {
+      SelectionColumn.make<UserItem>()
+        .selectAllLabel(() => t('table.selectAll'))
+        .selectRowLabel(() => t('table.selectRow')),
+      TextColumn.make<UserItem, string>('name')
+        .label(() => t('users.columns.name'))
+        .minSize(200)
+        .leading({
           circular: true,
           fallback: (val) =>
             String(val ?? '')
               .slice(0, 1)
               .toUpperCase(),
-        },
-        copyable: { format: (row) => row.email, mode: 'hover' },
-        description: (row) => row.email,
-      }),
-      statusColumn<UserItem, UserItem['role']>({
-        accessorKey: 'role',
-        header: () => t('users.columns.role'),
-        options: {
+        })
+        .copyable({ format: (row) => row.email, mode: 'hover' })
+        .description((row) => row.email),
+      StatusColumn.make<UserItem, UserItem['role']>('role')
+        .label(() => t('users.columns.role'))
+        .options({
           admin: { label: () => t('users.role.admin'), variant: 'default' },
           viewer: { label: () => t('users.role.viewer'), variant: 'secondary' },
-        },
-      }),
-      statusColumn<UserItem, UserItem['status']>({
-        accessorKey: 'status',
-        header: () => t('users.columns.status'),
-        options: {
+        }),
+      StatusColumn.make<UserItem, UserItem['status']>('status')
+        .label(() => t('users.columns.status'))
+        .options({
           active: { label: () => t('users.status.active'), variant: 'outline', dot: 'success' },
           banned: { label: () => t('users.status.banned'), variant: 'destructive', dot: 'danger' },
-        },
-      }),
-      checkboxColumn<UserItem, boolean>({
-        accessorKey: 'emailVerified',
-        header: () => t('users.columns.emailVerified'),
-        disabled: (row) => !helpers.can('edit', row),
-        ariaLabel: (row) => `${row.name} - ${t('users.columns.emailVerified')}`,
-        tooltip: (row) =>
+        }),
+      CheckboxColumn.make<UserItem>('emailVerified')
+        .label(() => t('users.columns.emailVerified'))
+        .disabled((row) => !helpers.can('edit', row))
+        .ariaLabel((row) => `${row.name} - ${t('users.columns.emailVerified')}`)
+        .tooltip((row) =>
           row.emailVerified ? t('users.verified.true') : t('users.verified.false'),
-        onUpdate: async (item, next) => {
+        )
+        .onUpdate(async (item, next) => {
           await helpers.optimisticPatch({
             id: item.id,
             data: { emailVerified: next },
           })
-        },
-      }),
-      dateTimeColumn<UserItem, string | null>({
-        accessorKey: 'lastLoginAt',
-        header: () => t('users.columns.lastLoginAt'),
-        sortable: true,
-        since: true,
-        placeholder: t('table.ternary.blank'),
-      }),
-      actionsColumn<UserItem>({
-        header: () => t('users.columns.actions'),
-        actions: [
-          {
-            key: 'edit',
-            label: () => t('actions.edit'),
-            icon: Pencil,
-            visible: (row) => helpers.can('edit', row),
-            onClick: (item) => helpers.openEdit(item),
-          },
-          {
-            key: 'toggleBan',
-            label: (item) =>
-              item.status === 'active' ? t('users.banAction') : t('users.unbanAction'),
-            icon: Ban,
-            grouped: true,
-            visible: (row) => helpers.can('edit', row),
-            onClick: (item) => {
-              const prevStatus = item.status
-              const nextStatus = prevStatus === 'active' ? 'banned' : 'active'
-              void helpers
-                .optimisticPatch({
-                  id: item.id,
-                  data: { status: nextStatus },
-                  successMessage: t('users.messages.updated'),
-                  undoData: { status: prevStatus },
-                })
-                .catch(() => {})
-            },
-          },
-          {
-            key: 'delete',
-            label: () => t('actions.delete'),
-            icon: Trash2,
-            grouped: true,
-            variant: 'destructive',
-            visible: (row) => helpers.can('delete', row),
-            onClick: (item) => helpers.confirmDelete(item),
-          },
-        ],
-      }),
+        }),
+      DateTimeColumn.make<UserItem>('lastLoginAt')
+        .label(() => t('users.columns.lastLoginAt'))
+        .sortable()
+        .since()
+        .placeholder(t('table.ternary.blank')),
+      ActionsColumn.make<UserItem>(() => t('users.columns.actions')).actions([
+        Action.make<UserItem>('edit')
+          .label(() => t('actions.edit'))
+          .icon(Pencil)
+          .visible((row) => helpers.can('edit', row))
+          .handler((item) => helpers.openEdit(item)),
+        Action.make<UserItem>('toggleBan')
+          .label((item) =>
+            item.status === 'active' ? t('users.banAction') : t('users.unbanAction'),
+          )
+          .icon(Ban)
+          .grouped()
+          .visible((row) => helpers.can('edit', row))
+          .handler((item) => {
+            const prevStatus = item.status
+            const nextStatus = prevStatus === 'active' ? 'banned' : 'active'
+            void helpers
+              .optimisticPatch({
+                id: item.id,
+                data: { status: nextStatus },
+                successMessage: t('users.messages.updated'),
+                undoData: { status: prevStatus },
+              })
+              .catch(() => {})
+          }),
+        Action.make<UserItem>('delete')
+          .label(() => t('actions.delete'))
+          .icon(Trash2)
+          .grouped()
+          .variant('destructive')
+          .visible((row) => helpers.can('delete', row))
+          .handler((item) => helpers.confirmDelete(item)),
+      ]),
     ],
     tabs: ({ t }) => [
-      { key: 'all', label: t('users.tabs.all') },
-      { key: 'admin', label: t('users.tabs.admin'), filterKey: 'role', value: 'admin' },
-      { key: 'viewer', label: t('users.tabs.viewer'), filterKey: 'role', value: 'viewer' },
-      { key: 'banned', label: t('users.tabs.banned'), filterKey: 'status', value: 'banned' },
+      TableTab.make('all').label(() => t('users.tabs.all')),
+      TableTab.make('admin')
+        .label(() => t('users.tabs.admin'))
+        .filter('role', 'admin'),
+      TableTab.make('viewer')
+        .label(() => t('users.tabs.viewer'))
+        .filter('role', 'viewer'),
+      TableTab.make('banned')
+        .label(() => t('users.tabs.banned'))
+        .filter('status', 'banned'),
     ],
     filters: ({ t }) => [
-      {
-        kind: 'select',
-        key: 'role',
-        label: t('users.facets.role'),
-        options: [
-          { label: t('users.role.admin'), value: 'admin' },
-          { label: t('users.role.viewer'), value: 'viewer' },
-        ],
-      },
-      {
-        kind: 'select',
-        key: 'status',
-        label: t('users.facets.status'),
-        options: [
-          { label: t('users.status.active'), value: 'active' },
-          { label: t('users.status.banned'), value: 'banned' },
-        ],
-      },
-      {
-        kind: 'ternary',
-        key: 'emailVerified',
-        label: t('users.facets.emailVerified'),
-        mode: 'boolean',
-        trueLabel: t('users.verified.true'),
-        falseLabel: t('users.verified.false'),
-      },
-      {
-        kind: 'ternary',
-        key: 'lastLoginAt',
-        label: t('users.columns.lastLoginAt'),
-        mode: 'nullable',
-      },
+      SelectFilter.make('role')
+        .label(() => t('users.facets.role'))
+        .options([
+          { label: () => t('users.role.admin'), value: 'admin' },
+          { label: () => t('users.role.viewer'), value: 'viewer' },
+        ]),
+      SelectFilter.make('status')
+        .label(() => t('users.facets.status'))
+        .options([
+          { label: () => t('users.status.active'), value: 'active' },
+          { label: () => t('users.status.banned'), value: 'banned' },
+        ]),
+      TernaryFilter.make('emailVerified')
+        .label(() => t('users.facets.emailVerified'))
+        .trueLabel(() => t('users.verified.true'))
+        .falseLabel(() => t('users.verified.false')),
+      TernaryFilter.make('lastLoginAt')
+        .label(() => t('users.columns.lastLoginAt'))
+        .nullable(),
     ],
     bulkActions: ({ t, helpers }) => [
-      {
-        key: 'activate',
-        label: t('users.bulk.activate'),
-        icon: ShieldCheck,
-        handler: async (ids) => {
+      Action.make<readonly string[]>('activate')
+        .label(() => t('users.bulk.activate'))
+        .icon(ShieldCheck)
+        .handler(async (ids) => {
           await helpers.runBulk('activate', ids, (id) =>
             helpers.dataProvider.update('users', id, { status: 'active' }),
           )
-        },
-      },
-      {
-        key: 'ban',
-        label: t('users.bulk.ban'),
-        icon: ShieldAlert,
-        requireConfirm: true,
-        handler: async (ids) => {
+        }),
+      Action.make<readonly string[]>('ban')
+        .label(() => t('users.bulk.ban'))
+        .icon(ShieldAlert)
+        .requiresConfirmation()
+        .handler(async (ids) => {
           await helpers.runBulk('ban', ids, (id) =>
             helpers.dataProvider.update('users', id, { status: 'banned' }),
           )
-        },
-      },
-      {
-        key: 'delete',
-        label: t('users.bulk.delete'),
-        icon: Trash2,
-        variant: 'destructive',
-        requireConfirm: true,
-        handler: async (ids) => {
+        }),
+      Action.make<readonly string[]>('delete')
+        .label(() => t('users.bulk.delete'))
+        .icon(Trash2)
+        .variant('destructive')
+        .requiresConfirmation()
+        .handler(async (ids) => {
           await helpers.runBulk('delete', ids, (id) => helpers.dataProvider.deleteOne('users', id))
-        },
-      },
+        }),
     ],
   },
   form: {
@@ -280,46 +253,33 @@ export const usersResource = defineResource<
     toCreatePayload: (values) => toUserPayload(values),
     toUpdatePayload: (values) => toUserPayload(values),
     schema: (_editing, { t }) => [
-      formGrid({
-        columns: 2,
-        children: [
-          textInput<UserFormValues>({
-            name: 'name',
-            label: () => t('users.form.nameLabel'),
-            placeholder: () => t('users.form.namePlaceholder'),
-            required: true,
-          }),
-          textInput<UserFormValues>({
-            name: 'email',
-            type: 'email',
-            label: () => t('users.form.emailLabel'),
-            placeholder: () => t('users.form.emailPlaceholder'),
-            required: true,
-          }),
-          selectField<UserFormValues>({
-            name: 'role',
-            label: () => t('users.form.roleLabel'),
-            options: () => [
-              { label: t('users.role.admin'), value: 'admin' },
-              { label: t('users.role.viewer'), value: 'viewer' },
-            ],
-          }),
-          selectField<UserFormValues>({
-            name: 'status',
-            label: () => t('users.form.statusLabel'),
-            options: () => [
-              { label: t('users.status.active'), value: 'active' },
-              { label: t('users.status.banned'), value: 'banned' },
-            ],
-          }),
-          toggle<UserFormValues>({
-            name: 'emailVerified',
-            label: () => t('users.form.emailVerifiedLabel'),
-            description: () => t('users.form.emailVerifiedHint'),
-            columnSpan: 'full',
-          }),
-        ],
-      }),
+      Grid.make<UserFormValues>(2).schema([
+        TextInput.make<UserFormValues>('name')
+          .label(() => t('users.form.nameLabel'))
+          .placeholder(() => t('users.form.namePlaceholder'))
+          .required(),
+        TextInput.make<UserFormValues>('email')
+          .email()
+          .label(() => t('users.form.emailLabel'))
+          .placeholder(() => t('users.form.emailPlaceholder'))
+          .required(),
+        SelectField.make<UserFormValues, UserRole>('role')
+          .label(() => t('users.form.roleLabel'))
+          .options(() => [
+            { label: t('users.role.admin'), value: 'admin' },
+            { label: t('users.role.viewer'), value: 'viewer' },
+          ]),
+        SelectField.make<UserFormValues, UserStatus>('status')
+          .label(() => t('users.form.statusLabel'))
+          .options(() => [
+            { label: t('users.status.active'), value: 'active' },
+            { label: t('users.status.banned'), value: 'banned' },
+          ]),
+        ToggleField.make<UserFormValues>('emailVerified')
+          .label(() => t('users.form.emailVerifiedLabel'))
+          .description(() => t('users.form.emailVerifiedHint'))
+          .columnSpan('full'),
+      ]),
     ],
   },
 })

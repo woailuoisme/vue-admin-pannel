@@ -1,31 +1,36 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { clamp } from 'es-toolkit/math'
+import { resolveLabel } from '@/lib/layout-grid'
 import { Textarea } from '@/components/ui/textarea'
-import { resolveLabel } from '../factories'
 import type { TextareaFieldConfig } from '../types'
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   config: TextareaFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
   blur: []
 }>()
 
-const stringValue = computed(() => (props.modelValue == null ? '' : String(props.modelValue)))
-const placeholderText = computed(() => resolveLabel(props.config.placeholder))
+const stringValue = computed(() => (modelValue.value == null ? '' : String(modelValue.value)))
+const placeholderText = computed(() => resolveLabel(config.placeholder))
 
 const computedRows = computed(() => {
-  const minRows = props.config.rows ?? 3
-  if (!props.config.autosize) return minRows
+  const minRows = config.rows ?? 3
+  if (!config.autosize) return minRows
   const lineCount = stringValue.value.split('\n').length
-  const maxRows = props.config.maxRows ?? 10
+  const maxRows = config.maxRows ?? 10
   return clamp(lineCount, minRows, maxRows)
 })
 </script>
@@ -41,9 +46,9 @@ const computedRows = computed(() => {
       :aria-invalid="invalid ? true : undefined"
       :model-value="stringValue"
       @blur="emit('blur')"
-      @update:model-value="(val) => emit('update:modelValue', String(val))"
+      @update:model-value="(val) => (modelValue = String(val))"
     />
-    <span v-if="config.maxLength" class="self-end text-[11px] text-muted-foreground tabular-nums">
+    <span v-if="config.maxLength" class="self-end text-xs text-muted-foreground tabular-nums">
       {{ stringValue.length }} / {{ config.maxLength }}
     </span>
   </div>

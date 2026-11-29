@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { isFormNodeVisible } from './factories'
+import { computed, watch } from 'vue'
 import FormCallout from './layouts/FormCallout.vue'
 import FormFieldset from './layouts/FormFieldset.vue'
 import FormFlex from './layouts/FormFlex.vue'
@@ -9,15 +8,22 @@ import FormSection from './layouts/FormSection.vue'
 import FormTabs from './layouts/FormTabs.vue'
 import FormWizard from './layouts/FormWizard.vue'
 import SchemaFieldHost from './SchemaFieldHost.vue'
+import { isFormNodeVisible } from './schema-utils'
 import type { FormSchemaNode } from './types'
 import { useFormSchemaContext } from './useFormSchema'
 
-const props = defineProps<{
+const { node } = defineProps<{
   node: FormSchemaNode
 }>()
 
 const ctx = useFormSchemaContext()
-const isVisible = computed(() => isFormNodeVisible(props.node, ctx.values.value, ctx.operation))
+const isVisible = computed(() => isFormNodeVisible(node, ctx.values.value, ctx.operation.value))
+
+watch(isVisible, (visible, wasVisible) => {
+  if (wasVisible && !visible && node.clearOnHide && 'name' in node) {
+    ctx.setFieldValue(node.name, undefined)
+  }
+})
 </script>
 
 <template>

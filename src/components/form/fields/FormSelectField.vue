@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
 import {
   Select,
   SelectContent,
@@ -9,22 +10,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { resolveLabel, resolveReactiveOpt } from '../factories'
+import { Spinner } from '@/components/ui/spinner'
 import type { FormValues, SelectFieldConfig, SelectOption, SelectOptionGroup } from '../types'
+import { useSelectOptions } from './useSelectOptions'
 
 const NULL_SENTINEL = '__form_null__'
 
-const props = defineProps<{
+const {
+  id,
+  values,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   values: FormValues
   config: SelectFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string | string[] | null]
   blur: []
 }>()
 
@@ -32,7 +40,14 @@ function isOptionGroup(item: SelectOption | SelectOptionGroup): item is SelectOp
   return 'options' in item && Array.isArray(item.options)
 }
 
-const rawOptions = computed(() => resolveReactiveOpt(props.config.options, props.values))
+const { options: asyncResolvedOptions, loading: asyncLoading } = useSelectOptions({
+  asyncOptions: () => config.asyncOptions,
+  values: () => values,
+})
+
+const rawOptions = computed(() =>
+  config.asyncOptions ? asyncResolvedOptions.value : resolveReactiveOpt(config.options, values),
+)
 
 const normalizedGroups = computed<SelectOptionGroup[]>(() => {
   const groups: SelectOptionGroup[] = []
@@ -50,27 +65,26 @@ const normalizedGroups = computed<SelectOptionGroup[]>(() => {
   return groups
 })
 
-const nullableText = computed(() => resolveLabel(props.config.nullableLabel))
-const placeholderText = computed(() => resolveLabel(props.config.placeholder))
+const nullableText = computed(() => resolveLabel(config.nullableLabel))
+const placeholderText = computed(() => resolveLabel(config.placeholder))
 
 const normalizedModel = computed(() => {
-  if (props.config.multiple) {
-    return Array.isArray(props.modelValue) ? props.modelValue.map(String) : []
+  if (config.multiple) {
+    return Array.isArray(modelValue.value) ? modelValue.value.map(String) : []
   }
-  if (props.modelValue === null && props.config.nullableLabel) {
+  if (modelValue.value === null && config.nullableLabel) {
     return NULL_SENTINEL
   }
-  return props.modelValue == null ? '' : String(props.modelValue)
+  return modelValue.value == null ? '' : String(modelValue.value)
 })
 
 function onUpdate(val: unknown) {
-  if (props.config.multiple) {
-    const arr = Array.isArray(val) ? val.map(String) : val != null ? [String(val)] : []
-    emit('update:modelValue', arr)
+  if (config.multiple) {
+    modelValue.value = Array.isArray(val) ? val.map(String) : val != null ? [String(val)] : []
   } else if (val === NULL_SENTINEL) {
-    emit('update:modelValue', null)
+    modelValue.value = null
   } else {
-    emit('update:modelValue', val == null ? '' : String(val))
+    modelValue.value = val == null ? '' : String(val)
   }
   emit('blur')
 }
@@ -85,6 +99,7 @@ function onUpdate(val: unknown) {
   >
     <SelectTrigger :id="id" :aria-invalid="invalid ? true : undefined">
       <SelectValue :placeholder="placeholderText" />
+      <Spinner v-if="asyncLoading" class="ml-auto" data-icon="inline-end" />
     </SelectTrigger>
     <SelectContent>
       <SelectGroup v-for="(grp, gIdx) in normalizedGroups" :key="grp.label || gIdx">

@@ -52,6 +52,6 @@ const { withMap = true, rows = 3 } = defineProps<{
     </div>
 
     <!-- 可选地图路由卡片占位 -->
-    <Skeleton v-if="withMap" class="h-[220px] w-full rounded-lg" />
+    <Skeleton v-if="withMap" class="h-56 w-full rounded-lg" />
   </div>
 </template>

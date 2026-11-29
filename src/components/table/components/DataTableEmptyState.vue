@@ -2,8 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertTriangle, Inbox, RefreshCw, RotateCcw } from '@lucide/vue'
-import { Button } from '@/components/ui/button'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { EmptyState, type EmptyStateAction } from '@/components/feedback'
 import { useDataTableContext } from '../context'
 
 const ctx = useDataTableContext()
@@ -29,42 +28,38 @@ const emptyDesc = computed(() =>
     ? ctx.list.query.error.value?.message || t('table.loadErrorDesc')
     : customEmpty.value?.description || ctx.emptyDescription?.() || t('table.emptyDescription'),
 )
-const emptyActions = computed(() => customEmpty.value?.actions ?? [])
+
+const resolvedActions = computed<readonly EmptyStateAction[]>(() => {
+  if (isError.value) {
+    return [
+      {
+        key: 'retry',
+        label: t('actions.retry'),
+        icon: RefreshCw,
+        variant: 'default',
+        onClick: () => ctx.list.refetch(),
+      },
+    ]
+  }
+  const baseActions = [...(customEmpty.value?.actions ?? [])]
+  if (hasActiveQuery.value) {
+    baseActions.push({
+      key: 'reset-filters',
+      label: t('table.resetFilters'),
+      icon: RotateCcw,
+      variant: 'outline',
+      onClick: () => ctx.list.resetFilters(),
+    })
+  }
+  return baseActions
+})
 </script>
 
 <template>
-  <Empty>
-    <EmptyHeader>
-      <EmptyMedia variant="icon">
-        <component :is="emptyIcon" />
-      </EmptyMedia>
-      <EmptyTitle>{{ emptyHeading }}</EmptyTitle>
-      <EmptyDescription>{{ emptyDesc }}</EmptyDescription>
-    </EmptyHeader>
-
-    <div class="flex flex-wrap items-center justify-center gap-2">
-      <Button v-if="isError" variant="default" size="sm" @click="ctx.list.refetch()">
-        <RefreshCw data-icon="inline-start" />
-        {{ t('actions.retry') }}
-      </Button>
-
-      <template v-else>
-        <Button
-          v-for="act in emptyActions"
-          :key="act.key"
-          :variant="act.variant ?? 'default'"
-          size="sm"
-          @click="act.onClick"
-        >
-          <component :is="act.icon" v-if="act.icon" data-icon="inline-start" />
-          {{ act.label }}
-        </Button>
-
-        <Button v-if="hasActiveQuery" variant="outline" size="sm" @click="ctx.list.resetFilters()">
-          <RotateCcw data-icon="inline-start" />
-          {{ t('table.resetFilters') }}
-        </Button>
-      </template>
-    </div>
-  </Empty>
+  <EmptyState
+    :icon="emptyIcon"
+    :title="emptyHeading"
+    :description="emptyDesc"
+    :actions="resolvedActions"
+  />
 </template>

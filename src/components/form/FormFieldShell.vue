@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@/components/ui/field'
 import { cn } from 'cn'
 
 const {
@@ -12,7 +18,6 @@ const {
   disabled = false,
   inlineLabel = false,
   errors = [],
-  touched = false,
   orientation = 'vertical',
 } = defineProps<{
   id?: string
@@ -24,7 +29,6 @@ const {
   disabled?: boolean
   inlineLabel?: boolean
   errors?: readonly { message: string }[]
-  touched?: boolean
   orientation?: 'vertical' | 'horizontal' | 'responsive'
 }>()
 
@@ -61,10 +65,10 @@ const isInvalid = computed(() => errorList.value.length > 0)
       <span v-if="hint" class="text-xs text-muted-foreground">{{ hint }}</span>
     </div>
 
-    <div :class="cn('flex min-w-0 flex-col gap-1.5', inlineLabel && '@[420px]:col-span-8')">
+    <FieldContent :class="cn(inlineLabel && '@[420px]:col-span-8')">
       <slot :id="id || name" :invalid="isInvalid" />
       <FieldDescription v-if="description">{{ description }}</FieldDescription>
       <FieldError v-if="errorList.length > 0" :errors="errorList" />
-    </div>
+    </FieldContent>
   </Field>
 </template>

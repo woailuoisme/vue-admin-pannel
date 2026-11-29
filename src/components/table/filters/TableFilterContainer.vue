@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { shallowRef, watch } from 'vue'
+import { createReusableTemplate } from '@vueuse/core'
 import { ChevronDown, Filter } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +15,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from 'cn'
 import TableFilterPanel from './TableFilterPanel.vue'
 import { useFilterDraft } from './useFilterDraft'
 
@@ -22,24 +24,46 @@ const { placement = 'toolbar' } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const collapsibleOpen = shallowRef(false)
+const [DefineFilterPanel, ReuseFilterPanel] = createReusableTemplate<{ inline?: boolean }>()
 
 const {
-  ctx,
   open,
   layout,
   allFilters,
   deferFilters,
   workingFilters,
   activeCount,
+  setDeferFilters,
   setWorkingFilter,
   replaceWorkingFilters,
   applyDrafts,
   resetDrafts,
 } = useFilterDraft()
+
+const collapsibleOpen = shallowRef(activeCount.value > 0)
+
+watch(activeCount, (count) => {
+  if (count > 0) {
+    collapsibleOpen.value = true
+  }
+})
 </script>
 
 <template>
+  <DefineFilterPanel v-slot="{ inline }">
+    <TableFilterPanel
+      :filters="allFilters"
+      :working-filters="workingFilters"
+      :defer-filters="deferFilters"
+      :inline="inline"
+      @update:defer-filters="setDeferFilters"
+      @update:filter="setWorkingFilter"
+      @replace:filters="replaceWorkingFilters"
+      @reset="resetDrafts"
+      @apply="applyDrafts"
+    />
+  </DefineFilterPanel>
+
   <template v-if="allFilters.length > 0">
     <!-- Toolbar-based layouts: dropdown & modal -->
     <template v-if="placement === 'toolbar'">
@@ -54,16 +78,7 @@ const {
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" class="w-96 max-w-[calc(100vw-2rem)]">
-          <TableFilterPanel
-            :filters="allFilters"
-            :working-filters="workingFilters"
-            :defer-filters="deferFilters"
-            @update:defer-filters="(val) => ctx.list.setDeferFilters(val)"
-            @update:filter="setWorkingFilter"
-            @replace:filters="replaceWorkingFilters"
-            @reset="resetDrafts"
-            @apply="applyDrafts"
-          />
+          <ReuseFilterPanel />
         </PopoverContent>
       </Popover>
 
@@ -82,17 +97,7 @@ const {
             <DialogTitle>{{ t('table.filter') }}</DialogTitle>
             <DialogDescription>{{ t('table.filterModalDescription') }}</DialogDescription>
           </DialogHeader>
-          <TableFilterPanel
-            :filters="allFilters"
-            :working-filters="workingFilters"
-            :defer-filters="deferFilters"
-            inline
-            @update:defer-filters="(val) => ctx.list.setDeferFilters(val)"
-            @update:filter="setWorkingFilter"
-            @replace:filters="replaceWorkingFilters"
-            @reset="resetDrafts"
-            @apply="applyDrafts"
-          />
+          <ReuseFilterPanel inline />
         </DialogContent>
       </Dialog>
     </template>
@@ -100,17 +105,7 @@ const {
     <!-- Inline above-content layouts -->
     <template v-else-if="placement === 'above-content'">
       <div v-if="layout === 'above-content'" class="rounded-lg border bg-card p-4">
-        <TableFilterPanel
-          :filters="allFilters"
-          :working-filters="workingFilters"
-          :defer-filters="deferFilters"
-          inline
-          @update:defer-filters="(val) => ctx.list.setDeferFilters(val)"
-          @update:filter="setWorkingFilter"
-          @replace:filters="replaceWorkingFilters"
-          @reset="resetDrafts"
-          @apply="applyDrafts"
-        />
+        <ReuseFilterPanel inline />
       </div>
 
       <Collapsible
@@ -128,8 +123,7 @@ const {
               </Badge>
               <ChevronDown
                 data-icon="inline-end"
-                class="transition-transform"
-                :class="{ 'rotate-180': collapsibleOpen }"
+                :class="cn('transition-transform', collapsibleOpen && 'rotate-180')"
               />
             </Button>
           </CollapsibleTrigger>
@@ -139,17 +133,7 @@ const {
         </div>
 
         <CollapsibleContent class="border-t px-4 py-4">
-          <TableFilterPanel
-            :filters="allFilters"
-            :working-filters="workingFilters"
-            :defer-filters="deferFilters"
-            inline
-            @update:defer-filters="(val) => ctx.list.setDeferFilters(val)"
-            @update:filter="setWorkingFilter"
-            @replace:filters="replaceWorkingFilters"
-            @reset="resetDrafts"
-            @apply="applyDrafts"
-          />
+          <ReuseFilterPanel inline />
         </CollapsibleContent>
       </Collapsible>
     </template>

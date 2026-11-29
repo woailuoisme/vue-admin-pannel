@@ -1,13 +1,29 @@
 import { clamp } from 'es-toolkit/math'
 import { isFilterAndGroup, type FilterValue, type PaginatedResponse } from '@/lib/api-types'
+import { resolvePathValue, type DeepKeyOf } from '@/lib/path'
 import { compareBySortKeys } from '@/lib/sort-comparator'
 import type { SortingState } from '@tanstack/vue-table'
 
 function parseClientOperator(raw: string): {
-  op: '>' | '>=' | '<' | '<=' | '<>' | '==' | '^=' | '$=' | '!~' | 'isNull:' | '='
+  op: '>' | '>=' | '<' | '<=' | '<>' | '==' | '^=' | '$=' | '!~' | '~' | 'isNull:' | '='
   operand: string
 } {
-  for (const prefix of ['isNull:', '>=', '<=', '<>', '==', '^=', '$=', '!~', '>', '<'] as const) {
+  if (raw.startsWith('\\')) {
+    return { op: '=', operand: raw.slice(1) }
+  }
+  for (const prefix of [
+    'isNull:',
+    '>=',
+    '<=',
+    '<>',
+    '==',
+    '^=',
+    '$=',
+    '!~',
+    '~',
+    '>',
+    '<',
+  ] as const) {
     if (raw.startsWith(prefix)) {
       return { op: prefix, operand: raw.slice(prefix.length) }
     }
@@ -29,17 +45,17 @@ function matchesClientCondition(recordValue: unknown, rawCondition: string): boo
     return op === '<>' ? recordValue !== expected : recordValue === expected
   }
 
-  if (op === '=') {
+  if (op === '=' || op === '==') {
     if (typeof recordValue === 'number') {
       return recordValue === Number(operand)
     }
+    return String(recordValue ?? '').toLowerCase() === operand.toLowerCase()
+  }
+
+  if (op === '~') {
     return String(recordValue ?? '')
       .toLowerCase()
       .includes(operand.toLowerCase())
-  }
-
-  if (op === '==') {
-    return String(recordValue ?? '').toLowerCase() === operand.toLowerCase()
   }
   if (op === '^=') {
     return String(recordValue ?? '')
@@ -90,7 +106,7 @@ export function executeClientQuery<TData extends object>(
     page: number
     pageSize: number
     search?: string
-    searchFields?: readonly (keyof TData & string)[]
+    searchFields?: readonly DeepKeyOf<TData>[]
     sorting?: SortingState
     filters?: Record<string, FilterValue>
   },
@@ -102,9 +118,11 @@ export function executeClientQuery<TData extends object>(
     const record = row as Record<string, unknown>
 
     if (keyword) {
-      const fields = options.searchFields?.length ? options.searchFields : Object.keys(record)
+      const fields: readonly string[] = options.searchFields?.length
+        ? options.searchFields
+        : Object.keys(record)
       const hit = fields.some((field) =>
-        String(record[field] ?? '')
+        String(resolvePathValue(record, field) ?? '')
           .toLowerCase()
           .includes(keyword),
       )
@@ -115,7 +133,7 @@ export function executeClientQuery<TData extends object>(
       if (rawValue === undefined || rawValue === null || rawValue === '') {
         continue
       }
-      const recordValue = record[key]
+      const recordValue = resolvePathValue(record, key)
       if (isFilterAndGroup(rawValue)) {
         const allOk = rawValue.and.every((cond) => matchesClientCondition(recordValue, cond))
         if (!allOk) return false

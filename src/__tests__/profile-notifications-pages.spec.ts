@@ -9,11 +9,11 @@ import {
   NotificationDrawer,
   resetInboxNotifications,
   useNotificationCenter,
+  useNotificationPreferences,
 } from '@/components/notification'
 import { createResourcePlugin, type DataProvider } from '@/components/resource'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import NotificationsPageView from '@/features/notifications/NotificationsPageView.vue'
-import { useNotificationPreferences } from '@/features/notifications/useNotificationPreferences'
 import ProfilePageView from '@/features/profile/ProfilePageView.vue'
 import { isApiError } from '@/lib/api-error'
 import { i18n, setAppLocale } from '@/locales'
@@ -78,6 +78,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  server.resetHandlers()
   vi.useRealTimers()
   localStorage.clear()
 })

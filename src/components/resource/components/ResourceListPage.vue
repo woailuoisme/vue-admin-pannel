@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import type { ColumnDef } from '@tanstack/vue-table'
 import { Plus, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { ActionModalHost, defineAction, useActionRunner } from '@/components/action'
+import { Action, ActionModalHost, useActionRunner } from '@/components/action'
 import PageHeader from '@/components/PageHeader.vue'
 import {
   DataTableRoot,
   useBulkActions,
   useResourceTable,
-  type AdminTableFeatures,
+  type TableColumnInput,
 } from '@/components/table'
 import { Button } from '@/components/ui/button'
 import { useCan, useDataProvider } from '../composables/useResourceContext'
@@ -60,6 +59,17 @@ const mutations = useResourceMutations<ResourceRecord, unknown, object>({
   }),
 })
 
+const formMutations = useResourceMutations<ResourceRecord, unknown, object>({
+  resource: props.resource.name,
+  extraInvalidateKeys: props.resource.invalidateKeys,
+  suppressValidationToast: true,
+  messages: () => ({
+    created: props.resource.messages?.created?.(),
+    updated: props.resource.messages?.updated?.(),
+    deleted: props.resource.messages?.deleted?.(),
+  }),
+})
+
 const hoverPrefetch = useResourcePrefetch(props.resource.name)
 
 const actionRunner = useActionRunner<ResourceRecord>()
@@ -94,9 +104,7 @@ const helpers: ResourceListHelpers<ResourceRecord, object> = {
   confirmDelete: (item) => actionRunner.trigger(deleteAction, item),
   optimisticPatch: (input) => mutations.optimisticPatch(input),
   update: (id, data) => mutations.patchMutation.mutateAsync({ id, data }),
-  runBulk: async (actionKey, ids, executor) => {
-    await bulk.runBatch(actionKey, ids, executor)
-  },
+  runBulk: (actionKey, ids, executor) => bulk.runBatch(actionKey, ids, executor),
   can: checkPermission,
   dataProvider,
 }
@@ -108,15 +116,8 @@ const runtimeCtx: ResourceRuntimeContext<ResourceRecord, object, unknown> = {
   helpers,
 }
 
-// eslint-disable-next-line typescript/no-explicit-any
-const columns = computed<ColumnDef<AdminTableFeatures, ResourceRecord, any>[]>(
-  // eslint-disable-next-line typescript/no-explicit-any
-  () =>
-    props.resource.table.columns(runtimeCtx) as ColumnDef<
-      AdminTableFeatures,
-      ResourceRecord,
-      any
-    >[],
+const columns = computed<readonly TableColumnInput<ResourceRecord>[]>(
+  () => props.resource.table.columns(runtimeCtx) as readonly TableColumnInput<ResourceRecord>[],
 )
 
 const list = useResourceTable<ResourceRecord>({
@@ -124,29 +125,41 @@ const list = useResourceTable<ResourceRecord>({
   columns,
   fetcher: (params, signal) =>
     dataProvider.getList<ResourceRecord>(props.resource.name, params, signal),
+  initialPageSize: props.resource.table.initialPageSize,
   initialSort: props.resource.table.initialSort,
+  initialFilters: props.resource.table.initialFilters,
+  initialPinning: props.resource.table.initialPinning,
+  initialGrouping: props.resource.table.initialGrouping,
   defaultColumnOrder: props.resource.table.defaultColumnOrder,
+  defaultDensity: props.resource.table.defaultDensity,
+  defaultDeferFilters: props.resource.table.defaultDeferFilters,
+  defaultViewMode: props.resource.table.defaultViewMode,
   defaultStriped: props.resource.table.defaultStriped,
+  defaultGroupsOnly: props.resource.table.defaultGroupsOnly,
+  enableRowSelection: props.resource.table.enableRowSelection,
+  syncUrl: props.resource.table.syncUrl,
 })
 
-const deleteAction = defineAction<ResourceRecord>({
-  key: 'delete',
-  label: () => t('actions.delete'),
-  icon: Trash2,
-  variant: 'destructive',
-  requiresConfirmation: true,
-  confirmTitle: () => props.resource.deleteConfirm?.title() ?? t('actions.delete'),
-  confirmDescription: (item) => props.resource.deleteConfirm?.description(item) ?? item.id,
-  handler: async (item) => {
+const deleteAction = Action.make<ResourceRecord>('delete')
+  .label(() => t('actions.delete'))
+  .icon(Trash2)
+  .variant('destructive')
+  .requiresConfirmation()
+  .confirmTitle(() => props.resource.deleteConfirm?.title() ?? t('actions.delete'))
+  .confirmDescription((item) => props.resource.deleteConfirm?.description(item) ?? item.id)
+  .handler(async (item) => {
     await mutations.deleteMutation.mutateAsync(item.id)
     list.pruneSelection([item.id])
-  },
-})
+  })
 
 const bulk = useBulkActions({
   resource: props.resource.name,
   extraInvalidateKeys: props.resource.invalidateKeys,
-  onCompleted: () => list.clearSelection(),
+  onCompleted: (summary) => {
+    if (summary.succeededIds.length > 0) {
+      list.pruneSelection(summary.succeededIds)
+    }
+  },
 })
 
 const tabs = computed(() => props.resource.table.tabs?.(runtimeCtx) ?? [])
@@ -164,9 +177,9 @@ const emptyState = computed(() => props.resource.table.emptyState?.(runtimeCtx))
 
 async function handleFormSubmit(payload: unknown, editingId?: string) {
   if (editingId) {
-    await mutations.patchMutation.mutateAsync({ id: editingId, data: payload as object })
+    await formMutations.patchMutation.mutateAsync({ id: editingId, data: payload as object })
   } else {
-    await mutations.createMutation.mutateAsync(payload)
+    await formMutations.createMutation.mutateAsync(payload)
   }
 }
 
@@ -228,6 +241,7 @@ async function handleShowOptimisticPatch(
       v-model:open="previewOpen"
       :resource="resource"
       :record-id="previewRecordId"
+      :deps="deps"
       :updating="transitionUpdating"
       :on-optimistic-patch="handleShowOptimisticPatch"
       :can="checkPermission"

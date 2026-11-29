@@ -4,25 +4,26 @@ import { Activity, DollarSign, TrendingUp } from '@lucide/vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
-  codeEntry,
-  colorEntry,
-  customEntry,
-  iconEntry,
-  imageEntry,
-  infoGrid,
+  CodeEntry,
+  ColorEntry,
+  CustomEntry,
+  IconEntry,
+  ImageEntry,
+  InfoGrid,
+  InfoSection,
+  InfoTab,
+  InfoTabs,
   Infolist,
-  infoSection,
-  infoTabs,
-  keyValueEntry,
-  repeatableEntry,
-  textEntry,
-  type InfolistNode,
+  KeyValueEntry,
+  RepeatableEntry,
+  TextEntry,
+  type InfolistNodeInput,
 } from '@/components/infolist'
 import {
   ChartWidget,
+  Stat,
   StatsOverviewWidget,
   type ChartWidgetType,
-  type StatItemConfig,
   type WidgetFilterField,
 } from '@/components/widget'
 import { i18n } from '@/locales'
@@ -72,62 +73,45 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
       ],
     }
 
-    const schema: InfolistNode[] = [
-      infoSection({
-        heading: '订单概况',
-        columns: 2,
-        children: [
-          textEntry({ name: 'orderNo', label: '订单号', mono: true, copyable: true }),
-          textEntry({ name: 'customer.name', label: '客户' }),
-          textEntry({
-            name: 'status',
-            label: '状态',
-            statusDot: 'success',
-            badge: { variant: 'default', label: () => '已支付' },
-          }),
-          textEntry({ name: 'amountCents', label: '金额', money: true }),
-          iconEntry({ name: 'verified', label: '核验', boolean: true }),
-          colorEntry({ name: 'brandColor', label: '主题色' }),
-          imageEntry({ name: 'avatar', label: '头像', fallback: 'Z', circular: true }),
-          customEntry({
-            name: '_custom',
-            label: '自定义标记',
-            render: () => h('span', { class: 'custom-chip' }, 'VIP-ONLY'),
-          }),
-        ],
-      }),
-      infoGrid({
-        columns: 1,
-        children: [
-          keyValueEntry({ name: 'metadata', label: '扩展键值' }),
-          codeEntry({ name: 'payload', label: '回调报文', language: 'json' }),
-          repeatableEntry({
-            name: 'lines',
-            label: '商品明细',
-            layout: 'table',
-            schema: [
-              textEntry({ name: 'title', label: '商品名' }),
-              textEntry({ name: 'qty', label: '数量', numeric: true }),
-            ],
-          }),
-        ],
-      }),
-      infoTabs({
-        tabs: [
-          {
-            key: 'cards',
-            label: '卡片模式',
-            children: [
-              repeatableEntry({
-                name: 'lines',
-                label: '明细卡片',
-                layout: 'cards',
-                schema: [textEntry({ name: 'title', label: '商品' })],
-              }),
-            ],
-          },
-        ],
-      }),
+    const schema: InfolistNodeInput[] = [
+      InfoSection.make('订单概况')
+        .columns(2)
+        .schema([
+          TextEntry.make('orderNo').label('订单号').mono().copyable(),
+          TextEntry.make('customer.name').label('客户'),
+          TextEntry.make('status')
+            .label('状态')
+            .statusDot('success')
+            .badge({ variant: 'default', label: () => '已支付' }),
+          TextEntry.make('amountCents').label('金额').money(),
+          IconEntry.make('verified').label('核验').boolean(),
+          ColorEntry.make('brandColor').label('主题色'),
+          ImageEntry.make('avatar').label('头像').fallback('Z').circular(),
+          CustomEntry.make('_custom')
+            .label('自定义标记')
+            .render(() => h('span', { class: 'custom-chip' }, 'VIP-ONLY')),
+        ]),
+      InfoGrid.make(1).schema([
+        KeyValueEntry.make('metadata').label('扩展键值'),
+        CodeEntry.make('payload').label('回调报文').language('json'),
+        RepeatableEntry.make('lines')
+          .label('商品明细')
+          .layout('table')
+          .schema([
+            TextEntry.make('title').label('商品名'),
+            TextEntry.make('qty').label('数量').numeric(),
+          ]),
+      ]),
+      InfoTabs.make().tabs([
+        InfoTab.make('cards')
+          .label('卡片模式')
+          .schema([
+            RepeatableEntry.make('lines')
+              .label('明细卡片')
+              .layout('cards')
+              .schema([TextEntry.make('title').label('商品')]),
+          ]),
+      ]),
     ]
 
     const Host = defineComponent({
@@ -165,43 +149,30 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await router.isReady()
     const pushSpy = vi.spyOn(router, 'push')
 
-    const stats: StatItemConfig[] = [
-      {
-        key: 'rev',
-        label: '总营收',
-        value: '¥9,900.00',
-        badge: { label: '本月', variant: 'outline' },
-        deltaPct: 14.5,
-        deltaLabel: 'vs 上期',
-        icon: DollarSign,
-        chartType: 'area',
-        chart: [
-          { value: 10, label: '05/01' },
-          { value: 20, label: '05/02' },
-          { value: 35, label: '05/03' },
-        ],
-        progress: { value: 68, max: 100, label: '月度目标' },
-        to: '/orders',
-      },
-      {
-        key: 'orders',
-        label: '订单数',
-        value: 42,
-        deltaPct: -3.2,
-        icon: Activity,
-        iconPosition: 'start',
-        chartType: 'bar',
-        chart: [4, 8, 6, 12],
-        description: '较上周小幅波动',
-        descriptionIcon: TrendingUp,
-        descriptionIconPosition: 'after',
-      },
-      {
-        key: 'blank',
-        label: '退款额',
-        value: null,
-        placeholder: '暂无记录',
-      },
+    const stats: Stat[] = [
+      Stat.make('总营收', '¥9,900.00')
+        .key('rev')
+        .badge('本月', 'outline')
+        .delta(14.5, 'vs 上期')
+        .icon(DollarSign)
+        .chart(
+          [
+            { value: 10, label: '05/01' },
+            { value: 20, label: '05/02' },
+            { value: 35, label: '05/03' },
+          ],
+          'area',
+        )
+        .progress(68, 100, '月度目标')
+        .to('/orders'),
+      Stat.make('订单数', 42)
+        .key('orders')
+        .delta(-3.2)
+        .icon(Activity, 'start')
+        .chart([4, 8, 6, 12], 'bar')
+        .description('较上周小幅波动')
+        .descriptionIcon(TrendingUp, 'after'),
+      Stat.make('退款额', null).key('blank').placeholder('暂无记录'),
     ]
 
     const wrapper = mount(StatsOverviewWidget, {
@@ -229,8 +200,12 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await wrapper.find('[role="button"]').trigger('keydown.enter')
     expect(pushSpy).toHaveBeenCalledWith('/orders')
 
-    // Loading state renders skeletons instead of cards
+    // Loading state renders skeletons instead of cards after anti-flicker delay (150ms)
+    vi.useFakeTimers()
     await wrapper.setProps({ loading: true })
+    await vi.advanceTimersByTimeAsync(160)
+    await flushPromises()
+    vi.useRealTimers()
     expect(wrapper.text()).not.toContain('+14.5%')
     wrapper.unmount()
   })

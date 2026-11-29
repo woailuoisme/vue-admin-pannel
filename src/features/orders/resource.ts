@@ -11,26 +11,31 @@ import {
   XCircle,
 } from '@lucide/vue'
 import { z } from 'zod'
-import { defineAction } from '@/components/action'
+import { Action } from '@/components/action'
 import {
-  combobox,
-  customField,
-  formGrid,
-  numberInput,
-  repeater,
-  textarea,
-  textInput,
+  ComboboxField,
+  CustomField,
+  Grid,
+  NumberInput,
+  RepeaterField,
+  TextareaInput,
+  TextInput,
 } from '@/components/form'
-import { customEntry, infoSection, repeatableEntry, textEntry } from '@/components/infolist'
+import { CustomEntry, InfoSection, RepeatableEntry, TextEntry } from '@/components/infolist'
 import { defineResource, useResourceSelect } from '@/components/resource'
 import {
-  actionsColumn,
-  dateTimeColumn,
-  moneyColumn,
-  numberColumn,
-  selectionColumn,
-  statusColumn,
-  textColumn,
+  ActionsColumn,
+  DateTimeColumn,
+  MoneyColumn,
+  NumberColumn,
+  NumberConstraint,
+  QueryBuilder,
+  SelectFilter,
+  SelectionColumn,
+  StatusColumn,
+  TableTab,
+  TextColumn,
+  TextConstraint,
 } from '@/components/table'
 import type { ProductItem } from '@/features/products/resource'
 import type { UserItem } from '@/features/users/resource'
@@ -232,48 +237,38 @@ export const ordersResource = defineResource<
     prefetchOnRowHover: true,
     recordUrl: (row) => `/orders/${row.id}`,
     columns: ({ t, helpers }) => [
-      selectionColumn<OrderListItem>(
-        () => t('table.selectAll'),
-        () => t('table.selectRow'),
-      ),
-      textColumn<OrderListItem, string>({
-        accessorKey: 'orderNo',
-        header: () => t('orders.columns.orderNo'),
-        sortable: true,
-        mono: true,
-        copyable: 'hover',
-        to: (row) => `/orders/${row.id}`,
-      }),
-      textColumn<OrderListItem, string>({
-        accessorKey: 'customerName',
-        header: () => t('orders.columns.customerName'),
-        minSize: 180,
-        leading: {
+      SelectionColumn.make<OrderListItem>()
+        .selectAllLabel(() => t('table.selectAll'))
+        .selectRowLabel(() => t('table.selectRow')),
+      TextColumn.make<OrderListItem, string>('orderNo')
+        .label(() => t('orders.columns.orderNo'))
+        .sortable()
+        .mono()
+        .copyable('hover')
+        .to((row) => `/orders/${row.id}`),
+      TextColumn.make<OrderListItem, string>('customerName')
+        .label(() => t('orders.columns.customerName'))
+        .minSize(180)
+        .leading({
           circular: true,
           fallback: (val) =>
             String(val ?? '')
               .slice(0, 1)
               .toUpperCase(),
-        },
-        description: (row) => row.customerEmail,
-      }),
-      numberColumn<OrderListItem, number>({
-        accessorKey: 'itemCount',
-        header: () => t('orders.columns.itemCount'),
-        format: (val) => t('orders.itemUnit', { count: val }),
-        summary: ['sum'],
-      }),
-      moneyColumn<OrderListItem, number>({
-        accessorKey: 'totalCents',
-        header: () => t('orders.columns.totalCents'),
-        headerTooltip: () => t('orders.totalTooltip'),
-        sortable: true,
-        summary: ['sum', 'average'],
-      }),
-      statusColumn<OrderListItem, OrderStatus>({
-        accessorKey: 'status',
-        header: () => t('orders.columns.status'),
-        options: {
+        })
+        .description((row) => row.customerEmail),
+      NumberColumn.make<OrderListItem>('itemCount')
+        .label(() => t('orders.columns.itemCount'))
+        .format((val) => t('orders.itemUnit', { count: val }))
+        .summary(['sum']),
+      MoneyColumn.make<OrderListItem>('totalCents')
+        .label(() => t('orders.columns.totalCents'))
+        .headerTooltip(() => t('orders.totalTooltip'))
+        .sortable()
+        .summary(['sum', 'average']),
+      StatusColumn.make<OrderListItem, OrderStatus>('status')
+        .label(() => t('orders.columns.status'))
+        .options({
           pending: {
             label: () => t('orders.status.pending'),
             variant: ORDER_STATUS_META.pending.variant,
@@ -299,122 +294,97 @@ export const ordersResource = defineResource<
             variant: ORDER_STATUS_META.cancelled.variant,
             dot: 'danger',
           },
-        },
-      }),
-      dateTimeColumn<OrderListItem, string>({
-        accessorKey: 'createdAt',
-        header: () => t('orders.columns.createdAt'),
-        sortable: true,
-        since: true,
-      }),
-      actionsColumn<OrderListItem>({
-        header: () => t('orders.columns.actions'),
-        actions: [
-          {
-            key: 'preview',
-            label: () => t('orders.previewAction'),
-            icon: Eye,
-            onClick: (item) => helpers.openPreview(item.id),
-          },
-          {
-            key: 'detail',
-            label: () => t('actions.view'),
-            icon: ExternalLink,
-            grouped: true,
-            to: (item) => `/orders/${item.id}`,
-          },
-          {
-            key: 'delete',
-            label: () => t('actions.delete'),
-            icon: Trash2,
-            grouped: true,
-            variant: 'destructive',
-            visible: (row) => helpers.can('delete', row),
-            onClick: (item) => helpers.confirmDelete(item),
-          },
-        ],
-      }),
+        }),
+      DateTimeColumn.make<OrderListItem>('createdAt')
+        .label(() => t('orders.columns.createdAt'))
+        .sortable()
+        .since(),
+      ActionsColumn.make<OrderListItem>(() => t('orders.columns.actions')).actions([
+        Action.make<OrderListItem>('preview')
+          .label(() => t('orders.previewAction'))
+          .icon(Eye)
+          .handler((item) => helpers.openPreview(item.id)),
+        Action.make<OrderListItem>('detail')
+          .label(() => t('actions.view'))
+          .icon(ExternalLink)
+          .grouped()
+          .to((item) => `/orders/${item.id}`),
+        Action.make<OrderListItem>('delete')
+          .label(() => t('actions.delete'))
+          .icon(Trash2)
+          .grouped()
+          .variant('destructive')
+          .visible((row) => helpers.can('delete', row))
+          .handler((item) => helpers.confirmDelete(item)),
+      ]),
     ],
     tabs: ({ t }) => [
-      { key: 'all', label: t('orders.tabs.all') },
-      { key: 'pending', label: t('orders.tabs.pending'), filterKey: 'status', value: 'pending' },
-      { key: 'paid', label: t('orders.tabs.paid'), filterKey: 'status', value: 'paid' },
-      { key: 'shipped', label: t('orders.tabs.shipped'), filterKey: 'status', value: 'shipped' },
-      {
-        key: 'completed',
-        label: t('orders.tabs.completed'),
-        filterKey: 'status',
-        value: 'completed',
-      },
-      {
-        key: 'cancelled',
-        label: t('orders.tabs.cancelled'),
-        filterKey: 'status',
-        value: 'cancelled',
-      },
+      TableTab.make('all').label(() => t('orders.tabs.all')),
+      TableTab.make('pending')
+        .label(() => t('orders.tabs.pending'))
+        .filter('status', 'pending'),
+      TableTab.make('paid')
+        .label(() => t('orders.tabs.paid'))
+        .filter('status', 'paid'),
+      TableTab.make('shipped')
+        .label(() => t('orders.tabs.shipped'))
+        .filter('status', 'shipped'),
+      TableTab.make('completed')
+        .label(() => t('orders.tabs.completed'))
+        .filter('status', 'completed'),
+      TableTab.make('cancelled')
+        .label(() => t('orders.tabs.cancelled'))
+        .filter('status', 'cancelled'),
     ],
     filters: ({ t }) => [
-      {
-        kind: 'select',
-        key: 'status',
-        label: t('orders.facets.status'),
-        options: [
-          { label: t('orders.status.pending'), value: 'pending' },
-          { label: t('orders.status.paid'), value: 'paid' },
-          { label: t('orders.status.shipped'), value: 'shipped' },
-          { label: t('orders.status.completed'), value: 'completed' },
-          { label: t('orders.status.cancelled'), value: 'cancelled' },
-        ],
-      },
-      {
-        kind: 'select',
-        key: 'createdAt',
-        label: t('orders.facets.createdAt'),
-        multiple: false,
-        options: [
-          { label: t('orders.facets.last7d'), value: buildDateWindowFilter(7) },
-          { label: t('orders.facets.last30d'), value: buildDateWindowFilter(30) },
-          { label: t('orders.facets.last90d'), value: buildDateWindowFilter(90) },
-        ],
-      },
-      {
-        kind: 'query-builder',
-        key: 'advanced',
-        label: t('table.queryBuilder.label'),
-        constraints: [
-          { field: 'orderNo', label: t('orders.columns.orderNo'), type: 'text' },
-          { field: 'customerName', label: t('orders.columns.customerName'), type: 'text' },
-          { field: 'totalCents', label: t('orders.columns.totalCents'), type: 'number' },
-          { field: 'itemCount', label: t('orders.columns.itemCount'), type: 'number' },
-        ],
-      },
+      SelectFilter.make('status')
+        .label(() => t('orders.facets.status'))
+        .options([
+          { label: () => t('orders.status.pending'), value: 'pending' },
+          { label: () => t('orders.status.paid'), value: 'paid' },
+          { label: () => t('orders.status.shipped'), value: 'shipped' },
+          { label: () => t('orders.status.completed'), value: 'completed' },
+          { label: () => t('orders.status.cancelled'), value: 'cancelled' },
+        ]),
+      SelectFilter.make('createdAt')
+        .label(() => t('orders.facets.createdAt'))
+        .single()
+        .options([
+          { label: () => t('orders.facets.last7d'), value: buildDateWindowFilter(7) },
+          { label: () => t('orders.facets.last30d'), value: buildDateWindowFilter(30) },
+          { label: () => t('orders.facets.last90d'), value: buildDateWindowFilter(90) },
+        ]),
+      QueryBuilder.make('advanced')
+        .label(() => t('table.queryBuilder.label'))
+        .constraints([
+          TextConstraint.make('orderNo').label(() => t('orders.columns.orderNo')),
+          TextConstraint.make('customerName').label(() => t('orders.columns.customerName')),
+          NumberConstraint.make('totalCents').label(() => t('orders.columns.totalCents')),
+          NumberConstraint.make('itemCount').label(() => t('orders.columns.itemCount')),
+        ]),
     ],
     groupingOptions: ({ t }) => [
       { columnId: 'status', label: t('orders.columns.status') },
       { columnId: 'customerName', label: t('orders.columns.customerName') },
     ],
     bulkActions: ({ t, helpers }) => [
-      {
-        key: 'cancel',
-        label: t('orders.bulk.cancel'),
-        icon: Ban,
-        requireConfirm: true,
-        handler: async (ids) => {
+      Action.make<readonly string[]>('cancel')
+        .label(() => t('orders.bulk.cancel'))
+        .icon(Ban)
+        .requiresConfirmation()
+        .handler(async (ids) => {
           await helpers.runBulk('cancel', ids, (id) =>
             helpers.dataProvider.update('orders', id, { status: 'cancelled' }),
           )
-        },
-      },
-      {
-        key: 'delete',
-        label: t('orders.bulk.delete'),
-        icon: Trash2,
-        variant: 'destructive',
-        requireConfirm: true,
-        handler: async (ids) => {
+        }),
+      Action.make<readonly string[]>('delete')
+        .label(() => t('orders.bulk.delete'))
+        .icon(Trash2)
+        .variant('destructive')
+        .requiresConfirmation()
+        .handler(async (ids) => {
           await helpers.runBulk('delete', ids, (id) => helpers.dataProvider.deleteOne('orders', id))
-        },
-      },
+        }),
     ],
     exportColumns: ({ t }) => [
       { key: 'orderNo', header: t('orders.columns.orderNo'), accessor: (row) => row.orderNo },
@@ -446,6 +416,7 @@ export const ordersResource = defineResource<
     ],
   },
   form: {
+    allowEdit: false,
     presentation: 'dialog',
     size: 'xl',
     fullscreen: 'toggle',
@@ -481,90 +452,74 @@ export const ordersResource = defineResource<
     schema: (_editing, { t, locale, deps }) => {
       const activeProducts = deps.products.items.value.filter((p) => p.status !== 'archived')
       return [
-        formGrid({
-          columns: 1,
-          children: [
-            combobox<OrderCreateFormValues>({
-              name: 'userId',
-              label: () => t('orders.form.customerLabel'),
-              placeholder: () => t('orders.form.customerPlaceholder'),
-              emptyText: () => t('orders.form.customerEmpty'),
-              required: true,
-              options: () =>
-                deps.users.items.value.map((u) => ({
-                  label: `${u.name} (${u.email})`,
-                  value: u.id,
-                })),
-            }),
-            repeater<OrderCreateFormValues>({
-              name: 'items',
-              label: () => t('orders.form.itemsLabel'),
-              addLabel: () => t('orders.form.addItemLabel'),
-              minItems: 1,
-              maxItems: 10,
-              columns: 3,
-              reorderable: true,
-              cloneable: true,
-              itemLabel: (idx, line) => {
-                const found = activeProducts.find((p) => p.id === line.productId)
-                return found ? `#${idx + 1} · ${found.name}` : `#${idx + 1}`
-              },
-              defaultItem: () => ({
-                productId: activeProducts[0]?.id ?? '',
-                quantity: 1,
-              }),
-              fields: [
-                combobox({
-                  name: 'productId',
-                  label: () => t('orders.form.productLabel'),
-                  placeholder: () => t('orders.form.productPlaceholder'),
-                  emptyText: () => t('orders.form.productEmpty'),
-                  columnSpan: 2,
-                  options: () =>
-                    activeProducts.map((p) => ({
-                      label: `${p.name} · ${formatCurrencyCents(p.priceCents, locale.value)}`,
-                      value: p.id,
-                    })),
-                }),
-                numberInput({
-                  name: 'quantity',
-                  label: () => t('orders.form.quantityLabel'),
-                  min: 1,
-                  max: 999,
-                  step: 1,
-                }),
-              ],
-            }),
-            customField<OrderCreateFormValues>({
-              name: '_summary',
-              label: () => t('orders.form.totalLabel'),
-              render: ({ values }) =>
-                formatCurrencyCents(
-                  computeEstimatedTotalCents(values.items, activeProducts),
-                  locale.value,
+        Grid.make<OrderCreateFormValues>(1).schema([
+          ComboboxField.make<OrderCreateFormValues, string>('userId')
+            .label(() => t('orders.form.customerLabel'))
+            .placeholder(() => t('orders.form.customerPlaceholder'))
+            .emptyText(() => t('orders.form.customerEmpty'))
+            .required()
+            .options(() =>
+              deps.users.items.value.map((u) => ({
+                label: `${u.name} (${u.email})`,
+                value: u.id,
+              })),
+            ),
+          RepeaterField.make<OrderCreateFormValues, OrderCreateFormValues['items'][number]>('items')
+            .label(() => t('orders.form.itemsLabel'))
+            .addLabel(() => t('orders.form.addItemLabel'))
+            .minItems(1)
+            .maxItems(10)
+            .columns(3)
+            .reorderable()
+            .cloneable()
+            .itemLabel((idx, line) => {
+              const found = activeProducts.find((p) => p.id === line.productId)
+              return found ? `#${idx + 1} · ${found.name}` : `#${idx + 1}`
+            })
+            .defaultItem(() => ({
+              productId: activeProducts[0]?.id ?? '',
+              quantity: 1,
+            }))
+            .schema([
+              ComboboxField.make<OrderCreateFormValues['items'][number], string>('productId')
+                .label(() => t('orders.form.productLabel'))
+                .placeholder(() => t('orders.form.productPlaceholder'))
+                .emptyText(() => t('orders.form.productEmpty'))
+                .columnSpan(2)
+                .options(() =>
+                  activeProducts.map((p) => ({
+                    label: `${p.name} · ${formatCurrencyCents(p.priceCents, locale.value)}`,
+                    value: p.id,
+                  })),
                 ),
-            }),
-            textInput<OrderCreateFormValues>({
-              name: 'shippingAddress',
-              label: () => t('orders.form.addressLabel'),
-              placeholder: () => t('orders.form.addressPlaceholder'),
-              required: true,
-            }),
-            customField<OrderCreateFormValues>({
-              name: '_locationPicker',
-              label: () => t('orders.form.pickLocationLabel'),
-              render: () => h(OrderLocationField),
-            }),
-            textarea<OrderCreateFormValues>({
-              name: 'notes',
-              label: () => t('orders.form.notesLabel'),
-              placeholder: () => t('orders.form.notesPlaceholder'),
-              rows: 2,
-              maxRows: 5,
-              autosize: true,
-            }),
-          ],
-        }),
+              NumberInput.make<OrderCreateFormValues['items'][number]>('quantity')
+                .label(() => t('orders.form.quantityLabel'))
+                .min(1)
+                .max(999)
+                .step(1),
+            ]),
+          CustomField.make<OrderCreateFormValues>('_summary')
+            .label(() => t('orders.form.totalLabel'))
+            .render(({ values }) =>
+              formatCurrencyCents(
+                computeEstimatedTotalCents(values.items, activeProducts),
+                locale.value,
+              ),
+            ),
+          TextInput.make<OrderCreateFormValues>('shippingAddress')
+            .label(() => t('orders.form.addressLabel'))
+            .placeholder(() => t('orders.form.addressPlaceholder'))
+            .required(),
+          CustomField.make<OrderCreateFormValues>('_locationPicker')
+            .label(() => t('orders.form.pickLocationLabel'))
+            .render(() => h(OrderLocationField)),
+          TextareaInput.make<OrderCreateFormValues>('notes')
+            .label(() => t('orders.form.notesLabel'))
+            .placeholder(() => t('orders.form.notesPlaceholder'))
+            .rows(2)
+            .maxRows(5)
+            .autosize(),
+        ]),
       ]
     },
   },
@@ -591,8 +546,8 @@ export const ordersResource = defineResource<
     skeletonRows: 4,
     headerTitle: (record) => record.orderNo,
     headerTitleMono: true,
-    headerSubtitle: (record, { t }) =>
-      `${t('orders.detail.orderId')}: ${record.id} · ${formatUtcDateTime(record.createdAt)}`,
+    headerSubtitle: (record, { t, locale }) =>
+      `${t('orders.detail.orderId')}: ${record.id} · ${formatUtcDateTime(record.createdAt, locale.value)}`,
     statusBadge: (record) => ({
       label: i18n.global.t(`orders.status.${record.status}`),
       variant: ORDER_STATUS_META[record.status].variant,
@@ -600,18 +555,18 @@ export const ordersResource = defineResource<
     headerActions: (record, { t, optimisticPatch, updating, can }) => {
       if (!can('edit', record)) return []
       return ORDER_TRANSITIONS[record.status].map((item) =>
-        defineAction<OrderDetail>({
-          key: `transition-${item.target}`,
-          label: () => t(`orders.detail.transitions.${item.target}`),
-          icon: TRANSITION_ICONS[item.target],
-          variant: item.variant,
-          size: 'sm',
-          disabled: () => Boolean(updating.value),
-          requiresConfirmation: item.target === 'cancelled',
-          confirmTitle: () => t('orders.detail.cancelConfirmTitle'),
-          confirmDescription: (ctx) =>
+        Action.make<OrderDetail>(`transition-${item.target}`)
+          .label(() => t(`orders.detail.transitions.${item.target}`))
+          .icon(TRANSITION_ICONS[item.target])
+          .variant(item.variant)
+          .size('sm')
+          .disabled(() => Boolean(updating.value))
+          .requiresConfirmation(item.target === 'cancelled')
+          .confirmTitle(() => t('orders.detail.cancelConfirmTitle'))
+          .confirmDescription((ctx) =>
             t('orders.detail.cancelConfirmDesc', { orderNo: ctx.orderNo }),
-          handler: async () => {
+          )
+          .handler(async () => {
             try {
               await optimisticPatch({
                 id: record.id,
@@ -621,61 +576,44 @@ export const ordersResource = defineResource<
             } catch {
               // 错误提示与快照回滚已在 useResourceMutations 内处理
             }
-          },
-        }),
+          }),
       )
     },
     infolist: (record, { t }) => [
-      infoSection<OrderDetail>({
-        heading: () => t('orders.detail.customerSection'),
-        columns: 2,
-        children: [
-          textEntry<OrderDetail>({
-            name: 'id',
-            label: () => t('orders.detail.orderId'),
-            mono: true,
-            copyable: true,
-          }),
-          textEntry<OrderDetail>({
-            name: 'createdAt',
-            label: () => t('orders.detail.createdAt'),
-            dateTime: true,
-            since: true,
-          }),
-          textEntry<OrderDetail>({
-            name: 'customer.name',
-            label: () => t('orders.detail.customerName'),
-            placeholder: () => t('orders.detail.unknownCustomer'),
-          }),
-          textEntry<OrderDetail>({
-            name: 'customer.email',
-            label: () => t('orders.detail.customerEmail'),
-            copyable: true,
-            placeholder: '—',
-          }),
-          textEntry<OrderDetail>({
-            name: 'shippingAddress',
-            label: () => t('orders.detail.shippingAddress'),
-            columnSpan: 'full',
-          }),
-          textEntry<OrderDetail>({
-            name: 'notes',
-            label: () => t('orders.detail.notes'),
-            columnSpan: 'full',
-            hidden: (r) => !r.notes,
-          }),
-        ],
-      }),
-      repeatableEntry<OrderDetail>({
-        name: 'items',
-        label: () => t('orders.detail.itemsSection', { count: record.itemCount }),
-        layout: 'table',
-        columnSpan: 'full',
-        schema: [
-          customEntry({
-            name: 'productName',
-            label: () => t('orders.detail.productHeader'),
-            render: (line) =>
+      InfoSection.make<OrderDetail>(() => t('orders.detail.customerSection'))
+        .columns(2)
+        .schema([
+          TextEntry.make<OrderDetail, 'id'>('id')
+            .label(() => t('orders.detail.orderId'))
+            .mono()
+            .copyable(),
+          TextEntry.make<OrderDetail, 'createdAt'>('createdAt')
+            .label(() => t('orders.detail.createdAt'))
+            .dateTime()
+            .since(),
+          TextEntry.make<OrderDetail>('customer.name')
+            .label(() => t('orders.detail.customerName'))
+            .placeholder(() => t('orders.detail.unknownCustomer')),
+          TextEntry.make<OrderDetail>('customer.email')
+            .label(() => t('orders.detail.customerEmail'))
+            .copyable()
+            .placeholder('—'),
+          TextEntry.make<OrderDetail, 'shippingAddress'>('shippingAddress')
+            .label(() => t('orders.detail.shippingAddress'))
+            .columnSpan('full'),
+          TextEntry.make<OrderDetail, 'notes'>('notes')
+            .label(() => t('orders.detail.notes'))
+            .columnSpan('full')
+            .hidden((r) => !r.notes),
+        ]),
+      RepeatableEntry.make<OrderDetail, OrderLineItem>('items')
+        .label(() => t('orders.detail.itemsSection', { count: record.itemCount }))
+        .layout('table')
+        .columnSpan('full')
+        .schema([
+          CustomEntry.make<OrderLineItem, 'productName'>('productName')
+            .label(() => t('orders.detail.productHeader'))
+            .render((line) =>
               h('div', { class: 'flex flex-col' }, [
                 h('span', { class: 'font-medium' }, String(line.productName ?? '')),
                 h(
@@ -684,28 +622,21 @@ export const ordersResource = defineResource<
                   String(line.sku ?? ''),
                 ),
               ]),
-          }),
-          textEntry({
-            name: 'unitPriceCents',
-            label: () => t('orders.detail.unitPrice'),
-            money: true,
-            align: 'end',
-          }),
-          textEntry({
-            name: 'quantity',
-            label: () => t('orders.detail.quantity'),
-            numeric: true,
-            align: 'end',
-            format: (val) => `× ${Number(val ?? 0)}`,
-          }),
-          textEntry({
-            name: 'subtotalCents',
-            label: () => t('orders.detail.subtotal'),
-            money: true,
-            align: 'end',
-          }),
-        ],
-      }),
+            ),
+          TextEntry.make<OrderLineItem, 'unitPriceCents'>('unitPriceCents')
+            .label(() => t('orders.detail.unitPrice'))
+            .money()
+            .align('end'),
+          TextEntry.make<OrderLineItem, 'quantity'>('quantity')
+            .label(() => t('orders.detail.quantity'))
+            .numeric()
+            .align('end')
+            .format((val) => `× ${Number(val ?? 0)}`),
+          TextEntry.make<OrderLineItem, 'subtotalCents'>('subtotalCents')
+            .label(() => t('orders.detail.subtotal'))
+            .money()
+            .align('end'),
+        ]),
     ],
     extraComponent: OrderLogisticsCard,
     footerSummary: (record, { t, locale }) => ({

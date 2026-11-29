@@ -1,7 +1,7 @@
-import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
 export function useSeriesVisibility(allKeys: MaybeRefOrGetter<readonly string[]>) {
-  const hiddenKeys = ref<Set<string>>(new Set())
+  const hiddenKeys = shallowRef<Set<string>>(new Set())
   const hoveredKey = shallowRef<string | null>(null)
 
   watch(

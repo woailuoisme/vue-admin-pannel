@@ -22,9 +22,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from 'cn'
-import type { AdminTableFeatures } from '../composables/useResourceTable'
+import type { AdminTableFeatures } from '../features'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta } from '../types'
 
@@ -78,53 +78,56 @@ const headerAlignClass = computed(() => {
       class="-ml-2 h-8 px-2"
       @click="column.toggleSorting(sorted === 'asc')"
     >
-      <FlexRender :render="column.columnDef.header" :props="header.getContext()" />
+      <FlexRender :header="header" />
       <ArrowUp v-if="sorted === 'asc'" data-icon="inline-end" />
       <ArrowDown v-else-if="sorted === 'desc'" data-icon="inline-end" />
       <ArrowUpDown v-else data-icon="inline-end" class="opacity-40" />
     </Button>
 
     <span v-else class="truncate">
-      <FlexRender :render="column.columnDef.header" :props="header.getContext()" />
+      <FlexRender :header="header" />
     </span>
 
-    <Button
-      v-if="isActionsCol && canPin"
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      :aria-label="
-        isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')
-      "
-      :title="isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')"
-      :class="
-        cn(
-          'transition-opacity',
-          isPinned === 'end'
-            ? 'text-primary opacity-100'
-            : 'text-muted-foreground opacity-45 hover:opacity-100 focus-visible:opacity-100',
-        )
-      "
-      @click="toggleActionsPin"
-    >
-      <PinOff v-if="isPinned === 'end'" />
-      <Pin v-else />
-    </Button>
+    <Tooltip v-if="isActionsCol && canPin">
+      <TooltipTrigger as-child>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="
+            isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')
+          "
+          :class="
+            cn(
+              'transition-opacity',
+              isPinned === 'end'
+                ? 'text-primary opacity-100'
+                : 'text-muted-foreground opacity-45 hover:opacity-100 focus-visible:opacity-100',
+            )
+          "
+          @click="toggleActionsPin"
+        >
+          <PinOff v-if="isPinned === 'end'" />
+          <Pin v-else />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {{ isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight') }}
+      </TooltipContent>
+    </Tooltip>
 
-    <TooltipProvider v-if="meta?.headerTooltip" :delay-duration="200">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <button
-            type="button"
-            class="inline-flex shrink-0 items-center rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-            :aria-label="meta.headerTooltip"
-          >
-            <HelpCircle class="size-3.5" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent class="max-w-xs">{{ meta.headerTooltip }}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Tooltip v-if="meta?.headerTooltip">
+      <TooltipTrigger as-child>
+        <button
+          type="button"
+          class="inline-flex shrink-0 items-center rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+          :aria-label="meta.headerTooltip"
+        >
+          <HelpCircle class="size-3.5" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent class="max-w-xs">{{ meta.headerTooltip }}</TooltipContent>
+    </Tooltip>
 
     <DropdownMenu v-if="showMenu">
       <DropdownMenuTrigger as-child>
@@ -190,7 +193,7 @@ const headerAlignClass = computed(() => {
     v-if="canResize"
     role="separator"
     aria-orientation="vertical"
-    :title="t('table.headerMenu.resizeHint')"
+    :aria-label="t('table.headerMenu.resizeHint')"
     :class="
       cn(
         'absolute top-0 right-0 h-full w-1.5 cursor-col-resize select-none touch-none opacity-0 transition-opacity hover:bg-primary/60 hover:opacity-100 group-hover/head:opacity-60',

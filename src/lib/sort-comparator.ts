@@ -1,3 +1,5 @@
+import { resolvePathValue } from './path'
+
 /** 排序键：字段名 + 是否降序 */
 export interface SortKeySpec {
   key: string
@@ -18,7 +20,7 @@ export function compareBySortKeys<T extends Record<string, unknown>>(
   specs: readonly SortKeySpec[],
 ): number {
   for (const spec of specs) {
-    const cmp = compareFieldValues(a[spec.key], b[spec.key])
+    const cmp = compareFieldValues(resolvePathValue(a, spec.key), resolvePathValue(b, spec.key))
     if (cmp !== 0) return spec.desc ? -cmp : cmp
   }
   return 0

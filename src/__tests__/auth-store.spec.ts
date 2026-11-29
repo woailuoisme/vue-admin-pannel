@@ -1,6 +1,6 @@
 import { setupServer } from 'msw/node'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http as httpClient } from '@/lib/http'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 const server = setupServer(...handlers)
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterEach(() => server.resetHandlers())
 beforeEach(async () => {
   setActivePinia(createPinia())
   resetAuthAndIdempotencyState()

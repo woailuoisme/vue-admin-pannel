@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { FilterValue } from '@/lib/api-types'
 import { useDataTableContext } from '../context'
@@ -43,7 +44,11 @@ function onTabSelect(nextKey: string | number) {
   <Tabs v-if="tabItems.length > 0" :model-value="activeTabKey" @update:model-value="onTabSelect">
     <TabsList>
       <TabsTrigger v-for="tab in tabItems" :key="tab.key" :value="tab.key">
-        {{ tab.label }}
+        <component :is="tab.icon" v-if="tab.icon" data-icon="inline-start" />
+        <span>{{ tab.label }}</span>
+        <Badge v-if="tab.badge !== undefined" variant="secondary" class="h-4 px-1.5 text-xs">
+          {{ tab.badge }}
+        </Badge>
       </TabsTrigger>
     </TabsList>
   </Tabs>

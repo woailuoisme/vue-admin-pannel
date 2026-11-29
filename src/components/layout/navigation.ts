@@ -51,6 +51,9 @@ export interface NavFlatLeafItem {
   icon: Component
   order: number
   parentTitle?: string
+  groupKey?: string
+  groupTitle?: string
+  source?: 'nav' | 'extra'
   badge?: string | number
   matchPaths?: readonly string[]
 }
@@ -149,7 +152,7 @@ export function resolveNavigationTree(
   return { groups, extraRoutes }
 }
 
-/** 扁平化提取所有可导航叶子路由，供命令面板 ⌘K 快速跳转 */
+/** 扁平化提取所有可导航叶子路由，并附带所属模块分组元信息供命令面板 ⌘K 展示 */
 export function flattenNavLeafItems(
   groups: readonly ResolvedNavGroup[],
   extraRoutes: readonly ResolvedNavItem[] = [],
@@ -157,7 +160,14 @@ export function flattenNavLeafItems(
   const result: NavFlatLeafItem[] = []
   let seq = 0
 
-  const visit = (items: readonly ResolvedNavItem[], parentTitle?: string) => {
+  const visit = (
+    items: readonly ResolvedNavItem[],
+    source: 'nav' | 'extra',
+    fallbackGroupKey: string,
+    fallbackGroupTitle?: string,
+    parentId?: string,
+    parentTitle?: string,
+  ) => {
     for (const item of items) {
       if (item.to) {
         result.push({
@@ -167,20 +177,23 @@ export function flattenNavLeafItems(
           icon: item.icon ?? Folder,
           order: seq++,
           parentTitle,
+          groupKey: parentId ?? fallbackGroupKey,
+          groupTitle: parentTitle ?? fallbackGroupTitle,
+          source,
           badge: item.badge,
           matchPaths: item.matchPaths,
         })
       }
       if (item.children.length > 0) {
-        visit(item.children, item.title)
+        visit(item.children, source, fallbackGroupKey, fallbackGroupTitle, item.id, item.title)
       }
     }
   }
 
   for (const group of groups) {
-    visit(group.items)
+    visit(group.items, 'nav', group.key, group.label)
   }
-  visit(extraRoutes)
+  visit(extraRoutes, 'extra', '__account__')
   return result
 }
 
@@ -213,9 +226,11 @@ export function findNavBreadcrumbTrail(
   groups: readonly ResolvedNavGroup[],
   extraRoutes: readonly ResolvedNavItem[],
   currentPath: string,
+  detailTitle?: string,
 ): NavBreadcrumbItem[] {
   let bestTrail: NavBreadcrumbItem[] = []
   let bestScore = -1
+  let bestMatchedTo: string | undefined
 
   const visit = (items: readonly ResolvedNavItem[], trail: NavBreadcrumbItem[]) => {
     for (const item of items) {
@@ -228,6 +243,7 @@ export function findNavBreadcrumbTrail(
         if (score > bestScore) {
           bestScore = score
           bestTrail = nextTrail
+          bestMatchedTo = item.to
         }
       }
       if (item.children.length > 0) {
@@ -240,6 +256,17 @@ export function findNavBreadcrumbTrail(
     visit(group.items, [])
   }
   visit(extraRoutes, [])
+
+  if (
+    detailTitle &&
+    bestMatchedTo &&
+    bestMatchedTo !== '/' &&
+    currentPath.startsWith(`${bestMatchedTo}/`) &&
+    currentPath !== bestMatchedTo
+  ) {
+    return [...bestTrail, { id: `${bestTrail.at(-1)?.id ?? 'page'}__detail`, title: detailTitle }]
+  }
+
   return bestTrail
 }
 

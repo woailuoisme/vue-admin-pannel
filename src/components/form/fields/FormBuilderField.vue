@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { ChevronDown, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { resolveLabel } from '@/lib/layout-grid'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from 'cn'
-import { resolveLabel } from '../factories'
 import type { BuilderBlockConfig, BuilderFieldConfig, BuilderFieldValueItem } from '../types'
 import { useFormSchemaContext } from '../useFormSchema'
 import FormSubFieldGrid from './FormSubFieldGrid.vue'
@@ -26,10 +26,12 @@ const {
   id,
   config,
   disabled = false,
+  invalid = false,
 } = defineProps<{
   id: string
   config: BuilderFieldConfig
   disabled?: boolean
+  invalid?: boolean
 }>()
 
 const modelValue = defineModel<unknown>()
@@ -59,6 +61,7 @@ const items = computed<BuilderFieldValueItem[]>(() =>
 
 const blockMap = computed(() => new Map(config.blocks.map((b) => [b.type, b] as const)))
 const isReorderable = computed(() => config.reorderable !== false)
+const addBlockLabel = computed(() => resolveLabel(config.addLabel) || t('form.addBlock'))
 
 function commitBlocks(next: BuilderFieldValueItem[]) {
   modelValue.value = next
@@ -92,6 +95,14 @@ function canAddBlock(block: BuilderBlockConfig): boolean {
   if (block.maxItems !== undefined && countOfType(block.type) >= block.maxItems) return false
   return true
 }
+
+const resolvedBlocksMenu = computed(() =>
+  config.blocks.map((block) => ({
+    block,
+    label: resolveLabel(block.label),
+    disabled: !canAddBlock(block),
+  })),
+)
 
 const resolvedItems = computed(() =>
   items.value.map((item, index) => {
@@ -132,13 +143,13 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
     type: current.type,
     data: { ...current.data, [fieldName]: nextVal },
   })
-  formCtx.clearServerError(`${config.name}.${index}.data.${fieldName}`)
+  formCtx.clearServerError(`${config.name}[${index}].data.${fieldName}`)
   modelValue.value = next
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
+  <div :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-3">
     <SortableListContainer
       :reorderable="isReorderable"
       :disabled="disabled"
@@ -197,10 +208,10 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
         <FormSubFieldGrid
           v-if="!entry.collapsed && entry.block"
           :id-prefix="`${id}-${entry.index}`"
-          :field-path-prefix="`${config.name}.${entry.index}.data`"
+          :field-path-prefix="`${config.name}[${entry.index}].data`"
           :fields="entry.block.fields"
           :row-values="entry.item.data"
-          :columns="entry.block.columns ?? 1"
+          :columns="entry.block.columns ?? 2"
           :disabled="disabled"
           class="pt-3"
           @update-field="(fieldName, val) => updateBlockField(entry.index, fieldName, val)"
@@ -214,19 +225,19 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
         <DropdownMenuTrigger as-child>
           <Button type="button" variant="outline" size="sm" :disabled="!canAddTotal">
             <Plus data-icon="inline-start" />
-            <span>{{ resolveLabel(config.addLabel) || t('form.addBlock') }}</span>
+            {{ addBlockLabel }}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" class="w-48">
           <DropdownMenuGroup>
             <DropdownMenuItem
-              v-for="block in config.blocks"
-              :key="block.type"
-              :disabled="!canAddBlock(block)"
-              @select="addBlock(block)"
+              v-for="item in resolvedBlocksMenu"
+              :key="item.block.type"
+              :disabled="item.disabled"
+              @click="addBlock(item.block)"
             >
-              <component :is="block.icon" v-if="block.icon" />
-              <span>{{ resolveLabel(block.label) }}</span>
+              <component :is="item.block.icon" v-if="item.block.icon" />
+              <span>{{ item.label }}</span>
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

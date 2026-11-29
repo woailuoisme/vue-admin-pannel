@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { onScopeDispose, readonly, shallowRef } from 'vue'
 import { useAsyncQueuer } from '@tanstack/vue-pacer'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
@@ -10,6 +10,8 @@ export interface BulkExecutionSummary {
   total: number
   succeeded: number
   failed: number
+  succeededIds: string[]
+  failedIds: string[]
   forbidden: boolean
   errors: string[]
 }
@@ -40,6 +42,8 @@ export function useBulkActions(options: UseBulkActionsOptions) {
 
   let succeeded = 0
   let failed = 0
+  let succeededIds: string[] = []
+  let failedIds: string[] = []
   let forbidden = false
   let errors: string[] = []
   let resolveBatch: (() => void) | null = null
@@ -52,12 +56,14 @@ export function useBulkActions(options: UseBulkActionsOptions) {
       concurrency: Math.max(1, options.concurrency ?? 4),
       started: false,
       throwOnError: false,
-      onSuccess: () => {
+      onSuccess: (_result, task) => {
         succeeded += 1
+        succeededIds.push(task.id)
         progress.value = { total: progress.value.total, settled: progress.value.settled + 1 }
       },
-      onError: (reason) => {
+      onError: (reason, task) => {
         failed += 1
+        failedIds.push(task.id)
         progress.value = { total: progress.value.total, settled: progress.value.settled + 1 }
         if (isApiError(reason)) {
           if (reason.isForbidden) {
@@ -89,7 +95,15 @@ export function useBulkActions(options: UseBulkActionsOptions) {
     executor: (id: string) => Promise<unknown>,
   ): Promise<BulkExecutionSummary> {
     if (ids.length === 0 || isRunning.value) {
-      return { total: 0, succeeded: 0, failed: 0, forbidden: false, errors: [] }
+      return {
+        total: 0,
+        succeeded: 0,
+        failed: 0,
+        succeededIds: [],
+        failedIds: [],
+        forbidden: false,
+        errors: [],
+      }
     }
 
     isRunning.value = true
@@ -97,6 +111,8 @@ export function useBulkActions(options: UseBulkActionsOptions) {
     progress.value = { total: ids.length, settled: 0 }
     succeeded = 0
     failed = 0
+    succeededIds = []
+    failedIds = []
     forbidden = false
     errors = []
 
@@ -117,10 +133,13 @@ export function useBulkActions(options: UseBulkActionsOptions) {
       await batchDone
 
       if (forbidden) {
-        const remaining = ids.length - (succeeded + failed)
-        if (remaining > 0) {
-          failed += remaining
+        const settledSet = new Set([...succeededIds, ...failedIds])
+        for (const id of ids) {
+          if (!settledSet.has(id)) {
+            failedIds.push(id)
+          }
         }
+        failed = failedIds.length
       }
 
       if (succeeded > 0) {
@@ -137,6 +156,8 @@ export function useBulkActions(options: UseBulkActionsOptions) {
         total: ids.length,
         succeeded,
         failed,
+        succeededIds: [...succeededIds],
+        failedIds: [...failedIds],
         forbidden,
         errors,
       }
@@ -174,10 +195,17 @@ export function useBulkActions(options: UseBulkActionsOptions) {
     }
   }
 
+  onScopeDispose(() => {
+    queuer.stop()
+    queuer.clear()
+    resolveBatch?.()
+    resolveBatch = null
+  })
+
   return {
-    isRunning,
-    activeActionKey,
-    progress,
+    isRunning: readonly(isRunning),
+    activeActionKey: readonly(activeActionKey),
+    progress: readonly(progress),
     runBatch,
   }
 }

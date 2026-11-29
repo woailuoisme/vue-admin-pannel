@@ -3,16 +3,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import { Maximize2, Minimize2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { ConfirmDialog, SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -98,17 +89,16 @@ const isFullscreen = computed(() =>
 )
 
 const useMobileDrawer = computed(
-  () => isMobileViewport.value && resolved.value.responsive === 'drawer' && !isFullscreen.value,
+  () =>
+    isMobileViewport.value &&
+    resolved.value.responsive === 'drawer' &&
+    resolved.value.fullscreen !== true,
 )
 
 const isSheet = computed(() => !useMobileDrawer.value && resolved.value.presentation === 'sheet')
 
 const isPageScrollDialog = computed(
-  () =>
-    !useMobileDrawer.value &&
-    !isSheet.value &&
-    resolved.value.scrollMode === 'page' &&
-    !isFullscreen.value,
+  () => !useMobileDrawer.value && !isSheet.value && resolved.value.scrollMode === 'page',
 )
 
 const bodyScrollClass = computed(() => {
@@ -229,20 +219,23 @@ defineExpose({
           </component>
         </div>
 
-        <Button
+        <SafeTooltip
           v-if="canToggleFullscreen && !isMobileForcedFullscreen"
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          class="-mt-1 shrink-0"
-          data-slot="overlay-fullscreen-toggle"
-          :aria-label="isFullscreen ? t('actions.exitFullscreen') : t('actions.fullscreen')"
-          :title="isFullscreen ? t('actions.exitFullscreen') : t('actions.fullscreen')"
-          @click="toggleFullscreen"
+          :content="isFullscreen ? t('actions.exitFullscreen') : t('actions.fullscreen')"
         >
-          <Minimize2 v-if="isFullscreen" />
-          <Maximize2 v-else />
-        </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            class="-mt-1 shrink-0"
+            data-slot="overlay-fullscreen-toggle"
+            :aria-label="isFullscreen ? t('actions.exitFullscreen') : t('actions.fullscreen')"
+            @click="toggleFullscreen"
+          >
+            <Minimize2 v-if="isFullscreen" />
+            <Maximize2 v-else />
+          </Button>
+        </SafeTooltip>
       </div>
     </component>
   </DefineHeaderBar>
@@ -280,7 +273,13 @@ defineExpose({
 
   <Drawer v-if="useMobileDrawer" :open="open" @update:open="handleOpenUpdate">
     <DrawerContent
-      :class="cn('max-h-[92dvh] gap-0 p-0 overflow-hidden', resolved.contentClass)"
+      :class="
+        cn(
+          'max-h-[92dvh] gap-0 p-0 overflow-hidden',
+          isFullscreen && 'h-dvh max-h-dvh rounded-none border-0',
+          resolved.contentClass,
+        )
+      "
       @escape-key-down="handleEscapeKeyDown"
       @pointer-down-outside="handlePointerDownOutside"
     >
@@ -328,18 +327,12 @@ defineExpose({
     </DialogContent>
   </Dialog>
 
-  <AlertDialog v-model:open="discardConfirmOpen">
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{{ t('form.unsavedTitle') }}</AlertDialogTitle>
-        <AlertDialogDescription>{{ t('form.unsavedDescription') }}</AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>{{ t('form.keepEditing') }}</AlertDialogCancel>
-        <AlertDialogAction @click="confirmDiscard">
-          {{ t('form.discardChanges') }}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <ConfirmDialog
+    v-model:open="discardConfirmOpen"
+    :title="t('form.unsavedTitle')"
+    :description="t('form.unsavedDescription')"
+    :cancel-label="t('form.keepEditing')"
+    :confirm-label="t('form.discardChanges')"
+    @confirm="confirmDiscard"
+  />
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge, type BadgeVariants } from '@/components/ui/badge'
@@ -13,8 +13,8 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
+import { STATUS_DOT_CLASSES, type StatusDotTone } from '@/components/display'
 import type { FilterOption } from '../types'
-import { STATUS_DOT_CLASSES, type StatusDotTone } from './cell-wrapper'
 
 const {
   value,
@@ -40,6 +40,17 @@ const { t } = useI18n()
 const editing = shallowRef(editMode === 'always')
 const open = shallowRef(false)
 const pending = shallowRef(false)
+
+watch(
+  () => editMode,
+  (nextMode) => {
+    if (nextMode === 'always') {
+      editing.value = true
+    } else if (!open.value) {
+      editing.value = false
+    }
+  },
+)
 
 const currentLabel = computed(() => options.find((opt) => opt.value === value)?.label ?? value)
 

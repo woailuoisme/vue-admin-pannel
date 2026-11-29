@@ -20,6 +20,7 @@ import type { ResolvedNavGroup } from './navigation'
 
 defineProps<{
   navGroups: readonly ResolvedNavGroup[]
+  onResetMock?: () => Promise<void>
 }>()
 
 const { t } = useI18n()
@@ -60,7 +61,7 @@ const { t } = useI18n()
       </SidebarGroup>
     </SidebarContent>
 
-    <AppSidebarUserMenu />
+    <AppSidebarUserMenu :on-reset-mock="onResetMock" />
     <SidebarRail />
   </Sidebar>
 </template>

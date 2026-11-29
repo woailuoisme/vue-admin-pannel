@@ -1,23 +1,54 @@
-import { inject, provide, readonly, shallowRef, type InjectionKey } from 'vue'
+import {
+  computed,
+  inject,
+  provide,
+  readonly,
+  shallowRef,
+  toValue,
+  type InjectionKey,
+  type MaybeRefOrGetter,
+  type VNodeChild,
+} from 'vue'
 import { useForm } from '@tanstack/vue-form'
 import type { z } from 'zod'
+import { notify } from '@/components/notification'
 import { isApiError } from '@/lib/api-error'
 import { extractFormFieldErrors } from '@/lib/form-errors'
-import type { FormOperation, FormValues } from './types'
+import { i18n } from '@/locales'
+import {
+  applyDehydration,
+  collectFieldConfigs,
+  extractRequiredFieldsFromZod,
+  resolveFormNodes,
+} from './schema-utils'
+import type { FormOperation, FormSchemaInput, FormValidateMode, FormValues } from './types'
 
 export interface UseFormSchemaOptions<TValues extends FormValues> {
   defaultValues: TValues
   schema?: z.ZodType<unknown>
-  operation?: FormOperation
-  inlineLabels?: boolean
+  nodes?: MaybeRefOrGetter<readonly FormSchemaInput<TValues>[]>
+  operation?: MaybeRefOrGetter<FormOperation | undefined>
+  inlineLabels?: MaybeRefOrGetter<boolean | undefined>
+  validateOn?: FormValidateMode
   onSubmit: (values: TValues) => Promise<void> | void
 }
 
 export function useFormSchema<TValues extends FormValues>(options: UseFormSchemaOptions<TValues>) {
   const serverErrors = shallowRef<Record<string, string[]>>({})
+  const structureErrors = shallowRef<Record<string, string[]>>({})
   const submitError = shallowRef<string | null>(null)
-  const operation: FormOperation = options.operation ?? 'create'
-  const inlineLabels = Boolean(options.inlineLabels)
+  const uploadingFields = shallowRef<Set<string>>(new Set())
+  const duplicateKeyValueFields = shallowRef<Set<string>>(new Set())
+  const revealedFields = shallowRef<Set<string>>(new Set())
+  const operation = computed<FormOperation>(() => toValue(options.operation) ?? 'create')
+  const inlineLabels = computed(() => Boolean(toValue(options.inlineLabels)))
+  const validateOn: FormValidateMode = options.validateOn ?? 'blur'
+
+  const requiredFieldPaths = computed(() => extractRequiredFieldsFromZod(options.schema))
+  const resolvedNodes = computed(() =>
+    options.nodes ? resolveFormNodes(toValue(options.nodes)) : undefined,
+  )
+  const hasActiveUploads = computed(() => uploadingFields.value.size > 0)
 
   const form = useForm({
     defaultValues: options.defaultValues,
@@ -26,14 +57,22 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
           validators: {
             // eslint-disable-next-line typescript/no-explicit-any
             onSubmit: options.schema as any,
+            ...(validateOn === 'change'
+              ? // eslint-disable-next-line typescript/no-explicit-any
+                { onChange: options.schema as any }
+              : validateOn === 'blur'
+                ? // eslint-disable-next-line typescript/no-explicit-any
+                  { onBlur: options.schema as any }
+                : {}),
           },
         }
       : {}),
     onSubmit: async ({ value }) => {
       serverErrors.value = {}
       submitError.value = null
+      const payload = applyDehydration(value as TValues, resolvedNodes.value, operation.value)
       try {
-        await options.onSubmit(value as TValues)
+        await options.onSubmit(payload)
       } catch (error) {
         if (isApiError(error) && error.isValidationError && error.errors) {
           serverErrors.value = error.errors
@@ -48,6 +87,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   const values = form.useStore((state) => state.values as TValues)
   const isSubmitting = form.useStore((state) => state.isSubmitting)
   const isDirty = form.useStore((state) => state.isDirty)
+  const submissionAttempts = form.useStore((state) => state.submissionAttempts)
 
   function setFieldValue(fieldName: string, value: unknown) {
     clearServerError(fieldName)
@@ -56,20 +96,112 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   }
 
   function clearServerError(fieldName: string) {
-    if (!serverErrors.value[fieldName]?.length) return
+    const altDot = fieldName.replace(/\[(\d+)\]/g, '.$1')
+    if (!serverErrors.value[fieldName]?.length && !serverErrors.value[altDot]?.length) return
     const next = { ...serverErrors.value }
     delete next[fieldName]
+    delete next[altDot]
     serverErrors.value = next
+  }
+
+  function setFieldUploading(fieldName: string, uploading: boolean) {
+    const next = new Set(uploadingFields.value)
+    if (uploading) next.add(fieldName)
+    else next.delete(fieldName)
+    uploadingFields.value = next
+  }
+
+  function setKeyValueDuplicate(fieldName: string, hasDuplicate: boolean) {
+    const next = new Set(duplicateKeyValueFields.value)
+    if (hasDuplicate) {
+      next.add(fieldName)
+    } else {
+      next.delete(fieldName)
+      if (structureErrors.value[fieldName]) {
+        const nextErrs = { ...structureErrors.value }
+        delete nextErrs[fieldName]
+        structureErrors.value = nextErrs
+      }
+    }
+    duplicateKeyValueFields.value = next
+  }
+
+  function validateStructuralRules(): boolean {
+    const nextErrors: Record<string, string[]> = {}
+
+    for (const kvField of duplicateKeyValueFields.value) {
+      nextErrors[kvField] = [i18n.global.t('form.duplicateKeyError')]
+    }
+
+    if (resolvedNodes.value) {
+      for (const cfg of collectFieldConfigs(resolvedNodes.value)) {
+        if (cfg.kind === 'repeater' && cfg.distinct) {
+          const list = values.value[cfg.name]
+          if (Array.isArray(list)) {
+            const seen = new Map<string, number[]>()
+            list.forEach((row, idx) => {
+              if (!row || typeof row !== 'object') return
+              const rawVal = (row as Record<string, unknown>)[cfg.distinct!]
+              if (rawVal === null || rawVal === undefined || rawVal === '') return
+              const key = String(rawVal)
+              const indices = seen.get(key) ?? []
+              indices.push(idx)
+              seen.set(key, indices)
+            })
+            for (const indices of seen.values()) {
+              if (indices.length > 1) {
+                for (const idx of indices) {
+                  nextErrors[`${cfg.name}[${idx}].${cfg.distinct}`] = [
+                    i18n.global.t('form.distinctFieldError'),
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    structureErrors.value = nextErrors
+    return Object.keys(nextErrors).length === 0
+  }
+
+  function revealFields(fieldNames: readonly string[]) {
+    if (fieldNames.length === 0) return
+    const next = new Set(revealedFields.value)
+    for (const name of fieldNames) {
+      next.add(name)
+    }
+    revealedFields.value = next
   }
 
   function reset(nextValues?: TValues) {
     serverErrors.value = {}
+    structureErrors.value = {}
     submitError.value = null
+    revealedFields.value = new Set()
     form.reset(nextValues ?? options.defaultValues)
   }
 
-  function getFieldErrors(fieldName: string, metaErrors: readonly unknown[]) {
-    return extractFormFieldErrors(fieldName, metaErrors, serverErrors.value)
+  function getFieldErrors(fieldName: string, metaErrors: readonly unknown[], isTouched = true) {
+    const showClientErrors =
+      isTouched || submissionAttempts.value > 0 || revealedFields.value.has(fieldName)
+    const mergedServer = { ...serverErrors.value, ...structureErrors.value }
+    return extractFormFieldErrors(fieldName, showClientErrors ? metaErrors : [], mergedServer)
+  }
+
+  async function handleSubmit() {
+    if (hasActiveUploads.value) {
+      notify.warning(i18n.global.t('form.uploadInProgress'))
+      return
+    }
+    if (!validateStructuralRules()) {
+      return
+    }
+    if (options.schema && validateOn !== 'submit') {
+      await form.validate(validateOn)
+    }
+    await form.handleSubmit()
   }
 
   return {
@@ -79,13 +211,19 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     values,
     isSubmitting,
     isDirty,
+    submissionAttempts,
+    hasActiveUploads,
+    requiredFieldPaths,
     serverErrors: readonly(serverErrors),
     submitError: readonly(submitError),
     setFieldValue,
     clearServerError,
+    setFieldUploading,
+    setKeyValueDuplicate,
+    revealFields,
     reset,
     getFieldErrors,
-    handleSubmit: () => form.handleSubmit(),
+    handleSubmit,
   }
 }
 
@@ -94,11 +232,18 @@ export type FormSchemaContext<TValues extends FormValues = FormValues> = ReturnT
 >
 
 const FORM_CONTEXT_KEY: InjectionKey<FormSchemaContext<FormValues>> = Symbol('admin-schema-form')
+const FORM_SLOTS_KEY: InjectionKey<
+  (name: string) => ((props: Record<string, unknown>) => VNodeChild) | undefined
+> = Symbol('admin-schema-form-slots')
 
 export function provideFormSchemaContext<TValues extends FormValues>(
   context: FormSchemaContext<TValues>,
+  slotResolver?: (name: string) => ((props: Record<string, unknown>) => VNodeChild) | undefined,
 ) {
   provide(FORM_CONTEXT_KEY, context as unknown as FormSchemaContext<FormValues>)
+  if (slotResolver) {
+    provide(FORM_SLOTS_KEY, slotResolver)
+  }
 }
 
 export function tryUseFormSchemaContext<TValues extends FormValues = FormValues>() {
@@ -112,4 +257,8 @@ export function useFormSchemaContext<TValues extends FormValues = FormValues>() 
     throw new Error('useFormSchemaContext must be used inside <SchemaForm>')
   }
   return ctx as unknown as FormSchemaContext<TValues>
+}
+
+export function useFormFieldSlotResolver() {
+  return inject(FORM_SLOTS_KEY, null)
 }

@@ -1,4 +1,12 @@
-import { inject, provide, type InjectionKey, type Ref, type ShallowRef } from 'vue'
+import {
+  inject,
+  provide,
+  toValue,
+  type InjectionKey,
+  type MaybeRefOrGetter,
+  type Ref,
+  type ShallowRef,
+} from 'vue'
 import type { Map as MaplibreMap } from 'maplibre-gl'
 import { computeLngLatBounds } from './geo'
 import type { LngLatTuple, MapThemePreset } from './types'
@@ -53,13 +61,16 @@ export function useMapContext(): MapContextValue {
 }
 
 /** 构造基于 MapLibre 实例的通用相机与尺寸控制命令 */
-export function createMapCommands(mapRef: ShallowRef<MaplibreMap | null>, defaultZoom = 11) {
+export function createMapCommands(
+  mapRef: ShallowRef<MaplibreMap | null>,
+  defaultZoom: MaybeRefOrGetter<number> = 11,
+) {
   function flyTo(coords: LngLatTuple, options: MapFlyToOptions = {}) {
     const instance = mapRef.value
     if (!instance) return
     instance.flyTo({
       center: coords,
-      zoom: options.zoom ?? Math.max(instance.getZoom(), defaultZoom),
+      zoom: options.zoom ?? Math.max(instance.getZoom(), toValue(defaultZoom)),
       duration: options.duration ?? 650,
       ...(options.pitch !== undefined ? { pitch: options.pitch } : {}),
       ...(options.bearing !== undefined ? { bearing: options.bearing } : {}),

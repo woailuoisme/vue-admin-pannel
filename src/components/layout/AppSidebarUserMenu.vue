@@ -3,7 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { Bell, ChevronUp, LogOut, RotateCcw, User } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { notify, useNotificationCenter } from '@/components/notification'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -24,7 +24,9 @@ import {
 } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
 
-const isMockEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK === 'true'
+const props = defineProps<{
+  onResetMock?: () => Promise<void>
+}>()
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -49,11 +51,10 @@ async function handleSignOut() {
 }
 
 async function handleResetMock() {
-  if (!isMockEnabled) return
+  if (!props.onResetMock) return
   resettingMock.value = true
   try {
-    const { resetMockDatabase } = await import('@/mocks/db')
-    await resetMockDatabase()
+    await props.onResetMock()
     await queryClient.invalidateQueries()
     notify.success(t('actions.resetMockSuccess'))
   } catch {
@@ -94,19 +95,23 @@ async function handleResetMock() {
                 </Badge>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem @click="router.push('/profile')">
-                <User />
-                <span>{{ t('nav.profile') }}</span>
+              <DropdownMenuItem as-child>
+                <RouterLink to="/profile">
+                  <User />
+                  <span>{{ t('nav.profile') }}</span>
+                </RouterLink>
               </DropdownMenuItem>
-              <DropdownMenuItem @click="router.push('/notifications')">
-                <Bell />
-                <span>{{ t('nav.notifications') }}</span>
-                <Badge v-if="unreadCount > 0" variant="secondary" class="ml-auto">
-                  {{ unreadCount > 99 ? '99+' : unreadCount }}
-                </Badge>
+              <DropdownMenuItem as-child>
+                <RouterLink to="/notifications">
+                  <Bell />
+                  <span>{{ t('nav.notifications') }}</span>
+                  <Badge v-if="unreadCount > 0" variant="secondary" class="ml-auto">
+                    {{ unreadCount > 99 ? '99+' : unreadCount }}
+                  </Badge>
+                </RouterLink>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <template v-if="isMockEnabled">
+              <template v-if="props.onResetMock">
                 <DropdownMenuItem :disabled="resettingMock" @click="handleResetMock">
                   <RotateCcw />
                   <span>{{ t('actions.resetMock') }}</span>

@@ -4,6 +4,7 @@ import { Check, RotateCcw, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { cn } from 'cn'
+import { StatusDot } from '@/components/display'
 import { Button } from '@/components/ui/button'
 import { formatRelativeTime } from '@/lib/format'
 import { NOTIFICATION_STATUS_META } from '../status'
@@ -31,10 +32,14 @@ async function handleAction(action: NotificationAction) {
   if (action.markAsRead !== false && isUnread.value) {
     emit('read', props.item.id)
   }
-  await action.onClick?.()
-  if (action.to && router) {
-    await router.push(action.to)
-    emit('navigated')
+  try {
+    await action.onClick?.()
+    if (action.to && router) {
+      await router.push(action.to)
+      emit('navigated')
+    }
+  } catch {
+    // 动作执行或导航中止时不抛未捕获 rejection
   }
 }
 </script>
@@ -55,7 +60,7 @@ async function handleAction(action: NotificationAction) {
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div class="flex items-start justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2">
-          <span v-if="isUnread" class="size-2 shrink-0 rounded-full bg-primary" />
+          <StatusDot v-if="isUnread" tone="info" />
           <p class="truncate text-sm font-medium">{{ item.title }}</p>
         </div>
 

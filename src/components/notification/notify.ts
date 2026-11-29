@@ -60,7 +60,7 @@ function dispatchNotification(
 
   const sonnerData = hasSonnerData
     ? {
-        ...(payload.id ? { id: payload.id } : {}),
+        id,
         ...(payload.body ? { description: payload.body } : {}),
         ...(duration !== undefined ? { duration } : {}),
         ...(singleAction
@@ -79,18 +79,16 @@ function dispatchNotification(
       }
     : undefined
 
-  if (status === 'success') {
-    if (sonnerData) toast.success(payload.title, sonnerData)
-    else toast.success(payload.title)
-  } else if (status === 'danger') {
-    if (sonnerData) toast.error(payload.title, sonnerData)
-    else toast.error(payload.title)
-  } else if (status === 'warning') {
-    if (sonnerData) toast.warning(payload.title, sonnerData)
-    else toast.warning(payload.title)
+  const toastByStatus: Record<NotificationStatus, typeof toast.info> = {
+    success: toast.success,
+    danger: toast.error,
+    warning: toast.warning,
+    info: toast.info,
+  }
+  if (sonnerData) {
+    toastByStatus[status](payload.title, sonnerData)
   } else {
-    if (sonnerData) toast.info(payload.title, sonnerData)
-    else toast.info(payload.title)
+    toastByStatus[status](payload.title)
   }
 
   return id

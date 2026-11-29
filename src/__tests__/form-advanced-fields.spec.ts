@@ -8,33 +8,33 @@ import {
   type SortableDragEndEvent,
 } from '@/components/form/fields/sortable-utils'
 import {
-  builderField,
-  checkboxList,
-  codeEditor,
-  colorPicker,
-  datePicker,
-  fileUpload,
-  formCallout,
-  formFieldset,
-  formFlex,
+  BuilderBlock,
+  BuilderField,
+  Callout,
+  CheckboxListField,
+  CodeField,
+  ColorPickerField,
+  DatePickerField,
+  Fieldset,
+  FileUploadField,
+  Flex,
   FormBuilderField,
   FormCodeField,
   FormFileUploadField,
   FormKeyValueField,
   FormMarkdownField,
   FormRepeaterField,
-  hiddenField,
-  keyValueField,
-  markdownEditor,
-  radioField,
-  repeater,
-  richEditor,
+  HiddenField,
+  KeyValueField,
+  MarkdownField,
+  RadioField,
+  RepeaterField,
+  RichEditorField,
   SchemaForm,
-  sliderField,
-  textInput,
-  toggleButtons,
-  type BuilderBlockConfig,
-  type FormSchemaNode,
+  SliderField,
+  TextInput,
+  ToggleButtonsField,
+  type FormSchemaInput,
   type FormValues,
 } from '@/components/form'
 import { i18n } from '@/locales'
@@ -90,68 +90,33 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
   it('renders Fieldset/Flex/Callout layouts, respects operation visibleOn/hiddenOn, triggers suffixAction and reactive onValueChange', async () => {
     const onSubmit = vi.fn<(vals: FormValues) => void>()
 
-    const schema: FormSchemaNode<FormValues>[] = [
-      formCallout({
-        title: '配置说明',
-        description: '编辑模式下自动锁定编号，新建模式显示生成按钮。',
-      }),
-      formFieldset({
-        label: '基础控制区',
-        columns: 2,
-        children: [
-          textInput({
-            name: 'secret',
-            label: '密钥',
-            type: 'password',
-            revealable: true,
-            suffixAction: {
+    const schema: FormSchemaInput<FormValues>[] = [
+      Callout.make('配置说明').description('编辑模式下自动锁定编号，新建模式显示生成按钮。'),
+      Fieldset.make('基础控制区')
+        .columns(2)
+        .schema([
+          TextInput.make('secret')
+            .label('密钥')
+            .password()
+            .suffixAction({
               icon: Sparkles,
               tooltip: '生成默认密钥',
               onClick: ({ setValue }) => setValue('SEC-999'),
-            },
-          }),
-          textInput({
-            name: 'sourceName',
-            label: '名称',
-            onValueChange: ({ value, setFieldValue }) => {
+            }),
+          TextInput.make('sourceName')
+            .label('名称')
+            .onValueChange(({ value, setFieldValue }) => {
               setFieldValue('slugPreview', String(value ?? '').toLowerCase())
-            },
-          }),
-          textInput({
-            name: 'slugPreview',
-            label: '自动派生 Slug',
-          }),
-          textInput({
-            name: 'createOnlyNote',
-            label: '仅新建可见说明',
-            visibleOn: 'create',
-          }),
-          textInput({
-            name: 'editOnlyAudit',
-            label: '仅编辑可见审计',
-            hiddenOn: 'create',
-          }),
-          hiddenField({ name: 'tenantId' }),
-        ],
-      }),
-      formFlex({
-        from: 'sm',
-        children: [
-          sliderField({
-            name: 'discountRange',
-            label: '折扣区间',
-            range: true,
-            min: 0,
-            max: 100,
-            unit: '%',
-          }),
-          colorPicker({
-            name: 'brandColor',
-            label: '主题色',
-            swatches: ['#3b82f6', '#10b981'],
-          }),
-        ],
-      }),
+            }),
+          TextInput.make('slugPreview').label('自动派生 Slug'),
+          TextInput.make('createOnlyNote').label('仅新建可见说明').visibleOn('create'),
+          TextInput.make('editOnlyAudit').label('仅编辑可见审计').hiddenOn('create'),
+          HiddenField.make('tenantId'),
+        ]),
+      Flex.make({ from: 'sm' }).schema([
+        SliderField.make('discountRange').label('折扣区间').range().min(0).max(100).unit('%'),
+        ColorPickerField.make('brandColor').label('主题色').swatches(['#3b82f6', '#10b981']),
+      ]),
     ]
 
     const wrapper = mount(SchemaForm, {
@@ -218,41 +183,30 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
 
   it('supports CheckboxList search/bulk toggle, Radio cards, ToggleButtons, and Date range picker', async () => {
     const onSubmit = vi.fn<(vals: FormValues) => void>()
-    const schema: FormSchemaNode<FormValues>[] = [
-      checkboxList({
-        name: 'features',
-        label: '启用特性',
-        searchable: true,
-        bulkToggleable: true,
-        options: [
+    const schema: FormSchemaInput<FormValues>[] = [
+      CheckboxListField.make('features')
+        .label('启用特性')
+        .searchable()
+        .bulkToggleable()
+        .options([
           { label: 'Vue 3', value: 'vue', description: '响应式核心' },
           { label: 'TypeScript', value: 'ts', description: '类型检查' },
-        ],
-      }),
-      radioField({
-        name: 'plan',
-        label: '部署模式',
-        cards: true,
-        options: [
+        ]),
+      RadioField.make('plan')
+        .label('部署模式')
+        .cards()
+        .options([
           { label: '云托管', value: 'cloud' },
           { label: '私有化', value: 'onprem' },
-        ],
-      }),
-      toggleButtons({
-        name: 'channels',
-        label: '分发渠道',
-        multiple: true,
-        options: [
+        ]),
+      ToggleButtonsField.make('channels')
+        .label('分发渠道')
+        .multiple()
+        .options([
           { label: 'Web', value: 'web' },
           { label: 'Mobile', value: 'mobile' },
-        ],
-      }),
-      datePicker({
-        name: 'period',
-        label: '活动周期',
-        mode: 'range',
-        clearable: true,
-      }),
+        ]),
+      DatePickerField.make('period').label('活动周期').mode('range').clearable(),
     ]
 
     const wrapper = mount(SchemaForm, {
@@ -294,7 +248,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       props: {
         id: 'kv-test',
         modelValue: { env: 'prod' },
-        config: keyValueField({ name: 'meta', label: 'Meta', reorderable: true }),
+        config: KeyValueField.make('meta').label('Meta').reorderable().toConfig(),
         'onUpdate:modelValue': kvSpy,
       },
       global: { plugins: [i18n] },
@@ -329,7 +283,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       props: {
         id: 'upload-test',
         modelValue: null,
-        config: fileUpload({ name: 'avatar', label: 'Avatar', maxSizeKb: 1 }),
+        config: FileUploadField.make('avatar').label('Avatar').maxSizeKb(1).toConfig(),
       },
       global: { plugins: [i18n] },
     })
@@ -362,7 +316,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect((mdWrapper.find('textarea').element as HTMLTextAreaElement).value).toContain('**hello**')
     mdWrapper.unmount()
 
-    const codeSpy = vi.fn<(val: string) => void>()
+    const codeSpy = vi.fn<(val: unknown) => void>()
     const codeWrapper = mount(FormCodeField, {
       props: {
         id: 'code-test',
@@ -381,14 +335,12 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
   })
 
   it('supports Builder polymorphic blocks and Repeater reorder/clone/collapse workflows', async () => {
-    const blocks: BuilderBlockConfig[] = [
-      {
-        type: 'heading',
-        label: '标题区块',
-        icon: Type,
-        defaultData: () => ({ text: '默认标题' }),
-        fields: [textInput({ name: 'text', label: '标题内容' })],
-      },
+    const blocks = [
+      BuilderBlock.make('heading')
+        .label('标题区块')
+        .icon(Type)
+        .defaultData(() => ({ text: '默认标题' }))
+        .schema([TextInput.make('text').label('标题内容')]),
     ]
 
     const onSubmit = vi.fn<(vals: FormValues) => void>()
@@ -396,34 +348,17 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       attachTo: document.body,
       props: {
         schema: [
-          builderField({
-            name: 'sections',
-            label: '内容区块',
-            cloneable: true,
-            collapsible: true,
-            blocks,
-          }),
-          repeater({
-            name: 'tags',
-            label: '配置项',
-            reorderable: true,
-            cloneable: true,
-            collapsible: true,
-            defaultItem: () => ({ code: 'NEW' }),
-            fields: [textInput({ name: 'code', label: '代码' })],
-          }),
-          richEditor({
-            name: 'summary',
-            label: '富文本摘要',
-          }),
-          markdownEditor({
-            name: 'docs',
-            label: '文档说明',
-          }),
-          codeEditor({
-            name: 'script',
-            label: '脚本配置',
-          }),
+          BuilderField.make('sections').label('内容区块').cloneable().collapsible().blocks(blocks),
+          RepeaterField.make('tags')
+            .label('配置项')
+            .reorderable()
+            .cloneable()
+            .collapsible()
+            .defaultItem(() => ({ code: 'NEW' }))
+            .schema([TextInput.make('code').label('代码')]),
+          RichEditorField.make('summary').label('富文本摘要'),
+          MarkdownField.make('docs').label('文档说明'),
+          CodeField.make('script').label('脚本配置'),
         ],
         defaultValues: {
           sections: [{ type: 'heading', data: { text: '首屏标题' } }],
@@ -507,15 +442,13 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       attachTo: document.body,
       props: {
         schema: [
-          repeater({
-            name: 'ingredients',
-            label: 'Ingredients',
-            compact: true,
-            reorderable: true,
-            columns: 1,
-            defaultItem: () => ({ name: 'Gamma' }),
-            fields: [textInput({ name: 'name', label: 'Name' })],
-          }),
+          RepeaterField.make('ingredients')
+            .label('Ingredients')
+            .compact()
+            .reorderable()
+            .columns(1)
+            .defaultItem(() => ({ name: 'Gamma' }))
+            .schema([TextInput.make('name').label('Name')]),
         ],
         defaultValues: {
           ingredients: [{ name: 'Alpha' }, { name: 'Beta' }],

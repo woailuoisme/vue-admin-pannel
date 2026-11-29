@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { formGrid, textInput, type FormSchemaNode } from '@/components/form'
+import { Grid, TextInput, type FormSchemaInput } from '@/components/form'
 import { i18n } from '@/locales'
 
 export type ProfileFormValues = {
@@ -24,28 +24,21 @@ export const profileValidationSchema = z.object({
   email: z.email({ error: () => i18n.global.t('profile.emailInvalidError') }),
 })
 
-export function createProfileFormNodes(t: TranslateFn): FormSchemaNode<ProfileFormValues>[] {
+export function createProfileFormNodes(t: TranslateFn): FormSchemaInput<ProfileFormValues>[] {
   return [
-    formGrid<ProfileFormValues>({
-      columns: { default: 1, md: 2 },
-      children: [
-        textInput<ProfileFormValues>({
-          name: 'name',
-          label: () => t('profile.nameLabel'),
-          placeholder: () => t('profile.namePlaceholder'),
-          required: true,
-          autocomplete: 'name',
-        }),
-        textInput<ProfileFormValues>({
-          name: 'email',
-          type: 'email',
-          label: () => t('profile.emailLabel'),
-          placeholder: () => t('profile.emailPlaceholder'),
-          required: true,
-          autocomplete: 'email',
-        }),
-      ],
-    }),
+    Grid.make<ProfileFormValues>({ default: 1, md: 2 }).schema([
+      TextInput.make<ProfileFormValues>('name')
+        .label(() => t('profile.nameLabel'))
+        .placeholder(() => t('profile.namePlaceholder'))
+        .required()
+        .autocomplete('name'),
+      TextInput.make<ProfileFormValues>('email')
+        .email()
+        .label(() => t('profile.emailLabel'))
+        .placeholder(() => t('profile.emailPlaceholder'))
+        .required()
+        .autocomplete('email'),
+    ]),
   ]
 }
 
@@ -64,40 +57,28 @@ export const passwordValidationSchema = z
     error: () => i18n.global.t('profile.passwordMismatch'),
   })
 
-export function createPasswordFormNodes(t: TranslateFn): FormSchemaNode<PasswordFormValues>[] {
+export function createPasswordFormNodes(t: TranslateFn): FormSchemaInput<PasswordFormValues>[] {
   return [
-    formGrid<PasswordFormValues>({
-      columns: { default: 1, md: 2 },
-      children: [
-        textInput<PasswordFormValues>({
-          name: 'currentPassword',
-          type: 'password',
-          label: () => t('profile.currentPasswordLabel'),
-          placeholder: () => t('profile.currentPasswordPlaceholder'),
-          required: true,
-          revealable: true,
-          autocomplete: 'current-password',
-          columnSpan: 'full',
-        }),
-        textInput<PasswordFormValues>({
-          name: 'newPassword',
-          type: 'password',
-          label: () => t('profile.newPasswordLabel'),
-          placeholder: () => t('profile.newPasswordPlaceholder'),
-          required: true,
-          revealable: true,
-          autocomplete: 'new-password',
-        }),
-        textInput<PasswordFormValues>({
-          name: 'confirmPassword',
-          type: 'password',
-          label: () => t('profile.confirmPasswordLabel'),
-          placeholder: () => t('profile.confirmPasswordPlaceholder'),
-          required: true,
-          revealable: true,
-          autocomplete: 'new-password',
-        }),
-      ],
-    }),
+    Grid.make<PasswordFormValues>({ default: 1, md: 2 }).schema([
+      TextInput.make<PasswordFormValues>('currentPassword')
+        .password()
+        .label(() => t('profile.currentPasswordLabel'))
+        .placeholder(() => t('profile.currentPasswordPlaceholder'))
+        .required()
+        .autocomplete('current-password')
+        .columnSpan('full'),
+      TextInput.make<PasswordFormValues>('newPassword')
+        .password()
+        .label(() => t('profile.newPasswordLabel'))
+        .placeholder(() => t('profile.newPasswordPlaceholder'))
+        .required()
+        .autocomplete('new-password'),
+      TextInput.make<PasswordFormValues>('confirmPassword')
+        .password()
+        .label(() => t('profile.confirmPasswordLabel'))
+        .placeholder(() => t('profile.confirmPasswordPlaceholder'))
+        .required()
+        .autocomplete('new-password'),
+    ]),
   ]
 }

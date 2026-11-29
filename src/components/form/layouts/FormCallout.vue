@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { AlertCircle, Info } from '@lucide/vue'
+import { resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { cn } from 'cn'
-import { resolveLabel, resolveSpanClass } from '../factories'
 import type { FormCalloutConfig } from '../types'
 
-const props = defineProps<{
+const { config } = defineProps<{
   config: FormCalloutConfig
 }>()
 
-const titleText = computed(() => resolveLabel(props.config.title))
-const descText = computed(() => resolveLabel(props.config.description))
-const spanClass = computed(() => resolveSpanClass(props.config.columnSpan))
+const titleText = computed(() => resolveLabel(config.title))
+const descText = computed(() => resolveLabel(config.description))
+const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 const iconComp = computed(
-  () => props.config.icon ?? (props.config.variant === 'destructive' ? AlertCircle : Info),
+  () => config.icon ?? (config.variant === 'destructive' ? AlertCircle : Info),
 )
 </script>
 

@@ -1,17 +1,27 @@
 import { computed } from 'vue'
 import { CheckCircle2, FolderTree, Pencil, Plus, PowerOff, Trash2 } from '@lucide/vue'
 import { z } from 'zod'
-import { formGrid, numberInput, selectField, textarea, textInput, toggle } from '@/components/form'
+import { Action } from '@/components/action'
+import {
+  Grid,
+  NumberInput,
+  SelectField,
+  TextareaInput,
+  TextInput,
+  ToggleField,
+} from '@/components/form'
 import { defineResource, useResourceSelect } from '@/components/resource'
 import {
-  actionsColumn,
-  dateTimeColumn,
-  indexColumn,
-  numberColumn,
-  selectionColumn,
-  textColumn,
-  textInputColumn,
-  toggleColumn,
+  ActionsColumn,
+  DateTimeColumn,
+  IndexColumn,
+  NumberColumn,
+  SelectionColumn,
+  TableTab,
+  TernaryFilter,
+  TextColumn,
+  TextInputColumn,
+  ToggleColumn,
 } from '@/components/table'
 import { i18n } from '@/locales'
 
@@ -122,117 +132,89 @@ export const categoriesResource = defineResource<
     ],
     filtersLayout: 'above-content-collapsible',
     columns: ({ t, helpers }) => [
-      selectionColumn<CategoryItem>(
-        () => t('table.selectAll'),
-        () => t('table.selectRow'),
-      ),
-      indexColumn<CategoryItem>(),
-      textColumn<CategoryItem, string>({
-        accessorKey: 'name',
-        header: () => t('categories.columns.name'),
-        sortable: true,
-        minSize: 180,
-        copyable: { format: (row) => row.slug, mode: 'hover' },
-        description: (row) => row.slug,
-      }),
-      textColumn<CategoryItem, string | null>({
-        accessorKey: 'parentName',
-        header: () => t('categories.columns.parentName'),
-        badge: { variant: 'outline' },
-        placeholder: t('categories.rootLevel'),
-      }),
-      numberColumn<CategoryItem, number>({
-        accessorKey: 'productCount',
-        header: () => t('categories.columns.productCount'),
-        sortable: true,
-        format: (val) => t('categories.productUnit', { count: val }),
-        summary: ['sum'],
-      }),
-      textInputColumn<CategoryItem, number>({
-        accessorKey: 'sortOrder',
-        header: () => t('categories.columns.sortOrder'),
-        sortable: true,
-        type: 'number',
-        min: 0,
-        max: 9999,
-        disabled: (row) => !helpers.can('edit', row),
-        validate: (val) => (/^\d+$/.test(val) ? null : t('table.editable.mustBeNonNegativeInt')),
-        onUpdate: async (item, next) => {
+      SelectionColumn.make<CategoryItem>()
+        .selectAllLabel(() => t('table.selectAll'))
+        .selectRowLabel(() => t('table.selectRow')),
+      IndexColumn.make<CategoryItem>(),
+      TextColumn.make<CategoryItem, string>('name')
+        .label(() => t('categories.columns.name'))
+        .sortable()
+        .minSize(180)
+        .copyable({ format: (row) => row.slug, mode: 'hover' })
+        .description((row) => row.slug),
+      TextColumn.make<CategoryItem, string | null>('parentName')
+        .label(() => t('categories.columns.parentName'))
+        .badge({ variant: 'outline' })
+        .placeholder(t('categories.rootLevel')),
+      NumberColumn.make<CategoryItem>('productCount')
+        .label(() => t('categories.columns.productCount'))
+        .sortable()
+        .format((val) => t('categories.productUnit', { count: val }))
+        .summary(['sum']),
+      TextInputColumn.make<CategoryItem, number>('sortOrder')
+        .label(() => t('categories.columns.sortOrder'))
+        .sortable()
+        .inputType('number')
+        .min(0)
+        .max(9999)
+        .disabled((row) => !helpers.can('edit', row))
+        .validate((val) => (/^\d+$/.test(val) ? null : t('table.editable.mustBeNonNegativeInt')))
+        .onUpdate(async (item, next) => {
           await helpers.optimisticPatch({
             id: item.id,
             data: { sortOrder: Number(next) },
             successMessage: t('categories.messages.updated'),
           })
-        },
-      }),
-      toggleColumn<CategoryItem, boolean>({
-        accessorKey: 'isActive',
-        header: () => t('categories.columns.isActive'),
-        disabled: (row) => !helpers.can('edit', row),
-        onUpdate: async (item, next) => {
+        }),
+      ToggleColumn.make<CategoryItem>('isActive')
+        .label(() => t('categories.columns.isActive'))
+        .disabled((row) => !helpers.can('edit', row))
+        .onUpdate(async (item, next) => {
           await helpers.optimisticPatch({
             id: item.id,
             data: { isActive: next },
             successMessage: t('categories.messages.updated'),
             undoData: { isActive: item.isActive },
           })
-        },
-      }),
-      dateTimeColumn<CategoryItem, string>({
-        accessorKey: 'updatedAt',
-        header: () => t('categories.columns.updatedAt'),
-        sortable: true,
-        since: true,
-      }),
-      actionsColumn<CategoryItem>({
-        header: () => t('categories.columns.actions'),
-        actions: [
-          {
-            key: 'edit',
-            label: () => t('actions.edit'),
-            icon: Pencil,
-            visible: (row) => helpers.can('edit', row),
-            onClick: (item) => helpers.openEdit(item),
-          },
-          {
-            key: 'delete',
-            label: () => t('actions.delete'),
-            icon: Trash2,
-            grouped: true,
-            variant: 'destructive',
-            visible: (row) => helpers.can('delete', row),
-            onClick: (item) => helpers.confirmDelete(item),
-          },
-        ],
-      }),
+        }),
+      DateTimeColumn.make<CategoryItem>('updatedAt')
+        .label(() => t('categories.columns.updatedAt'))
+        .sortable()
+        .since(),
+      ActionsColumn.make<CategoryItem>(() => t('categories.columns.actions')).actions([
+        Action.make<CategoryItem>('edit')
+          .label(() => t('actions.edit'))
+          .icon(Pencil)
+          .visible((row) => helpers.can('edit', row))
+          .handler((item) => helpers.openEdit(item)),
+        Action.make<CategoryItem>('delete')
+          .label(() => t('actions.delete'))
+          .icon(Trash2)
+          .grouped()
+          .variant('destructive')
+          .visible((row) => helpers.can('delete', row))
+          .handler((item) => helpers.confirmDelete(item)),
+      ]),
     ],
     tabs: ({ t }) => [
-      { key: 'all', label: t('categories.tabs.all') },
-      { key: 'active', label: t('categories.tabs.active'), filterKey: 'isActive', value: 'true' },
-      {
-        key: 'inactive',
-        label: t('categories.tabs.inactive'),
-        filterKey: 'isActive',
-        value: 'false',
-      },
+      TableTab.make('all').label(() => t('categories.tabs.all')),
+      TableTab.make('active')
+        .label(() => t('categories.tabs.active'))
+        .filter('isActive', 'true'),
+      TableTab.make('inactive')
+        .label(() => t('categories.tabs.inactive'))
+        .filter('isActive', 'false'),
     ],
     filters: ({ t }) => [
-      {
-        kind: 'ternary',
-        key: 'isActive',
-        label: t('categories.facets.isActive'),
-        mode: 'boolean',
-        trueLabel: t('categories.facets.active'),
-        falseLabel: t('categories.facets.inactive'),
-      },
-      {
-        kind: 'ternary',
-        key: 'parentId',
-        label: t('categories.facets.parentId'),
-        mode: 'nullable',
-        trueLabel: t('categories.facets.childOnly'),
-        falseLabel: t('categories.facets.rootOnly'),
-      },
+      TernaryFilter.make('isActive')
+        .label(() => t('categories.facets.isActive'))
+        .trueLabel(() => t('categories.facets.active'))
+        .falseLabel(() => t('categories.facets.inactive')),
+      TernaryFilter.make('parentId')
+        .label(() => t('categories.facets.parentId'))
+        .nullable()
+        .trueLabel(() => t('categories.facets.childOnly'))
+        .falseLabel(() => t('categories.facets.rootOnly')),
     ],
     emptyState: ({ t, helpers }) => ({
       actions: helpers.can('create')
@@ -247,38 +229,32 @@ export const categoriesResource = defineResource<
         : [],
     }),
     bulkActions: ({ t, helpers }) => [
-      {
-        key: 'enable',
-        label: t('categories.bulk.enable'),
-        icon: CheckCircle2,
-        handler: async (ids) => {
+      Action.make<readonly string[]>('enable')
+        .label(() => t('categories.bulk.enable'))
+        .icon(CheckCircle2)
+        .handler(async (ids) => {
           await helpers.runBulk('enable', ids, (id) =>
             helpers.dataProvider.update('categories', id, { isActive: true }),
           )
-        },
-      },
-      {
-        key: 'disable',
-        label: t('categories.bulk.disable'),
-        icon: PowerOff,
-        handler: async (ids) => {
+        }),
+      Action.make<readonly string[]>('disable')
+        .label(() => t('categories.bulk.disable'))
+        .icon(PowerOff)
+        .handler(async (ids) => {
           await helpers.runBulk('disable', ids, (id) =>
             helpers.dataProvider.update('categories', id, { isActive: false }),
           )
-        },
-      },
-      {
-        key: 'delete',
-        label: t('categories.bulk.delete'),
-        icon: Trash2,
-        variant: 'destructive',
-        requireConfirm: true,
-        handler: async (ids) => {
+        }),
+      Action.make<readonly string[]>('delete')
+        .label(() => t('categories.bulk.delete'))
+        .icon(Trash2)
+        .variant('destructive')
+        .requiresConfirmation()
+        .handler(async (ids) => {
           await helpers.runBulk('delete', ids, (id) =>
             helpers.dataProvider.deleteOne('categories', id),
           )
-        },
-      },
+        }),
     ],
   },
   form: {
@@ -305,55 +281,40 @@ export const categoriesResource = defineResource<
         deps.parentOptions.items.value.filter((c) => c.id !== editing?.id),
       )
       return [
-        formGrid({
-          columns: 2,
-          children: [
-            textInput<CategoryFormValues>({
-              name: 'name',
-              label: () => t('categories.form.nameLabel'),
-              placeholder: () => t('categories.form.namePlaceholder'),
-              required: true,
-            }),
-            textInput<CategoryFormValues>({
-              name: 'slug',
-              label: () => t('categories.form.slugLabel'),
-              placeholder: () => t('categories.form.slugPlaceholder'),
-              hint: () => t('categories.form.slugHint'),
-              required: true,
-            }),
-            selectField<CategoryFormValues>({
-              name: 'parentId',
-              label: () => t('categories.form.parentLabel'),
-              options: () => [
-                { label: t('categories.form.rootOption'), value: NO_PARENT_VALUE },
-                ...availableParents.value.map((cat) => ({
-                  label: cat.name,
-                  value: cat.id,
-                })),
-              ],
-            }),
-            numberInput<CategoryFormValues>({
-              name: 'sortOrder',
-              label: () => t('categories.form.sortLabel'),
-              min: 0,
-              max: 9999,
-              step: 1,
-            }),
-            textarea<CategoryFormValues>({
-              name: 'description',
-              label: () => t('categories.form.descLabel'),
-              placeholder: () => t('categories.form.descPlaceholder'),
-              rows: 3,
-              columnSpan: 'full',
-            }),
-            toggle<CategoryFormValues>({
-              name: 'isActive',
-              label: () => t('categories.form.activeLabel'),
-              description: () => t('categories.form.activeHint'),
-              columnSpan: 'full',
-            }),
-          ],
-        }),
+        Grid.make<CategoryFormValues>(2).schema([
+          TextInput.make<CategoryFormValues>('name')
+            .label(() => t('categories.form.nameLabel'))
+            .placeholder(() => t('categories.form.namePlaceholder'))
+            .required(),
+          TextInput.make<CategoryFormValues>('slug')
+            .label(() => t('categories.form.slugLabel'))
+            .placeholder(() => t('categories.form.slugPlaceholder'))
+            .hint(() => t('categories.form.slugHint'))
+            .required(),
+          SelectField.make<CategoryFormValues, string | null>('parentId')
+            .label(() => t('categories.form.parentLabel'))
+            .options(() => [
+              { label: t('categories.form.rootOption'), value: NO_PARENT_VALUE },
+              ...availableParents.value.map((cat) => ({
+                label: cat.name,
+                value: cat.id,
+              })),
+            ]),
+          NumberInput.make<CategoryFormValues>('sortOrder')
+            .label(() => t('categories.form.sortLabel'))
+            .min(0)
+            .max(9999)
+            .step(1),
+          TextareaInput.make<CategoryFormValues>('description')
+            .label(() => t('categories.form.descLabel'))
+            .placeholder(() => t('categories.form.descPlaceholder'))
+            .rows(3)
+            .columnSpan('full'),
+          ToggleField.make<CategoryFormValues>('isActive')
+            .label(() => t('categories.form.activeLabel'))
+            .description(() => t('categories.form.activeHint'))
+            .columnSpan('full'),
+        ]),
       ]
     },
   },

@@ -1,5 +1,6 @@
-<script setup lang="ts" generic="TDatum extends Record<string, unknown>">
+<script setup lang="ts" generic="TDatum extends object">
 import { computed } from 'vue'
+import { GroupedBar, Scatter, StackedBar } from '@unovis/ts'
 import {
   VisArea,
   VisAxis,
@@ -15,12 +16,17 @@ import {
   ChartCrosshair,
   ChartTooltip,
   ChartTooltipContent,
-  componentToString,
   type ChartConfig,
 } from '@/components/ui/chart'
 import { cn } from 'cn'
-import type { ChartCurveMode, ChartReferenceLineConfig, ChartWidgetType } from '../types'
+import type {
+  ChartCurveMode,
+  ChartReferenceLineConfig,
+  ChartWidgetSelectPayload,
+  ChartWidgetType,
+} from '../types'
 import { resolveChartConfigColor, resolveUnovisCurveType } from '../utils'
+import { createChartTooltipTemplate } from '../utils/chart-tooltip'
 
 const {
   type,
@@ -54,8 +60,15 @@ const {
   maxHeight?: string
 }>()
 
+const emit = defineEmits<{
+  select: [payload: ChartWidgetSelectPayload<TDatum>]
+}>()
+
 const mutableData = computed<TDatum[]>(() => [...data])
 const isHorizontal = computed(() => type === 'horizontal-bar')
+const isCrosshairChart = computed(
+  () => type === 'line' || type === 'area' || type === 'stacked-area',
+)
 const curve = computed(() => resolveUnovisCurveType(curveType))
 
 const keyIndexMap = computed(() => new Map(allKeys.map((k, idx) => [k, idx] as const)))
@@ -64,11 +77,29 @@ function colorForKey(key: string): string {
   return resolveChartConfigColor(config, key, keyIndexMap.value.get(key) ?? 0)
 }
 
-const barColors = computed(() => visibleKeys.map((k) => colorForKey(k)))
-const barAccessors = computed(() => visibleKeys.map((k) => (d: TDatum) => Number(d[k] ?? 0)))
+function effectiveSeriesColor(key: string): string {
+  const base = colorForKey(key)
+  if (!hoveredKey || hoveredKey === key) return base
+  return `color-mix(in srgb, ${base} 28%, transparent)`
+}
+
+const barColors = computed(() => visibleKeys.map((k) => effectiveSeriesColor(k)))
+const barAccessors = computed(() =>
+  visibleKeys.map((k) => (d: TDatum) => Number((d as Record<string, unknown>)[k] ?? 0)),
+)
+
+const lineAreaLayers = computed(() =>
+  visibleKeys.map((key) => ({
+    key,
+    color: colorForKey(key),
+    opacity: !hoveredKey ? 0.18 : hoveredKey === key ? 0.34 : 0.06,
+    lineWidth: hoveredKey === key ? 3 : 2,
+    scatterSize: hoveredKey === key ? 11 : hoveredKey ? 6 : 8,
+    accessor: (d: TDatum) => Number((d as Record<string, unknown>)[key] ?? 0),
+  })),
+)
 
 const stackedAreaLayers = computed(() => {
-  // Build cumulative layers in reverse order so smaller layers render cleanly over larger ones
   const layers: Array<{
     key: string
     color: string
@@ -83,7 +114,8 @@ const stackedAreaLayers = computed(() => {
       key: seriesKey,
       color: colorForKey(seriesKey),
       opacity: dimmed ? 0.12 : 0.28,
-      accessor: (d: TDatum) => sliceKeys.reduce((acc, k) => acc + Number(d[k] ?? 0), 0),
+      accessor: (d: TDatum) =>
+        sliceKeys.reduce((acc, k) => acc + Number((d as Record<string, unknown>)[k] ?? 0), 0),
     })
   }
   return layers
@@ -93,7 +125,7 @@ function resolveCategoryLabel(index: number): string {
   const rounded = Math.round(index)
   const datum = mutableData.value[rounded]
   if (xTickFormat) return xTickFormat(rounded, datum)
-  return datum ? String(datum[labelKey] ?? '') : ''
+  return datum ? String((datum as Record<string, unknown>)[labelKey] ?? '') : ''
 }
 
 function resolveAdaptiveCategoryTick(index: number): string {
@@ -105,19 +137,69 @@ function resolveAdaptiveCategoryTick(index: number): string {
 }
 
 const tooltipTemplate = computed(() =>
-  componentToString(config, ChartTooltipContent, {
-    labelFormatter: (x) => resolveCategoryLabel(Number(x)),
+  createChartTooltipTemplate(config, ChartTooltipContent, {
+    labelFormatter: (x, datum) => {
+      if (datum && labelKey in datum) {
+        return String(datum[labelKey] ?? '')
+      }
+      return resolveCategoryLabel(Number(x))
+    },
+    version: `${type}:${visibleKeys.join(',')}:${mutableData.value.length}`,
   }),
 )
+
+const tooltipTriggers = computed(() => {
+  const tpl = tooltipTemplate.value
+  if (!tpl || isCrosshairChart.value) return undefined
+  return {
+    [GroupedBar.selectors.bar]: tpl,
+    [StackedBar.selectors.bar]: tpl,
+    [Scatter.selectors.point]: tpl,
+  }
+})
+
+function handleElementSelect(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return
+  const obj = raw as Record<string, unknown>
+  const datum = (obj.datum ?? obj.data ?? obj) as TDatum
+  const dataIdx = mutableData.value.indexOf(datum)
+  const index = dataIdx >= 0 ? dataIdx : typeof obj.index === 'number' ? obj.index : -1
+  if (index < 0) return
+
+  const rec = datum as Record<string, unknown>
+  const firstKey = visibleKeys[0]
+  emit('select', {
+    index,
+    datum,
+    label: resolveCategoryLabel(index),
+    value: firstKey ? Number(rec[firstKey] ?? 0) : undefined,
+    seriesKey: firstKey,
+  })
+}
+
+const xyEvents = computed(() => ({
+  [GroupedBar.selectors.bar]: {
+    click: (d: unknown) => handleElementSelect(d),
+  },
+  [StackedBar.selectors.bar]: {
+    click: (d: unknown) => handleElementSelect(d),
+  },
+  [Scatter.selectors.point]: {
+    click: (d: unknown) => handleElementSelect(d),
+  },
+}))
 
 const primaryColor = computed(() => {
   const first = visibleKeys[0]
   return first ? colorForKey(first) : 'var(--chart-1)'
 })
 
-function seriesOpacity(key: string): number {
-  if (!hoveredKey) return 0.18
-  return hoveredKey === key ? 0.34 : 0.06
+function indexAccessor(_d: TDatum, i: number): number {
+  return i
+}
+
+function formatYTickValue(v: number): string {
+  return yTickFormat ? yTickFormat(v) : String(v)
 }
 </script>
 
@@ -131,14 +213,14 @@ function seriesOpacity(key: string): number {
       <template v-if="type === 'stacked-area'">
         <template v-for="layer in stackedAreaLayers" :key="layer.key">
           <VisArea
-            :x="(_d: TDatum, i: number) => i"
+            :x="indexAccessor"
             :y="layer.accessor"
             :color="layer.color"
             :opacity="layer.opacity"
             :curve-type="curve"
           />
           <VisLine
-            :x="(_d: TDatum, i: number) => i"
+            :x="indexAccessor"
             :y="layer.accessor"
             :color="layer.color"
             :curve-type="curve"
@@ -147,52 +229,55 @@ function seriesOpacity(key: string): number {
       </template>
 
       <template v-else-if="type === 'area' || type === 'line'">
-        <template v-for="key in visibleKeys" :key="key">
+        <template v-for="layer in lineAreaLayers" :key="layer.key">
           <VisArea
             v-if="type === 'area'"
-            :x="(_d: TDatum, i: number) => i"
-            :y="(d: TDatum) => Number(d[key] ?? 0)"
-            :color="colorForKey(key)"
-            :opacity="seriesOpacity(key)"
+            :x="indexAccessor"
+            :y="layer.accessor"
+            :color="layer.color"
+            :opacity="layer.opacity"
             :curve-type="curve"
           />
           <VisLine
-            :x="(_d: TDatum, i: number) => i"
-            :y="(d: TDatum) => Number(d[key] ?? 0)"
-            :color="colorForKey(key)"
+            :x="indexAccessor"
+            :y="layer.accessor"
+            :color="layer.color"
             :curve-type="curve"
-            :line-width="hoveredKey === key ? 3 : 2"
+            :line-width="layer.lineWidth"
           />
         </template>
       </template>
 
       <VisStackedBar
         v-else-if="type === 'stacked-bar'"
-        :x="(_d: TDatum, i: number) => i"
+        :x="indexAccessor"
         :y="barAccessors"
         :color="barColors"
         :rounded-corners="3"
-        :bar-min-height1-px="true"
+        :bar-min-height="1"
+        :events="xyEvents"
       />
 
       <VisGroupedBar
         v-else-if="type === 'bar' || type === 'horizontal-bar'"
-        :x="(_d: TDatum, i: number) => i"
+        :x="indexAccessor"
         :y="barAccessors"
         :color="barColors"
         :orientation="isHorizontal ? 'horizontal' : 'vertical'"
         :rounded-corners="4"
         :bar-min-height="1"
+        :events="xyEvents"
       />
 
       <template v-else-if="type === 'scatter'">
         <VisScatter
-          v-for="key in visibleKeys"
-          :key="key"
-          :x="(_d: TDatum, i: number) => i"
-          :y="(d: TDatum) => Number(d[key] ?? 0)"
-          :color="colorForKey(key)"
-          :size="hoveredKey === key ? 11 : hoveredKey ? 6 : 8"
+          v-for="layer in lineAreaLayers"
+          :key="layer.key"
+          :x="indexAccessor"
+          :y="layer.accessor"
+          :color="layer.color"
+          :size="layer.scatterSize"
+          :events="xyEvents"
         />
       </template>
 
@@ -211,26 +296,18 @@ function seriesOpacity(key: string): number {
         :tick-line="false"
         :domain-line="false"
         :grid-line="isHorizontal"
-        :tick-format="
-          isHorizontal
-            ? (v: number) => (yTickFormat ? yTickFormat(v) : String(v))
-            : resolveAdaptiveCategoryTick
-        "
+        :tick-format="isHorizontal ? formatYTickValue : resolveAdaptiveCategoryTick"
       />
       <VisAxis
         type="y"
         :tick-line="false"
         :domain-line="false"
         :grid-line="!isHorizontal"
-        :tick-format="
-          isHorizontal
-            ? resolveCategoryLabel
-            : (v: number) => (yTickFormat ? yTickFormat(v) : String(v))
-        "
+        :tick-format="isHorizontal ? resolveCategoryLabel : formatYTickValue"
       />
 
-      <ChartTooltip />
-      <ChartCrosshair v-if="!isHorizontal" :template="tooltipTemplate" :color="primaryColor" />
+      <ChartTooltip :triggers="tooltipTriggers" />
+      <ChartCrosshair v-if="isCrosshairChart" :template="tooltipTemplate" :color="primaryColor" />
     </VisXYContainer>
   </ChartContainer>
 </template>

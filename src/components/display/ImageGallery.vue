@@ -3,6 +3,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { clamp } from 'es-toolkit/math'
 import { ChevronLeft, ChevronRight, ExternalLink, ImageOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { EmptyState } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,17 +13,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { cn } from 'cn'
-import type {
-  CellImageItem,
-  ImageColumnAspect,
-  ImageColumnLayout,
-  ImageColumnShape,
-  ImageColumnSize,
-} from './cell-wrapper'
-import CellImageThumb from './CellImageThumb.vue'
+import ImageThumb from './ImageThumb.vue'
+import {
+  IMAGE_SHAPE_CLASSES,
+  type DisplayImageItem,
+  type ImageDisplayAspect,
+  type ImageDisplayLayout,
+  type ImageDisplayShape,
+  type ImageDisplaySize,
+} from './status-tone'
 
 const {
   items,
@@ -35,31 +36,27 @@ const {
   ring = false,
   fallback = '',
   preview = true,
-  columnTitle = undefined,
+  title = undefined,
 } = defineProps<{
-  items: readonly CellImageItem[]
+  items: readonly DisplayImageItem[]
   multiple?: boolean
-  shape?: ImageColumnShape
-  aspect?: ImageColumnAspect
-  size?: ImageColumnSize
-  layout?: ImageColumnLayout
+  shape?: ImageDisplayShape
+  aspect?: ImageDisplayAspect
+  size?: ImageDisplaySize
+  layout?: ImageDisplayLayout
   limit?: number
   ring?: boolean
   fallback?: string
   preview?: boolean
-  columnTitle?: string
+  title?: string
 }>()
 
 const { t } = useI18n()
 
-const SHAPE_CLASSES: Record<ImageColumnShape, string> = {
-  rounded: 'rounded-md',
-  circle: 'rounded-full',
-  square: 'rounded-none',
-}
+const SHAPE_CLASSES = IMAGE_SHAPE_CLASSES
 
-const COUNT_SIZE_CLASSES: Record<ImageColumnSize, string> = {
-  sm: 'h-6 min-w-6 px-1 text-[11px]',
+const COUNT_SIZE_CLASSES: Record<ImageDisplaySize, string> = {
+  sm: 'h-6 min-w-6 px-1 text-xs',
   default: 'h-8 min-w-8 px-1.5 text-xs',
   lg: 'h-10 min-w-10 px-2 text-xs',
 }
@@ -74,17 +71,16 @@ const stageError = shallowRef(false)
 
 const activeItem = computed(() => items[activeIndex.value] ?? items[0])
 const lightboxTitle = computed(
-  () => activeItem.value?.alt || columnTitle || t('table.image.lightboxTitle'),
+  () => activeItem.value?.alt || title || t('table.image.lightboxTitle'),
 )
 
-/** 仅允许 http(s) 与站内相对路径，避免行数据注入 `javascript:` 等危险协议 */
+/** 仅允许 http(s) 与站内相对路径，避免数据注入 `javascript:` 等危险协议 */
 const originHref = computed(() => {
   const src = activeItem.value?.src?.trim()
   if (!src) return undefined
   return /^(https?:\/\/|\/(?!\/))/i.test(src) ? src : undefined
 })
 
-/** 堆叠模式用负外边距叠图，并按分支索引错开，避免整列 space-x 工具类 */
 function stackedOffsetClass(index: number): string | undefined {
   if (layout !== 'stacked' || index === 0) return undefined
   return 'transition-[margin] -ml-2 group-hover/gallery:-ml-0.5'
@@ -140,7 +136,7 @@ const countBadgeClass = computed(() =>
 
 <template>
   <div class="inline-flex items-center">
-    <CellImageThumb
+    <ImageThumb
       v-if="items.length === 0"
       :fallback="fallback"
       :shape="shape"
@@ -150,7 +146,7 @@ const countBadgeClass = computed(() =>
       :interactive="false"
     />
 
-    <CellImageThumb
+    <ImageThumb
       v-else-if="!multiple"
       :src="items[0]?.src"
       :alt="items[0]?.alt"
@@ -168,7 +164,7 @@ const countBadgeClass = computed(() =>
       v-else
       :class="cn('inline-flex items-center', layout === 'stacked' ? 'group/gallery' : 'gap-1.5')"
     >
-      <CellImageThumb
+      <ImageThumb
         v-for="(item, idx) in visibleItems"
         :key="`${item.src}-${idx}`"
         :src="item.src"
@@ -201,7 +197,7 @@ const countBadgeClass = computed(() =>
         </HoverCardTrigger>
         <HoverCardContent class="w-auto max-w-64 p-2">
           <div class="grid grid-cols-4 gap-1.5">
-            <CellImageThumb
+            <ImageThumb
               v-for="(item, idx) in items"
               :key="`grid-${item.src}-${idx}`"
               :src="item.src"
@@ -220,7 +216,7 @@ const countBadgeClass = computed(() =>
       </HoverCard>
     </div>
 
-    <Dialog v-if="previewEnabled && lightboxOpen" v-model:open="lightboxOpen">
+    <Dialog v-if="previewEnabled" v-model:open="lightboxOpen">
       <DialogContent
         class="max-w-3xl gap-3 p-4 sm:p-5"
         @click.stop
@@ -250,16 +246,12 @@ const countBadgeClass = computed(() =>
             class="max-h-[65vh] w-auto max-w-full object-contain"
             @error="stageError = true"
           />
-          <Empty v-else class="border-0 py-12">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ImageOff aria-hidden="true" />
-              </EmptyMedia>
-              <EmptyDescription class="text-xs">
-                {{ t('table.image.brokenImage') }}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyState
+            v-else
+            :icon="ImageOff"
+            :description="t('table.image.brokenImage')"
+            class="border-0 py-12"
+          />
 
           <template v-if="items.length > 1">
             <Button
@@ -305,7 +297,7 @@ const countBadgeClass = computed(() =>
               "
               @click="activeIndex = idx"
             >
-              <CellImageThumb
+              <ImageThumb
                 :src="item.src"
                 :alt="item.alt"
                 :fallback="fallback"

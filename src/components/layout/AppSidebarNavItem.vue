@@ -55,7 +55,7 @@ const railSubItems = computed(() =>
       <Badge
         v-if="leaf.badge !== undefined"
         variant="secondary"
-        class="ml-auto h-5 px-1.5 text-[10px] tabular-nums group-data-[collapsible=icon]:hidden"
+        class="ml-auto h-5 px-1.5 text-xs tabular-nums group-data-[collapsible=icon]:hidden"
       >
         {{ leaf.badge }}
       </Badge>
@@ -73,11 +73,11 @@ const railSubItems = computed(() =>
     </SidebarMenuButton>
   </SidebarMenuItem>
 
-  <!-- 窄条 Icon 模式下的父节点：右侧弹出子菜单 -->
+  <!-- 窄条 Icon 模式下的父节点：右侧弹出子菜单（不传 tooltip 避免 DropdownMenuTrigger as-child 嵌套冲突） -->
   <SidebarMenuItem v-else-if="hasChildren && isCollapsedRail">
     <DropdownMenu>
       <DropdownMenuTrigger as-child>
-        <SidebarMenuButton :is-active="active" :tooltip="item.title" :data-nav-node="item.id">
+        <SidebarMenuButton :is-active="active" :aria-label="item.title" :data-nav-node="item.id">
           <component :is="item.icon" v-if="item.icon" />
           <span class="flex-1 truncate">{{ item.title }}</span>
         </SidebarMenuButton>
@@ -88,12 +88,12 @@ const railSubItems = computed(() =>
             class="flex items-center justify-between gap-2 text-xs text-muted-foreground"
           >
             <span>{{ item.title }}</span>
-            <Badge v-if="item.badge !== undefined" variant="secondary" class="h-4 px-1 text-[10px]">
+            <Badge v-if="item.badge !== undefined" variant="secondary" class="h-4 px-1 text-xs">
               {{ item.badge }}
             </Badge>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem v-for="leaf in railSubItems" :key="leaf.id" as-child>
+          <DropdownMenuItem v-for="leaf in railSubItems" :key="leaf.id ?? leaf.to" as-child>
             <RouterLink
               :to="leaf.to"
               :class="
@@ -117,23 +117,27 @@ const railSubItems = computed(() =>
     v-else-if="hasChildren"
     as-child
     :open="open"
-    class="group/collapsible"
     @update:open="setNodeOpen(item.id, Boolean($event))"
   >
     <component :is="nested ? SidebarMenuSubItem : SidebarMenuItem">
       <CollapsibleTrigger as-child>
-        <SidebarMenuButton :tooltip="item.title" :is-active="active" :data-nav-node="item.id">
+        <SidebarMenuButton :is-active="active" :data-nav-node="item.id">
           <component :is="item.icon" v-if="item.icon" />
           <span class="flex-1 truncate">{{ item.title }}</span>
           <Badge
             v-if="item.badge !== undefined"
             variant="secondary"
-            class="h-5 px-1.5 text-[10px] tabular-nums group-data-[collapsible=icon]:hidden"
+            class="h-5 px-1.5 text-xs tabular-nums group-data-[collapsible=icon]:hidden"
           >
             {{ item.badge }}
           </Badge>
           <ChevronRight
-            class="ml-auto shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
+            :class="
+              cn(
+                'ml-auto shrink-0 text-muted-foreground transition-transform duration-200',
+                open && 'rotate-90',
+              )
+            "
           />
         </SidebarMenuButton>
       </CollapsibleTrigger>

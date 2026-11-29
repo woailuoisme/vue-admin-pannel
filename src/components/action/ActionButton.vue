@@ -1,42 +1,39 @@
 <script setup lang="ts" generic="TContext = void">
 import { computed } from 'vue'
-import { createReusableTemplate } from '@vueuse/core'
 import { RouterLink } from 'vue-router'
+import { SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { resolveActionValue, type Action } from './Action'
 import ActionModalHost from './ActionModalHost.vue'
-import { resolveActionValue } from './defineAction'
-import type { ActionConfig } from './types'
 import { useActionRunner, type ActionRunner } from './useActionRunner'
 
 const props = defineProps<{
-  action: ActionConfig<TContext>
+  action: Action<TContext>
   context?: TContext
   runner?: ActionRunner<TContext>
 }>()
-
-const [DefineTrigger, ReuseTrigger] = createReusableTemplate()
 
 const internalRunner = props.runner ? null : useActionRunner<TContext>()
 const activeRunner = props.runner ?? internalRunner!
 
 const ctx = computed(() => props.context as TContext)
-const isVisible = computed(() => resolveActionValue(props.action.visible, ctx.value) ?? true)
+const cfg = computed(() => props.action.toConfig())
+const isVisible = computed(() => resolveActionValue(cfg.value.visible, ctx.value) ?? true)
 const isDisabled = computed(
   () =>
-    Boolean(resolveActionValue(props.action.disabled, ctx.value)) ||
-    activeRunner.pendingKey.value === props.action.key,
+    Boolean(resolveActionValue(cfg.value.disabled, ctx.value)) ||
+    activeRunner.pendingKey.value === cfg.value.key,
 )
-const isPending = computed(() => activeRunner.pendingKey.value === props.action.key)
-const labelText = computed(() => resolveActionValue(props.action.label, ctx.value) ?? '')
-const tooltipText = computed(() => resolveActionValue(props.action.tooltip, ctx.value))
-const badgeText = computed(() => resolveActionValue(props.action.badge, ctx.value))
+const isPending = computed(() => activeRunner.pendingKey.value === cfg.value.key)
+const labelText = computed(() => resolveActionValue(cfg.value.label, ctx.value) ?? '')
+const tooltipText = computed(() => resolveActionValue(cfg.value.tooltip, ctx.value))
+const badgeText = computed(() => resolveActionValue(cfg.value.badge, ctx.value))
 const iconComp = computed(
-  () => resolveActionValue(props.action.resolveIcon, ctx.value) ?? props.action.icon,
+  () => resolveActionValue(cfg.value.resolveIcon, ctx.value) ?? cfg.value.icon,
 )
-const routeTarget = computed(() => resolveActionValue(props.action.to, ctx.value))
+const routeTarget = computed(() => resolveActionValue(cfg.value.to, ctx.value))
 
 async function handleTrigger() {
   try {
@@ -49,11 +46,11 @@ async function handleTrigger() {
 
 <template>
   <template v-if="isVisible">
-    <DefineTrigger>
+    <SafeTooltip :content="tooltipText">
       <Button
         v-if="routeTarget && !isDisabled"
-        :variant="action.variant ?? 'default'"
-        :size="action.size ?? 'default'"
+        :variant="cfg.variant ?? 'default'"
+        :size="cfg.size ?? 'default'"
         as-child
       >
         <RouterLink :to="routeTarget">
@@ -65,8 +62,8 @@ async function handleTrigger() {
       <Button
         v-else
         type="button"
-        :variant="action.variant ?? 'default'"
-        :size="action.size ?? 'default'"
+        :variant="cfg.variant ?? 'default'"
+        :size="cfg.size ?? 'default'"
         :disabled="isDisabled"
         @click="handleTrigger"
       >
@@ -75,17 +72,7 @@ async function handleTrigger() {
         <span>{{ labelText }}</span>
         <Badge v-if="badgeText" variant="secondary">{{ badgeText }}</Badge>
       </Button>
-    </DefineTrigger>
-
-    <TooltipProvider v-if="tooltipText" :delay-duration="250">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <ReuseTrigger />
-        </TooltipTrigger>
-        <TooltipContent>{{ tooltipText }}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-    <ReuseTrigger v-else />
+    </SafeTooltip>
   </template>
 
   <ActionModalHost v-if="internalRunner" :runner="internalRunner" />

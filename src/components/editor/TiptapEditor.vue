@@ -65,7 +65,7 @@ const { editor, isUploadingImage, uploadError, pickAndUploadImage } = useTiptapE
   minHeightClass: () => minHeightClass,
   maxLength: () => maxLength,
   uploadEndpoint: () => uploadEndpoint,
-  enableTables: () => enableTables,
+  enableTables,
   onUpdate: (next) => {
     modelValue.value = next
   },
@@ -78,7 +78,7 @@ const sourceText = computed(() => {
   return modelValue.value == null ? '' : String(modelValue.value)
 })
 
-const characterCount = shallowRef(0)
+const docRevision = shallowRef(0)
 
 function readCharacterCount(instance: Editor): number {
   const storage = instance.storage as {
@@ -90,11 +90,11 @@ function readCharacterCount(instance: Editor): number {
 watch(
   editor,
   (instance, _previous, onCleanup) => {
-    characterCount.value = instance ? readCharacterCount(instance) : fallbackCharacterCount()
+    docRevision.value += 1
     if (!instance) return
 
     const sync = () => {
-      characterCount.value = readCharacterCount(instance)
+      docRevision.value += 1
     }
     instance.on('update', sync)
     instance.on('transaction', sync)
@@ -106,19 +106,13 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => modelValue.value,
-  () => {
-    if (!editor.value) {
-      characterCount.value = fallbackCharacterCount()
-    }
-  },
-  { immediate: true },
-)
-
-function fallbackCharacterCount(): number {
+const characterCount = computed(() => {
+  void docRevision.value
+  if (editor.value) {
+    return readCharacterCount(editor.value)
+  }
   return typeof modelValue.value === 'string' ? modelValue.value.length : 0
-}
+})
 
 function onViewModeChange(next: unknown) {
   if (next === 'wysiwyg' || next === 'split' || next === 'source') {

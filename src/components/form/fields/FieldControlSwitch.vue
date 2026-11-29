@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, type PropType } from 'vue'
+import { resolveReactiveOpt } from '@/lib/layout-grid'
 import type { CustomFieldConfig, FormFieldConfig, FormValues } from '../types'
-import { resolveReactiveOpt } from '../factories'
 import FormBuilderField from './FormBuilderField.vue'
 import FormCheckboxListField from './FormCheckboxListField.vue'
 import FormCodeField from './FormCodeField.vue'
@@ -12,6 +12,7 @@ import FormFileUploadField from './FormFileUploadField.vue'
 import FormKeyValueField from './FormKeyValueField.vue'
 import FormMarkdownField from './FormMarkdownField.vue'
 import FormNumberField from './FormNumberField.vue'
+import FormOtpInputField from './FormOtpInputField.vue'
 import FormRadioField from './FormRadioField.vue'
 import FormRepeaterField from './FormRepeaterField.vue'
 import FormRichEditorField from './FormRichEditorField.vue'
@@ -58,259 +59,102 @@ const RenderCustomField = defineComponent({
   },
 })
 
-const props = defineProps<{
+const {
+  id,
+  values,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   values: FormValues
   config: FormFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: unknown]
   blur: []
 }>()
 
 const isDisabled = computed(
   () =>
-    Boolean(props.disabled) ||
-    Boolean(props.config.disabled && resolveReactiveOpt(props.config.disabled, props.values)),
+    Boolean(disabled) || Boolean(config.disabled && resolveReactiveOpt(config.disabled, values)),
+)
+
+const FIELD_COMPONENTS: Record<Exclude<FormFieldConfig['kind'], 'hidden' | 'custom'>, unknown> = {
+  text: FormTextField,
+  textarea: FormTextareaField,
+  select: FormSelectField,
+  combobox: FormComboboxField,
+  switch: FormSwitchField,
+  checkbox: FormSwitchField,
+  'checkbox-list': FormCheckboxListField,
+  radio: FormRadioField,
+  'toggle-buttons': FormToggleButtonsField,
+  number: FormNumberField,
+  slider: FormSliderField,
+  color: FormColorPickerField,
+  tags: FormTagsField,
+  otp: FormOtpInputField,
+  date: FormDatePickerField,
+  'key-value': FormKeyValueField,
+  'file-upload': FormFileUploadField,
+  markdown: FormMarkdownField,
+  'rich-editor': FormRichEditorField,
+  code: FormCodeField,
+  repeater: FormRepeaterField,
+  builder: FormBuilderField,
+}
+
+const activeFieldComponent = computed(() =>
+  config.kind !== 'hidden' && config.kind !== 'custom' ? FIELD_COMPONENTS[config.kind] : undefined,
+)
+
+const normalizedModelValue = computed(() => {
+  const current = modelValue.value
+  if (config.kind === 'key-value') return toKeyValueRecord(current)
+  if (config.kind === 'markdown') return current == null ? '' : String(current)
+  return current
+})
+
+const needsValuesProp = computed(
+  () =>
+    config.kind === 'text' ||
+    config.kind === 'select' ||
+    config.kind === 'combobox' ||
+    config.kind === 'checkbox-list' ||
+    config.kind === 'radio' ||
+    config.kind === 'toggle-buttons',
 )
 
 function forwardUpdate(val: unknown) {
-  emit('update:modelValue', val)
+  modelValue.value = val
 }
 </script>
 
 <template>
-  <FormTextField
-    v-if="config.kind === 'text'"
-    :id="id"
-    :model-value="modelValue"
-    :values="values"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormTextareaField
-    v-else-if="config.kind === 'textarea'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormSelectField
-    v-else-if="config.kind === 'select'"
-    :id="id"
-    :model-value="modelValue"
-    :values="values"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormComboboxField
-    v-else-if="config.kind === 'combobox'"
-    :id="id"
-    :model-value="modelValue"
-    :values="values"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormSwitchField
-    v-else-if="config.kind === 'switch' || config.kind === 'checkbox'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormCheckboxListField
-    v-else-if="config.kind === 'checkbox-list'"
-    :id="id"
-    :model-value="modelValue"
-    :values="values"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormRadioField
-    v-else-if="config.kind === 'radio'"
-    :id="id"
-    :model-value="modelValue"
-    :values="values"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormToggleButtonsField
-    v-else-if="config.kind === 'toggle-buttons'"
-    :id="id"
-    :model-value="modelValue"
-    :values="values"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormNumberField
-    v-else-if="config.kind === 'number'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormSliderField
-    v-else-if="config.kind === 'slider'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormColorPickerField
-    v-else-if="config.kind === 'color'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormTagsField
-    v-else-if="config.kind === 'tags'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormDatePickerField
-    v-else-if="config.kind === 'date'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormKeyValueField
-    v-else-if="config.kind === 'key-value'"
-    :id="id"
-    :model-value="toKeyValueRecord(modelValue)"
-    :config="config"
-    :disabled="isDisabled"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormFileUploadField
-    v-else-if="config.kind === 'file-upload'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormMarkdownField
-    v-else-if="config.kind === 'markdown'"
-    :id="id"
-    :model-value="modelValue == null ? '' : String(modelValue)"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormRichEditorField
-    v-else-if="config.kind === 'rich-editor'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormCodeField
-    v-else-if="config.kind === 'code'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    :invalid="invalid"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormRepeaterField
-    v-else-if="config.kind === 'repeater'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
-  <FormBuilderField
-    v-else-if="config.kind === 'builder'"
-    :id="id"
-    :model-value="modelValue"
-    :config="config"
-    :disabled="isDisabled"
-    @update:model-value="forwardUpdate"
-    @blur="emit('blur')"
-  />
-
   <RenderCustomField
-    v-else-if="config.kind === 'custom'"
+    v-if="config.kind === 'custom'"
     :config="config"
     :value="modelValue"
     :values="values"
     :invalid="Boolean(invalid)"
     :on-update="forwardUpdate"
+  />
+
+  <component
+    :is="activeFieldComponent"
+    v-else-if="activeFieldComponent"
+    :id="id"
+    :model-value="normalizedModelValue"
+    v-bind="needsValuesProp ? { values } : {}"
+    :config="config"
+    :disabled="isDisabled"
+    :invalid="invalid"
+    @update:model-value="forwardUpdate"
+    @blur="emit('blur')"
   />
 </template>

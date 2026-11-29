@@ -16,5 +16,4 @@ export {
   resolveOverlayOptions,
   SHEET_HORIZONTAL_SIZE_CLASSES,
   SHEET_VERTICAL_HEIGHT_CLASSES,
-  type LegacyOverlayFields,
 } from './variants'

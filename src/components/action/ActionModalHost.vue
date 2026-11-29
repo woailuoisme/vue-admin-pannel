@@ -1,24 +1,16 @@
 <script setup lang="ts" generic="TContext = void">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
-import { SchemaForm } from '@/components/form'
+import { ConfirmDialog } from '@/components/feedback'
+import { hasWizardNode, SchemaForm } from '@/components/form'
 import {
   AdaptiveOverlay,
   resolveOverlayOptions,
   type ResolvedOverlayOptions,
 } from '@/components/overlay'
-import { resolveActionValue } from './defineAction'
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { resolveActionValue } from './Action'
 import type { ActionRunner } from './useActionRunner'
 
 const props = defineProps<{
@@ -36,6 +28,31 @@ const formRef = useTemplateRef<{
 const confirmAction = computed(() => props.runner.confirmState.value?.action ?? null)
 const confirmCtx = computed(() => props.runner.confirmState.value?.context as TContext)
 const isDestructiveConfirm = computed(() => confirmAction.value?.variant === 'destructive')
+
+const confirmTitleText = computed(() => {
+  if (!confirmAction.value) return ''
+  return (
+    resolveActionValue(confirmAction.value.confirmTitle, confirmCtx.value) ||
+    (isDestructiveConfirm.value ? t('actions.confirmDelete') : t('actions.confirmAction'))
+  )
+})
+
+const confirmDescriptionText = computed(() => {
+  if (!confirmAction.value) return ''
+  return (
+    resolveActionValue(confirmAction.value.confirmDescription, confirmCtx.value) ||
+    (isDestructiveConfirm.value ? t('actions.deletePrompt') : t('actions.confirmPrompt'))
+  )
+})
+
+const confirmButtonLabel = computed(() => {
+  if (!confirmAction.value) return t('actions.confirm')
+  return (
+    resolveActionValue(confirmAction.value.confirmLabel, confirmCtx.value) ||
+    resolveActionValue(confirmAction.value.label, confirmCtx.value) ||
+    t('actions.confirm')
+  )
+})
 
 const modalMounted = computed(() => props.runner.modalState.value)
 const modalConfig = computed(() => modalMounted.value?.action.modal ?? null)
@@ -58,7 +75,7 @@ const modalDescription = computed(() =>
     : undefined,
 )
 const hasWizard = computed(() =>
-  Boolean(modalConfig.value?.schema.some((node) => node.kind === 'wizard')),
+  Boolean(modalConfig.value && hasWizardNode(modalConfig.value.schema)),
 )
 
 // Keep the resolved container options stable while closing animations run after modalState resets
@@ -83,48 +100,16 @@ async function handleConfirmClick() {
 </script>
 
 <template>
-  <AlertDialog
+  <ConfirmDialog
     :open="runner.confirmOpen.value"
+    :title="confirmTitleText"
+    :description="confirmDescriptionText"
+    :confirm-label="confirmButtonLabel"
+    :variant="isDestructiveConfirm ? 'destructive' : 'default'"
+    :pending="runner.isConfirmPending.value"
     @update:open="(val) => (runner.confirmOpen.value = val)"
-  >
-    <AlertDialogContent v-if="confirmAction">
-      <AlertDialogHeader>
-        <AlertDialogTitle>
-          {{
-            resolveActionValue(confirmAction.confirmTitle, confirmCtx) ||
-            (isDestructiveConfirm ? t('actions.confirmDelete') : t('actions.confirmAction'))
-          }}
-        </AlertDialogTitle>
-        <AlertDialogDescription>
-          {{
-            resolveActionValue(confirmAction.confirmDescription, confirmCtx) ||
-            (isDestructiveConfirm ? t('actions.deletePrompt') : t('actions.confirmPrompt'))
-          }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-
-      <AlertDialogFooter>
-        <AlertDialogCancel :disabled="runner.isConfirmPending.value">
-          {{ t('actions.cancel') }}
-        </AlertDialogCancel>
-        <!-- 使用 Button 保留异步确认期间弹窗打开与 Spinner 态，待 confirmExecute 结束后关闭 -->
-        <Button
-          data-slot="alert-dialog-action"
-          type="button"
-          :variant="isDestructiveConfirm ? 'destructive' : 'default'"
-          :disabled="runner.isConfirmPending.value"
-          @click="handleConfirmClick"
-        >
-          <Spinner v-if="runner.isConfirmPending.value" data-icon="inline-start" />
-          {{
-            resolveActionValue(confirmAction.confirmLabel, confirmCtx) ||
-            resolveActionValue(confirmAction.label, confirmCtx) ||
-            t('actions.confirm')
-          }}
-        </Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+    @confirm="handleConfirmClick"
+  />
 
   <AdaptiveOverlay
     :open="runner.modalOpen.value"

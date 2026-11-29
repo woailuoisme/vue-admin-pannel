@@ -1,4 +1,4 @@
-import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import type { WidgetFilterField, WidgetFilterValues } from '../types'
 
 function buildDefaultFilterValues(fields: readonly WidgetFilterField[]): WidgetFilterValues {
@@ -30,7 +30,7 @@ export interface UseWidgetFiltersOptions {
 
 export function useWidgetFilters(options: UseWidgetFiltersOptions) {
   const defaults = computed(() => buildDefaultFilterValues(toValue(options.fields) ?? []))
-  const draft = ref<WidgetFilterValues>({
+  const draft = shallowRef<WidgetFilterValues>({
     ...defaults.value,
     ...toValue(options.modelValue),
   })
@@ -43,7 +43,6 @@ export function useWidgetFilters(options: UseWidgetFiltersOptions) {
         ...external,
       }
     },
-    { deep: true },
   )
 
   const activeFilterCount = computed(() => {

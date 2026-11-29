@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
+import { SafeTooltip } from '@/components/feedback'
 import { NotificationBell } from '@/components/notification'
 import {
   Breadcrumb,
@@ -30,6 +31,14 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const isApplePlatform = computed(() => {
+  if (typeof navigator === 'undefined') return true
+  const raw = navigator.platform || navigator.userAgent || ''
+  return /Mac|iPhone|iPad|iPod/i.test(raw)
+})
+
+const shortcutLabel = computed(() => (isApplePlatform.value ? '⌘K' : 'Ctrl+K'))
+
 const trail = computed<NavBreadcrumbItem[]>(() => {
   if (props.breadcrumbs && props.breadcrumbs.length > 0) {
     return [...props.breadcrumbs]
@@ -39,48 +48,62 @@ const trail = computed<NavBreadcrumbItem[]>(() => {
   }
   return []
 })
+
+const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to === '/')
 </script>
 
 <template>
   <header class="flex h-14 shrink-0 items-center justify-between border-b px-4">
-    <div class="flex items-center gap-2">
-      <SidebarTrigger class="-ml-1" />
+    <div class="flex min-w-0 items-center gap-2">
+      <SidebarTrigger class="-ml-1 shrink-0" />
       <Separator orientation="vertical" class="mr-1 h-4 self-center" />
-      <Breadcrumb>
+      <Breadcrumb class="min-w-0">
         <BreadcrumbList>
-          <BreadcrumbItem class="hidden md:block">
-            <BreadcrumbLink as-child>
-              <RouterLink to="/">{{ t('app.name') }}</RouterLink>
-            </BreadcrumbLink>
+          <BreadcrumbItem v-if="isHomeOnly">
+            <BreadcrumbPage>{{ trail[0]!.title }}</BreadcrumbPage>
           </BreadcrumbItem>
 
-          <template v-for="(crumb, idx) in trail" :key="crumb.id">
-            <BreadcrumbSeparator class="hidden md:block" />
-            <BreadcrumbItem>
-              <BreadcrumbPage v-if="idx === trail.length - 1">{{ crumb.title }}</BreadcrumbPage>
-              <BreadcrumbLink v-else-if="crumb.to" as-child class="hidden md:inline-flex">
-                <RouterLink :to="crumb.to">{{ crumb.title }}</RouterLink>
+          <template v-else>
+            <BreadcrumbItem class="hidden md:block">
+              <BreadcrumbLink as-child>
+                <RouterLink to="/">{{ t('app.name') }}</RouterLink>
               </BreadcrumbLink>
-              <span v-else class="hidden text-muted-foreground md:inline">
-                {{ crumb.title }}
-              </span>
             </BreadcrumbItem>
+
+            <template v-for="(crumb, idx) in trail" :key="crumb.id">
+              <BreadcrumbSeparator class="hidden md:block" />
+              <BreadcrumbItem>
+                <BreadcrumbPage v-if="idx === trail.length - 1">{{ crumb.title }}</BreadcrumbPage>
+                <BreadcrumbLink v-else-if="crumb.to" as-child class="hidden md:inline-flex">
+                  <RouterLink :to="crumb.to">{{ crumb.title }}</RouterLink>
+                </BreadcrumbLink>
+                <span v-else class="hidden text-muted-foreground md:inline">
+                  {{ crumb.title }}
+                </span>
+              </BreadcrumbItem>
+            </template>
           </template>
         </BreadcrumbList>
       </Breadcrumb>
     </div>
 
-    <div class="flex items-center gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        class="hidden sm:inline-flex"
-        @click="emit('openCommand')"
-      >
-        <Search data-icon="inline-start" />
-        <span>{{ t('actions.searchShortcut') }}</span>
-        <Kbd>⌘K</Kbd>
-      </Button>
+    <div class="flex shrink-0 items-center gap-2">
+      <SafeTooltip :content="`${t('actions.searchShortcut')} (${shortcutLabel})`">
+        <Button
+          variant="outline"
+          class="w-8 px-0 sm:w-48 sm:justify-between sm:px-2.5 md:w-60 lg:w-72"
+          :aria-label="t('actions.searchShortcut')"
+          @click="emit('openCommand')"
+        >
+          <span class="flex min-w-0 items-center gap-2 text-muted-foreground">
+            <Search />
+            <span class="hidden truncate font-normal sm:inline">
+              {{ t('actions.searchShortcut') }}
+            </span>
+          </span>
+          <Kbd class="hidden shrink-0 sm:inline-flex">{{ shortcutLabel }}</Kbd>
+        </Button>
+      </SafeTooltip>
       <NotificationBell />
       <AppPreferencesActions />
     </div>

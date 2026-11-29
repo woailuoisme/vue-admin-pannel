@@ -9,6 +9,7 @@ export interface UseWidgetPollingOptions {
 export function useWidgetPolling(options: UseWidgetPollingOptions) {
   const isPaused = shallowRef(false)
   const isRefreshing = shallowRef(false)
+  const error = shallowRef<Error | null>(null)
   const lastUpdatedAt = shallowRef<Date | null>(null)
 
   const intervalMs = computed(() => parsePollingIntervalMs(toValue(options.interval)))
@@ -26,11 +27,12 @@ export function useWidgetPolling(options: UseWidgetPollingOptions) {
   async function triggerRefresh() {
     if (!options.onRefresh || isRefreshing.value) return
     isRefreshing.value = true
+    error.value = null
     try {
       await options.onRefresh()
       lastUpdatedAt.value = new Date()
-    } catch {
-      // Preserve interval polling resilience when refresh rejects
+    } catch (err) {
+      error.value = err instanceof Error ? err : new Error(String(err))
     } finally {
       isRefreshing.value = false
     }
@@ -54,7 +56,14 @@ export function useWidgetPolling(options: UseWidgetPollingOptions) {
     if (typeof document === 'undefined') return
     if (document.visibilityState === 'hidden') {
       clearTimer()
-    } else {
+      return
+    }
+    const ms = intervalMs.value
+    if (ms && !isPaused.value && options.onRefresh) {
+      const elapsed = lastUpdatedAt.value ? Date.now() - lastUpdatedAt.value.getTime() : Infinity
+      if (elapsed >= ms) {
+        void triggerRefresh()
+      }
       startTimer()
     }
   }
@@ -83,6 +92,7 @@ export function useWidgetPolling(options: UseWidgetPollingOptions) {
     intervalMs,
     isPaused,
     isRefreshing,
+    error,
     lastUpdatedAt,
     togglePause,
     triggerRefresh,

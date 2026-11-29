@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { X } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
@@ -18,6 +19,7 @@ const props = defineProps<{
   onDismiss: () => void
 }>()
 
+const { t } = useI18n()
 const router = useRouter()
 
 const resolvedIcon = computed(() => props.icon ?? NOTIFICATION_STATUS_META[props.status].icon)
@@ -27,12 +29,17 @@ async function handleAction(action: NotificationAction) {
   if (action.markAsRead) {
     markNotificationAsRead(props.notificationId)
   }
-  await action.onClick?.()
-  if (action.to && router) {
-    await router.push(action.to)
-  }
-  if (action.close !== false) {
-    props.onDismiss()
+  try {
+    await action.onClick?.()
+    if (action.to && router) {
+      await router.push(action.to)
+    }
+  } catch {
+    // 动作回调失败时避免未捕获 rejection 并保留关闭流程
+  } finally {
+    if (action.close !== false) {
+      props.onDismiss()
+    }
   }
 }
 </script>
@@ -51,6 +58,7 @@ async function handleAction(action: NotificationAction) {
           variant="ghost"
           size="icon-sm"
           class="-mt-1 -mr-1.5 shrink-0 text-muted-foreground"
+          :aria-label="t('actions.cancel')"
           @click="onDismiss"
         >
           <X />

@@ -3,6 +3,7 @@ import { nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { Pencil } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 
@@ -59,6 +60,13 @@ watch(
   },
 )
 
+function handleDraftUpdate(next: string | number) {
+  draft.value = next
+  if (errorMessage.value) {
+    errorMessage.value = null
+  }
+}
+
 async function startEditing() {
   if (disabled || pending.value) return
   draft.value = String(value ?? '')
@@ -113,7 +121,7 @@ function revert() {
 </script>
 
 <template>
-  <div class="inline-flex flex-col gap-1" @click.stop>
+  <div class="inline-flex items-center" @click.stop>
     <button
       v-if="editMode === 'click' && !editing"
       type="button"
@@ -140,28 +148,40 @@ function revert() {
       />
     </button>
 
-    <template v-else>
-      <div ref="inputWrapperRef" class="relative flex items-center">
-        <Input
-          v-model="draft"
-          :type="type"
-          :min="min"
-          :max="max"
-          :step="step"
-          :placeholder="placeholder"
-          :disabled="disabled || pending"
-          :aria-label="ariaLabel"
-          :aria-invalid="errorMessage ? true : undefined"
-          class="h-8 w-24 min-w-0 px-2 text-xs tabular-nums"
-          @blur="commit"
-          @keydown.enter.prevent="commit"
-          @keydown.escape.prevent="revert"
-        />
-        <Spinner v-if="pending" class="ml-1.5 size-3.5 shrink-0 text-muted-foreground" />
-      </div>
-      <span v-if="errorMessage" class="text-[11px] leading-tight text-destructive">
-        {{ errorMessage }}
-      </span>
-    </template>
+    <Popover
+      v-else
+      :open="Boolean(errorMessage)"
+      @update:open="(open) => !open && (errorMessage = null)"
+    >
+      <PopoverAnchor as-child>
+        <div ref="inputWrapperRef" class="relative flex items-center gap-1.5">
+          <Input
+            :model-value="draft"
+            :type="type"
+            :min="min"
+            :max="max"
+            :step="step"
+            :placeholder="placeholder"
+            :disabled="disabled || pending"
+            :aria-label="ariaLabel"
+            :aria-invalid="errorMessage ? true : undefined"
+            class="h-8 w-24 min-w-0 px-2 text-xs tabular-nums"
+            @update:model-value="handleDraftUpdate"
+            @blur="commit"
+            @keydown.enter.prevent="commit"
+            @keydown.escape.prevent="revert"
+          />
+          <Spinner v-if="pending" class="size-3.5 shrink-0 text-muted-foreground" />
+        </div>
+      </PopoverAnchor>
+      <PopoverContent
+        side="bottom"
+        align="start"
+        class="w-auto max-w-64 px-2.5 py-1.5 text-xs text-destructive"
+        @open-auto-focus.prevent
+      >
+        <span role="alert">{{ errorMessage }}</span>
+      </PopoverContent>
+    </Popover>
   </div>
 </template>

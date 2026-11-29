@@ -1,27 +1,33 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { resolveLabel } from '@/lib/layout-grid'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
-import { resolveLabel } from '../factories'
 import type { SwitchFieldConfig } from '../types'
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   config: SwitchFieldConfig
   disabled?: boolean
+  invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
   blur: []
 }>()
 
-const checked = computed(() => Boolean(props.modelValue))
-const inlineText = computed(() => resolveLabel(props.config.inlineLabelText))
+const checked = computed(() => Boolean(modelValue.value))
+const inlineText = computed(() => resolveLabel(config.inlineLabelText))
 
 function onChange(next: boolean | 'indeterminate') {
-  emit('update:modelValue', Boolean(next))
+  modelValue.value = Boolean(next)
   emit('blur')
 }
 </script>
@@ -33,6 +39,7 @@ function onChange(next: boolean | 'indeterminate') {
       :id="id"
       :model-value="checked"
       :disabled="disabled"
+      :aria-invalid="invalid ? true : undefined"
       @update:model-value="onChange"
     />
     <Switch
@@ -40,6 +47,7 @@ function onChange(next: boolean | 'indeterminate') {
       :id="id"
       :model-value="checked"
       :disabled="disabled"
+      :aria-invalid="invalid ? true : undefined"
       @update:model-value="onChange"
     />
     <span v-if="inlineText" class="text-sm leading-none">{{ inlineText }}</span>

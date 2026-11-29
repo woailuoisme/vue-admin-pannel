@@ -1,94 +1,92 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Check, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from 'cn'
-import { resolveLabel, resolveReactiveOpt } from '../factories'
-import type {
-  FormValues,
-  SelectOption,
-  ToggleButtonColor,
-  ToggleButtonsFieldConfig,
-} from '../types'
+import type { FormValues, ToggleButtonColor, ToggleButtonsFieldConfig } from '../types'
+import { useSelectOptions } from './useSelectOptions'
 
 const COLOR_ACTIVE_CLASSES: Record<ToggleButtonColor, string> = {
   primary:
     'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary',
   success:
-    'data-[state=on]:bg-(--chart-2) data-[state=on]:text-white data-[state=on]:border-(--chart-2)',
+    'data-[state=on]:bg-(--chart-2) data-[state=on]:text-primary-foreground data-[state=on]:border-(--chart-2)',
   warning:
     'data-[state=on]:bg-(--chart-4) data-[state=on]:text-foreground data-[state=on]:border-(--chart-4)',
   danger:
-    'data-[state=on]:bg-destructive data-[state=on]:text-white data-[state=on]:border-destructive',
+    'data-[state=on]:bg-destructive data-[state=on]:text-destructive-foreground data-[state=on]:border-destructive',
   neutral: 'data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground',
 }
 
-const props = defineProps<{
+const {
+  id,
+  values,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   values: FormValues
   config: ToggleButtonsFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string | string[] | boolean | null]
   blur: []
 }>()
 
-const { t } = useI18n()
-
-const resolvedOptions = computed<readonly SelectOption[]>(() => {
-  if (props.config.boolean) {
-    return [
-      {
-        label: resolveLabel(props.config.trueLabel) || t('table.ternary.yes'),
-        value: 'true',
-        icon: Check,
-      },
-      {
-        label: resolveLabel(props.config.falseLabel) || t('table.ternary.no'),
-        value: 'false',
-        icon: X,
-      },
-    ]
-  }
-  return props.config.options ? resolveReactiveOpt(props.config.options, props.values) : []
-})
-
-const normalizedModel = computed<string | string[]>(() => {
-  if (props.config.multiple) {
-    return Array.isArray(props.modelValue) ? props.modelValue.map(String) : []
-  }
-  if (props.modelValue === null || props.modelValue === undefined) return ''
-  return String(props.modelValue)
+const { options: baseOptions } = useSelectOptions({
+  options: () => config.options,
+  asyncOptions: () => config.asyncOptions,
+  values: () => values,
+  boolean: () => config.boolean,
+  trueLabel: () => config.trueLabel,
+  falseLabel: () => config.falseLabel,
+  booleanIcons: true,
 })
 
 function resolveColorClass(val: string): string {
-  const custom = props.config.colors?.[val]
+  const custom = config.colors?.[val]
   if (custom) return COLOR_ACTIVE_CLASSES[custom]
-  if (props.config.boolean) {
+  if (config.boolean) {
     return val === 'true' ? COLOR_ACTIVE_CLASSES.success : COLOR_ACTIVE_CLASSES.danger
   }
   return COLOR_ACTIVE_CLASSES.primary
 }
 
+const resolvedItems = computed(() =>
+  baseOptions.value.map((opt) => ({
+    label: opt.label,
+    value: opt.value,
+    icon: opt.icon,
+    disabled: opt.disabled,
+    activeClass: resolveColorClass(opt.value),
+  })),
+)
+
+const normalizedModel = computed<string | string[]>(() => {
+  if (config.multiple) {
+    return Array.isArray(modelValue.value) ? modelValue.value.map(String) : []
+  }
+  if (modelValue.value === null || modelValue.value === undefined) return ''
+  return String(modelValue.value)
+})
+
 function onUpdate(val: unknown) {
-  if (props.config.multiple) {
-    const arr = Array.isArray(val) ? val.map(String) : val ? [String(val)] : []
-    emit('update:modelValue', arr)
-  } else if (props.config.boolean) {
-    if (val === 'true') emit('update:modelValue', true)
-    else if (val === 'false') emit('update:modelValue', false)
-    else emit('update:modelValue', null)
+  if (config.multiple) {
+    modelValue.value = Array.isArray(val) ? val.map(String) : val ? [String(val)] : []
+  } else if (config.boolean) {
+    if (val === 'true') modelValue.value = true
+    else if (val === 'false') modelValue.value = false
+    else modelValue.value = null
   } else if (val === undefined || val === '') {
-    if (!props.config.required) {
-      emit('update:modelValue', '')
+    if (!config.required) {
+      modelValue.value = ''
     }
   } else {
-    emit('update:modelValue', String(val))
+    modelValue.value = String(val)
   }
   emit('blur')
 }
@@ -106,12 +104,12 @@ function onUpdate(val: unknown) {
     @update:model-value="onUpdate"
   >
     <ToggleGroupItem
-      v-for="opt in resolvedOptions"
+      v-for="opt in resolvedItems"
       :key="opt.value"
       :value="opt.value"
       :disabled="disabled || opt.disabled"
       :aria-label="opt.label"
-      :class="cn('rounded-md border px-3 text-xs font-medium', resolveColorClass(opt.value))"
+      :class="cn('rounded-md border px-3 text-xs font-medium', opt.activeClass)"
     >
       <component :is="opt.icon" v-if="opt.icon" />
       <span v-if="!config.hiddenButtonLabels">{{ opt.label }}</span>

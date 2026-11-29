@@ -3,36 +3,42 @@ import { computed } from 'vue'
 import { Slider } from '@/components/ui/slider'
 import type { SliderFieldConfig } from '../types'
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   config: SliderFieldConfig
   disabled?: boolean
+  invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: number | [number, number]]
   blur: []
 }>()
 
-const minVal = computed(() => props.config.min ?? 0)
-const maxVal = computed(() => props.config.max ?? 100)
-const stepVal = computed(() => props.config.step ?? 1)
+const minVal = computed(() => config.min ?? 0)
+const maxVal = computed(() => config.max ?? 100)
+const stepVal = computed(() => config.step ?? 1)
 
 const sliderArray = computed<number[]>(() => {
-  if (props.config.range) {
-    if (Array.isArray(props.modelValue) && props.modelValue.length >= 2) {
-      return [Number(props.modelValue[0]), Number(props.modelValue[1])]
+  if (config.range) {
+    if (Array.isArray(modelValue.value) && modelValue.value.length >= 2) {
+      return [Number(modelValue.value[0]), Number(modelValue.value[1])]
     }
     return [minVal.value, maxVal.value]
   }
-  const num = Number(props.modelValue)
+  const num = Number(modelValue.value)
   return [Number.isFinite(num) ? num : minVal.value]
 })
 
 const valueDisplay = computed(() => {
-  const unit = props.config.unit ?? ''
-  if (props.config.range) {
+  const unit = config.unit ?? ''
+  if (config.range) {
     const [start, end] = sliderArray.value
     return `${start}${unit} – ${end}${unit}`
   }
@@ -41,10 +47,10 @@ const valueDisplay = computed(() => {
 
 function onUpdate(val: number[] | undefined) {
   if (!val || val.length === 0) return
-  if (props.config.range) {
-    emit('update:modelValue', [val[0] ?? minVal.value, val[1] ?? maxVal.value])
+  if (config.range) {
+    modelValue.value = [val[0] ?? minVal.value, val[1] ?? maxVal.value]
   } else {
-    emit('update:modelValue', val[0] ?? minVal.value)
+    modelValue.value = val[0] ?? minVal.value
   }
   emit('blur')
 }
@@ -60,6 +66,7 @@ function onUpdate(val: number[] | undefined) {
         :max="maxVal"
         :step="stepVal"
         :disabled="disabled"
+        :aria-invalid="invalid ? true : undefined"
         class="flex-1"
         @update:model-value="onUpdate"
       />
@@ -71,7 +78,7 @@ function onUpdate(val: number[] | undefined) {
       </span>
     </div>
 
-    <div class="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+    <div class="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
       <span>{{ minVal }}{{ config.unit ?? '' }}</span>
       <span>{{ maxVal }}{{ config.unit ?? '' }}</span>
     </div>

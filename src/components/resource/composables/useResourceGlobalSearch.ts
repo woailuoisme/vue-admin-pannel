@@ -1,4 +1,11 @@
-import { onScopeDispose, shallowRef, watch, type Component } from 'vue'
+import {
+  onScopeDispose,
+  shallowReadonly,
+  shallowRef,
+  watch,
+  type Component,
+  type ShallowRef,
+} from 'vue'
 import { useAsyncDebouncer } from '@tanstack/vue-pacer'
 import type { ResourceRecord } from '../types'
 import { useCan, useDataProvider, useResourceRegistry } from './useResourceContext'
@@ -131,12 +138,13 @@ export function useResourceGlobalSearch() {
   }
 
   onScopeDispose(() => {
+    searchDebouncer.cancel()
     abortInFlight()
   })
 
   return {
     keyword,
-    groups,
+    groups: shallowReadonly(groups) as Readonly<ShallowRef<readonly GlobalSearchGroupResult[]>>,
     state: searchDebouncer.state,
     resetSearch,
   }

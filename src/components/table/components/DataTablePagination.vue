@@ -26,6 +26,14 @@ const { t } = useI18n()
 const total = computed(() => ctx.list.total.value)
 const page = computed(() => ctx.list.page.value)
 const pageSize = computed(() => ctx.list.pageSize.value)
+
+function handlePageSizeChange(val: unknown) {
+  if (val == null) return
+  const n = Number(val)
+  if (Number.isFinite(n) && n > 0) {
+    ctx.list.setPageSize(n)
+  }
+}
 </script>
 
 <template>
@@ -34,10 +42,7 @@ const pageSize = computed(() => ctx.list.pageSize.value)
       <span class="tabular-nums">{{ t('table.totalRecords', { total }) }}</span>
       <div class="flex items-center gap-2">
         <span>{{ t('table.perPage') }}</span>
-        <Select
-          :model-value="String(pageSize)"
-          @update:model-value="(val) => ctx.list.setPageSize(Number(val))"
-        >
+        <Select :model-value="String(pageSize)" @update:model-value="handlePageSizeChange">
           <SelectTrigger class="h-8 w-20" :aria-label="t('table.pagination.pageSizeAria')">
             <SelectValue />
           </SelectTrigger>

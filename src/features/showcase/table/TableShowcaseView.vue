@@ -16,7 +16,6 @@ import {
 import type { ShowcaseServicePatch, ShowcaseServiceRow } from '../types'
 import {
   buildFullShowcaseColumns,
-  buildShowcaseExportColumns,
   buildShowcaseFilters,
   buildShowcaseGridConfig,
   buildShowcaseGroupingOptions,
@@ -42,7 +41,6 @@ const tableConfig = {
   filters: buildShowcaseFilters(),
   grouping: buildShowcaseGroupingOptions(),
   grid: buildShowcaseGridConfig(),
-  exportColumns: buildShowcaseExportColumns(),
 }
 
 const fullTable = useResourceTable<ShowcaseServiceRow>({
@@ -190,7 +188,6 @@ async function handleReset() {
           :grouping-options="tableConfig.grouping"
           :grid-config="tableConfig.grid"
           :bulk-actions="bulkActions"
-          :export-columns="tableConfig.exportColumns"
           export-filename="showcase-services"
         />
       </TabsContent>

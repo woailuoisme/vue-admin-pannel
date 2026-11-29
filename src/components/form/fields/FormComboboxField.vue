@@ -2,6 +2,7 @@
 import { computed, shallowRef } from 'vue'
 import { Check, ChevronsUpDown, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { resolveLabel } from '@/lib/layout-grid'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,34 +14,56 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
-import { resolveLabel, resolveReactiveOpt } from '../factories'
 import type { ComboboxFieldConfig, FormValues } from '../types'
+import { useSelectOptions } from './useSelectOptions'
 
-const props = defineProps<{
+const {
+  id,
+  values,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   values: FormValues
   config: ComboboxFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string | string[]]
   blur: []
 }>()
 
 const { t } = useI18n()
 const open = shallowRef(false)
+const searchQuery = shallowRef('')
 
-const options = computed(() => resolveReactiveOpt(props.config.options, props.values))
+const { options, loading } = useSelectOptions({
+  options: () => config.options,
+  asyncOptions: () => config.asyncOptions,
+  values: () => values,
+  searchQuery,
+  debounceMs: 200,
+})
+
+const placeholderText = computed(
+  () => resolveLabel(config.placeholder) || t('form.selectPlaceholder'),
+)
+const searchPlaceholderText = computed(
+  () => resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions'),
+)
+const emptyLabelText = computed(() => resolveLabel(config.emptyText) || t('table.noFilterOptions'))
 
 const selectedValues = computed<string[]>(() => {
-  if (props.config.multiple) {
-    return Array.isArray(props.modelValue) ? props.modelValue.map(String) : []
+  if (config.multiple) {
+    return Array.isArray(modelValue.value) ? modelValue.value.map(String) : []
   }
-  const single = props.modelValue == null ? '' : String(props.modelValue)
+  const single = modelValue.value == null ? '' : String(modelValue.value)
   return single ? [single] : []
 })
 
@@ -50,33 +73,30 @@ const selectedOptions = computed(() =>
 )
 
 function selectOption(nextValue: string) {
-  if (props.config.multiple) {
+  if (config.multiple) {
     const next = new Set(selectedValues.value)
     if (next.has(nextValue)) {
       next.delete(nextValue)
     } else {
       next.add(nextValue)
     }
-    emit('update:modelValue', [...next])
+    modelValue.value = [...next]
     emit('blur')
     return
   }
-  emit('update:modelValue', nextValue)
+  modelValue.value = nextValue
   emit('blur')
   open.value = false
 }
 
 function removeMultiValue(val: string) {
-  if (!props.config.multiple || props.disabled) return
-  emit(
-    'update:modelValue',
-    selectedValues.value.filter((item) => item !== val),
-  )
+  if (!config.multiple || disabled) return
+  modelValue.value = selectedValues.value.filter((item) => item !== val)
   emit('blur')
 }
 
 function clearAll() {
-  emit('update:modelValue', props.config.multiple ? [] : '')
+  modelValue.value = config.multiple ? [] : ''
   emit('blur')
 }
 </script>
@@ -102,21 +122,23 @@ function clearAll() {
             <template v-else-if="!config.multiple && selectedOptions[0]">
               {{ selectedOptions[0].label }}
             </template>
+            <template v-else-if="!config.multiple && selectedValues[0]">
+              {{ selectedValues[0] }}
+            </template>
             <span v-else class="text-muted-foreground">
-              {{ resolveLabel(config.placeholder) || t('form.selectPlaceholder') }}
+              {{ placeholderText }}
             </span>
           </span>
-          <ChevronsUpDown class="opacity-50" data-icon="inline-end" />
+          <Spinner v-if="loading" class="ml-auto" data-icon="inline-end" />
+          <ChevronsUpDown v-else class="opacity-50" data-icon="inline-end" />
         </Button>
       </PopoverTrigger>
       <PopoverContent class="w-[--reka-popover-trigger-width] min-w-56 p-0" align="start">
-        <Command>
-          <CommandInput
-            :placeholder="resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions')"
-          />
+        <Command :should-filter="!config.asyncOptions">
+          <CommandInput v-model="searchQuery" :placeholder="searchPlaceholderText" />
           <CommandList>
             <CommandEmpty>
-              {{ resolveLabel(config.emptyText) || t('table.noFilterOptions') }}
+              {{ loading ? t('nav.commandSearching') : emptyLabelText }}
             </CommandEmpty>
             <CommandGroup>
               <CommandItem

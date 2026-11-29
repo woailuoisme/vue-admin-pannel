@@ -1,22 +1,25 @@
 import type { Component, Ref, ShallowRef } from 'vue'
-import type { ColumnDef, SortingState } from '@tanstack/vue-table'
+import type { ColumnPinningState, GroupingState, SortingState } from '@tanstack/vue-table'
 import type { z } from 'zod'
-import type { ActionConfig } from '@/components/action'
-import type { FormSchemaNode, FormValues } from '@/components/form'
-import type { InfolistNode } from '@/components/infolist'
+import type { Action } from '@/components/action'
+import type { FormSchemaInput, FormValues } from '@/components/form'
+import type { InfolistNodeInput } from '@/components/infolist'
 import type { OverlayOptions, OverlayPresentation } from '@/components/overlay'
 import type {
-  AdminTableFeatures,
+  BulkAction,
+  BulkExecutionSummary,
   CsvColumnDef,
   FiltersLayout,
-  TableBulkAction,
+  TableColumnInput,
+  TableDensity,
   TableEmptyStateConfig,
-  TableFilterConfig,
+  TableFilterInput,
   TableGridConfig,
   TableGroupingOption,
-  TableTabConfig,
+  TableTabInput,
+  TableViewMode,
 } from '@/components/table'
-import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
+import type { FilterValue, ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 
 export interface ResourceRecord {
   id: string
@@ -105,7 +108,7 @@ export interface ResourceListHelpers<TItem extends ResourceRecord, TPatch extend
     actionKey: string,
     ids: readonly string[],
     executor: (id: string) => Promise<unknown>,
-  ) => Promise<void>
+  ) => Promise<BulkExecutionSummary>
   can: (action: ResourceAction, record?: TItem) => boolean
   dataProvider: DataProvider
 }
@@ -140,26 +143,37 @@ export interface ResourceFormConfig<
   /** 编辑弹窗/抽屉的差异化覆盖层配置（可选，优先级高于基础配置） */
   editOverlay?: OverlayOptions
   validationSchema?: z.ZodType<unknown>
-  schema: (editing: TItem | null, ctx: ResourceFormContext<TDeps>) => FormSchemaNode<TForm>[]
+  schema: (editing: TItem | null, ctx: ResourceFormContext<TDeps>) => FormSchemaInput<TForm>[]
   toFormValues: (editing: TItem | null, ctx: ResourceFormContext<TDeps>) => TForm
   toCreatePayload: (values: TForm, ctx: ResourceFormContext<TDeps>) => TCreate
   toUpdatePayload?: (values: TForm, editing: TItem, ctx: ResourceFormContext<TDeps>) => TPatch
   createTitle: () => string
   editTitle?: (editing: TItem) => string
+  /** 是否允许编辑操作；仅创建型表单设为 false 时，详情页/列表页不显示编辑入口 */
+  allowEdit?: boolean
   description?: () => string
   createSubmitLabel?: () => string
   updateSubmitLabel?: () => string
 }
 
-export interface ResourceShowContext<TDetail extends ResourceRecord, TPatch extends object> {
+export interface ResourceShowContext<
+  TDetail extends ResourceRecord,
+  TPatch extends object,
+  TDeps = unknown,
+> {
   t: ResourceTranslateFn
   locale: Ref<string>
+  deps: TDeps
   optimisticPatch: (input: ResourceOptimisticPatchInput<TDetail, TPatch>) => Promise<unknown>
   updating: Readonly<ShallowRef<boolean>>
   can: (action: ResourceAction, record?: TDetail) => boolean
 }
 
-export interface ResourceShowConfig<TDetail extends ResourceRecord, TPatch extends object> {
+export interface ResourceShowConfig<
+  TDetail extends ResourceRecord,
+  TPatch extends object,
+  TDeps = unknown,
+> {
   pageTitle: (record: TDetail | undefined, id: string) => string
   pageDescription?: () => string
   backToListLabel?: () => string
@@ -183,12 +197,12 @@ export interface ResourceShowConfig<TDetail extends ResourceRecord, TPatch exten
   }
   headerActions?: (
     record: TDetail,
-    ctx: ResourceShowContext<TDetail, TPatch>,
-  ) => ActionConfig<TDetail>[]
+    ctx: ResourceShowContext<TDetail, TPatch, TDeps>,
+  ) => Action<TDetail>[]
   infolist: (
     record: TDetail,
-    ctx: { t: ResourceTranslateFn; locale: Ref<string> },
-  ) => InfolistNode<TDetail>[]
+    ctx: { t: ResourceTranslateFn; locale: Ref<string>; deps?: TDeps },
+  ) => InfolistNodeInput<TDetail>[]
   infolistColumns?: 1 | 2 | 3
   extraComponent?: Component
   footerSummary?: (
@@ -198,19 +212,26 @@ export interface ResourceShowConfig<TDetail extends ResourceRecord, TPatch exten
 }
 
 export interface ResourceTableConfig<TItem extends ResourceRecord, TPatch extends object, TDeps> {
-  columns: (
-    ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>,
-    // eslint-disable-next-line typescript/no-explicit-any
-  ) => ColumnDef<AdminTableFeatures, TItem, any>[]
+  columns: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => readonly TableColumnInput<TItem>[]
+  initialPageSize?: number
   initialSort?: SortingState
+  initialFilters?: Record<string, FilterValue>
+  initialPinning?: ColumnPinningState
+  initialGrouping?: GroupingState
   defaultColumnOrder?: readonly string[]
+  defaultDensity?: TableDensity
+  defaultDeferFilters?: boolean
+  defaultViewMode?: TableViewMode
   defaultStriped?: boolean
+  defaultGroupsOnly?: boolean
+  enableRowSelection?: boolean
+  syncUrl?: boolean
   filtersLayout?: FiltersLayout
-  tabs?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => TableTabConfig[]
-  filters?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => TableFilterConfig[]
+  tabs?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => TableTabInput[]
+  filters?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => TableFilterInput[]
   groupingOptions?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => TableGroupingOption[]
   gridConfig?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => TableGridConfig<TItem>
-  bulkActions?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => TableBulkAction[]
+  bulkActions?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => BulkAction[]
   exportColumns?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => CsvColumnDef<TItem>[]
   exportFilename?: string
   emptyState?: (ctx: ResourceRuntimeContext<TItem, TPatch, TDeps>) => TableEmptyStateConfig
@@ -236,7 +257,7 @@ export interface ResourceDefinition<
   setup?: () => TDeps
   table: ResourceTableConfig<TItem, TPatch, TDeps>
   form?: ResourceFormConfig<TItem, TCreate, TPatch, TForm, TDeps>
-  show?: ResourceShowConfig<TDetail, TPatch>
+  show?: ResourceShowConfig<TDetail, TPatch, TDeps>
   globalSearch?: ResourceGlobalSearchConfig<TItem>
 }
 

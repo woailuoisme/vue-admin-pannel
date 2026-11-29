@@ -1,4 +1,4 @@
-import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, onScopeDispose, toValue, type MaybeRefOrGetter } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
@@ -101,6 +101,10 @@ export function useResourcePrefetch(resource: string, waitMs = 80) {
     },
     { wait: waitMs },
   )
+
+  onScopeDispose(() => {
+    debouncer.cancel()
+  })
 
   return {
     prefetch: (id: string) => debouncer.maybeExecute(id),

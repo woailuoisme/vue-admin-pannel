@@ -1,37 +1,44 @@
 import { computed, defineComponent, h, shallowRef } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { ColumnDef } from '@tanstack/vue-table'
 import { Pencil, Star, Trash2 } from '@lucide/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { notify } from '@/components/notification'
+import { Action } from '@/components/action'
 import {
-  actionsColumn,
-  booleanColumn,
-  checkboxColumn,
-  colorColumn,
-  customColumn,
+  ActionsColumn,
+  BooleanColumn,
+  CheckboxColumn,
+  ColorColumn,
+  CustomColumn,
+  CustomFilter,
   DataTableRoot,
-  dateTimeColumn,
-  iconColumn,
-  imageColumn,
-  indexColumn,
-  linkColumn,
-  moneyColumn,
-  numberColumn,
-  progressColumn,
-  ratingColumn,
-  selectColumn,
-  selectionColumn,
-  sparklineColumn,
-  statusColumn,
-  textColumn,
-  textInputColumn,
-  toggleColumn,
+  DateTimeColumn,
+  deriveCsvColumnsFromTable,
+  IconColumn,
+  ImageColumn,
+  IndexColumn,
+  LinkColumn,
+  MoneyColumn,
+  NumberColumn,
+  NumberConstraint,
+  ProgressColumn,
+  QueryBuilder,
+  RatingColumn,
+  SelectColumn,
+  SelectionColumn,
+  serializeRowsToCsv,
+  SparklineColumn,
+  StatusColumn,
+  TernaryFilter,
+  TextColumn,
+  TextConstraint,
+  TextInputColumn,
+  ToggleColumn,
   useResourceTable,
-  type AdminTableFeatures,
   type FiltersLayout,
-  type TableFilterConfig,
+  type TableColumnInput,
+  type TableFilterInput,
 } from '@/components/table'
 import { Input } from '@/components/ui/input'
 import { i18n } from '@/locales'
@@ -87,6 +94,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
   afterEach(() => {
     vi.useRealTimers()
     localStorage.clear()
+    document.body.innerHTML = ''
     vi.restoreAllMocks()
     if (originalClipboardDescriptor) {
       Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor)
@@ -118,115 +126,69 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        // eslint-disable-next-line typescript/no-explicit-any
-        const columns = computed<ColumnDef<AdminTableFeatures, ShowcaseRow, any>[]>(() => [
-          selectionColumn(
-            () => 'Select all',
-            () => 'Select row',
-          ),
-          indexColumn(),
-          textColumn<ShowcaseRow, string>({
-            accessorKey: 'name',
-            header: 'Name',
-            limit: 12,
-            leading: { fallback: 'KB', circular: false },
-            copyable: { format: (r) => r.sku, mode: 'hover' },
-            description: (r) => r.sku,
-          }),
-          textColumn<ShowcaseRow, string[]>({
-            accessorKey: 'tags',
-            header: 'Tags',
-            limitList: 2,
-          }),
-          moneyColumn<ShowcaseRow, number>({
-            accessorKey: 'priceCents',
-            header: 'Price',
-            headerTooltip: 'Unit price info',
-            summary: ['sum'],
-          }),
-          progressColumn<ShowcaseRow, number>({
-            accessorKey: 'stock',
-            header: 'StockLevel',
-            max: 100,
-            lowThreshold: 10,
-          }),
-          dateTimeColumn<ShowcaseRow, string>({
-            accessorKey: 'updatedAt',
-            header: 'Updated',
-            since: true,
-          }),
-          iconColumn<ShowcaseRow, boolean>({
-            accessorKey: 'featured',
-            header: 'Featured',
-            boolean: true,
-            resolveIcon: (v) => (v ? Star : undefined),
-          }),
-          imageColumn<ShowcaseRow, string>({
-            accessorKey: 'coverUrl',
-            header: 'Cover',
-            circular: true,
-            alt: (r) => r.name,
-            fallback: 'KB',
-          }),
-          imageColumn<ShowcaseRow, string[]>({
-            id: 'gallery',
-            accessorKey: 'galleryUrls',
-            header: 'Gallery',
-            limit: 2,
-          }),
-          colorColumn<ShowcaseRow, string>({
-            accessorKey: 'hexColor',
-            header: 'Color',
-            copyable: true,
-          }),
-          selectColumn<ShowcaseRow, ShowcaseRow['status']>({
-            accessorKey: 'status',
-            header: 'Status',
-            statusDot: 'success',
-            badgeVariant: () => 'default',
-            options: [
+        const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
+          SelectionColumn.make<ShowcaseRow>()
+            .selectAllLabel(() => 'Select all')
+            .selectRowLabel(() => 'Select row'),
+          IndexColumn.make<ShowcaseRow>(),
+          TextColumn.make<ShowcaseRow, string>('name')
+            .label('Name')
+            .limit(12)
+            .leading({ fallback: 'KB', circular: false })
+            .copyable({ format: (r) => r.sku, mode: 'hover' })
+            .description((r) => r.sku),
+          TextColumn.make<ShowcaseRow, string[]>('tags').label('Tags').limitList(2),
+          MoneyColumn.make<ShowcaseRow>('priceCents')
+            .label('Price')
+            .headerTooltip('Unit price info')
+            .summary(['sum']),
+          ProgressColumn.make<ShowcaseRow>('stock').label('StockLevel').max(100).lowThreshold(10),
+          DateTimeColumn.make<ShowcaseRow>('updatedAt').label('Updated').since(),
+          IconColumn.make<ShowcaseRow, boolean>('featured')
+            .label('Featured')
+            .boolean()
+            .resolveIcon((v) => (v ? Star : undefined)),
+          ImageColumn.make<ShowcaseRow, string>('coverUrl')
+            .label('Cover')
+            .circular()
+            .alt((r) => r.name)
+            .fallback('KB'),
+          ImageColumn.make<ShowcaseRow, string[]>('galleryUrls')
+            .id('gallery')
+            .label('Gallery')
+            .limit(2),
+          ColorColumn.make<ShowcaseRow, string>('hexColor').label('Color').copyable(),
+          SelectColumn.make<ShowcaseRow, ShowcaseRow['status']>('status')
+            .label('Status')
+            .statusDot('success')
+            .badgeVariant(() => 'default')
+            .options([
               { label: 'Active', value: 'active' },
               { label: 'Draft', value: 'draft' },
-            ],
-            onUpdate: selectSpy,
-          }),
-          toggleColumn<ShowcaseRow, boolean>({
-            accessorKey: 'active',
-            header: 'Active',
-            onUpdate: toggleSpy,
-          }),
-          textInputColumn<ShowcaseRow, number>({
-            accessorKey: 'sortOrder',
-            header: 'Order',
-            type: 'number',
-            validate: (v) => (/^\d+$/.test(v) ? null : 'Must be integer'),
-            onUpdate: textInputSpy,
-          }),
-          checkboxColumn<ShowcaseRow, boolean>({
-            id: 'featuredCheck',
-            accessorKey: 'featured',
-            header: 'Check',
-            onUpdate: checkboxSpy,
-          }),
-          customColumn<ShowcaseRow, string | null>({
-            accessorKey: 'note',
-            header: 'CustomNote',
-            cell: ({ getValue }) => h('span', { class: 'italic' }, getValue() ?? 'EmptyNote'),
-          }),
-          actionsColumn<ShowcaseRow>({
-            header: 'Actions',
-            actions: [
-              { key: 'edit', label: 'Edit', icon: Pencil, onClick: editSpy },
-              {
-                key: 'delete',
-                label: 'Delete',
-                icon: Trash2,
-                grouped: true,
-                variant: 'destructive',
-                onClick: deleteSpy,
-              },
-            ],
-          }),
+            ])
+            .onUpdate(selectSpy),
+          ToggleColumn.make<ShowcaseRow>('active').label('Active').onUpdate(toggleSpy),
+          TextInputColumn.make<ShowcaseRow, number>('sortOrder')
+            .label('Order')
+            .inputType('number')
+            .validate((v) => (/^\d+$/.test(v) ? null : 'Must be integer'))
+            .onUpdate(textInputSpy),
+          CheckboxColumn.make<ShowcaseRow>('featured')
+            .id('featuredCheck')
+            .label('Check')
+            .onUpdate(checkboxSpy),
+          CustomColumn.make<ShowcaseRow, string | null>('note')
+            .label('CustomNote')
+            .cell(({ getValue }) => h('span', { class: 'italic' }, getValue() ?? 'EmptyNote')),
+          ActionsColumn.make<ShowcaseRow>('Actions').actions([
+            Action.make<ShowcaseRow>('edit').label('Edit').icon(Pencil).handler(editSpy),
+            Action.make<ShowcaseRow>('delete')
+              .label('Delete')
+              .icon(Trash2)
+              .grouped()
+              .variant('destructive')
+              .handler(deleteSpy),
+          ]),
         ])
 
         const list = useResourceTable({
@@ -295,7 +257,9 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     await orderInput.setValue('-5')
     await orderInput.trigger('blur')
     await flushPromises()
-    expect(wrapper.text()).toContain('Must be integer')
+    expect(orderInput.attributes('aria-invalid')).toBe('true')
+    const alertEl = document.body.querySelector('[role="alert"]')
+    expect(alertEl?.textContent).toContain('Must be integer')
     expect(textInputSpy).not.toHaveBeenCalled()
 
     await orderInput.setValue('42')
@@ -323,9 +287,8 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        // eslint-disable-next-line typescript/no-explicit-any
-        const columns = computed<ColumnDef<AdminTableFeatures, ShowcaseRow, any>[]>(() => [
-          textColumn<ShowcaseRow, string>({ accessorKey: 'name', header: 'Name' }),
+        const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
+          TextColumn.make<ShowcaseRow, string>('name').label('Name'),
         ])
 
         const list = useResourceTable({
@@ -335,40 +298,25 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
           defaultDeferFilters: false,
         })
 
-        const filters: TableFilterConfig[] = [
-          {
-            kind: 'ternary',
-            key: 'active',
-            label: 'ActiveFlag',
-            mode: 'boolean',
-          },
-          {
-            kind: 'ternary',
-            key: 'parentId',
-            label: 'Hierarchy',
-            mode: 'nullable',
-          },
-          {
-            kind: 'custom',
-            key: 'sku',
-            label: 'CustomSKU',
-            formatChipValue: (v) => `SKU~${String(v)}`,
-            render: ({ value, setValue }) =>
+        const filters: TableFilterInput[] = [
+          TernaryFilter.make('active').label('ActiveFlag'),
+          TernaryFilter.make('parentId').label('Hierarchy').nullable(),
+          CustomFilter.make('sku')
+            .label('CustomSKU')
+            .formatChipValue((v) => `SKU~${String(v)}`)
+            .render(({ value, setValue }) =>
               h(Input, {
                 modelValue: typeof value === 'string' ? value : '',
                 placeholder: 'Custom SKU filter',
                 'onUpdate:modelValue': (val: string | number) => setValue(String(val) || undefined),
               }),
-          },
-          {
-            kind: 'query-builder',
-            key: 'qb',
-            label: 'Builder',
-            constraints: [
-              { field: 'sortOrder', label: 'Order', type: 'number' },
-              { field: 'name', label: 'Name', type: 'text' },
-            ],
-          },
+            ),
+          QueryBuilder.make('qb')
+            .label('Builder')
+            .constraints([
+              NumberConstraint.make('sortOrder').label('Order'),
+              TextConstraint.make('name').label('Name'),
+            ]),
         ]
 
         return { list, filters, layoutMode }
@@ -409,10 +357,10 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     await flushPromises()
     expect(wrapper.vm.list.filters.value.sortOrder).toBe('<=20')
 
-    // Switch layout to above-content-collapsible & modal renders cleanly without error
+    // Switch layout to above-content-collapsible (auto-expands when filters are active) & modal
     layoutMode.value = 'above-content-collapsible'
     await flushPromises()
-    expect(wrapper.text()).toContain('展开筛选条件')
+    expect(wrapper.text()).toContain('收起筛选条件')
 
     layoutMode.value = 'modal'
     await flushPromises()
@@ -473,75 +421,43 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        // eslint-disable-next-line typescript/no-explicit-any
-        const columns = computed<ColumnDef<AdminTableFeatures, ExtendedRow, any>[]>(() => [
-          statusColumn<ExtendedRow, ExtendedRow['state']>({
-            accessorKey: 'state',
-            header: 'State',
-            options: {
+        const columns = computed<TableColumnInput<ExtendedRow>[]>(() => [
+          StatusColumn.make<ExtendedRow, ExtendedRow['state']>('state')
+            .label('State')
+            .options({
               online: { label: 'OnlineNow', variant: 'outline', dot: 'success' },
               offline: { label: 'OfflineNow', variant: 'destructive', dot: 'danger' },
-            },
-          }),
-          booleanColumn<ExtendedRow, boolean>({
-            id: 'verifiedBadge',
-            accessorKey: 'verified',
-            header: 'VerifiedBadge',
-            trueLabel: 'VerifiedYes',
-            falseLabel: 'VerifiedNo',
-          }),
-          booleanColumn<ExtendedRow, boolean>({
-            id: 'verifiedIcon',
-            accessorKey: 'verified',
-            header: 'VerifiedIcon',
-            variant: 'icon',
-            trueLabel: 'IconYes',
-            falseLabel: 'IconNo',
-          }),
-          booleanColumn<ExtendedRow, boolean>({
-            id: 'verifiedText',
-            accessorKey: 'verified',
-            header: 'VerifiedText',
-            variant: 'text',
-            trueLabel: 'TextYes',
-            falseLabel: 'TextNo',
-          }),
-          linkColumn<ExtendedRow, string>({
-            accessorKey: 'website',
-            header: 'Website',
-            stripProtocol: true,
-          }),
-          linkColumn<ExtendedRow, string>({
-            accessorKey: 'email',
-            header: 'Email',
-            kind: 'email',
-          }),
-          linkColumn<ExtendedRow, string>({
-            accessorKey: 'phone',
-            header: 'Phone',
-            kind: 'phone',
-          }),
-          numberColumn<ExtendedRow, number>({
-            accessorKey: 'growthRate',
-            header: 'Growth',
-            decimals: 1,
-            suffix: '%',
-            delta: true,
-          }),
-          numberColumn<ExtendedRow, number>({
-            accessorKey: 'quantity',
-            header: 'Qty',
-            summary: ['sum'],
-          }),
-          ratingColumn<ExtendedRow, number>({
-            accessorKey: 'score',
-            header: 'Score',
-            reviewCount: (r) => r.reviews,
-          }),
-          sparklineColumn<ExtendedRow, number[]>({
-            accessorKey: 'trend',
-            header: 'Trend',
-          }),
+            }),
+          BooleanColumn.make<ExtendedRow>('verified')
+            .id('verifiedBadge')
+            .label('VerifiedBadge')
+            .trueLabel('VerifiedYes')
+            .falseLabel('VerifiedNo'),
+          BooleanColumn.make<ExtendedRow>('verified')
+            .id('verifiedIcon')
+            .label('VerifiedIcon')
+            .variant('icon')
+            .trueLabel('IconYes')
+            .falseLabel('IconNo'),
+          BooleanColumn.make<ExtendedRow>('verified')
+            .id('verifiedText')
+            .label('VerifiedText')
+            .variant('text')
+            .trueLabel('TextYes')
+            .falseLabel('TextNo'),
+          LinkColumn.make<ExtendedRow, string>('website').label('Website').stripProtocol(),
+          LinkColumn.make<ExtendedRow, string>('email').label('Email').kind('email'),
+          LinkColumn.make<ExtendedRow, string>('phone').label('Phone').kind('phone'),
+          NumberColumn.make<ExtendedRow>('growthRate')
+            .label('Growth')
+            .decimals(1)
+            .suffix('%')
+            .delta(),
+          NumberColumn.make<ExtendedRow>('quantity').label('Qty').summary(['sum']),
+          RatingColumn.make<ExtendedRow>('score')
+            .label('Score')
+            .reviewCount((r) => r.reviews),
+          SparklineColumn.make<ExtendedRow>('trend').label('Trend'),
         ])
 
         const list = useResourceTable({
@@ -625,23 +541,12 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        // eslint-disable-next-line typescript/no-explicit-any
-        const columns = computed<ColumnDef<AdminTableFeatures, ShowcaseRow, any>[]>(() => [
-          textColumn<ShowcaseRow, string>({
-            accessorKey: 'sku',
-            header: 'SKU',
-            copyable: true,
-          }),
-          toggleColumn<ShowcaseRow, boolean>({
-            accessorKey: 'active',
-            header: 'Active',
-            onUpdate: failingUpdate,
-          }),
-          textInputColumn<ShowcaseRow, number>({
-            accessorKey: 'sortOrder',
-            header: 'Order',
-            onUpdate: failingTextUpdate,
-          }),
+        const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
+          TextColumn.make<ShowcaseRow, string>('sku').label('SKU').copyable(),
+          ToggleColumn.make<ShowcaseRow>('active').label('Active').onUpdate(failingUpdate),
+          TextInputColumn.make<ShowcaseRow, number>('sortOrder')
+            .label('Order')
+            .onUpdate(failingTextUpdate),
         ])
 
         const list = useResourceTable({
@@ -661,16 +566,17 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     })
     await flushPromises()
 
-    // Copy button enters copied state for 1500ms then resets
+    // Copy button enters copied state for 1500ms then resets (indicated by primary tone, no native title)
     const copyBtn = wrapper.find('button[aria-label*="SKU-001"]')
-    expect(copyBtn.attributes('title')).toBe('点击复制')
+    expect(copyBtn.attributes('title')).toBeUndefined()
+    expect(copyBtn.classes()).toContain('text-muted-foreground')
     await copyBtn.trigger('click')
     await flushPromises()
-    expect(copyBtn.attributes('title')).toBe('已复制到剪贴板')
+    expect(copyBtn.classes()).toContain('text-primary')
 
     vi.advanceTimersByTime(1500)
     await flushPromises()
-    expect(copyBtn.attributes('title')).toBe('点击复制')
+    expect(copyBtn.classes()).toContain('text-muted-foreground')
 
     // Failed toggle mutation shows toast via shared runCellMutation
     await wrapper.find('[role="switch"]').trigger('click')
@@ -723,34 +629,23 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        // eslint-disable-next-line typescript/no-explicit-any
-        const columns = computed<ColumnDef<AdminTableFeatures, MediaRow, any>[]>(() => [
-          imageColumn<MediaRow, string>({
-            accessorKey: 'banner',
-            header: 'Banner',
-            shape: 'rounded',
-            aspect: 'video',
-            thumbSize: 'lg',
-            alt: 'Main Banner',
-          }),
-          imageColumn<MediaRow, MediaRow['gallery']>({
-            accessorKey: 'gallery',
-            header: 'ProductGallery',
-            layout: 'strip',
-            shape: 'rounded',
-            limit: 1,
-          }),
-          imageColumn<MediaRow, string>({
-            accessorKey: 'staticThumb',
-            header: 'StaticThumb',
-            preview: false,
-            circular: true,
-          }),
-          imageColumn<MediaRow, string>({
-            accessorKey: 'brokenThumb',
-            header: 'BrokenThumb',
-            fallback: 'NF',
-          }),
+        const columns = computed<TableColumnInput<MediaRow>[]>(() => [
+          ImageColumn.make<MediaRow, string>('banner')
+            .label('Banner')
+            .shape('rounded')
+            .aspect('video')
+            .thumbSize('lg')
+            .alt('Main Banner'),
+          ImageColumn.make<MediaRow, MediaRow['gallery']>('gallery')
+            .label('ProductGallery')
+            .layout('strip')
+            .shape('rounded')
+            .limit(1),
+          ImageColumn.make<MediaRow, string>('staticThumb')
+            .label('StaticThumb')
+            .preview(false)
+            .circular(),
+          ImageColumn.make<MediaRow, string>('brokenThumb').label('BrokenThumb').fallback('NF'),
         ])
 
         const list = useResourceTable({
@@ -825,6 +720,110 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     dialog!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
     await flushPromises()
     expect(dialog!.textContent).toContain('1 / 3')
+
+    wrapper.unmount()
+  })
+
+  it('supports dot-path access, default() vs placeholder(), prefix/suffix, hiddenByDefault(), derived summaries, and auto CSV derivation', async () => {
+    interface NestedOrderRow {
+      id: string
+      customer: { name: string | null; tier: string | null }
+      unitPrice: number
+      qty: number
+      secretNote: string
+    }
+
+    const nestedRows: NestedOrderRow[] = [
+      {
+        id: 'n1',
+        customer: { name: 'Alice', tier: null },
+        unitPrice: 20,
+        qty: 3,
+        secretNote: 'INTERNAL-1',
+      },
+      {
+        id: 'n2',
+        customer: { name: null, tier: 'vip' },
+        unitPrice: 15,
+        qty: 2,
+        secretNote: 'INTERNAL-2',
+      },
+    ]
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/nested', component: { template: '<div />' } }],
+    })
+    await router.push('/nested')
+    await router.isReady()
+
+    const Host = defineComponent({
+      setup() {
+        const columns = computed<TableColumnInput<NestedOrderRow>[]>(() => [
+          TextColumn.make<NestedOrderRow>('customer.name')
+            .label('Customer')
+            .placeholder('GuestUser')
+            .prefix('@'),
+          StatusColumn.make<NestedOrderRow, string>('customer.tier')
+            .label('Tier')
+            .default('standard')
+            .options({
+              vip: { label: 'VIP', variant: 'default', dot: 'success' },
+              standard: { label: 'Standard', variant: 'outline' },
+            }),
+          NumberColumn.make<NestedOrderRow>('lineTotal', (row) => row.unitPrice * row.qty)
+            .label('LineTotal')
+            .prefix('¥')
+            .summary(['sum']),
+          TextColumn.make<NestedOrderRow>('secretNote')
+            .label('SecretNote')
+            .hiddenByDefault()
+            .exportable(false),
+        ])
+
+        const list = useResourceTable({
+          resource: 'nested-cols',
+          columns,
+          data: nestedRows,
+        })
+
+        return { list }
+      },
+      components: { DataTableRoot },
+      template: '<DataTableRoot :list="list" />',
+    })
+
+    const wrapper = mount(Host, {
+      global: { plugins: [i18n, router] },
+    })
+    await flushPromises()
+
+    // 1. Dot-path + prefix + placeholder vs default()
+    expect(wrapper.text()).toContain('@Alice')
+    expect(wrapper.text()).toContain('GuestUser')
+    expect(wrapper.text()).toContain('Standard')
+    expect(wrapper.text()).toContain('VIP')
+
+    // 2. Derived accessorFn summary calculates (20*3 + 15*2) = 90 cleanly without NaN
+    const summaryBar = wrapper.find('[data-slot="table-summary-bar"]')
+    expect(summaryBar.text()).toContain('¥90')
+    expect(summaryBar.text()).not.toContain('NaN')
+
+    // 3. hiddenByDefault hides secretNote initially and resetColumns preserves defaultHidden
+    expect(wrapper.text()).not.toContain('INTERNAL-1')
+    wrapper.vm.list.setColumnVisibility({ secretNote: true })
+    await flushPromises()
+    expect(wrapper.text()).toContain('INTERNAL-1')
+    wrapper.vm.list.resetColumns()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('INTERNAL-1')
+
+    // 4. Auto CSV derivation respects hidden/visible columns & exportable(false)
+    const csvCols = deriveCsvColumnsFromTable(wrapper.vm.list.table)
+    expect(csvCols.map((c) => c.key)).toEqual(['customer.name', 'customer.tier', 'lineTotal'])
+    const csvOutput = serializeRowsToCsv(csvCols, nestedRows)
+    expect(csvOutput).toContain('Alice,standard,60')
+    expect(csvOutput).toContain(',vip,30')
 
     wrapper.unmount()
   })

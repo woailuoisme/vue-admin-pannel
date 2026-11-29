@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { SchemaForm, type FormSchemaNode, type FormValues } from '@/components/form'
+import { hasWizardNode, SchemaForm, type FormSchemaInput, type FormValues } from '@/components/form'
 import { AdaptiveOverlay, resolveOverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -32,20 +32,24 @@ const formCtx = computed<ResourceFormContext<unknown>>(() => ({
   deps: props.deps,
 }))
 
-const schema = computed<FormSchemaNode<FormValues>[]>(() =>
+const schema = computed<FormSchemaInput<FormValues>[]>(() =>
   props.config.schema(props.editing, formCtx.value),
 )
 
-const hasWizard = computed(() => schema.value.some((node) => node.kind === 'wizard'))
+const hasWizard = computed(() => hasWizardNode(schema.value))
 
 const defaultValues = computed<FormValues>(() =>
   props.config.toFormValues(props.editing, formCtx.value),
 )
 
-watch(defaultValues, (next) => {
-  if (!open.value || props.editing || !formRef.value || formRef.value.isDirty) return
-  formRef.value.reset(next)
-})
+watch(
+  [open, defaultValues],
+  ([isOpen, next]) => {
+    if (!isOpen || props.editing || !formRef.value || formRef.value.isDirty) return
+    formRef.value.reset(next)
+  },
+  { deep: true },
+)
 
 const modalTitle = computed(() =>
   props.editing
@@ -91,6 +95,7 @@ async function handleSubmit(values: FormValues) {
       v-if="open"
       ref="resourceFormRef"
       :key="editing?.id ?? 'create'"
+      :operation="editing ? 'edit' : 'create'"
       :schema="schema"
       :default-values="defaultValues"
       :validation-schema="config.validationSchema"

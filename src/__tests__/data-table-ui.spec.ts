@@ -1,23 +1,25 @@
 import { computed, defineComponent, h, ref } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
-import type { ColumnDef } from '@tanstack/vue-table'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useI18n } from 'vue-i18n'
+import { Action } from '@/components/action'
 import {
-  actionsColumn,
+  ActionsColumn,
   DataTableRoot,
-  selectionColumn,
-  textColumn,
+  SelectFilter,
+  SelectionColumn,
+  TableTab,
+  TextColumn,
   useResourceTable,
-  type AdminTableFeatures,
-  type TableBulkAction,
+  type BulkAction,
+  type TableColumnInput,
   type TableEmptyStateConfig,
-  type TableFilterConfig,
+  type TableFilterInput,
   type TableGridConfig,
   type TableGroupingOption,
-  type TableTabConfig,
+  type TableTabInput,
 } from '@/components/table'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { i18n } from '@/locales'
@@ -74,27 +76,18 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     const Host = defineComponent({
       setup() {
         const { t } = useI18n()
-        // eslint-disable-next-line typescript/no-explicit-any
-        const columns = computed<ColumnDef<AdminTableFeatures, DemoRow, any>[]>(() => [
-          selectionColumn<DemoRow>(
-            () => t('table.selectAll'),
-            () => t('table.selectRow'),
-          ),
-          textColumn<DemoRow, string>({
-            accessorKey: 'name',
-            header: () => t('products.columns.name'),
-          }),
-          textColumn<DemoRow, number>({
-            accessorKey: 'amount',
-            header: 'Amount',
-            numeric: true,
-            summarizers: [{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }],
-          }),
-          textColumn<DemoRow, DemoRow['status']>({
-            accessorKey: 'status',
-            header: () => t('products.columns.status'),
-            format: (val) => t(`products.status.${val}`),
-          }),
+        const columns = computed<TableColumnInput<DemoRow>[]>(() => [
+          SelectionColumn.make<DemoRow>()
+            .selectAllLabel(() => t('table.selectAll'))
+            .selectRowLabel(() => t('table.selectRow')),
+          TextColumn.make<DemoRow, string>('name').label(() => t('products.columns.name')),
+          TextColumn.make<DemoRow, number>('amount')
+            .label('Amount')
+            .numeric()
+            .summarizers([{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }]),
+          TextColumn.make<DemoRow, DemoRow['status']>('status')
+            .label(() => t('products.columns.status'))
+            .format((val) => t(`products.status.${val}`)),
         ])
 
         const list = useResourceTable({
@@ -103,30 +96,27 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
           fetcher: fetcherSpy,
         })
 
-        const tabs = computed<TableTabConfig[]>(() => [
-          { key: 'all', label: t('products.tabs.all') },
-          { key: 'active', label: t('products.tabs.active'), filterKey: 'status', value: 'active' },
+        const tabs = computed<TableTabInput[]>(() => [
+          TableTab.make('all').label(() => t('products.tabs.all')),
+          TableTab.make('active')
+            .label(() => t('products.tabs.active'))
+            .filter('status', 'active'),
         ])
 
-        const filters = computed<TableFilterConfig[]>(() => [
-          {
-            kind: 'select',
-            key: 'status',
-            label: t('products.facets.status'),
-            options: [
-              { label: t('products.status.active'), value: 'active' },
-              { label: t('products.status.draft'), value: 'draft' },
-            ],
-          },
+        const filters = computed<TableFilterInput[]>(() => [
+          SelectFilter.make('status')
+            .label(() => t('products.facets.status'))
+            .options([
+              { label: () => t('products.status.active'), value: 'active' },
+              { label: () => t('products.status.draft'), value: 'draft' },
+            ]),
         ])
 
-        const bulkActions = computed<TableBulkAction[]>(() => [
-          {
-            key: 'delete',
-            label: t('products.bulk.delete'),
-            variant: 'destructive',
-            handler: bulkDeleteSpy,
-          },
+        const bulkActions = computed<BulkAction[]>(() => [
+          Action.make<readonly string[]>('delete')
+            .label(() => t('products.bulk.delete'))
+            .variant('destructive')
+            .handler(bulkDeleteSpy),
         ])
 
         return { list, tabs, filters, bulkActions }
@@ -203,15 +193,12 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const Host = defineComponent({
       setup() {
-        // eslint-disable-next-line typescript/no-explicit-any
-        const columns = computed<ColumnDef<AdminTableFeatures, DemoRow, any>[]>(() => [
-          textColumn<DemoRow, string>({ accessorKey: 'name', header: 'Name' }),
-          textColumn<DemoRow, string>({ accessorKey: 'category', header: 'Category' }),
-          textColumn<DemoRow, number>({
-            accessorKey: 'amount',
-            header: 'Amount',
-            summarizers: [{ id: 'sum', type: 'sum', accessor: (r) => r.amount }],
-          }),
+        const columns = computed<TableColumnInput<DemoRow>[]>(() => [
+          TextColumn.make<DemoRow, string>('name').label('Name'),
+          TextColumn.make<DemoRow, string>('category').label('Category'),
+          TextColumn.make<DemoRow, number>('amount')
+            .label('Amount')
+            .summarizers([{ id: 'sum', type: 'sum', accessor: (r) => r.amount }]),
         ])
 
         const list = useResourceTable({
@@ -306,26 +293,20 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     const Host = defineComponent({
       setup() {
         const { t } = useI18n()
-        // eslint-disable-next-line typescript/no-explicit-any
-        const columns = computed<ColumnDef<AdminTableFeatures, DemoRow, any>[]>(() => [
-          selectionColumn<DemoRow>(
-            () => t('table.selectAll'),
-            () => t('table.selectRow'),
-          ),
-          textColumn<DemoRow, string>({
-            accessorKey: 'name',
-            header: () => t('products.columns.name'),
-          }),
-          textColumn<DemoRow, number>({
-            accessorKey: 'amount',
-            header: () => t('products.columns.priceCents'),
-            numeric: true,
-            summarizers: [{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }],
-          }),
-          actionsColumn<DemoRow>({
-            header: () => t('products.columns.actions'),
-            actions: [{ key: 'view', label: () => t('actions.view'), onClick: () => {} }],
-          }),
+        const columns = computed<TableColumnInput<DemoRow>[]>(() => [
+          SelectionColumn.make<DemoRow>()
+            .selectAllLabel(() => t('table.selectAll'))
+            .selectRowLabel(() => t('table.selectRow')),
+          TextColumn.make<DemoRow, string>('name').label(() => t('products.columns.name')),
+          TextColumn.make<DemoRow, number>('amount')
+            .label(() => t('products.columns.priceCents'))
+            .numeric()
+            .summarizers([{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }]),
+          ActionsColumn.make<DemoRow>(() => t('products.columns.actions')).actions([
+            Action.make<DemoRow>('view')
+              .label(() => t('actions.view'))
+              .handler(() => {}),
+          ]),
         ])
 
         const list = useResourceTable({

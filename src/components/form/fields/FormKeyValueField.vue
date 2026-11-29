@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import { compact, countBy } from 'es-toolkit/array'
 import { useI18n } from 'vue-i18n'
+import { EmptyState } from '@/components/feedback'
+import { resolveLabel } from '@/lib/layout-grid'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { resolveLabel } from '../factories'
 import type { KeyValueFieldConfig } from '../types'
+import { tryUseFormSchemaContext } from '../useFormSchema'
 import SortableItemActions from './SortableItemActions.vue'
 import SortableItemRow from './SortableItemRow.vue'
 import SortableListContainer from './SortableListContainer.vue'
@@ -24,10 +26,12 @@ const {
   id,
   config,
   disabled = false,
+  invalid = false,
 } = defineProps<{
   id: string
   config: KeyValueFieldConfig
   disabled?: boolean
+  invalid?: boolean
 }>()
 
 const modelValue = defineModel<Record<string, string>>({ default: () => ({}) })
@@ -37,12 +41,13 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const formCtx = tryUseFormSchemaContext()
 
 let nextRowId = 1
 const rows = shallowRef<readonly KeyValueEntryRow[]>([])
 
-function objectToRows(record: unknown): KeyValueEntryRow[] {
-  return Object.entries(toKeyValueRecord(record) ?? {}).map(([k, v]) => ({
+function objectToRows(record: Record<string, string>): KeyValueEntryRow[] {
+  return Object.entries(record).map(([k, v]) => ({
     rowId: nextRowId++,
     key: k,
     value: v,
@@ -60,16 +65,26 @@ function rowsToObject(list: readonly KeyValueEntryRow[]): Record<string, string>
   return result
 }
 
+function isSameRecord(
+  currentList: readonly KeyValueEntryRow[],
+  external: Record<string, string>,
+): boolean {
+  const currentObj = rowsToObject(currentList)
+  const currentKeys = Object.keys(currentObj)
+  const externalKeys = Object.keys(external)
+  if (currentKeys.length !== externalKeys.length) return false
+  return currentKeys.every((k) => currentObj[k] === external[k])
+}
+
 watch(
   () => modelValue.value,
   (external) => {
-    const currentSerialized = JSON.stringify(rowsToObject(rows.value))
-    const externalSerialized = JSON.stringify(toKeyValueRecord(external) ?? {})
-    if (currentSerialized !== externalSerialized) {
-      rows.value = objectToRows(external)
+    const normalized = toKeyValueRecord(external) ?? {}
+    if (!isSameRecord(rows.value, normalized)) {
+      rows.value = objectToRows(normalized)
     }
   },
-  { immediate: true, deep: true },
+  { immediate: true },
 )
 
 const isReorderable = computed(() => Boolean(config.reorderable))
@@ -83,10 +98,28 @@ const duplicateKeys = computed(() => {
   )
 })
 
+watch(
+  () => duplicateKeys.value.size > 0,
+  (hasDuplicates) => {
+    formCtx?.setKeyValueDuplicate(config.name, hasDuplicates)
+  },
+  { immediate: true },
+)
+
+onScopeDispose(() => {
+  formCtx?.setKeyValueDuplicate(config.name, false)
+})
+
 const canEditKeys = computed(() => !disabled && config.editableKeys !== false)
 const canEditValues = computed(() => !disabled && config.editableValues !== false)
 const canAdd = computed(() => !disabled && config.addable !== false)
 const canDelete = computed(() => !disabled && config.deletable !== false)
+
+const keyHeader = computed(() => resolveLabel(config.keyLabel) || t('infolist.keyHeader'))
+const valueHeader = computed(() => resolveLabel(config.valueLabel) || t('infolist.valueHeader'))
+const keyPlaceholderText = computed(() => resolveLabel(config.keyPlaceholder))
+const valuePlaceholderText = computed(() => resolveLabel(config.valuePlaceholder))
+const addButtonLabel = computed(() => resolveLabel(config.addLabel) || t('form.addRow'))
 
 function commitRows(nextRows: readonly KeyValueEntryRow[]) {
   rows.value = nextRows
@@ -126,22 +159,24 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
 </script>
 
 <template>
-  <div :id="id" class="flex flex-col gap-2">
+  <div :id="id" :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-2">
     <div class="overflow-hidden rounded-lg border bg-card">
       <div
         class="hidden items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground sm:flex"
       >
         <span v-if="isReorderable" class="w-6 shrink-0" aria-hidden="true" />
         <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
-          <span>{{ resolveLabel(config.keyLabel) || t('infolist.keyHeader') }}</span>
-          <span>{{ resolveLabel(config.valueLabel) || t('infolist.valueHeader') }}</span>
+          <span>{{ keyHeader }}</span>
+          <span>{{ valueHeader }}</span>
         </div>
         <span v-if="canDelete || isReorderable" class="w-20 shrink-0" aria-hidden="true" />
       </div>
 
-      <div v-if="rows.length === 0" class="px-3 py-6 text-center text-xs text-muted-foreground">
-        {{ t('table.emptyTitle') }}
-      </div>
+      <EmptyState
+        v-if="rows.length === 0"
+        :description="t('table.emptyTitle')"
+        class="border-0 py-6"
+      />
 
       <SortableListContainer
         v-else
@@ -164,16 +199,16 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
             <Input
               :model-value="row.key"
               :disabled="!canEditKeys"
-              :placeholder="resolveLabel(config.keyPlaceholder)"
-              :aria-label="resolveLabel(config.keyLabel) || t('infolist.keyHeader')"
+              :placeholder="keyPlaceholderText"
+              :aria-label="keyHeader"
               :aria-invalid="duplicateKeys.has(row.key.trim()) ? true : undefined"
               @update:model-value="(val) => updateRow(idx, 'key', val)"
             />
             <Input
               :model-value="row.value"
               :disabled="!canEditValues"
-              :placeholder="resolveLabel(config.valuePlaceholder)"
-              :aria-label="resolveLabel(config.valueLabel) || t('infolist.valueHeader')"
+              :placeholder="valuePlaceholderText"
+              :aria-label="valueHeader"
               @update:model-value="(val) => updateRow(idx, 'value', val)"
             />
           </div>
@@ -201,7 +236,7 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
     <div v-if="canAdd">
       <Button type="button" variant="outline" size="sm" @click="addRow">
         <Plus data-icon="inline-start" />
-        {{ resolveLabel(config.addLabel) || t('form.addRow') }}
+        {{ addButtonLabel }}
       </Button>
     </div>
   </div>

@@ -13,14 +13,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { resolveActionValue, type Action } from './Action'
 import ActionButton from './ActionButton.vue'
 import ActionModalHost from './ActionModalHost.vue'
-import { resolveActionValue } from './defineAction'
-import type { ActionConfig } from './types'
 import { useActionRunner, type ActionRunner } from './useActionRunner'
 
 interface ResolvedDropdownAction<T> {
-  action: ActionConfig<T>
+  action: Action<T>
+  key: string
   label: string
   icon?: Component
   to?: string
@@ -33,7 +33,7 @@ const {
   runner = undefined,
   dropdownLabel = undefined,
 } = defineProps<{
-  actions: readonly ActionConfig<TContext>[]
+  actions: readonly Action<TContext>[]
   context?: TContext
   runner?: ActionRunner<TContext>
   dropdownLabel?: string
@@ -50,37 +50,47 @@ const activeRunner = runner ?? internalRunner!
 
 const ctx = computed(() => context as TContext)
 const visibleActions = computed(() =>
-  actions.filter((act) => resolveActionValue(act.visible, ctx.value) ?? true),
+  actions.filter((act) => resolveActionValue(act.toConfig().visible, ctx.value) ?? true),
 )
-const inlineActions = computed(() => visibleActions.value.filter((act) => !act.grouped))
+const inlineActions = computed(() => visibleActions.value.filter((act) => !act.toConfig().grouped))
 
-function resolveDropdownItems(list: readonly ActionConfig<TContext>[]) {
-  return list.map((action) => ({
-    action,
-    label: resolveActionValue(action.label, ctx.value) ?? '',
-    icon: resolveActionValue(action.resolveIcon, ctx.value) ?? action.icon,
-    to: resolveActionValue(action.to, ctx.value),
-    disabled:
-      Boolean(resolveActionValue(action.disabled, ctx.value)) ||
-      activeRunner.pendingKey.value === action.key,
-  }))
+function resolveDropdownItems(list: readonly Action<TContext>[]) {
+  return list.map((action) => {
+    const cfg = action.toConfig()
+    return {
+      action,
+      key: cfg.key,
+      label: resolveActionValue(cfg.label, ctx.value) ?? '',
+      icon: resolveActionValue(cfg.resolveIcon, ctx.value) ?? cfg.icon,
+      to: resolveActionValue(cfg.to, ctx.value),
+      disabled:
+        Boolean(resolveActionValue(cfg.disabled, ctx.value)) ||
+        activeRunner.pendingKey.value === cfg.key,
+    }
+  })
 }
 
 const groupedRegular = computed(() =>
   resolveDropdownItems(
-    visibleActions.value.filter((act) => Boolean(act.grouped) && act.variant !== 'destructive'),
+    visibleActions.value.filter((act) => {
+      const cfg = act.toConfig()
+      return Boolean(cfg.grouped) && cfg.variant !== 'destructive'
+    }),
   ),
 )
 const groupedDestructive = computed(() =>
   resolveDropdownItems(
-    visibleActions.value.filter((act) => Boolean(act.grouped) && act.variant === 'destructive'),
+    visibleActions.value.filter((act) => {
+      const cfg = act.toConfig()
+      return Boolean(cfg.grouped) && cfg.variant === 'destructive'
+    }),
   ),
 )
 const hasDropdown = computed(
   () => groupedRegular.value.length > 0 || groupedDestructive.value.length > 0,
 )
 
-async function handleDropdownTrigger(action: ActionConfig<TContext>) {
+async function handleDropdownTrigger(action: Action<TContext>) {
   try {
     await activeRunner.trigger(action, ctx.value)
   } catch {
@@ -91,7 +101,7 @@ async function handleDropdownTrigger(action: ActionConfig<TContext>) {
 
 <template>
   <DefineDropdownItems v-slot="{ items, destructive }">
-    <template v-for="item in items" :key="item.action.key">
+    <template v-for="item in items" :key="item.key">
       <DropdownMenuItem
         v-if="item.to && !item.disabled"
         as-child
@@ -117,7 +127,7 @@ async function handleDropdownTrigger(action: ActionConfig<TContext>) {
   <div v-if="visibleActions.length > 0" class="flex flex-wrap items-center gap-2">
     <ActionButton
       v-for="act in inlineActions"
-      :key="act.key"
+      :key="act.toConfig().key"
       :action="act"
       :context="ctx"
       :runner="activeRunner"

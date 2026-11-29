@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="TValues extends FormValues = FormValues">
-import { computed, nextTick, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, useSlots, useTemplateRef, watch } from 'vue'
+import { onBeforeRouteLeave, routeLocationKey } from 'vue-router'
 import type { z } from 'zod'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -8,7 +9,14 @@ import { FieldGroup } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import SchemaNodeRenderer from './SchemaNodeRenderer.vue'
-import type { FormOperation, FormSchemaNode, FormValues } from './types'
+import { resolveFormNodes, hasWizardNode } from './schema-utils'
+import type {
+  FormOperation,
+  FormSchemaInput,
+  FormSchemaNode,
+  FormValidateMode,
+  FormValues,
+} from './types'
 import { provideFormSchemaContext, useFormSchema, type FormSchemaContext } from './useFormSchema'
 
 const {
@@ -18,17 +26,21 @@ const {
   validationSchema = undefined,
   operation = 'create',
   inlineLabels = false,
+  validateOn = 'blur',
+  warnOnUnsavedChanges = false,
   onSubmit = undefined,
   submitLabel = undefined,
   hideSubmitFooter = false,
   class: className = undefined,
 } = defineProps<{
-  schema: readonly FormSchemaNode<TValues>[]
+  schema: readonly FormSchemaInput<TValues>[]
   context?: FormSchemaContext<TValues>
   defaultValues?: TValues
   validationSchema?: z.ZodType<unknown>
   operation?: FormOperation
   inlineLabels?: boolean
+  validateOn?: FormValidateMode
+  warnOnUnsavedChanges?: boolean
   onSubmit?: (values: TValues) => Promise<void> | void
   submitLabel?: string
   hideSubmitFooter?: boolean
@@ -36,27 +48,67 @@ const {
 }>()
 
 const { t } = useI18n()
+const slots = useSlots()
+
+const resolvedSchema = computed(() => resolveFormNodes(schema))
 
 const resolvedContext: FormSchemaContext<TValues> =
   context ??
   useFormSchema<TValues>({
     defaultValues: (defaultValues ?? {}) as TValues,
     schema: validationSchema,
-    operation,
-    inlineLabels,
+    nodes: () => resolvedSchema.value,
+    operation: () => operation,
+    inlineLabels: () => inlineLabels,
+    validateOn,
     onSubmit: async (values) => {
       await onSubmit?.(values)
     },
   })
 
-provideFormSchemaContext(resolvedContext)
+provideFormSchemaContext(resolvedContext, (name) => {
+  const slot = slots[`field-${name}`]
+  return slot ? (slotProps) => slot(slotProps) : undefined
+})
 
 const formEl = useTemplateRef<HTMLFormElement>('schemaFormEl')
-const isSubmitting = computed(() => resolvedContext.isSubmitting.value)
-const isDirty = computed(() => resolvedContext.isDirty.value)
-const submitError = computed(() => resolvedContext.submitError.value)
-const hasWizard = computed(() => schema.some((node) => node.kind === 'wizard'))
-const isViewOnly = computed(() => (resolvedContext.operation ?? operation) === 'view')
+const hasWizard = computed(() => hasWizardNode(schema))
+const isViewOnly = computed(() => resolvedContext.operation.value === 'view')
+
+const hasRoute = Boolean(inject(routeLocationKey, null))
+if (hasRoute) {
+  onBeforeRouteLeave(() => {
+    if (!warnOnUnsavedChanges) return true
+    if (!resolvedContext.isDirty.value || resolvedContext.isSubmitting.value) return true
+    return window.confirm(t('form.unsavedDescription'))
+  })
+}
+
+function handleBeforeUnload(event: BeforeUnloadEvent) {
+  if (!warnOnUnsavedChanges) return
+  if (!resolvedContext.isDirty.value || resolvedContext.isSubmitting.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+watch(
+  () => warnOnUnsavedChanges,
+  (enabled) => {
+    if (typeof window === 'undefined') return
+    if (enabled) {
+      window.addEventListener('beforeunload', handleBeforeUnload)
+    } else {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('beforeunload', handleBeforeUnload)
+  }
+})
 
 async function handleFormSubmit() {
   await resolvedContext.handleSubmit()
@@ -76,8 +128,8 @@ defineExpose({
   submit: handleFormSubmit,
   reset: (next?: TValues) => resolvedContext.reset(next),
   setFieldValue: (name: string, val: unknown) => resolvedContext.setFieldValue(name, val),
-  isSubmitting,
-  isDirty,
+  isSubmitting: resolvedContext.isSubmitting,
+  isDirty: resolvedContext.isDirty,
   values: resolvedContext.values,
 })
 </script>
@@ -88,13 +140,13 @@ defineExpose({
     :class="cn('@container flex flex-col gap-5', className)"
     @submit.prevent="handleFormSubmit"
   >
-    <Alert v-if="submitError" variant="destructive">
-      <AlertDescription>{{ submitError }}</AlertDescription>
+    <Alert v-if="resolvedContext.submitError.value" variant="destructive">
+      <AlertDescription>{{ resolvedContext.submitError.value }}</AlertDescription>
     </Alert>
 
     <FieldGroup>
       <SchemaNodeRenderer
-        v-for="(node, idx) in schema"
+        v-for="(node, idx) in resolvedSchema"
         :key="node.key ?? idx"
         :node="node as unknown as FormSchemaNode"
       />
@@ -102,7 +154,7 @@ defineExpose({
 
     <slot
       name="footer"
-      :is-submitting="isSubmitting"
+      :is-submitting="resolvedContext.isSubmitting.value"
       :submit="resolvedContext.handleSubmit"
       :reset="resolvedContext.reset"
     >
@@ -110,8 +162,8 @@ defineExpose({
         v-if="!hideSubmitFooter && !hasWizard && !isViewOnly"
         class="flex items-center justify-end gap-2"
       >
-        <Button type="submit" :disabled="isSubmitting">
-          <Spinner v-if="isSubmitting" data-icon="inline-start" />
+        <Button type="submit" :disabled="resolvedContext.isSubmitting.value">
+          <Spinner v-if="resolvedContext.isSubmitting.value" data-icon="inline-start" />
           {{ submitLabel || t('actions.save') }}
         </Button>
       </div>

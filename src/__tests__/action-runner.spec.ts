@@ -4,14 +4,13 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
+  Action,
   ActionButton,
   ActionGroup,
   ActionModalHost,
-  defineAction,
   useActionRunner,
-  type ActionConfig,
 } from '@/components/action'
-import { textInput } from '@/components/form'
+import { TextInput } from '@/components/form'
 import { i18n } from '@/locales'
 
 interface DemoRecord {
@@ -42,15 +41,13 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
       async () => {},
     )
 
-    const deleteAction = defineAction<DemoRecord>({
-      key: 'delete',
-      label: '删除',
-      variant: 'destructive',
-      requiresConfirmation: true,
-      confirmTitle: '确认删除记录',
-      confirmDescription: (ctx) => `确定删除 ${ctx.name}？`,
-      handler,
-    })
+    const deleteAction = Action.make<DemoRecord>('delete')
+      .label('删除')
+      .variant('destructive')
+      .requiresConfirmation()
+      .confirmTitle('确认删除记录')
+      .confirmDescription((ctx) => `确定删除 ${ctx.name}？`)
+      .handler(handler)
 
     const Host = defineComponent({
       components: { ActionButton },
@@ -91,27 +88,19 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
       (ctx: DemoRecord, formValues?: Record<string, unknown>) => Promise<void>
     >(async () => {})
 
-    const editAction = defineAction<DemoRecord>({
-      key: 'rename',
-      label: '重命名',
-      modal: {
+    const editAction = Action.make<DemoRecord>('rename')
+      .label('重命名')
+      .modal({
         title: (ctx) => `重命名 · ${ctx.name}`,
-        slideOver: true,
+        presentation: 'sheet',
         submitLabel: '保存新名称',
-        schema: [
-          textInput({
-            name: 'name',
-            label: '名称',
-            required: true,
-          }),
-        ],
+        schema: [TextInput.make('name').label('名称').required()],
         validationSchema: z.object({
           name: z.string().trim().min(2, '至少 2 个字'),
         }),
         defaultValues: (ctx) => ({ name: ctx.name }),
-      },
-      handler: onSubmit,
-    })
+      })
+      .handler(onSubmit)
 
     const Host = defineComponent({
       components: { ActionButton, ActionModalHost },
@@ -154,24 +143,15 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await router.push('/')
     await router.isReady()
 
-    const actions: ActionConfig<DemoRecord>[] = [
-      {
-        key: 'view',
-        label: '查看详情',
-        to: (ctx) => `/items/${ctx.id}`,
-      },
-      {
-        key: 'secret',
-        label: '隐藏按钮',
-        visible: (ctx) => !ctx.locked,
-        handler: vi.fn<() => void>(),
-      },
-      {
-        key: 'archive',
-        label: '归档',
-        grouped: true,
-        handler: vi.fn<() => void>(),
-      },
+    const actions: Action<DemoRecord>[] = [
+      Action.make<DemoRecord>('view')
+        .label('查看详情')
+        .to((ctx) => `/items/${ctx.id}`),
+      Action.make<DemoRecord>('secret')
+        .label('隐藏按钮')
+        .visible((ctx) => !ctx.locked)
+        .handler(vi.fn<() => void>()),
+      Action.make<DemoRecord>('archive').label('归档').grouped().handler(vi.fn<() => void>()),
     ]
 
     const Host = defineComponent({
@@ -200,22 +180,18 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await router.push('/')
     await router.isReady()
 
-    const disabledRoute = defineAction<DemoRecord>({
-      key: 'go',
-      label: '跳转详情',
-      to: (ctx) => `/items/${ctx.id}`,
-      disabled: true,
-    })
+    const disabledRoute = Action.make<DemoRecord>('go')
+      .label('跳转详情')
+      .to((ctx) => `/items/${ctx.id}`)
+      .disabled()
 
-    const modalNoBadge = defineAction<DemoRecord>({
-      key: 'inspect',
-      label: '打开表单',
-      badge: () => undefined,
-      modal: {
+    const modalNoBadge = Action.make<DemoRecord>('inspect')
+      .label('打开表单')
+      .badge(() => undefined)
+      .modal({
         title: '编辑',
-        schema: [textInput({ name: 'name', label: '名称' })],
-      },
-    })
+        schema: [TextInput.make('name').label('名称')],
+      })
 
     const Host = defineComponent({
       components: { ActionButton },
@@ -244,20 +220,18 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
   it('supports size, side, fullscreen toggle, and dirty unsaved guard in ActionModalHost', async () => {
     const router = createTestRouter()
-    const drawerAction = defineAction<DemoRecord>({
-      key: 'rich-edit',
-      label: '高级编辑',
-      modal: {
+    const drawerAction = Action.make<DemoRecord>('rich-edit')
+      .label('高级编辑')
+      .modal({
         title: '高级编辑抽屉',
         presentation: 'sheet',
         side: 'left',
         size: '3xl',
         fullscreen: 'toggle',
-        schema: [textInput({ name: 'name', label: '名称' })],
+        schema: [TextInput.make('name').label('名称')],
         defaultValues: (ctx) => ({ name: ctx.name }),
-      },
-      handler: vi.fn<() => Promise<void>>(async () => {}),
-    })
+      })
+      .handler(vi.fn<() => Promise<void>>(async () => {}))
 
     const Host = defineComponent({
       components: { ActionButton, ActionModalHost },

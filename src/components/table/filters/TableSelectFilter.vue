@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import type { FilterValue } from '@/lib/api-types'
+import { cn } from 'cn'
 import type { SelectFilterConfig } from '../types'
 
 const props = defineProps<{
@@ -27,6 +28,8 @@ const visibleOptions = computed(() => {
   )
 })
 
+const isMulti = computed(() => props.filter.multiple !== false)
+
 function isOptionSelected(optValue: string): boolean {
   const current = props.modelValue
   if (Array.isArray(current)) {
@@ -37,7 +40,7 @@ function isOptionSelected(optValue: string): boolean {
 
 function toggleOption(optValue: string) {
   const current = props.modelValue
-  if (props.filter.multiple === false) {
+  if (!isMulti.value) {
     const next = current !== undefined && String(current) === optValue ? undefined : optValue
     emit('update:modelValue', next)
     return
@@ -70,18 +73,41 @@ function toggleOption(optValue: string) {
       />
     </InputGroup>
 
-    <div class="flex flex-col gap-1">
-      <label
-        v-for="opt in visibleOptions"
-        :key="opt.value"
-        class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
-      >
-        <Checkbox
-          :model-value="isOptionSelected(opt.value)"
-          @update:model-value="() => toggleOption(opt.value)"
-        />
-        <span class="flex-1 truncate">{{ opt.label }}</span>
-      </label>
+    <div :role="isMulti ? undefined : 'radiogroup'" class="flex flex-col gap-1">
+      <template v-for="opt in visibleOptions" :key="opt.value">
+        <label
+          v-if="isMulti"
+          class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
+        >
+          <Checkbox
+            :model-value="isOptionSelected(opt.value)"
+            @update:model-value="() => toggleOption(opt.value)"
+          />
+          <span class="flex-1 truncate">{{ opt.label }}</span>
+        </label>
+
+        <button
+          v-else
+          type="button"
+          role="radio"
+          :aria-checked="isOptionSelected(opt.value)"
+          class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          @click="toggleOption(opt.value)"
+        >
+          <span
+            :class="
+              cn(
+                'flex size-4 shrink-0 items-center justify-center rounded-full border border-input transition-colors',
+                isOptionSelected(opt.value) && 'border-primary bg-primary/10',
+              )
+            "
+            aria-hidden="true"
+          >
+            <span v-if="isOptionSelected(opt.value)" class="size-2 rounded-full bg-primary" />
+          </span>
+          <span class="flex-1 truncate">{{ opt.label }}</span>
+        </button>
+      </template>
 
       <span v-if="visibleOptions.length === 0" class="px-1.5 py-1 text-xs text-muted-foreground">
         {{ t('table.noFilterOptions') }}

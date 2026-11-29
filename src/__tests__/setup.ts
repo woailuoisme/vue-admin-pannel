@@ -1,0 +1,110 @@
+import { afterEach, vi } from 'vitest'
+import { i18n } from '@/locales'
+
+function createEmptyRect(): DOMRect {
+  return {
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: 0,
+    height: 0,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class ResizeObserverMock {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
+
+if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList
+}
+
+if (typeof document !== 'undefined' && typeof document.getAnimations !== 'function') {
+  Object.defineProperty(document, 'getAnimations', {
+    value: () => [],
+    configurable: true,
+  })
+}
+
+if (typeof Element !== 'undefined') {
+  if (typeof Element.prototype.getAnimations !== 'function') {
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      value: () => [],
+      configurable: true,
+    })
+  }
+  if (typeof Element.prototype.animate !== 'function') {
+    Object.defineProperty(Element.prototype, 'animate', {
+      value: () => ({
+        playState: 'finished',
+        finished: Promise.resolve(),
+        cancel: () => {},
+        finish: () => {},
+        pause: () => {},
+        play: () => {},
+        reverse: () => {},
+        addEventListener: (event: string, listener: EventListenerOrEventListenerObject) => {
+          if (event === 'finish') {
+            if (typeof listener === 'function') listener(new Event('finish'))
+            else listener.handleEvent(new Event('finish'))
+          }
+        },
+        removeEventListener: () => {},
+      }),
+      configurable: true,
+    })
+  }
+  if (typeof Element.prototype.getClientRects !== 'function') {
+    Element.prototype.getClientRects = () =>
+      Object.assign([createEmptyRect()], {
+        item: () => createEmptyRect(),
+      }) as unknown as DOMRectList
+  }
+  if (typeof Element.prototype.scrollIntoView !== 'function') {
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      value: () => {},
+      configurable: true,
+    })
+  }
+}
+
+if (typeof Range !== 'undefined') {
+  if (typeof Range.prototype.getClientRects !== 'function') {
+    Range.prototype.getClientRects = () =>
+      Object.assign([createEmptyRect()], {
+        item: () => createEmptyRect(),
+      }) as unknown as DOMRectList
+  }
+  if (typeof Range.prototype.getBoundingClientRect !== 'function') {
+    Range.prototype.getBoundingClientRect = createEmptyRect
+  }
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  if (typeof localStorage !== 'undefined') {
+    localStorage.clear()
+  }
+  if (typeof document !== 'undefined') {
+    document.body.innerHTML = ''
+  }
+  i18n.global.locale.value = 'zh-CN'
+})

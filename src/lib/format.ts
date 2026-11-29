@@ -27,6 +27,21 @@ const relativeFormatters = memoize(
   (locale: string) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
 )
 
+const numberFormatters = memoize((cacheKey: string) => {
+  const [locale, rawDecimals] = cacheKey.split(':')
+  const decimals = rawDecimals === '' ? undefined : Number(rawDecimals)
+  const options: Intl.NumberFormatOptions =
+    decimals !== undefined && Number.isFinite(decimals)
+      ? { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+      : { maximumFractionDigits: 2 }
+  return new Intl.NumberFormat(locale, options)
+})
+
+export function formatNumber(value: number, locale = 'zh-CN', decimals?: number): string {
+  const decKey = decimals !== undefined ? String(decimals) : ''
+  return numberFormatters(`${locale}:${decKey}`).format(value)
+}
+
 export function formatCurrencyCents(cents: number, locale = 'zh-CN', currency = 'CNY'): string {
   return currencyFormatters(`${locale}:${currency}`).format(cents / 100)
 }

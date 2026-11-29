@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onScopeDispose, watch } from 'vue'
 import { useAutoAnimate } from '@formkit/auto-animate/vue'
 import { UppyContextProvider } from '@uppy/vue'
 import { AlertCircle, FileText, RotateCw, Upload, X } from '@lucide/vue'
@@ -16,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import type { FileUploadFieldConfig } from '../types'
+import { tryUseFormSchemaContext } from '../useFormSchema'
 import SortableItemActions from './SortableItemActions.vue'
 import SortableItemRow from './SortableItemRow.vue'
 import SortableListContainer from './SortableListContainer.vue'
@@ -41,6 +43,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const formCtx = tryUseFormSchemaContext()
 const [feedbackRef] = useAutoAnimate<HTMLDivElement>({ duration: 160 })
 const [queueListRef] = useAutoAnimate<HTMLDivElement>({ duration: 180 })
 
@@ -69,6 +72,18 @@ const {
     modelValue.value = nextValue
     emit('blur')
   },
+})
+
+watch(
+  isUploading,
+  (uploading) => {
+    formCtx?.setFieldUploading(config.name, uploading)
+  },
+  { immediate: true },
+)
+
+onScopeDispose(() => {
+  formCtx?.setFieldUploading(config.name, false)
 })
 
 function formatFileSize(bytes: number): string {

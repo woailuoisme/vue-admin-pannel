@@ -2,10 +2,9 @@ import { inject, provide, type InjectionKey } from 'vue'
 import type { BulkProgressState } from './composables/useBulkActions'
 import type { UseResourceTableReturn } from './composables/useResourceTable'
 import type {
+  BulkAction,
   CsvColumnDef,
   FiltersLayout,
-  SelectFilterConfig,
-  TableBulkAction,
   TableEmptyStateConfig,
   TableFilterConfig,
   TableGridConfig,
@@ -19,17 +18,15 @@ export interface DataTableContext<TData extends object = Record<string, unknown>
   tabs?: () => readonly TableTabConfig[]
   /** Unified filter definitions (Select, Ternary, QueryBuilder, Custom). */
   filters?: () => readonly TableFilterConfig[]
-  /** Backward-compatible alias for `filters` when using select facets only. */
-  facets?: () => readonly SelectFilterConfig[]
   filtersLayout?: () => FiltersLayout
   groupingOptions?: () => readonly TableGroupingOption[]
   gridConfig?: () => TableGridConfig<TData> | undefined
-  bulkActions?: () => readonly TableBulkAction[]
+  bulkActions?: () => readonly BulkAction[]
   bulkPending?: () => boolean
   bulkProgress?: () => BulkProgressState | undefined
   onRowHover?: (row: TData) => void
   onRowLeave?: () => void
-  exportColumns?: () => readonly CsvColumnDef<TData>[]
+  exportColumns?: () => readonly CsvColumnDef<TData>[] | undefined
   exportFilename?: () => string
   emptyTitle?: () => string | undefined
   emptyDescription?: () => string | undefined

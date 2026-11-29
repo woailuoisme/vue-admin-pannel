@@ -116,11 +116,11 @@ defineExpose({
         @update:model-value="onMobileViewChange"
       >
         <ToggleGroupItem value="map">
-          <MapIcon />
+          <MapIcon data-icon="inline-start" />
           <span>{{ t('map.mapView') }}</span>
         </ToggleGroupItem>
         <ToggleGroupItem value="list">
-          <List />
+          <List data-icon="inline-start" />
           <span>{{ t('map.listView') }}</span>
         </ToggleGroupItem>
       </ToggleGroup>

@@ -44,8 +44,8 @@ const createdFormatted = computed(() => formatUtcDateTime(props.user.createdAt, 
               {{ t(`users.status.${user.status}`) }}
             </Badge>
             <Badge variant="outline" class="gap-1">
-              <ShieldCheck v-if="user.emailVerified" class="size-3.5 text-primary" />
-              <ShieldAlert v-else class="size-3.5 text-muted-foreground" />
+              <ShieldCheck v-if="user.emailVerified" class="text-primary" />
+              <ShieldAlert v-else class="text-muted-foreground" />
               {{ user.emailVerified ? t('profile.emailVerified') : t('profile.emailUnverified') }}
             </Badge>
           </div>

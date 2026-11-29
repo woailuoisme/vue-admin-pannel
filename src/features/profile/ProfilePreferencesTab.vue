@@ -74,10 +74,10 @@ function onLocaleChange(next: unknown) {
             "
           >
             <span class="flex items-center gap-2.5 font-medium">
-              <component :is="item.icon" class="size-4 text-muted-foreground" />
+              <component :is="item.icon" class="text-muted-foreground" />
               {{ item.label }}
             </span>
-            <Check v-if="colorMode === item.value" class="size-4 text-primary" />
+            <Check v-if="colorMode === item.value" class="text-primary" />
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
@@ -110,10 +110,10 @@ function onLocaleChange(next: unknown) {
             "
           >
             <span class="flex items-center gap-2.5 font-medium">
-              <Languages class="size-4 text-muted-foreground" />
+              <Languages class="text-muted-foreground" />
               {{ item.label }}
             </span>
-            <Check v-if="locale === item.value" class="size-4 text-primary" />
+            <Check v-if="locale === item.value" class="text-primary" />
           </ToggleGroupItem>
         </ToggleGroup>
       </div>

@@ -7,11 +7,9 @@ export {
   useCan,
   useDataProvider,
   useResource,
-  useResourceNavigation,
   useResourcePluginContext,
   useResourceRegistry,
-  type ResourceNavGroup,
-  type ResourceNavItem,
+  type ResourceTypeRegistry,
 } from './composables/useResourceContext'
 export {
   useResourceGlobalSearch,

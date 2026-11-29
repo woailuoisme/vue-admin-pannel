@@ -24,11 +24,45 @@ function parseSort(raw: string | undefined, fallback: SortingState): SortingStat
   if (!raw) {
     return [...fallback]
   }
+  if (raw === 'none') {
+    return []
+  }
   const parsed = compact(raw.split(',').map((part) => part.trim())).map((part) => {
     const desc = part.startsWith('-')
     return { id: desc ? part.slice(1) : part, desc }
   })
   return parsed.length > 0 ? parsed : [...fallback]
+}
+
+function escapeCommaSegment(value: string): string {
+  return value.replaceAll('\\', '\\\\').replaceAll(',', '\\,')
+}
+
+function splitEscapedCommaSegments(raw: string): string[] {
+  const parts: string[] = []
+  let current = ''
+  let escaping = false
+
+  for (const ch of raw) {
+    if (escaping) {
+      current += ch
+      escaping = false
+    } else if (ch === '\\') {
+      escaping = true
+    } else if (ch === ',') {
+      if (current) parts.push(current)
+      current = ''
+    } else {
+      current += ch
+    }
+  }
+  if (escaping) {
+    current += '\\'
+  }
+  if (current) {
+    parts.push(current)
+  }
+  return parts
 }
 
 function parseFilterEntries(raw: string | (string | null)[]): FilterValue {
@@ -43,11 +77,12 @@ function parseFilterEntries(raw: string | (string | null)[]): FilterValue {
 
 function parseSingleOrComma(raw: string): FilterValue {
   if (!raw) return undefined
-  if (raw.includes(',') && !/^(isNull:|>=|<=|<>|==|\^=|\$=|!~|>|<)/.test(raw)) {
-    const parts = compact(raw.split(','))
-    return parts.length > 0 ? parts : undefined
+  if (/^(isNull:|>=|<=|<>|==|\^=|\$=|!~|~|>|<)/.test(raw)) {
+    return raw
   }
-  return raw
+  const parts = splitEscapedCommaSegments(raw)
+  if (parts.length === 0) return undefined
+  return parts.length === 1 ? parts[0]! : parts
 }
 
 function serializeFilterEntry(value: FilterValue): string | string[] | undefined {
@@ -58,12 +93,16 @@ function serializeFilterEntry(value: FilterValue): string | string[] | undefined
   }
   if (Array.isArray(value)) {
     const clean = compact(value.map((item) => String(item)))
-    return clean.length > 0 ? clean.join(',') : undefined
+    return clean.length > 0 ? clean.map(escapeCommaSegment).join(',') : undefined
   }
   if (value === undefined || value === null || value === '') {
     return undefined
   }
-  return String(value)
+  const str = String(value)
+  if (/^(isNull:|>=|<=|<>|==|\^=|\$=|!~|~|>|<)/.test(str)) {
+    return str
+  }
+  return escapeCommaSegment(str)
 }
 
 export function parseTableQuery(
@@ -179,8 +218,8 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
         nextQuery.search = trimmedSearch
       }
       const currentSortStr = stringifySort(options.sorting.value)
-      if (currentSortStr && currentSortStr !== defaultSortStr) {
-        nextQuery.sort = currentSortStr
+      if (currentSortStr !== defaultSortStr) {
+        nextQuery.sort = currentSortStr || 'none'
       }
       for (const [key, val] of Object.entries(options.filters.value)) {
         const serialized = serializeFilterEntry(val)
@@ -204,7 +243,6 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
         const parsed = parseTableQuery(nextRouteQuery, {
           defaultPageSize: options.defaultPageSize,
           defaultSort: options.defaultSort,
-          defaultFilters: options.defaultFilters,
         })
         options.page.value = parsed.page
         options.pageSize.value = parsed.pageSize

@@ -109,7 +109,7 @@ const effectiveStyles = computed<MapStylePair>(() => {
   return resolveMapStylePair(activePreset.value)
 })
 
-const commands = createMapCommands(mapInstance, Math.max(zoom, 10))
+const commands = createMapCommands(mapInstance, () => Math.max(zoom, 10))
 const resizeThrottler = useThrottler(
   () => {
     commands.resize()
@@ -253,7 +253,7 @@ defineExpose<MapCanvasExpose>({
       :styles="effectiveStyles"
       :options="options"
       :support-pmtiles="supportPmtiles"
-      class="h-full w-full"
+      class="size-full"
       @load="handleMapLoad"
       @click="handleMapClick"
       @move="(e) => emit('move', e)"

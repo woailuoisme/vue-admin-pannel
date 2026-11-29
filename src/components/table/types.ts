@@ -1,5 +1,9 @@
 import type { Component, VNodeChild } from 'vue'
+import type { ColumnDef } from '@tanstack/vue-table'
+import type { Action } from '@/components/action'
+import type { EmptyStateAction } from '@/components/feedback'
 import type { FilterValue, ListQueryParams, PaginatedResponse } from '@/lib/api-types'
+import type { AdminTableFeatures } from './features'
 
 export type TableDensity = 'compact' | 'default' | 'comfortable'
 export type TableViewMode = 'table' | 'grid'
@@ -20,17 +24,35 @@ export interface TableColumnMeta<TData extends object = Record<string, unknown>>
   wrap?: boolean
   truncate?: boolean
   headerTooltip?: string
+  defaultHidden?: boolean
+  accessor?: (row: TData) => unknown
   summarizers?: readonly TableSummarizerConfig<TData>[]
   exportable?: boolean
   exportValue?: (row: TData) => string | number | boolean | null | undefined
 }
 
+export interface ColumnBuilderLike<TData extends object = Record<string, unknown>> {
+  toColumnDef: () => ColumnDef<AdminTableFeatures, TData, unknown>
+}
+
+export type TableColumnInput<TData extends object = Record<string, unknown>> =
+  | ColumnBuilderLike<TData>
+  | ColumnDef<AdminTableFeatures, TData>
+
 export interface TableTabConfig {
   key: string
   label: string
+  icon?: Component
+  badge?: string | number
   filterKey?: string
   value?: FilterValue
 }
+
+export interface TableTabBuilderLike {
+  toConfig: () => TableTabConfig
+}
+
+export type TableTabInput = TableTabConfig | TableTabBuilderLike
 
 export interface FilterOption {
   label: string
@@ -66,6 +88,12 @@ export interface QueryBuilderConstraint {
   options?: readonly FilterOption[]
 }
 
+export interface QueryConstraintBuilderLike {
+  toConfig: () => QueryBuilderConstraint
+}
+
+export type QueryConstraintInput = QueryBuilderConstraint | QueryConstraintBuilderLike
+
 export interface QueryBuilderRule {
   id: string
   field: string
@@ -99,7 +127,11 @@ export type TableFilterConfig =
   | QueryBuilderFilterConfig
   | CustomFilterConfig
 
-export type FacetFilterConfig = SelectFilterConfig
+export interface FilterBuilderLike {
+  toConfig: () => TableFilterConfig
+}
+
+export type TableFilterInput = TableFilterConfig | FilterBuilderLike
 
 export interface TableGroupingOption {
   columnId: string
@@ -127,45 +159,14 @@ export interface TableGridConfig<TData extends object = Record<string, unknown>>
   stack?: readonly TableGridField<TData>[]
 }
 
-export interface TableEmptyAction {
-  key: string
-  label: string
-  icon?: Component
-  variant?: 'default' | 'outline' | 'secondary'
-  onClick: () => void
-}
-
 export interface TableEmptyStateConfig {
   icon?: Component
   heading?: string
   description?: string
-  actions?: readonly TableEmptyAction[]
+  actions?: readonly EmptyStateAction[]
 }
 
-export interface TableBulkAction {
-  key: string
-  label: string
-  icon?: Component
-  variant?: 'default' | 'outline' | 'secondary' | 'destructive'
-  confirmTitle?: string
-  confirmDescription?: string
-  requireConfirm?: boolean
-  handler: (ids: readonly string[]) => Promise<void>
-}
-
-export interface RowActionItem<TData> {
-  key: string
-  label: string | ((row: TData) => string)
-  icon?: Component
-  resolveIcon?: (row: TData) => Component | undefined
-  to?: (row: TData) => string
-  onClick?: (row: TData) => void
-  visible?: (row: TData) => boolean
-  disabled?: (row: TData) => boolean
-  /** Put inside Filament-style ActionGroup dropdown menu instead of inline button */
-  grouped?: boolean
-  variant?: 'default' | 'destructive'
-}
+export type BulkAction = Action<readonly string[]>
 
 export interface CsvColumnDef<TData> {
   key: string

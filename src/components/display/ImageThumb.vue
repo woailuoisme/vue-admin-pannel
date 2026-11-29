@@ -4,7 +4,12 @@ import { Expand, ImageOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
-import type { ImageColumnAspect, ImageColumnShape, ImageColumnSize } from './cell-wrapper'
+import {
+  IMAGE_SHAPE_CLASSES,
+  type ImageDisplayAspect,
+  type ImageDisplayShape,
+  type ImageDisplaySize,
+} from './status-tone'
 
 const {
   src = undefined,
@@ -21,9 +26,9 @@ const {
   src?: string
   alt?: string
   fallback?: string
-  shape?: ImageColumnShape
-  aspect?: ImageColumnAspect
-  size?: ImageColumnSize
+  shape?: ImageDisplayShape
+  aspect?: ImageDisplayAspect
+  size?: ImageDisplaySize
   ring?: boolean
   interactive?: boolean
   showHoverCue?: boolean
@@ -36,19 +41,15 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const SHAPE_CLASSES: Record<ImageColumnShape, string> = {
-  rounded: 'rounded-md',
-  circle: 'rounded-full',
-  square: 'rounded-none',
-}
+const SHAPE_CLASSES = IMAGE_SHAPE_CLASSES
 
-const SIZE_CLASSES: Record<ImageColumnSize, string> = {
+const SIZE_CLASSES: Record<ImageDisplaySize, string> = {
   sm: 'h-6',
   default: 'h-8',
   lg: 'h-10',
 }
 
-const ASPECT_CLASSES: Record<ImageColumnAspect, string> = {
+const ASPECT_CLASSES: Record<ImageDisplayAspect, string> = {
   square: 'aspect-square',
   landscape: 'aspect-4/3',
   video: 'aspect-video',
@@ -98,6 +99,7 @@ function handleClick(event: MouseEvent) {
     @click="handleClick"
   >
     <Skeleton v-if="isLoading" class="absolute inset-0 rounded-none" aria-hidden="true" />
+
     <img
       v-if="!showFallback"
       :src="src"
@@ -110,7 +112,7 @@ function handleClick(event: MouseEvent) {
     />
     <span
       v-else-if="fallback"
-      class="text-muted-foreground relative px-1 text-[10px] font-medium leading-none"
+      class="text-muted-foreground relative px-1 text-xs font-medium leading-none"
     >
       {{ fallback }}
     </span>

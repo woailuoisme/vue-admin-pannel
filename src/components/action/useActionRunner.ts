@@ -1,7 +1,7 @@
-import { computed, shallowRef, type ShallowRef } from 'vue'
+import { computed, shallowReadonly, shallowRef, type ShallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import type { FormValues } from '@/components/form'
-import { resolveActionValue } from './defineAction'
+import { resolveActionValue, type Action } from './Action'
 import type { ActionConfig } from './types'
 
 export interface MountedActionState<TContext = unknown> {
@@ -51,17 +51,18 @@ export function useActionRunner<TContext = void>() {
     if (pendingKey.value) return
     pendingKey.value = action.key
     try {
-      await action.handler?.(ctx, formValues)
+      await (formValues !== undefined ? action.handler?.(ctx, formValues) : action.handler?.(ctx))
     } finally {
       pendingKey.value = null
     }
   }
 
-  async function trigger(action: ActionConfig<TContext>, ctx: TContext) {
+  async function trigger(actionOrConfig: Action<TContext>, ctx: TContext) {
+    const action = actionOrConfig.toConfig()
     if (resolveActionValue(action.disabled, ctx)) return
 
     const url = resolveActionValue(action.to, ctx)
-    if (url) {
+    if (url && router) {
       await router.push(url)
       return
     }
@@ -98,10 +99,14 @@ export function useActionRunner<TContext = void>() {
   }
 
   return {
-    pendingKey: pendingKey as Readonly<ShallowRef<string | null>>,
-    confirmState: confirmState as Readonly<ShallowRef<MountedActionState<TContext> | null>>,
-    modalState: modalState as Readonly<ShallowRef<MountedActionState<TContext> | null>>,
-    modalInstanceKey: modalInstanceKey as Readonly<ShallowRef<number>>,
+    pendingKey: shallowReadonly(pendingKey) as Readonly<ShallowRef<string | null>>,
+    confirmState: shallowReadonly(confirmState) as Readonly<
+      ShallowRef<MountedActionState<TContext> | null>
+    >,
+    modalState: shallowReadonly(modalState) as Readonly<
+      ShallowRef<MountedActionState<TContext> | null>
+    >,
+    modalInstanceKey: shallowReadonly(modalInstanceKey) as Readonly<ShallowRef<number>>,
     confirmOpen,
     modalOpen,
     isConfirmPending,

@@ -2,9 +2,9 @@
 import { computed } from 'vue'
 import { ChevronDown, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { resolveLabel } from '@/lib/layout-grid'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
-import { resolveLabel } from '../factories'
 import type { FormValues, RepeaterFieldConfig } from '../types'
 import { useFormSchemaContext } from '../useFormSchema'
 import FormSubFieldGrid from './FormSubFieldGrid.vue'
@@ -18,10 +18,12 @@ const {
   id,
   config,
   disabled = false,
+  invalid = false,
 } = defineProps<{
   id: string
   config: RepeaterFieldConfig
   disabled?: boolean
+  invalid?: boolean
 }>()
 
 const modelValue = defineModel<unknown>()
@@ -51,6 +53,7 @@ const items = computed<FormValues[]>(() =>
 
 const isReorderable = computed(() => Boolean(config.reorderable))
 const isCompact = computed(() => Boolean(config.compact))
+const addButtonLabel = computed(() => resolveLabel(config.addLabel) || t('form.addItem'))
 
 function commitItems(next: FormValues[]) {
   modelValue.value = next
@@ -87,7 +90,7 @@ function updateItemField(index: number, fieldName: string, nextVal: unknown) {
   const next = [...items.value]
   const current = next[index] ?? {}
   next[index] = bindReplacementKey(current, { ...current, [fieldName]: nextVal })
-  formCtx.clearServerError(`${config.name}.${index}.${fieldName}`)
+  formCtx.clearServerError(`${config.name}[${index}].${fieldName}`)
   modelValue.value = next
 }
 
@@ -103,7 +106,7 @@ function resolveItemTitle(index: number, item: FormValues): string {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
+  <div :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-3">
     <SortableListContainer
       :reorderable="isReorderable"
       :disabled="disabled"
@@ -155,7 +158,7 @@ function resolveItemTitle(index: number, item: FormValues): string {
         <FormSubFieldGrid
           v-if="isCompact || !isCollapsed(item)"
           :id-prefix="`${id}-${index}`"
-          :field-path-prefix="`${config.name}.${index}`"
+          :field-path-prefix="`${config.name}[${index}]`"
           :fields="config.fields"
           :row-values="item"
           :columns="config.columns ?? 2"
@@ -170,7 +173,7 @@ function resolveItemTitle(index: number, item: FormValues): string {
     <div>
       <Button type="button" variant="outline" size="sm" :disabled="!canAdd" @click="addItem">
         <Plus data-icon="inline-start" />
-        {{ resolveLabel(config.addLabel) || t('form.addItem') }}
+        {{ addButtonLabel }}
       </Button>
     </div>
   </div>

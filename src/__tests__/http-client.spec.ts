@@ -7,7 +7,14 @@ import { http, registerHttpAuthHandlers } from '@/lib/http'
 const server = setupServer()
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  server.resetHandlers()
+  registerHttpAuthHandlers({
+    getAccessToken: () => null,
+    refreshToken: async () => null,
+    onAuthFailure: () => {},
+  })
+})
 afterAll(() => server.close())
 
 describe('http client (api.md §3 & §5)', () => {

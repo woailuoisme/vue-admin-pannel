@@ -110,7 +110,7 @@ const originalResizeObserver = globalThis.ResizeObserver
 
 describe('Showcase Pages & Navigation Group', () => {
   beforeAll(() => {
-    server.listen()
+    server.listen({ onUnhandledFrame: 'error' })
     if (typeof globalThis.ResizeObserver === 'undefined') {
       globalThis.ResizeObserver = class ResizeObserverMock {
         observe() {}

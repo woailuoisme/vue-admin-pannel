@@ -26,11 +26,11 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
     vi.restoreAllMocks()
   })
 
-  it('merges base, legacy slideOver, and operation-level overrides cleanly', () => {
-    const legacySheet = resolveOverlayOptions({ slideOver: true })
-    expect(legacySheet.presentation).toBe('sheet')
-    expect(legacySheet.size).toBe('lg')
-    expect(legacySheet.scrollMode).toBe('body')
+  it('merges base and operation-level overrides cleanly', () => {
+    const defaultSheet = resolveOverlayOptions({ presentation: 'sheet' })
+    expect(defaultSheet.presentation).toBe('sheet')
+    expect(defaultSheet.size).toBe('lg')
+    expect(defaultSheet.scrollMode).toBe('body')
 
     const editSheet = resolveOverlayOptions(
       { presentation: 'dialog', size: 'md', scrollable: true },

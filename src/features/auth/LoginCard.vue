@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { notify } from '@/components/notification'
 import { z } from 'zod'
-import { SchemaForm, textInput, useFormSchema, type FormSchemaNode } from '@/components/form'
+import { SchemaForm, TextInput, useFormSchema, type FormSchemaInput } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -46,7 +46,11 @@ const formContext = useFormSchema<LoginFormValues>({
     try {
       const user = await authStore.signIn(values)
       notify.success(t('auth.welcomeBack', { name: user.name }))
-      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+      const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+      const redirect =
+        rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && rawRedirect !== '/login'
+          ? rawRedirect
+          : '/'
       await router.push(redirect)
     } catch (error) {
       if (isApiError(error) || error instanceof Error) {
@@ -57,24 +61,19 @@ const formContext = useFormSchema<LoginFormValues>({
   },
 })
 
-const schema = computed<FormSchemaNode<LoginFormValues>[]>(() => [
-  textInput<LoginFormValues>({
-    name: 'email',
-    type: 'email',
-    autocomplete: 'email',
-    label: () => t('auth.email'),
-    placeholder: 'admin@example.com',
-    required: true,
-  }),
-  textInput<LoginFormValues>({
-    name: 'password',
-    type: 'password',
-    autocomplete: 'current-password',
-    revealable: true,
-    label: () => t('auth.password'),
-    placeholder: '••••••',
-    required: true,
-  }),
+const schema = computed<FormSchemaInput<LoginFormValues>[]>(() => [
+  TextInput.make<LoginFormValues>('email')
+    .email()
+    .autocomplete('email')
+    .label(() => t('auth.email'))
+    .placeholder('admin@example.com')
+    .required(),
+  TextInput.make<LoginFormValues>('password')
+    .password()
+    .autocomplete('current-password')
+    .label(() => t('auth.password'))
+    .placeholder('••••••')
+    .required(),
 ])
 
 function fillDemo(role: 'admin' | 'viewer') {

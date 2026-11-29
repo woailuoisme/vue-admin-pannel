@@ -1,7 +1,6 @@
 import { defineComponent, effectScope, nextTick, ref } from 'vue'
 import { Package, ShoppingCart, Users } from '@lucide/vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
-import { createColumnHelper } from '@tanstack/vue-table'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -11,7 +10,7 @@ import {
   useResourceMutations,
   type DataProvider,
 } from '@/components/resource'
-import { type AdminTableFeatures, useBulkActions, useResourceTable } from '@/components/table'
+import { TextColumn, useBulkActions, useResourceTable } from '@/components/table'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { i18n } from '@/locales'
@@ -251,9 +250,12 @@ describe('UX Pacer & Query composables', () => {
       total: 5,
       succeeded: 5,
       failed: 0,
+      succeededIds: expect.arrayContaining(['1', '2', '3', '4', '5']),
+      failedIds: [],
       forbidden: false,
       errors: [],
     })
+    expect(summary.succeededIds).toHaveLength(5)
     expect(maxInFlight).toBeLessThanOrEqual(2)
     expect(settledSnapshots).toContain(5)
     expect(runner.progress.value).toEqual({ total: 0, settled: 0 })
@@ -275,14 +277,13 @@ describe('UX Pacer & Query composables', () => {
       ),
     )
 
-    const col = createColumnHelper<AdminTableFeatures, DemoRow>()
     let tableState!: ReturnType<typeof useResourceTable<DemoRow>>
 
     const Host = defineComponent({
       setup() {
         tableState = useResourceTable<DemoRow>({
           resource: 'demo',
-          columns: [col.accessor('name', { header: 'Name' })],
+          columns: [TextColumn.make<DemoRow>('name').label('Name')],
           fetcher,
           syncUrl: false,
         })

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { FlexRender, type Column, type Row } from '@tanstack/vue-table'
 import { ChevronDown, ChevronRight } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { ErrorAlert } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,7 +18,8 @@ import {
 } from '@/components/ui/table'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { cn } from 'cn'
-import type { AdminTableFeatures } from '../composables/useResourceTable'
+import { resolvePathValue } from '@/lib/path'
+import type { AdminTableFeatures } from '../features'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta } from '../types'
 import { handleTableRowActivation } from '../utils/row-click'
@@ -34,6 +36,11 @@ const { t } = useI18n()
 const loading = computed(() => ctx.list.query.isPending.value)
 const showLoadingSkeleton = useDelayedLoading(loading, { delayMs: 150, minDurationMs: 250 })
 const fetching = computed(() => ctx.list.query.isFetching.value)
+const isError = computed(() => ctx.list.query.isError.value)
+const errorMessage = computed(() => {
+  const err = ctx.list.query.error.value
+  return err instanceof Error ? err.message : undefined
+})
 const striped = computed(() => ctx.list.striped.value)
 const groupsOnly = computed(() => ctx.list.groupsOnly.value)
 const isGrouped = computed(() => ctx.list.grouping.value.length > 0)
@@ -123,17 +130,28 @@ function getGroupSummaryText(row: Row<AdminTableFeatures, Record<string, unknown
   const originals = row.subRows.map((sub) => sub.original)
   const badges: string[] = []
   for (const col of visibleColumns.value) {
-    const summarizers = (col.columnDef.meta as TableColumnMeta | undefined)?.summarizers
+    const meta = col.columnDef.meta as TableColumnMeta | undefined
+    const summarizers = meta?.summarizers
     if (!summarizers?.length) continue
     const first = summarizers[0]!
+    const metaAccessor = meta?.accessor ?? col.accessorFn
     const formatted = formatSummaryValue(originals, first, (r) => {
-      const raw = r[col.id]
+      const raw = metaAccessor ? metaAccessor(r, 0) : resolvePathValue(r, col.id)
       return typeof raw === 'number' ? raw : Number(raw)
     })
     badges.push(`${first.label ?? resolveColumnLabel(col)}: ${formatted}`)
   }
   return badges
 }
+
+const groupSummariesByRowId = computed(() => {
+  const map = new Map<string, string[]>()
+  for (const row of rows.value) {
+    if (!row.getIsGrouped()) continue
+    map.set(row.id, getGroupSummaryText(row))
+  }
+  return map
+})
 
 function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
   handleTableRowActivation(event, original, ctx, router)
@@ -142,7 +160,16 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
 
 <template>
   <div class="flex min-w-0 flex-col gap-4">
-    <div class="relative min-w-0 overflow-hidden rounded-lg border bg-card">
+    <ErrorAlert
+      v-if="isError"
+      :description="errorMessage"
+      :retrying="fetching"
+      @retry="ctx.list.refetch()"
+    />
+    <div
+      v-if="!isError || rows.length > 0"
+      class="relative min-w-0 overflow-hidden rounded-lg border bg-card"
+    >
       <div
         v-if="fetching && !loading"
         aria-hidden="true"
@@ -211,10 +238,13 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                     </div>
 
                     <div
-                      v-if="getGroupSummaryText(row).length > 0"
+                      v-if="(groupSummariesByRowId.get(row.id)?.length ?? 0) > 0"
                       class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums"
                     >
-                      <span v-for="summaryItem in getGroupSummaryText(row)" :key="summaryItem">
+                      <span
+                        v-for="summaryItem in groupSummariesByRowId.get(row.id)"
+                        :key="summaryItem"
+                      >
                         {{ summaryItem }}
                       </span>
                     </div>
@@ -252,7 +282,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                     )
                   "
                 >
-                  <FlexRender :render="cell.column.columnDef.cell" :props="cell.getContext()" />
+                  <FlexRender :cell="cell" />
                 </TableCell>
               </TableRow>
             </template>
@@ -269,6 +299,6 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
       <DataTableSummaryRow />
     </div>
 
-    <DataTablePagination />
+    <DataTablePagination v-if="!isError || rows.length > 0" />
   </div>
 </template>

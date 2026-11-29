@@ -3,23 +3,25 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
-  checkboxField,
-  combobox,
-  datePicker,
-  formGrid,
-  formSection,
-  formTabs,
-  formWizard,
-  numberInput,
-  repeater,
+  CheckboxField,
+  ComboboxField,
+  DatePickerField,
+  FormTab,
+  Grid,
+  NumberInput,
+  RepeaterField,
   SchemaForm,
-  selectField,
-  tagsInput,
-  textarea,
-  textInput,
-  toggle,
+  Section,
+  SelectField,
+  Tabs,
+  TagsField,
+  TextareaInput,
+  TextInput,
+  ToggleField,
   useFormSchema,
-  type FormSchemaNode,
+  Wizard,
+  WizardStep,
+  type FormSchemaInput,
   type FormValues,
 } from '@/components/form'
 import { i18n } from '@/locales'
@@ -33,83 +35,42 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
 
   it('renders fields inside section/grid/tabs, reacts to hidden/disabled, and submits values', async () => {
     const submitted: FormValues[] = []
-    const schema: FormSchemaNode<FormValues>[] = [
-      formSection({
-        heading: '基础资料',
-        description: '配置名称与开关',
-        columns: 2,
-        children: [
-          textInput({
-            name: 'code',
-            label: '编码',
-            uppercase: true,
-            prefix: 'SKU-',
-            required: true,
-          }),
-          numberInput({
-            name: 'count',
-            label: '数量',
-            min: 1,
-            max: 100,
-          }),
-          toggle({
-            name: 'hasNote',
-            label: '填写备注',
-            columnSpan: 'full',
-          }),
-          textarea({
-            name: 'note',
-            label: '备注说明',
-            hidden: (vals) => !vals.hasNote,
-            columnSpan: 'full',
-          }),
-        ],
-      }),
-      formGrid({
-        columns: 2,
-        children: [
-          selectField({
-            name: 'role',
-            label: '角色',
-            options: [
-              { label: '管理员', value: 'admin' },
-              { label: '观察员', value: 'viewer' },
-            ],
-          }),
-          combobox({
-            name: 'region',
-            label: '区域',
-            options: [{ label: '华东', value: 'east' }],
-          }),
-          checkboxField({
-            name: 'agree',
-            label: '同意协议',
-          }),
-          datePicker({
-            name: 'launchDate',
-            label: '上线日期',
-          }),
-          tagsInput({
-            name: 'tags',
-            label: '标签',
-          }),
-        ],
-      }),
-      formTabs({
-        tabs: [
-          {
-            key: 'extra',
-            label: '扩展属性',
-            children: [
-              textInput({
-                name: 'alias',
-                label: '别名',
-                disabled: (vals) => vals.role === 'viewer',
-              }),
-            ],
-          },
-        ],
-      }),
+    const schema: FormSchemaInput<FormValues>[] = [
+      Section.make('基础资料')
+        .description('配置名称与开关')
+        .columns(2)
+        .schema([
+          TextInput.make('code').label('编码').uppercase().prefix('SKU-').required(),
+          NumberInput.make('count').label('数量').min(1).max(100),
+          ToggleField.make('hasNote').label('填写备注').columnSpan('full'),
+          TextareaInput.make('note')
+            .label('备注说明')
+            .hidden((vals) => !vals.hasNote)
+            .columnSpan('full'),
+        ]),
+      Grid.make(2).schema([
+        SelectField.make('role')
+          .label('角色')
+          .options([
+            { label: '管理员', value: 'admin' },
+            { label: '观察员', value: 'viewer' },
+          ]),
+        ComboboxField.make('region')
+          .label('区域')
+          .options([{ label: '华东', value: 'east' }]),
+        CheckboxField.make('agree').label('同意协议'),
+        DatePickerField.make('launchDate').label('上线日期'),
+        TagsField.make('tags').label('标签'),
+      ]),
+      Tabs.make().tabs([
+        FormTab.make('extra')
+          .label('扩展属性')
+          .schema([
+            TextInput.make('alias')
+              .label('别名')
+              .disabled((vals) => vals.role === 'viewer'),
+          ]),
+      ]),
     ]
 
     const wrapper = mount(SchemaForm, {
@@ -171,44 +132,26 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         .min(1),
     })
 
-    const schema: FormSchemaNode<FormValues>[] = [
-      formWizard({
-        submitLabel: '完成提交',
-        steps: [
-          {
-            key: 'step1',
-            label: '第一步',
-            validateFields: ['title'],
-            children: [
-              textInput({
-                name: 'title',
-                label: '方案标题',
-                required: true,
-              }),
-            ],
-          },
-          {
-            key: 'step2',
-            label: '第二步',
-            children: [
-              repeater({
-                name: 'items',
-                label: '明细列表',
-                addLabel: '新增明细',
-                minItems: 1,
-                maxItems: 3,
-                defaultItem: () => ({ name: '' }),
-                fields: [
-                  textInput({
-                    name: 'name',
-                    label: '条目名称',
-                  }),
-                ],
-              }),
-            ],
-          },
-        ],
-      }),
+    const schema: FormSchemaInput<FormValues>[] = [
+      Wizard.make()
+        .submitLabel('完成提交')
+        .steps([
+          WizardStep.make('step1')
+            .label('第一步')
+            .validateFields(['title'])
+            .schema([TextInput.make('title').label('方案标题').required()]),
+          WizardStep.make('step2')
+            .label('第二步')
+            .schema([
+              RepeaterField.make('items')
+                .label('明细列表')
+                .addLabel('新增明细')
+                .minItems(1)
+                .maxItems(3)
+                .defaultItem(() => ({ name: '' }))
+                .schema([TextInput.make('name').label('条目名称')]),
+            ]),
+        ]),
     ]
 
     const wrapper = mount(SchemaForm, {

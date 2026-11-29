@@ -43,7 +43,11 @@ const visibleItems = computed(() =>
 async function handleViewAll() {
   open.value = false
   if (router) {
-    await router.push('/notifications')
+    try {
+      await router.push('/notifications')
+    } catch {
+      // 忽略冗余/中止导航异常
+    }
   }
 }
 </script>
@@ -147,7 +151,7 @@ async function handleViewAll() {
           @click="handleViewAll"
         >
           <span>{{ t('notification.viewAll') }}</span>
-          <ArrowRight />
+          <ArrowRight data-icon="inline-end" />
         </Button>
       </div>
     </SheetContent>

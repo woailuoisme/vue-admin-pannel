@@ -1,19 +1,19 @@
 <script setup lang="ts" generic="TData extends object">
+import { computed } from 'vue'
 import type { BulkProgressState } from '../composables/useBulkActions'
 import type { UseResourceTableReturn } from '../composables/useResourceTable'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { provideDataTableContext } from '../context'
-import { TableFilterContainer } from '../filters'
+import { resolveFilters, resolveTabs, TableFilterContainer } from '../filters'
 import type {
+  BulkAction,
   CsvColumnDef,
   FiltersLayout,
-  SelectFilterConfig,
-  TableBulkAction,
   TableEmptyStateConfig,
-  TableFilterConfig,
+  TableFilterInput,
   TableGridConfig,
   TableGroupingOption,
-  TableTabConfig,
+  TableTabInput,
 } from '../types'
 import DataTable from './DataTable.vue'
 import DataTableBulkBar from './DataTableBulkBar.vue'
@@ -25,13 +25,12 @@ import DataTableToolbar from './DataTableToolbar.vue'
 const props = defineProps<{
   list: UseResourceTableReturn<TData>
   searchPlaceholder?: string
-  tabs?: readonly TableTabConfig[]
-  filters?: readonly TableFilterConfig[]
-  facets?: readonly SelectFilterConfig[]
+  tabs?: readonly TableTabInput[]
+  filters?: readonly TableFilterInput[]
   filtersLayout?: FiltersLayout
   groupingOptions?: readonly TableGroupingOption[]
   gridConfig?: TableGridConfig<TData>
-  bulkActions?: readonly TableBulkAction[]
+  bulkActions?: readonly BulkAction[]
   bulkPending?: boolean
   bulkProgress?: BulkProgressState
   exportColumns?: readonly CsvColumnDef<TData>[]
@@ -45,33 +44,35 @@ const props = defineProps<{
   onRowLeave?: () => void
 }>()
 
+const resolvedTabs = computed(() => resolveTabs(props.tabs ?? []))
+const resolvedFilters = computed(() => resolveFilters(props.filters ?? []))
+
 provideDataTableContext<TData>({
   list: props.list,
   searchPlaceholder: () => props.searchPlaceholder ?? '',
-  tabs: () => props.tabs ?? [],
-  filters: () => props.filters ?? [],
-  facets: () => props.facets ?? [],
+  tabs: () => resolvedTabs.value,
+  filters: () => resolvedFilters.value,
   filtersLayout: () => props.filtersLayout ?? 'dropdown',
   groupingOptions: () => props.groupingOptions ?? [],
   gridConfig: () => props.gridConfig,
   bulkActions: () => props.bulkActions ?? [],
   bulkPending: () => props.bulkPending ?? false,
   bulkProgress: () => props.bulkProgress,
-  exportColumns: () => props.exportColumns ?? [],
+  exportColumns: () => props.exportColumns,
   exportFilename: () => props.exportFilename ?? props.list.resource,
   emptyTitle: () => props.emptyTitle,
   emptyDescription: () => props.emptyDescription,
   emptyState: () => props.emptyState,
-  recordUrl: props.recordUrl,
-  onRowClick: props.onRowClick,
-  onRowHover: props.onRowHover,
-  onRowLeave: props.onRowLeave,
+  recordUrl: (row) => props.recordUrl?.(row),
+  onRowClick: props.onRowClick ? (row) => props.onRowClick?.(row) : undefined,
+  onRowHover: (row) => props.onRowHover?.(row),
+  onRowLeave: () => props.onRowLeave?.(),
 })
 </script>
 
 <template>
   <div class="flex min-w-0 flex-col gap-4">
-    <TooltipProvider :delay-duration="200">
+    <TooltipProvider :delay-duration="200" ignore-non-keyboard-focus>
       <slot>
         <DataTableTabs />
         <DataTableToolbar>

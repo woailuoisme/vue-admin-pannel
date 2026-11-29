@@ -2,31 +2,47 @@
 import { computed, shallowRef } from 'vue'
 import { Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { EmptyState } from '@/components/feedback'
+import { resolveGridColumnsClass, resolveLabel } from '@/lib/layout-grid'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { cn } from 'cn'
-import { resolveGridColumnsClass, resolveLabel, resolveReactiveOpt } from '../factories'
 import type { CheckboxListFieldConfig, FormValues } from '../types'
+import { useSelectOptions } from './useSelectOptions'
 
-const props = defineProps<{
+const {
+  id,
+  values,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   values: FormValues
   config: CheckboxListFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string[]]
   blur: []
 }>()
 
 const { t } = useI18n()
 const searchQuery = shallowRef('')
 
-const options = computed(() => resolveReactiveOpt(props.config.options, props.values))
+const { options } = useSelectOptions({
+  options: () => config.options,
+  asyncOptions: () => config.asyncOptions,
+  values: () => values,
+})
+
+const searchPlaceholderText = computed(
+  () => resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions'),
+)
 
 const filteredOptions = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -40,7 +56,7 @@ const filteredOptions = computed(() => {
 })
 
 const selectedSet = computed(() => {
-  const arr = Array.isArray(props.modelValue) ? props.modelValue.map(String) : []
+  const arr = Array.isArray(modelValue.value) ? modelValue.value.map(String) : []
   return new Set(arr)
 })
 
@@ -51,36 +67,29 @@ const allSelected = computed(
     enabledOptions.value.every((opt) => selectedSet.value.has(opt.value)),
 )
 
-const gridClass = computed(() => resolveGridColumnsClass(props.config.columns ?? 2))
+const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? 2))
 
 function toggleOption(value: string, nextChecked: boolean | 'indeterminate') {
-  if (props.disabled) return
+  if (disabled) return
   const next = new Set(selectedSet.value)
   if (nextChecked === true) {
     next.add(value)
   } else {
     next.delete(value)
   }
-  emit('update:modelValue', [...next])
+  modelValue.value = [...next]
   emit('blur')
 }
 
 function toggleAll() {
-  if (props.disabled) return
-  if (allSelected.value) {
-    emit('update:modelValue', [])
-  } else {
-    emit(
-      'update:modelValue',
-      enabledOptions.value.map((opt) => opt.value),
-    )
-  }
+  if (disabled) return
+  modelValue.value = allSelected.value ? [] : enabledOptions.value.map((opt) => opt.value)
   emit('blur')
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-2.5">
+  <div class="@container flex flex-col gap-2.5">
     <div
       v-if="config.searchable || config.bulkToggleable"
       class="flex flex-wrap items-center justify-between gap-2"
@@ -89,10 +98,7 @@ function toggleAll() {
         <InputGroupAddon align="inline-start">
           <Search />
         </InputGroupAddon>
-        <InputGroupInput
-          v-model="searchQuery"
-          :placeholder="resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions')"
-        />
+        <InputGroupInput v-model="searchQuery" :placeholder="searchPlaceholderText" />
       </InputGroup>
 
       <Button
@@ -107,7 +113,14 @@ function toggleAll() {
       </Button>
     </div>
 
+    <EmptyState
+      v-if="filteredOptions.length === 0"
+      :description="t('table.noFilterOptions')"
+      class="border py-6"
+    />
+
     <div
+      v-else
       role="group"
       :aria-invalid="invalid ? true : undefined"
       :class="cn('grid gap-2.5', gridClass)"

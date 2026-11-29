@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { FlexRender, type Row } from '@tanstack/vue-table'
+import { FlexRender } from '@tanstack/vue-table'
+import { ErrorAlert } from '@/components/feedback'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
-import type { AdminTableFeatures } from '../composables/useResourceTable'
 import { useDataTableContext } from '../context'
 import { handleTableRowActivation } from '../utils/row-click'
 import DataTableEmptyState from './DataTableEmptyState.vue'
@@ -17,10 +17,22 @@ const ctx = useDataTableContext()
 const router = useRouter()
 
 const loading = computed(() => ctx.list.query.isPending.value)
+const fetching = computed(() => ctx.list.query.isFetching.value)
+const isError = computed(() => ctx.list.query.isError.value)
+const errorMessage = computed(() => {
+  const err = ctx.list.query.error.value
+  return err instanceof Error ? err.message : undefined
+})
 const gridConfig = computed(() => ctx.gridConfig?.())
 
-const leafRows = computed<Row<AdminTableFeatures, Record<string, unknown>>[]>(() =>
-  ctx.list.table.getRowModel().rows.filter((row) => !row.getIsGrouped()),
+const leafRowCards = computed(() =>
+  ctx.list.table
+    .getRowModel()
+    .rows.filter((row) => !row.getIsGrouped())
+    .map((row) => ({
+      row,
+      actionCell: row.getVisibleCells().find((cell) => cell.column.id === 'actions'),
+    })),
 )
 
 const gridClass = computed(() => {
@@ -33,10 +45,6 @@ const gridClass = computed(() => {
   return cn('grid gap-4', smClass, mdClass, xlClass)
 })
 
-function findActionCell(row: Row<AdminTableFeatures, Record<string, unknown>>) {
-  return row.getVisibleCells().find((cell) => cell.column.id === 'actions')
-}
-
 function handleCardClick(event: MouseEvent, original: Record<string, unknown>) {
   handleTableRowActivation(event, original, ctx, router)
 }
@@ -46,6 +54,13 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
 
 <template>
   <div class="flex flex-col gap-4">
+    <ErrorAlert
+      v-if="isError"
+      :description="errorMessage"
+      :retrying="fetching"
+      @retry="ctx.list.refetch()"
+    />
+
     <div v-if="loading" :class="gridClass">
       <div v-for="n in 6" :key="n" class="flex flex-col gap-3 rounded-lg border bg-card p-4">
         <Skeleton class="h-5 w-2/3" />
@@ -54,9 +69,9 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
       </div>
     </div>
 
-    <div v-else-if="leafRows.length > 0 && gridConfig" :class="gridClass">
+    <div v-else-if="leafRowCards.length > 0 && gridConfig" :class="gridClass">
       <div
-        v-for="row in leafRows"
+        v-for="{ row, actionCell } in leafRowCards"
         :key="row.id"
         :data-state="row.getIsSelected() ? 'selected' : undefined"
         :class="
@@ -108,22 +123,19 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
           </template>
         </div>
 
-        <template v-if="findActionCell(row)">
+        <template v-if="actionCell">
           <Separator />
           <div class="flex items-center justify-end" @click.stop>
-            <FlexRender
-              :render="findActionCell(row)!.column.columnDef.cell"
-              :props="findActionCell(row)!.getContext()"
-            />
+            <FlexRender :cell="actionCell" />
           </div>
         </template>
       </div>
     </div>
 
-    <div v-else class="rounded-lg border bg-card py-10">
+    <div v-else-if="!isError" class="rounded-lg border bg-card py-10">
       <DataTableEmptyState />
     </div>
 
-    <DataTablePagination />
+    <DataTablePagination v-if="!isError || leafRowCards.length > 0" />
   </div>
 </template>

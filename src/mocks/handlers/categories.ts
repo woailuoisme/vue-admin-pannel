@@ -40,6 +40,17 @@ const patchCategorySchema = z.object({
   isActive: z.boolean().optional(),
 })
 
+function enrichCategory(
+  cat: ReturnType<typeof categoriesCollection.all>[number],
+  catNames: Map<string, string>,
+  productCounts: Record<string, number>,
+) {
+  return Object.assign({}, cat, {
+    parentName: cat.parentId ? (catNames.get(cat.parentId) ?? null) : null,
+    productCount: productCounts[cat.id] ?? 0,
+  })
+}
+
 export const categoryHandlers = [
   http.get('/v1/categories', async ({ request }) => {
     const auth = await requireAuth(request)
@@ -51,12 +62,7 @@ export const categoryHandlers = [
       const productCounts = countBy(allProducts, (product) => product.categoryId)
       const catNames = new Map(allCategories.map((c) => [c.id, c.name]))
 
-      const enriched = allCategories.map((cat) =>
-        Object.assign({}, cat, {
-          parentName: cat.parentId ? (catNames.get(cat.parentId) ?? null) : null,
-          productCount: productCounts[cat.id] ?? 0,
-        }),
-      )
+      const enriched = allCategories.map((cat) => enrichCategory(cat, catNames, productCounts))
 
       const result = executeQuery(enriched, new URL(request.url), {
         resourceName: 'categories',
@@ -86,7 +92,11 @@ export const categoryHandlers = [
     if (!category) {
       return errorResponse(404, 'NOT_FOUND', '分类不存在', request)
     }
-    return jsonResponse(category, 200, request)
+    const allCategories = categoriesCollection.all()
+    const allProducts = productsCollection.all()
+    const productCounts = countBy(allProducts, (product) => product.categoryId)
+    const catNames = new Map(allCategories.map((c) => [c.id, c.name]))
+    return jsonResponse(enrichCategory(category, catNames, productCounts), 200, request)
   }),
 
   http.post('/v1/categories', async ({ request }) => {

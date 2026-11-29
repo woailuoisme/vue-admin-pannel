@@ -40,11 +40,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
+import { SafeTooltip } from '@/components/feedback'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { cn } from 'cn'
 import { useDataTableContext } from '../context'
 import { TableFilterContainer } from '../filters'
 import type { TableDensity } from '../types'
-import { exportRowsToCsv } from '../utils/csv'
+import { deriveCsvColumnsFromTable, exportRowsToCsv } from '../utils/csv'
 import { resolveColumnLabel } from '../utils/summary'
 
 const ctx = useDataTableContext()
@@ -57,6 +59,7 @@ watch(
   () => ctx.list.search.value,
   (val) => {
     if (val !== localSearch.value) {
+      searchDebouncer.cancel()
       localSearch.value = val
     }
   },
@@ -79,6 +82,10 @@ const refreshThrottler = useThrottler(
 
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+  const toolbarEl = toolbarRef.value
+  if (!toolbarEl || !toolbarEl.isConnected || toolbarEl.getClientRects().length === 0) return
+
   const active = document.activeElement as HTMLElement | null
   if (
     active &&
@@ -89,7 +96,7 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   ) {
     return
   }
-  const input = toolbarRef.value?.querySelector('input')
+  const input = toolbarEl.querySelector('input')
   if (input) {
     event.preventDefault()
     input.focus()
@@ -109,7 +116,9 @@ function clearSearch() {
   ctx.list.setSearch('')
 }
 
-const exportColumns = computed(() => ctx.exportColumns?.() ?? [])
+const exportColumns = computed(
+  () => ctx.exportColumns?.() ?? deriveCsvColumnsFromTable(ctx.list.table),
+)
 const groupingOptions = computed(() => ctx.groupingOptions?.() ?? [])
 const hasGridView = computed(() => Boolean(ctx.gridConfig?.()))
 const isFetching = computed(() => ctx.list.query.isFetching.value)
@@ -196,20 +205,16 @@ function handleExportCsv() {
         :model-value="ctx.list.viewMode.value"
         @update:model-value="(val) => val && ctx.list.setViewMode(val as 'table' | 'grid')"
       >
-        <ToggleGroupItem
-          value="table"
-          :aria-label="t('table.layout.tableView')"
-          :title="t('table.layout.tableView')"
-        >
-          <Table2 />
-        </ToggleGroupItem>
-        <ToggleGroupItem
-          value="grid"
-          :aria-label="t('table.layout.gridView')"
-          :title="t('table.layout.gridView')"
-        >
-          <LayoutGrid />
-        </ToggleGroupItem>
+        <SafeTooltip :content="t('table.layout.tableView')">
+          <ToggleGroupItem value="table" :aria-label="t('table.layout.tableView')">
+            <Table2 />
+          </ToggleGroupItem>
+        </SafeTooltip>
+        <SafeTooltip :content="t('table.layout.gridView')">
+          <ToggleGroupItem value="grid" :aria-label="t('table.layout.gridView')">
+            <LayoutGrid />
+          </ToggleGroupItem>
+        </SafeTooltip>
       </ToggleGroup>
 
       <DropdownMenu v-if="groupingOptions.length > 0">
@@ -254,16 +259,17 @@ function handleExportCsv() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Button
-        variant="outline"
-        size="icon-sm"
-        :disabled="isFetching"
-        :aria-label="t('table.refresh')"
-        :title="t('table.refresh')"
-        @click="refreshThrottler.maybeExecute()"
-      >
-        <RefreshCw :class="{ 'animate-spin': isFetching }" />
-      </Button>
+      <SafeTooltip :content="t('table.refresh')">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          :disabled="isFetching"
+          :aria-label="t('table.refresh')"
+          @click="refreshThrottler.maybeExecute()"
+        >
+          <RefreshCw :class="cn(isFetching && 'animate-spin')" />
+        </Button>
+      </SafeTooltip>
 
       <Button v-if="exportColumns.length > 0" variant="outline" size="sm" @click="handleExportCsv">
         <Download data-icon="inline-start" />
@@ -272,12 +278,7 @@ function handleExportCsv() {
 
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            :aria-label="t('table.density')"
-            :title="t('table.density')"
-          >
+          <Button variant="outline" size="icon-sm" :aria-label="t('table.density')">
             <Rows3 />
           </Button>
         </DropdownMenuTrigger>

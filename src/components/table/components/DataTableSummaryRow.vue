@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Sigma } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
+import { resolvePathValue } from '@/lib/path'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta, TableSummarizerConfig } from '../types'
 import { formatSummaryValue, resolveColumnLabel } from '../utils/summary'
@@ -41,9 +42,10 @@ const summaryMetrics = computed<readonly SummaryMetricItem[]>(() => {
     const summarizers = (meta?.summarizers ?? []) as readonly TableSummarizerConfig[]
     if (summarizers.length === 0) continue
     const columnLabel = resolveColumnLabel(col)
+    const metaAccessor = meta?.accessor ?? col.accessorFn
     for (const item of summarizers) {
       const value = formatSummaryValue(rows.value, item, (row) => {
-        const raw = row[col.id]
+        const raw = metaAccessor ? metaAccessor(row, 0) : resolvePathValue(row, col.id)
         return typeof raw === 'number' ? raw : Number(raw)
       })
       items.push({
@@ -71,7 +73,7 @@ const summaryMetrics = computed<readonly SummaryMetricItem[]>(() => {
       <span class="text-xs font-medium text-foreground">
         {{ t('table.summaries.title') }}
       </span>
-      <Badge variant="secondary" class="font-normal tabular-nums">
+      <Badge variant="secondary">
         {{ t('table.summaries.pageScope', { count: rows.length }) }}
       </Badge>
     </div>

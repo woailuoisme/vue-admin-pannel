@@ -126,7 +126,7 @@ async function handleSubmit(values: FormShowcaseValues) {
           <CardContent class="pt-6">
             <TabsContent :value="activeTab" class="mt-0">
               <SchemaForm
-                :key="`${activeTab}-${operation}-${inlineLabels}`"
+                :key="activeTab"
                 ref="schemaFormRef"
                 :schema="activeSchema"
                 :default-values="defaultValues"
@@ -140,7 +140,7 @@ async function handleSubmit(values: FormShowcaseValues) {
         </Card>
 
         <Card class="xl:sticky xl:top-20 xl:col-span-4">
-          <CardHeader class="flex-row items-center justify-between gap-2">
+          <CardHeader class="flex flex-row items-center justify-between gap-2">
             <div class="flex flex-col gap-1">
               <CardTitle class="text-base">实时状态快照</CardTitle>
               <CardDescription class="text-xs">TanStack Form Reactive Store</CardDescription>

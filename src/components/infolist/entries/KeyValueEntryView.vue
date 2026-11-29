@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { EmptyState } from '@/components/feedback'
+import { resolveLabel } from '@/lib/layout-grid'
 import {
   Table,
   TableBody,
@@ -9,48 +11,65 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { resolveInfoText } from '../factories'
 import type { KeyValueEntryConfig } from '../types'
+import InfolistEntryShell from './InfolistEntryShell.vue'
 
-const props = defineProps<{
+const {
+  config,
+  value,
+  record,
+  hideLabel = false,
+} = defineProps<{
   config: KeyValueEntryConfig
   value: unknown
+  record: Record<string, unknown>
   hideLabel?: boolean
 }>()
 
 const { t } = useI18n()
 
 const entries = computed<Array<{ key: string; value: string }>>(() => {
-  if (!props.value || typeof props.value !== 'object' || Array.isArray(props.value)) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return []
   }
-  return Object.entries(props.value as Record<string, unknown>).map(([k, v]) => ({
+  return Object.entries(value as Record<string, unknown>).map(([k, v]) => ({
     key: k,
     value: v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v),
   }))
 })
 
-const labelText = computed(() => resolveInfoText(props.config.label))
+const labelText = computed(() => resolveLabel(config.label))
+const hintText = computed(() => resolveLabel(config.hint))
+const placeholderText = computed(() => resolveLabel(config.placeholder) || t('table.emptyTitle'))
+const keyHeader = computed(() => resolveLabel(config.keyLabel) || t('infolist.keyHeader'))
+const valueHeader = computed(() => resolveLabel(config.valueLabel) || t('infolist.valueHeader'))
+const descriptionText = computed(() =>
+  typeof config.description === 'function' ? config.description(record) : config.description,
+)
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-1.5">
-    <dt v-if="!hideLabel && labelText" class="text-xs font-medium text-muted-foreground">
-      {{ labelText }}
-    </dt>
-    <dd class="overflow-hidden rounded-lg border bg-card">
-      <div v-if="entries.length === 0" class="px-3 py-4 text-center text-xs text-muted-foreground">
-        {{ resolveInfoText(config.placeholder) || t('table.emptyTitle') }}
-      </div>
+  <InfolistEntryShell
+    :label="labelText"
+    :hint="hintText"
+    :description="descriptionText"
+    :tooltip="typeof config.tooltip === 'function' ? config.tooltip(value, record) : config.tooltip"
+    :align="config.align"
+    :hide-label="hideLabel"
+    :action="config.action"
+    :record="record"
+  >
+    <div class="w-full overflow-hidden rounded-lg border bg-card">
+      <EmptyState
+        v-if="entries.length === 0"
+        :description="placeholderText"
+        class="border-0 py-6"
+      />
       <Table v-else>
         <TableHeader>
           <TableRow>
-            <TableHead class="w-1/3">
-              {{ resolveInfoText(config.keyLabel) || t('infolist.keyHeader') }}
-            </TableHead>
-            <TableHead>
-              {{ resolveInfoText(config.valueLabel) || t('infolist.valueHeader') }}
-            </TableHead>
+            <TableHead class="w-1/3">{{ keyHeader }}</TableHead>
+            <TableHead>{{ valueHeader }}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -60,6 +79,6 @@ const labelText = computed(() => resolveInfoText(props.config.label))
           </TableRow>
         </TableBody>
       </Table>
-    </dd>
-  </div>
+    </div>
+  </InfolistEntryShell>
 </template>

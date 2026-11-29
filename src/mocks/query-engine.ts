@@ -28,13 +28,37 @@ function parseFilterBoolean(value: string): boolean | null {
   return null
 }
 
-type FilterOperator = '>' | '>=' | '<' | '<=' | '<>' | '==' | '^=' | '$=' | '!~' | 'isNull:' | '='
+type FilterOperator =
+  | '>'
+  | '>='
+  | '<'
+  | '<='
+  | '<>'
+  | '=='
+  | '^='
+  | '$='
+  | '!~'
+  | '~'
+  | 'isNull:'
+  | '='
 
 function parseOperator(raw: string): {
   op: FilterOperator
   operand: string
 } {
-  for (const prefix of ['isNull:', '>=', '<=', '<>', '==', '^=', '$=', '!~', '>', '<'] as const) {
+  for (const prefix of [
+    'isNull:',
+    '>=',
+    '<=',
+    '<>',
+    '==',
+    '^=',
+    '$=',
+    '!~',
+    '~',
+    '>',
+    '<',
+  ] as const) {
     if (raw.startsWith(prefix)) {
       return { op: prefix, operand: raw.slice(prefix.length) }
     }
@@ -108,6 +132,12 @@ function matchesSingleCondition(
     return String(recordValue ?? '')
       .toLowerCase()
       .endsWith(operand.toLowerCase())
+  }
+
+  if (op === '~') {
+    return String(recordValue ?? '')
+      .toLowerCase()
+      .includes(operand.toLowerCase())
   }
 
   if (op === '!~') {

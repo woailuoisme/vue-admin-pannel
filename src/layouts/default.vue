@@ -14,6 +14,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
 
+const isMockEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK === 'true'
+
+async function handleResetMock() {
+  const { resetMockDatabase } = await import('@/mocks/db')
+  await resetMockDatabase()
+}
+
 const { t } = useI18n()
 const authStore = useAuthStore()
 const commandOpen = shallowRef(false)
@@ -39,7 +46,10 @@ provideSidebarNav({
 <template>
   <TopProgressBar />
   <SidebarProvider>
-    <AppSidebar :nav-groups="navGroups" />
+    <AppSidebar
+      :nav-groups="navGroups"
+      :on-reset-mock="isMockEnabled ? handleResetMock : undefined"
+    />
 
     <SidebarInset class="min-w-0">
       <AppTopbar

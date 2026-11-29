@@ -1,13 +1,13 @@
 import {
   computed,
-  onBeforeUnmount,
+  onScopeDispose,
   readonly,
   shallowRef,
   watch,
   type MaybeRefOrGetter,
   toValue,
 } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { i18n } from '@/locales'
 import {
   createUppyInstance,
   isAcceptedFile,
@@ -96,7 +96,7 @@ function normalizePersistedItem(raw: unknown, idx: number): UploadedFileItem | n
  * 封装 Uppy v6 上传队列管理、限制提示、预览缓存、并发批次合并与持久化排序操作。
  */
 export function useUppyFileField(options: UseUppyFileFieldOptions) {
-  const { t } = useI18n()
+  const t = i18n.global.t
   const localError = shallowRef<string | null>(null)
   const queueFiles = shallowRef<readonly QueueFileItem[]>([])
   const persistedList = shallowRef<readonly UploadedFileItem[]>([])
@@ -344,7 +344,7 @@ export function useUppyFileField(options: UseUppyFileFieldOptions) {
     },
   )
 
-  onBeforeUnmount(() => {
+  onScopeDispose(() => {
     for (const url of previewUrls.values()) {
       if (url.startsWith('blob:')) {
         URL.revokeObjectURL(url)

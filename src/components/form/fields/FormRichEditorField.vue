@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { resolveLabel } from '@/lib/layout-grid'
 import { TiptapEditor } from '@/components/editor'
-import { resolveLabel } from '../factories'
 import type { RichEditorFieldConfig } from '../types'
 
 const {

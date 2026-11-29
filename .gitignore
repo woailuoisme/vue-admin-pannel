@@ -48,3 +48,4 @@ __screenshots__/
 
 # AI Agent Skills Cache
 .agents/skills
+.codebuddy

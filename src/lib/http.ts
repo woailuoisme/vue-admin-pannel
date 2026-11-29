@@ -126,7 +126,7 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
 
   const buildFetchOptions = (): FetchOptions<'json'> => {
     let retryAttempt = 0
-    const defaultRetry = MUTATION_METHODS.has(method) ? (stableIdempotencyKey ? 1 : 0) : 2
+    const defaultRetry = MUTATION_METHODS.has(method) ? 1 : 2
     const headers = new Headers(customHeaders)
     if (stableIdempotencyKey && !headers.has('Idempotency-Key')) {
       headers.set('Idempotency-Key', stableIdempotencyKey)

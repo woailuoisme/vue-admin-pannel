@@ -59,11 +59,6 @@ export const SHEET_VERTICAL_HEIGHT_CLASSES: Record<OverlaySize, string> = {
   full: 'h-dvh max-h-dvh',
 }
 
-export interface LegacyOverlayFields extends OverlayOptions {
-  /** 兼容旧 ActionModalConfig 的 slideOver 布尔开关 */
-  slideOver?: boolean
-}
-
 function normalizeScrollMode(
   scrollable: OverlayOptions['scrollable'],
   fallback: OverlayScrollMode | 'none',
@@ -75,19 +70,15 @@ function normalizeScrollMode(
 }
 
 /**
- * 合并基础配置、兼容字段（如 slideOver）与动作级局部覆写，返回标准化后的覆盖层选项。
+ * 合并基础配置、默认策略与局部覆写，返回标准化后的单模式覆盖层选项。
  */
 export function resolveOverlayOptions(
-  base?: LegacyOverlayFields | null,
+  base?: OverlayOptions | null,
   override?: OverlayOptions | null,
   defaults?: Partial<OverlayOptions>,
 ): ResolvedOverlayOptions {
   const presentation: OverlayPresentation =
-    override?.presentation ??
-    base?.presentation ??
-    (base?.slideOver ? 'sheet' : undefined) ??
-    defaults?.presentation ??
-    'dialog'
+    override?.presentation ?? base?.presentation ?? defaults?.presentation ?? 'dialog'
 
   const size: OverlaySize =
     override?.size ?? base?.size ?? defaults?.size ?? (presentation === 'sheet' ? 'lg' : 'md')

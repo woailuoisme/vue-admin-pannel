@@ -1,77 +1,55 @@
 export {
+  ActionsColumn,
+  BaseColumn,
+  BooleanColumn,
   buildFormattedSummarizers,
-  copyTextWithToast,
-  createAccessorColumn,
-  wrapCellContent,
-  type CellImageInput,
-  type CellImageItem,
-  type CommonColumnOptions,
+  CheckboxColumn,
+  ColorColumn,
+  CustomColumn,
+  DateTimeColumn,
+  IconColumn,
+  ImageColumn,
+  IndexColumn,
+  LinkColumn,
+  MoneyColumn,
+  NumberColumn,
+  ProgressColumn,
+  RatingColumn,
+  renderCellShell,
+  resolveColumns,
+  SelectColumn,
+  SelectionColumn,
+  SparklineColumn,
+  StatusColumn,
+  TextColumn,
+  TextInputColumn,
+  ToggleColumn,
+  type CellShellOptions,
   type CopyableMode,
   type CopyableOption,
   type DescriptionOption,
-  type ImageColumnAspect,
-  type ImageColumnLayout,
-  type ImageColumnShape,
-  type ImageColumnSize,
+  type DisplayImageInput,
+  type DisplayImageItem,
+  type ImageDisplayAspect,
+  type ImageDisplayLayout,
+  type ImageDisplayShape,
+  type ImageDisplaySize,
   type LeadingAvatarOption,
-  type StatusDotTone,
-} from './columns/cell-wrapper'
-export {
-  booleanColumn,
-  colorColumn,
-  iconColumn,
-  imageColumn,
-  linkColumn,
-  statusColumn,
-  textColumn,
-  type BooleanColumnOptions,
-  type ColorColumnOptions,
-  type IconColumnOptions,
-  type ImageColumnOptions,
-  type LinkColumnOptions,
   type StatusColumnEntry,
-  type StatusColumnOptions,
+  type StatusDotTone,
   type TextColumnBadgeOptions,
-  type TextColumnOptions,
-} from './columns/display'
-export {
-  dateTimeColumn,
-  indexColumn,
-  moneyColumn,
-  numberColumn,
-  progressColumn,
-  ratingColumn,
-  sparklineColumn,
-  type DateTimeColumnOptions,
-  type IndexColumnOptions,
-  type MoneyColumnOptions,
-  type NumberColumnOptions,
-  type ProgressColumnOptions,
-  type RatingColumnOptions,
-  type SparklineColumnOptions,
-} from './columns/domain'
-export {
-  checkboxColumn,
-  selectColumn,
-  textInputColumn,
-  toggleColumn,
-  type CheckboxColumnOptions,
-  type SelectColumnOptions,
-  type TextInputColumnOptions,
-  type ToggleColumnOptions,
-} from './columns/editable'
-export {
-  actionsColumn,
-  customColumn,
-  selectionColumn,
-  type CustomColumnOptions,
-} from './columns/structural'
+  type TextOrFn,
+} from './columns'
 
-export { useBulkActions, type UseBulkActionsOptions } from './composables/useBulkActions'
+export { adminTableFeatures, type AdminTableFeatures } from './features'
 export {
-  adminTableFeatures,
+  useBulkActions,
+  type BulkExecutionSummary,
+  type BulkProgressState,
+  type UseBulkActionsOptions,
+} from './composables/useBulkActions'
+export {
   useResourceTable,
-  type AdminTableFeatures,
   type UseResourceTableOptions,
   type UseResourceTableReturn,
 } from './composables/useResourceTable'
@@ -87,6 +65,22 @@ export {
 } from './composables/useUrlQuerySync'
 export { provideDataTableContext, useDataTableContext, type DataTableContext } from './context'
 
+export {
+  BooleanConstraint,
+  CustomFilter,
+  DateConstraint,
+  NumberConstraint,
+  QueryBuilder,
+  resolveFilters,
+  resolveTabs,
+  SelectConstraint,
+  SelectFilter,
+  TableTab,
+  TernaryFilter,
+  TextConstraint,
+  type FilterOptionInput,
+  type FilterTextOrFn,
+} from './filters/builders'
 export {
   applyQueryBuilderRules,
   cloneFilterMap,
@@ -109,35 +103,40 @@ export { default as TableTernaryFilter } from './filters/TableTernaryFilter.vue'
 export { useFilterDraft } from './filters/useFilterDraft'
 
 export type {
+  BulkAction,
+  ColumnBuilderLike,
   CsvColumnDef,
   CustomFilterConfig,
   CustomFilterRenderContext,
-  FacetFilterConfig,
+  FilterBuilderLike,
   FilterOption,
   FiltersLayout,
   QueryBuilderConstraint,
   QueryBuilderFilterConfig,
   QueryBuilderRule,
+  QueryConstraintBuilderLike,
+  QueryConstraintInput,
   QueryConstraintType,
-  RowActionItem,
   SelectFilterConfig,
   ServerFetcher,
   SummaryType,
-  TableBulkAction,
+  TableColumnInput,
   TableColumnMeta,
   TableDensity,
-  TableEmptyAction,
   TableEmptyStateConfig,
   TableFilterConfig,
+  TableFilterInput,
   TableGridConfig,
   TableGridField,
   TableGroupingOption,
   TableSummarizerConfig,
+  TableTabBuilderLike,
   TableTabConfig,
+  TableTabInput,
   TableViewMode,
 } from './types'
+export { deriveCsvColumnsFromTable, exportRowsToCsv, serializeRowsToCsv } from './utils/csv'
 export { executeClientQuery } from './utils/client-engine'
-export { exportRowsToCsv, serializeRowsToCsv } from './utils/csv'
 export { computeSummaryValue, formatSummaryValue, type SummaryResult } from './utils/summary'
 
 export { default as DataTable } from './components/DataTable.vue'

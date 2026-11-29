@@ -214,6 +214,8 @@ describe('DataTable composables, client engine, summaries & export utilities', (
       total: 3,
       succeeded: 2,
       failed: 1,
+      succeededIds: ['1', '3'],
+      failedIds: ['2'],
       forbidden: false,
       errors: ['已完成订单不可删除'],
     })
@@ -224,6 +226,8 @@ describe('DataTable composables, client engine, summaries & export utilities', (
     const forbiddenResult = await batchRunner.runBatch('delete', ['1', '2', '3', '4'], spy)
     expect(forbiddenResult.forbidden).toBe(true)
     expect(forbiddenResult.failed).toBe(4)
+    expect(forbiddenResult.failedIds).toEqual(['1', '2', '3', '4'])
+    expect(forbiddenResult.succeededIds).toEqual([])
     expect(spy).toHaveBeenCalledTimes(2)
     hostWrapper.unmount()
   })

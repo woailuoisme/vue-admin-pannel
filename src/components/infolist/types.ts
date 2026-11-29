@@ -1,12 +1,23 @@
 import type { Component, VNodeChild } from 'vue'
+import type { Action } from '@/components/action'
+import type {
+  DisplayImageInput,
+  ImageDisplayAspect,
+  ImageDisplayLayout,
+  ImageDisplayShape,
+  ImageDisplaySize,
+  StatusDotTone,
+} from '@/components/display'
+import type { LayoutColumnSpan, LayoutGridColumns } from '@/lib/layout-grid'
 import type { BadgeVariants } from '@/components/ui/badge'
 
-export type InfoStatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+export type InfoStatusTone = StatusDotTone
 
 export interface BaseInfolistNode<TRecord = Record<string, unknown>> {
   key?: string
   hidden?: boolean | ((record: TRecord) => boolean)
-  columnSpan?: 1 | 2 | 3 | 4 | 'full'
+  visible?: boolean | ((record: TRecord) => boolean)
+  columnSpan?: LayoutColumnSpan
 }
 
 export interface BaseEntryConfig<
@@ -16,11 +27,15 @@ export interface BaseEntryConfig<
   name: string
   label: string | (() => string)
   hint?: string | (() => string)
+  description?: string | ((record: TRecord) => string | undefined)
   placeholder?: string | (() => string)
+  prefix?: string | ((value: TValue, record: TRecord) => string | undefined)
+  suffix?: string | ((value: TValue, record: TRecord) => string | undefined)
   tooltip?: string | ((value: TValue, record: TRecord) => string | undefined)
   copyable?: boolean | 'hover'
   getState?: (record: TRecord) => TValue
   align?: 'start' | 'center' | 'end'
+  action?: Action<TRecord>
 }
 
 export interface TextEntryConfig<
@@ -41,7 +56,15 @@ export interface TextEntryConfig<
   resolveIcon?: (value: TValue, record: TRecord) => Component | undefined
   dateTime?: boolean
   since?: boolean
-  money?: boolean | { cents?: boolean; currency?: string }
+  money?: boolean | { cents?: boolean; currency?: string; locale?: string }
+  number?: boolean | { decimals?: number; locale?: string; trend?: boolean }
+  link?: {
+    kind?: 'url' | 'email' | 'phone'
+    external?: boolean
+    stripProtocol?: boolean
+    href?: (value: TValue, record: TRecord) => string
+    label?: (value: TValue, record: TRecord) => string
+  }
   limit?: number
   limitList?: number
   mono?: boolean
@@ -69,8 +92,13 @@ export interface ImageEntryConfig<
   kind: 'image'
   circular?: boolean
   stacked?: boolean
+  shape?: ImageDisplayShape
+  aspect?: ImageDisplayAspect
+  layout?: ImageDisplayLayout
+  preview?: boolean
+  ring?: boolean
   limit?: number
-  avatarSize?: 'sm' | 'default' | 'lg'
+  avatarSize?: ImageDisplaySize
   alt?: string | ((record: TRecord) => string)
   fallback?: string | ((record: TRecord) => string)
 }
@@ -101,6 +129,38 @@ export interface KeyValueEntryConfig<
   valueLabel?: string | (() => string)
 }
 
+export interface ProgressEntryConfig<
+  TRecord = Record<string, unknown>,
+  TValue = number,
+> extends BaseEntryConfig<TRecord, TValue> {
+  kind: 'progress'
+  max?: number | ((record: TRecord) => number)
+  lowThreshold?: number
+  showPercent?: boolean
+  formatLabel?: (value: number, max: number, record: TRecord) => string
+}
+
+export interface RatingEntryConfig<
+  TRecord = Record<string, unknown>,
+  TValue = number,
+> extends BaseEntryConfig<TRecord, TValue> {
+  kind: 'rating'
+  max?: number
+  showValue?: boolean
+  reviewCount?: (record: TRecord) => number | undefined
+}
+
+export interface SparklineEntryConfig<
+  TRecord = Record<string, unknown>,
+  TValue = readonly number[],
+> extends BaseEntryConfig<TRecord, TValue> {
+  kind: 'sparkline'
+  showLatest?: boolean
+  showDelta?: boolean
+  formatValue?: (value: number, record: TRecord) => string
+  tone?: 'auto' | 'primary' | 'destructive' | 'neutral'
+}
+
 export interface RepeatableTableColumn {
   key: string
   label: string | (() => string)
@@ -109,11 +169,11 @@ export interface RepeatableTableColumn {
 
 export interface RepeatableEntryConfig<
   TRecord = Record<string, unknown>,
-  TItem extends Record<string, unknown> = Record<string, unknown>,
+  TItem extends object = Record<string, unknown>,
 > extends BaseEntryConfig<TRecord, readonly TItem[]> {
   kind: 'repeatable'
   layout?: 'cards' | 'table'
-  columns?: 1 | 2 | 3
+  columns?: LayoutGridColumns
   tableColumns?: readonly RepeatableTableColumn[]
   schema: readonly InfolistNode<TItem>[]
   emptyText?: string | (() => string)
@@ -134,6 +194,9 @@ export type InfolistEntryConfig<TRecord = Record<string, unknown>> =
   | ColorEntryConfig<TRecord>
   | CodeEntryConfig<TRecord>
   | KeyValueEntryConfig<TRecord>
+  | ProgressEntryConfig<TRecord>
+  | RatingEntryConfig<TRecord>
+  | SparklineEntryConfig<TRecord>
   | RepeatableEntryConfig<TRecord>
   | CustomEntryConfig<TRecord>
 
@@ -143,9 +206,11 @@ export interface InfoSectionConfig<
   kind: 'section'
   heading?: string | (() => string)
   description?: string | (() => string)
+  icon?: Component
   collapsible?: boolean
   defaultOpen?: boolean
-  columns?: 1 | 2 | 3 | 4
+  compact?: boolean
+  columns?: LayoutGridColumns
   children: readonly InfolistNode<TRecord>[]
 }
 
@@ -153,14 +218,16 @@ export interface InfoGridConfig<
   TRecord = Record<string, unknown>,
 > extends BaseInfolistNode<TRecord> {
   kind: 'grid'
-  columns?: 1 | 2 | 3 | 4
+  columns?: LayoutGridColumns
   children: readonly InfolistNode<TRecord>[]
 }
 
 export interface InfoTabConfig<TRecord = Record<string, unknown>> {
   key: string
   label: string | (() => string)
-  columns?: 1 | 2 | 3 | 4
+  badge?: string | (() => string)
+  icon?: Component
+  columns?: LayoutGridColumns
   children: readonly InfolistNode<TRecord>[]
 }
 
@@ -176,3 +243,13 @@ export type InfolistNode<TRecord = Record<string, unknown>> =
   | InfoSectionConfig<TRecord>
   | InfoGridConfig<TRecord>
   | InfoTabsConfig<TRecord>
+
+export interface InfolistNodeBuilderLike<TRecord = Record<string, unknown>> {
+  toConfig: () => InfolistNode<TRecord>
+}
+
+export type InfolistNodeInput<TRecord = Record<string, unknown>> =
+  | InfolistNodeBuilderLike<TRecord>
+  | InfolistNode<TRecord>
+
+export type InfolistImageInput = DisplayImageInput

@@ -2,6 +2,9 @@
 import { computed, shallowRef } from 'vue'
 import { Check, Copy, Eye, EyeOff, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { SafeTooltip } from '@/components/feedback'
+import { useCopyWithToast } from '@/composables/useCopyWithToast'
+import { resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
 import { Input } from '@/components/ui/input'
 import {
   InputGroup,
@@ -10,22 +13,26 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@/components/ui/input-group'
-import { useCopyWithToast } from '@/composables/useCopyWithToast'
-import { resolveLabel, resolveReactiveOpt } from '../factories'
 import type { FieldInlineAction, FormValues, TextInputFieldConfig } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
 
-const props = defineProps<{
+const {
+  id,
+  values,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   values: FormValues
   config: TextInputFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
   blur: []
 }>()
 
@@ -34,31 +41,49 @@ const formCtx = tryUseFormSchemaContext()
 const revealed = shallowRef(false)
 const { copyText, copied } = useCopyWithToast()
 
-const stringValue = computed(() => (props.modelValue == null ? '' : String(props.modelValue)))
-const placeholderText = computed(() => resolveLabel(props.config.placeholder))
-const datalistId = computed(() =>
-  props.config.datalist?.length ? `${props.id}-datalist` : undefined,
-)
+const stringValue = computed(() => (modelValue.value == null ? '' : String(modelValue.value)))
+const placeholderText = computed(() => resolveLabel(config.placeholder))
+const datalistId = computed(() => (config.datalist?.length ? `${id}-datalist` : undefined))
 
 const inputType = computed(() => {
-  if (props.config.type === 'password' && props.config.revealable) {
+  if (config.type === 'password' && config.revealable) {
     return revealed.value ? 'text' : 'password'
   }
-  return props.config.type ?? 'text'
+  return config.type ?? 'text'
 })
 
-const showPasswordToggle = computed(
-  () => props.config.type === 'password' && Boolean(props.config.revealable),
-)
+const showPasswordToggle = computed(() => config.type === 'password' && Boolean(config.revealable))
 const showClearBtn = computed(
-  () => Boolean(props.config.clearable) && !props.disabled && stringValue.value.length > 0,
+  () => Boolean(config.clearable) && !disabled && stringValue.value.length > 0,
 )
-const showCopyBtn = computed(() => Boolean(props.config.copyable) && stringValue.value.length > 0)
+const showCopyBtn = computed(() => Boolean(config.copyable) && stringValue.value.length > 0)
 
-const hasPrefix = computed(() => Boolean(props.config.prefix || props.config.prefixAction))
+const prefixActionResolved = computed(() => {
+  const act = config.prefixAction
+  if (!act) return null
+  return {
+    raw: act,
+    label: resolveLabel(act.label),
+    tooltip: resolveLabel(act.tooltip || act.label),
+    disabled: disabled || Boolean(act.disabled && resolveReactiveOpt(act.disabled, values)),
+  }
+})
+
+const suffixActionResolved = computed(() => {
+  const act = config.suffixAction
+  if (!act) return null
+  return {
+    raw: act,
+    label: resolveLabel(act.label),
+    tooltip: resolveLabel(act.tooltip || act.label),
+    disabled: disabled || Boolean(act.disabled && resolveReactiveOpt(act.disabled, values)),
+  }
+})
+
+const hasPrefix = computed(() => Boolean(config.prefix || config.prefixAction))
 const hasSuffix = computed(
   () =>
-    Boolean(props.config.suffix || props.config.suffixAction) ||
+    Boolean(config.suffix || config.suffixAction) ||
     showPasswordToggle.value ||
     showClearBtn.value ||
     showCopyBtn.value,
@@ -67,19 +92,19 @@ const hasAddons = computed(() => hasPrefix.value || hasSuffix.value)
 
 function handleUpdate(val: string | number) {
   const str = String(val)
-  emit('update:modelValue', props.config.uppercase ? str.toUpperCase() : str)
+  modelValue.value = config.uppercase ? str.toUpperCase() : str
 }
 
-async function handleInlineAction(action: FieldInlineAction<FormValues>) {
-  if (props.disabled) return
-  if (action.disabled && resolveReactiveOpt(action.disabled, props.values)) return
+async function handleInlineAction(action: FieldInlineAction<FormValues, string>) {
+  if (disabled) return
+  if (action.disabled && resolveReactiveOpt(action.disabled, values)) return
   await action.onClick({
-    value: props.modelValue,
+    value: stringValue.value,
     setValue: (next) => {
       const str = next == null ? '' : String(next)
-      emit('update:modelValue', props.config.uppercase ? str.toUpperCase() : str)
+      modelValue.value = config.uppercase ? str.toUpperCase() : str
     },
-    values: props.values,
+    values,
     setFieldValue: (name, next) => {
       formCtx?.setFieldValue(name, next)
     },
@@ -91,7 +116,7 @@ function handleCopy() {
 }
 
 function handleClear() {
-  emit('update:modelValue', '')
+  modelValue.value = ''
   emit('blur')
 }
 </script>
@@ -100,23 +125,19 @@ function handleClear() {
   <div class="flex flex-col gap-1">
     <InputGroup v-if="hasAddons">
       <InputGroupAddon v-if="hasPrefix" align="inline-start">
-        <InputGroupButton
-          v-if="config.prefixAction"
-          :disabled="
-            disabled ||
-            Boolean(
-              config.prefixAction.disabled &&
-              resolveReactiveOpt(config.prefixAction.disabled, values),
-            )
-          "
-          :aria-label="resolveLabel(config.prefixAction.tooltip || config.prefixAction.label)"
-          @click="handleInlineAction(config.prefixAction)"
+        <SafeTooltip
+          v-if="prefixActionResolved"
+          :content="prefixActionResolved.tooltip || undefined"
         >
-          <component :is="config.prefixAction.icon" v-if="config.prefixAction.icon" />
-          <span v-if="config.prefixAction.label">{{
-            resolveLabel(config.prefixAction.label)
-          }}</span>
-        </InputGroupButton>
+          <InputGroupButton
+            :disabled="prefixActionResolved.disabled"
+            :aria-label="prefixActionResolved.tooltip || undefined"
+            @click="handleInlineAction(prefixActionResolved.raw)"
+          >
+            <component :is="prefixActionResolved.raw.icon" v-if="prefixActionResolved.raw.icon" />
+            <span v-if="prefixActionResolved.label">{{ prefixActionResolved.label }}</span>
+          </InputGroupButton>
+        </SafeTooltip>
         <InputGroupText v-else-if="typeof config.prefix === 'string'">{{
           config.prefix
         }}</InputGroupText>
@@ -157,23 +178,19 @@ function handleClear() {
           <Check v-if="copied" />
           <Copy v-else />
         </InputGroupButton>
-        <InputGroupButton
-          v-if="config.suffixAction"
-          :disabled="
-            disabled ||
-            Boolean(
-              config.suffixAction.disabled &&
-              resolveReactiveOpt(config.suffixAction.disabled, values),
-            )
-          "
-          :aria-label="resolveLabel(config.suffixAction.tooltip || config.suffixAction.label)"
-          @click="handleInlineAction(config.suffixAction)"
+        <SafeTooltip
+          v-if="suffixActionResolved"
+          :content="suffixActionResolved.tooltip || undefined"
         >
-          <component :is="config.suffixAction.icon" v-if="config.suffixAction.icon" />
-          <span v-if="config.suffixAction.label">{{
-            resolveLabel(config.suffixAction.label)
-          }}</span>
-        </InputGroupButton>
+          <InputGroupButton
+            :disabled="suffixActionResolved.disabled"
+            :aria-label="suffixActionResolved.tooltip || undefined"
+            @click="handleInlineAction(suffixActionResolved.raw)"
+          >
+            <component :is="suffixActionResolved.raw.icon" v-if="suffixActionResolved.raw.icon" />
+            <span v-if="suffixActionResolved.label">{{ suffixActionResolved.label }}</span>
+          </InputGroupButton>
+        </SafeTooltip>
         <InputGroupText v-if="typeof config.suffix === 'string'">{{
           config.suffix
         }}</InputGroupText>
@@ -199,9 +216,5 @@ function handleClear() {
     <datalist v-if="datalistId && config.datalist" :id="datalistId">
       <option v-for="item in config.datalist" :key="item" :value="item" />
     </datalist>
-
-    <span v-if="config.maxLength" class="self-end text-[11px] text-muted-foreground tabular-nums">
-      {{ stringValue.length }} / {{ config.maxLength }}
-    </span>
   </div>
 </template>

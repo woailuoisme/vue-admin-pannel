@@ -47,6 +47,7 @@ export function useResourceMutations<
   const queryClient = useQueryClient()
   const dataProvider = options.dataProvider ?? useDataProvider()
   const optimisticVersions = new Map<string, number>()
+  const optimisticQueues = new Map<string, Promise<unknown>>()
 
   async function invalidateAll() {
     const targets: (readonly unknown[])[] = [
@@ -142,7 +143,7 @@ export function useResourceMutations<
             .action({
               label: i18n.global.t('actions.undo'),
               onClick: () => {
-                void executeOptimisticPatch(
+                void scheduleOptimisticPatch(
                   {
                     id: input.id,
                     data: undoPayload,
@@ -174,12 +175,29 @@ export function useResourceMutations<
     }
   }
 
+  function scheduleOptimisticPatch(
+    input: ResourceOptimisticPatchInput<TItem, TPatchPayload>,
+    isUndo = false,
+  ): Promise<TItem> {
+    const prev = optimisticQueues.get(input.id) ?? Promise.resolve()
+    const next = prev.catch(() => undefined).then(() => executeOptimisticPatch(input, isUndo))
+    const cleanup = next
+      .catch(() => undefined)
+      .finally(() => {
+        if (optimisticQueues.get(input.id) === cleanup) {
+          optimisticQueues.delete(input.id)
+        }
+      })
+    optimisticQueues.set(input.id, cleanup)
+    return next
+  }
+
   return {
     createMutation,
     patchMutation,
     deleteMutation,
     optimisticPatch: (input: ResourceOptimisticPatchInput<TItem, TPatchPayload>) =>
-      executeOptimisticPatch(input, false),
+      scheduleOptimisticPatch(input, false),
     invalidateAll,
   }
 }

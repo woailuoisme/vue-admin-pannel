@@ -5,9 +5,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { z } from 'zod'
-import { defineAction } from '@/components/action'
-import { formGrid, textInput } from '@/components/form'
-import { textEntry } from '@/components/infolist'
+import { Action } from '@/components/action'
+import { Grid, TextInput } from '@/components/form'
+import { TextEntry } from '@/components/infolist'
 import {
   createResourcePlugin,
   createRestDataProvider,
@@ -15,11 +15,12 @@ import {
   ResourceListPage,
   ResourceShowPage,
   useCan,
-  useResourceNavigation,
+  useResource,
+  useResourceRegistry,
   type DataProvider,
   type RestHttpClient,
 } from '@/components/resource'
-import { customColumn, textColumn } from '@/components/table'
+import { CustomColumn, TextColumn } from '@/components/table'
 import { usersResource } from '@/features/users/resource'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { i18n } from '@/locales'
@@ -93,22 +94,15 @@ function createDemoResource(prefetchOnRowHover = false) {
     },
     table: {
       prefetchOnRowHover,
-      columns: () => [
-        textColumn<DemoItem, string>({
-          accessorKey: 'name',
-          header: '名称',
-        }),
-      ],
+      columns: () => [TextColumn.make<DemoItem, string>('name').label('名称')],
       bulkActions: ({ helpers }) => [
-        {
-          key: 'delete',
-          label: '批量删除',
-          handler: async (ids) => {
+        Action.make<readonly string[]>('delete')
+          .label('批量删除')
+          .handler(async (ids) => {
             await helpers.runBulk('delete', ids, (id) =>
               helpers.dataProvider.deleteOne('widgets', id),
             )
-          },
-        },
+          }),
       ],
     },
     form: {
@@ -117,18 +111,7 @@ function createDemoResource(prefetchOnRowHover = false) {
       createTitle: () => '新建组件',
       toFormValues: (editing) => ({ name: editing?.name ?? '' }),
       toCreatePayload: (values) => ({ name: values.name }),
-      schema: () => [
-        formGrid({
-          columns: 1,
-          children: [
-            textInput({
-              name: 'name',
-              label: '名称',
-              required: true,
-            }),
-          ],
-        }),
-      ],
+      schema: () => [Grid.make(1).schema([TextInput.make('name').label('名称').required()])],
     },
     show: {
       pageTitle: (record, id) => `组件 ${record?.name ?? id}`,
@@ -137,18 +120,16 @@ function createDemoResource(prefetchOnRowHover = false) {
       headerActions: (record, { optimisticPatch, can }) =>
         can('edit', record)
           ? [
-              defineAction<DemoItem>({
-                key: 'activate',
-                label: '激活',
-                handler: async () => {
+              Action.make<DemoItem>('activate')
+                .label('激活')
+                .handler(async () => {
                   await optimisticPatch({ id: record.id, data: { status: 'active' } })
-                },
-              }),
+                }),
             ]
           : [],
       infolist: () => [
-        textEntry<DemoItem>({ name: 'id', label: 'ID' }),
-        textEntry<DemoItem>({ name: 'name', label: '名称' }),
+        TextEntry.make<DemoItem, 'id'>('id').label('ID'),
+        TextEntry.make<DemoItem, 'name'>('name').label('名称'),
       ],
       extraComponent: defineComponent({
         props: { record: { type: Object, required: true } },
@@ -207,7 +188,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
     expect(deleteSpy).toHaveBeenCalledWith('/users/u1')
   })
 
-  it('derives sorted navigation groups and enforces AccessControlProvider permissions', async () => {
+  it('resolves resource registry entries and enforces AccessControlProvider permissions', async () => {
     const router = createMemoryTestRouter()
     await router.push('/widgets')
     await router.isReady()
@@ -226,19 +207,21 @@ describe('Refine + Filament 5 Resource Engine', () => {
       table: { columns: () => [] },
     })
 
-    let navState!: ReturnType<typeof useResourceNavigation>
+    let registryState!: ReturnType<typeof useResourceRegistry>
+    let widgetLookup!: ReturnType<typeof useResource>
     let canState!: ReturnType<typeof useCan>
 
     const Host = defineComponent({
       setup() {
-        navState = useResourceNavigation()
+        registryState = useResourceRegistry()
+        widgetLookup = useResource('widgets')
         canState = useCan()
         return {}
       },
       template: '<div />',
     })
 
-    mount(Host, {
+    const wrapper = mount(Host, {
       global: {
         plugins: [
           i18n,
@@ -257,12 +240,12 @@ describe('Refine + Filament 5 Resource Engine', () => {
       },
     })
 
-    expect(navState.navGroups.value).toHaveLength(1)
-    expect(navState.navGroups.value[0]?.items[0]?.title).toBe('组件')
-    expect(navState.activeSectionTitle.value).toBe('组件')
+    expect(registryState).toHaveLength(2)
+    expect(widgetLookup.meta.label()).toBe('组件')
     expect(canState.can('widgets', 'list')).toBe(true)
     expect(canState.can('widgets', 'create')).toBe(false)
     expect(canState.can('secret', 'list')).toBe(false)
+    wrapper.unmount()
   })
 
   it('controls create/write visibility by role and submits form creation in ResourceListPage', async () => {
@@ -310,6 +293,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
     await flushPromises()
     expect(viewerWrapper.text()).toContain('初始组件')
     expect(viewerWrapper.findAll('button').some((b) => b.text().includes('新建组件'))).toBe(false)
+    viewerWrapper.unmount()
 
     const adminWrapper = mount(ResourceListPage, {
       props: { resource: widgetRes },
@@ -404,6 +388,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
     await vi.waitFor(() => {
       expect(updateMock).toHaveBeenCalledWith('widgets', 'w1', { status: 'active' })
     })
+    wrapper.unmount()
   })
 
   it('guards dirty ResourceFormModal close with unsaved-changes confirmation and prefetches row on focusin', async () => {
@@ -518,11 +503,10 @@ describe('Refine + Filament 5 Resource Engine', () => {
       table: {
         ...baseRes.table,
         columns: ({ helpers }) => [
-          textColumn<DemoItem, string>({ accessorKey: 'name', header: '名称' }),
-          customColumn<DemoItem, string>({
-            accessorKey: 'id',
-            header: '操作',
-            cell: ({ row }) =>
+          TextColumn.make<DemoItem, string>('name').label('名称'),
+          CustomColumn.make<DemoItem, string>('id')
+            .label('操作')
+            .cell(({ row }) =>
               h('div', [
                 h(
                   'button',
@@ -535,7 +519,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
                   '预览',
                 ),
               ]),
-          }),
+            ),
         ],
       },
       show: {

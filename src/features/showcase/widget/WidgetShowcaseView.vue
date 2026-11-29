@@ -10,10 +10,10 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import {
   ChartWidget,
+  Stat,
   StatsOverviewWidget,
   type ChartCurveMode,
   type ChartWidgetType,
-  type StatItemConfig,
   type WidgetFilterField,
   type WidgetFilterValues,
 } from '@/components/widget'
@@ -49,54 +49,42 @@ const avgLatency = computed(() => {
   )
 })
 
-const statItems = computed<StatItemConfig[]>(() => [
-  {
-    key: 'requests',
-    label: '周累计 API 请求量',
-    value: totalRequests.value.toLocaleString(),
-    deltaPct: 16.4,
-    deltaLabel: '较上周',
-    icon: Activity,
-    color: 'primary',
-    chartType: 'area',
-    chart: trafficData.value.map((p) => ({ value: p.requests, label: p.label })),
-    progress: { value: totalRequests.value, max: 20_000, label: '配额水位' },
-    tooltip: '含 Area Sparkline 与配额进度条',
-    to: '/showcase/table',
-  },
-  {
-    key: 'latency',
-    label: '平均响应延迟',
-    value: `${avgLatency.value} ms`,
-    badge: { label: 'P95 < 50ms', variant: 'secondary' },
-    deltaPct: -8.2,
-    deltaLabel: '延迟下降',
-    icon: Cpu,
-    color: 'success',
-    chartType: 'bar',
-    chart: trafficData.value.map((p) => ({ value: p.latencyMs, label: p.label })),
-  },
-  {
-    key: 'revenue',
-    label: '在线订阅收入',
-    value: '¥128,400',
-    icon: DollarSign,
-    iconPosition: 'start',
-    color: 'warning',
-    descriptionIcon: Users,
-    descriptionTone: 'success',
-    description: '活跃付费租户 342 家',
-  },
-  {
-    key: 'fallback',
-    label: '待同步外部指标 (Placeholder)',
-    value: null,
-    placeholder: '等待遥测接入',
-    icon: AlertCircle,
-    iconPosition: 'start',
-    color: 'neutral',
-    description: '演示 value 为 null 时的优雅占位展示',
-  },
+const statItems = computed<Stat[]>(() => [
+  Stat.make('周累计 API 请求量', totalRequests.value.toLocaleString())
+    .key('requests')
+    .delta(16.4, '较上周')
+    .icon(Activity)
+    .color('primary')
+    .chart(
+      trafficData.value.map((p) => ({ value: p.requests, label: p.label })),
+      'area',
+    )
+    .progress(totalRequests.value, 20_000, '配额水位')
+    .tooltip('含 Area Sparkline 与配额进度条')
+    .to('/showcase/table'),
+  Stat.make('平均响应延迟', `${avgLatency.value} ms`)
+    .key('latency')
+    .badge('P95 < 50ms', 'secondary')
+    .delta(-8.2, '延迟下降')
+    .icon(Cpu)
+    .color('success')
+    .chart(
+      trafficData.value.map((p) => ({ value: p.latencyMs, label: p.label })),
+      'bar',
+    ),
+  Stat.make('在线订阅收入', '¥128,400')
+    .key('revenue')
+    .icon(DollarSign, 'start')
+    .color('warning')
+    .descriptionIcon(Users)
+    .descriptionTone('success')
+    .description('活跃付费租户 342 家'),
+  Stat.make('待同步外部指标 (Placeholder)', null)
+    .key('fallback')
+    .placeholder('等待遥测接入')
+    .icon(AlertCircle, 'start')
+    .color('neutral')
+    .description('演示 value 为 null 时的优雅占位展示'),
 ])
 
 const trafficConfig: ChartConfig = {

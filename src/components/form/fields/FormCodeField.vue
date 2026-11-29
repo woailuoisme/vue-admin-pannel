@@ -1,38 +1,39 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
-import { Check, Copy } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
+import { CopyButton } from '@/components/display'
+import { resolveLabel } from '@/lib/layout-grid'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { highlightCode, type HighlightedToken } from '@/components/ui/code-block/highlighter'
-import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { cn } from 'cn'
-import { resolveLabel } from '../factories'
 import type { CodeEditorFieldConfig } from '../types'
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   config: CodeEditorFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
   blur: []
 }>()
 
-const { t } = useI18n()
 const textareaEl = useTemplateRef<HTMLTextAreaElement>('codeInputRef')
 const highlightPreEl = useTemplateRef<HTMLPreElement>('highlightPreRef')
 const gutterEl = useTemplateRef<HTMLDivElement>('gutterRef')
 
 const highlightedLines = shallowRef<HighlightedToken[][] | null>(null)
-const { copyText, copied } = useCopyWithToast()
 
-const stringValue = computed(() => (props.modelValue == null ? '' : String(props.modelValue)))
-const language = computed(() => props.config.language || 'json')
+const stringValue = computed(() => (modelValue.value == null ? '' : String(modelValue.value)))
+const language = computed(() => config.language || 'json')
+const placeholderText = computed(() => resolveLabel(config.placeholder))
 const lines = computed(() => stringValue.value.split('\n'))
 
 watch(
@@ -73,20 +74,16 @@ function syncScroll() {
 }
 
 async function handleKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Tab' || props.disabled) return
+  if (event.key !== 'Tab' || disabled) return
   event.preventDefault()
   const el = textareaEl.value
   if (!el) return
   const start = el.selectionStart
   const end = el.selectionEnd
   const next = `${stringValue.value.slice(0, start)}  ${stringValue.value.slice(end)}`
-  emit('update:modelValue', next)
+  modelValue.value = next
   await nextTick()
   el.setSelectionRange(start + 2, start + 2)
-}
-
-function handleCopy() {
-  void copyText(stringValue.value)
 }
 </script>
 
@@ -97,21 +94,11 @@ function handleCopy() {
     "
   >
     <div class="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-1.5">
-      <Badge variant="outline" class="font-mono text-[11px] uppercase">
+      <Badge variant="outline" class="font-mono text-xs uppercase">
         {{ language }}
       </Badge>
 
-      <Button
-        v-if="config.copyable !== false && stringValue"
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        :aria-label="t('table.copyable.copyTooltip')"
-        @click="handleCopy"
-      >
-        <Check v-if="copied" />
-        <Copy v-else />
-      </Button>
+      <CopyButton v-if="config.copyable !== false && stringValue" :text="stringValue" />
     </div>
 
     <div
@@ -139,7 +126,7 @@ function handleCopy() {
           :id="id"
           ref="codeInputRef"
           :value="stringValue"
-          :placeholder="resolveLabel(config.placeholder)"
+          :placeholder="placeholderText"
           :disabled="disabled"
           :aria-invalid="invalid ? true : undefined"
           spellcheck="false"
@@ -147,14 +134,14 @@ function handleCopy() {
           autocomplete="off"
           :class="
             cn(
-              'relative z-10 h-full w-full resize-y bg-transparent p-3 font-mono text-xs leading-5 focus:outline-none',
+              'relative z-10 size-full resize-y bg-transparent p-3 font-mono text-xs leading-5 focus:outline-none',
               highlightedLines ? 'text-transparent caret-foreground' : 'text-foreground',
               config.minHeightClass ?? 'min-h-44',
             )
           "
           @scroll="syncScroll"
           @keydown="handleKeydown"
-          @input="(e) => emit('update:modelValue', (e.target as HTMLTextAreaElement).value)"
+          @input="(e) => (modelValue = (e.target as HTMLTextAreaElement).value)"
           @blur="emit('blur')"
         />
       </div>

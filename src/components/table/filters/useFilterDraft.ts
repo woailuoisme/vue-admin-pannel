@@ -43,10 +43,7 @@ export function useFilterDraft() {
     { deep: true },
   )
 
-  const allFilters = computed<readonly TableFilterConfig[]>(() => [
-    ...(ctx.filters?.() ?? []),
-    ...(ctx.facets?.() ?? []),
-  ])
+  const allFilters = computed<readonly TableFilterConfig[]>(() => ctx.filters?.() ?? [])
 
   const layout = computed(() => ctx.filtersLayout?.() ?? 'dropdown')
   const deferFilters = computed(() => ctx.list.deferFilters.value)
@@ -103,14 +100,18 @@ export function useFilterDraft() {
     }
   }
 
+  function setDeferFilters(val: boolean) {
+    ctx.list.setDeferFilters(val)
+  }
+
   return {
-    ctx,
     open,
     layout,
     allFilters,
     deferFilters,
     workingFilters,
     activeCount,
+    setDeferFilters,
     setWorkingFilter,
     replaceWorkingFilters,
     applyDrafts,

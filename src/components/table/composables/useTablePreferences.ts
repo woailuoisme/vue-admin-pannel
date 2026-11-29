@@ -1,4 +1,4 @@
-import { computed, readonly } from 'vue'
+import { computed, readonly, toValue, type MaybeRefOrGetter } from 'vue'
 import { useStorage } from '@vueuse/core'
 import type {
   ColumnOrderState,
@@ -24,6 +24,7 @@ export interface TablePreferencesState {
 
 export interface UseTablePreferencesOptions {
   resource: string
+  defaultColumnVisibility?: MaybeRefOrGetter<ColumnVisibilityState>
   defaultColumnOrder?: readonly string[]
   defaultColumnPinning?: ColumnPinningState
   defaultDensity?: TableDensity
@@ -47,11 +48,14 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
   const defaultPinning: ColumnPinningState = options.defaultColumnPinning
     ? clonePinning(options.defaultColumnPinning)
     : { start: ['select'], end: ['actions'] }
+  const initialVisibility = options.defaultColumnVisibility
+    ? { ...toValue(options.defaultColumnVisibility) }
+    : {}
 
   const storage = useStorage<TablePreferencesState>(
     storageKey,
     {
-      columnVisibility: {},
+      columnVisibility: initialVisibility,
       columnOrder: defaultOrder,
       columnSizing: {},
       columnPinning: clonePinning(defaultPinning),
@@ -150,9 +154,12 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
   }
 
   function resetColumns() {
+    const resetVisibility = options.defaultColumnVisibility
+      ? { ...toValue(options.defaultColumnVisibility) }
+      : {}
     storage.value = {
       ...storage.value,
-      columnVisibility: {},
+      columnVisibility: resetVisibility,
       columnOrder: [...defaultOrder],
       columnSizing: {},
       columnPinning: clonePinning(defaultPinning),

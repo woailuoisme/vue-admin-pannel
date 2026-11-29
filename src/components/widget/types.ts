@@ -1,15 +1,13 @@
 import type { Component } from 'vue'
+import type { SparklinePoint, SparklineType } from '@/components/display'
 import type { BadgeVariants } from '@/components/ui/badge'
 import type { ChartConfig } from '@/components/ui/chart'
+import type { Stat } from './Stat'
 
 export type WidgetColorTone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral'
 
-export type StatSparklineType = 'area' | 'bar'
-
-export interface StatSparklinePoint {
-  value: number
-  label?: string
-}
+export type StatSparklineType = SparklineType
+export type StatSparklinePoint = SparklinePoint
 
 export interface StatProgressConfig {
   value: number
@@ -27,11 +25,9 @@ export interface StatItemConfig {
   key?: string
   label: string
   value: string | number | null | undefined
-  /** Fallback display when value is null/undefined/empty (Filament 5 placeholder) */
   placeholder?: string
   badge?: StatBadgeConfig
   deltaPct?: number
-  /** Optional suffix text beside delta badge (e.g. "vs prior window") */
   deltaLabel?: string
   description?: string
   descriptionIcon?: Component
@@ -39,17 +35,16 @@ export interface StatItemConfig {
   descriptionTone?: WidgetColorTone
   color?: WidgetColorTone
   icon?: Component
-  /** Header renders icon top-right; start puts icon in a tinted badge beside value */
   iconPosition?: 'header' | 'start'
-  /** Optional progress bar toward a target */
   progress?: StatProgressConfig
-  /** Mini sparkline series (plain numbers or labeled points) */
   chart?: readonly number[] | readonly StatSparklinePoint[]
   chartType?: StatSparklineType
   tooltip?: string
   to?: string
   onClick?: () => void
 }
+
+export type StatItemInput = StatItemConfig | Stat
 
 export interface StatsOverviewBreakpoints {
   default?: 1 | 2 | 3 | 4 | 5 | 6
@@ -101,7 +96,21 @@ export interface ChartReferenceLineConfig {
 export interface ChartWidgetSeriesConfig {
   key: string
   label: string
-  color: string
+  color?: string
 }
 
-export type WidgetChartConfig = ChartConfig
+export interface ChartWidgetSelectPayload<TDatum extends object = Record<string, unknown>> {
+  index: number
+  datum: TDatum
+  label: string
+  value?: number
+  seriesKey?: string
+}
+
+export interface WidgetChartConfig<TDatum extends object = Record<string, unknown>> {
+  data: readonly TDatum[]
+  config: ChartConfig
+  labelKey: keyof TDatum & string
+  valueKey: keyof TDatum & string
+  seriesKeys?: readonly (keyof TDatum & string)[]
+}

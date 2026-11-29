@@ -1,4 +1,10 @@
 import type { Component, VNodeChild } from 'vue'
+import type {
+  GridColumnCount,
+  LayoutColumnSpan,
+  LayoutGridColumns,
+  ResponsiveGridColumns,
+} from '@/lib/layout-grid'
 import type { SharedFileUploadOptions, UploadedFileItem } from '@/lib/upload-types'
 
 export type { SharedFileUploadOptions, UploadedFileItem }
@@ -6,6 +12,8 @@ export type { SharedFileUploadOptions, UploadedFileItem }
 export type FormValues = Record<string, unknown>
 
 export type FormOperation = 'create' | 'edit' | 'view'
+
+export type FormValidateMode = 'blur' | 'change' | 'submit'
 
 export type ReactiveOpt<T, TValues extends FormValues = FormValues> = T | ((values: TValues) => T)
 
@@ -22,32 +30,38 @@ export interface SelectOptionGroup {
   options: readonly SelectOption[]
 }
 
-export interface FieldInlineAction<TValues extends FormValues = FormValues> {
+export type AsyncOptionsFetcher<TValues extends FormValues = FormValues> = (
+  query: string,
+  values: TValues,
+  signal?: AbortSignal,
+) => Promise<readonly SelectOption[]>
+
+export interface FieldInlineAction<TValues extends FormValues = FormValues, TValue = unknown> {
   label?: string | (() => string)
   tooltip?: string | (() => string)
   icon?: Component
   disabled?: ReactiveOpt<boolean, TValues>
   onClick: (ctx: {
-    value: unknown
-    setValue: (next: unknown) => void
+    value: TValue
+    setValue: (next: TValue) => void
     values: TValues
     setFieldValue: (name: string, next: unknown) => void
   }) => void | Promise<void>
 }
 
-export interface FieldValueChangeContext<TValues extends FormValues = FormValues> {
-  value: unknown
+export interface FieldValueChangeContext<
+  TValues extends FormValues = FormValues,
+  TValue = unknown,
+> {
+  value: TValue
   values: TValues
   setFieldValue: (name: string, next: unknown) => void
 }
 
-export interface FormGridColumns {
-  default?: 1 | 2 | 3 | 4
-  sm?: 1 | 2 | 3 | 4
-  md?: 1 | 2 | 3 | 4
-  lg?: 1 | 2 | 3 | 4
-  xl?: 1 | 2 | 3 | 4
-}
+export type FormGridColumns = ResponsiveGridColumns
+export type FormColumnCount = GridColumnCount
+export type FormColumnSpan = LayoutColumnSpan
+export type FormGridInput = LayoutGridColumns
 
 export interface BaseFormNode<TValues extends FormValues = FormValues> {
   key?: string
@@ -56,11 +70,16 @@ export interface BaseFormNode<TValues extends FormValues = FormValues> {
   hiddenOn?: FormOperation | readonly FormOperation[]
   visibleOn?: FormOperation | readonly FormOperation[]
   disabled?: ReactiveOpt<boolean, TValues>
-  columnSpan?: 1 | 2 | 3 | 4 | 'full'
+  columnSpan?: LayoutColumnSpan
+  /** 是否在提交载荷中包含该字段（设为 false 时提交前自动剔除） */
+  dehydrated?: ReactiveOpt<boolean, TValues>
+  /** 当节点变为隐藏态时是否重置并在提交时剔除 */
+  clearOnHide?: boolean
 }
 
 export interface BaseFormField<
   TValues extends FormValues = FormValues,
+  TValue = unknown,
 > extends BaseFormNode<TValues> {
   name: string
   label: string | (() => string)
@@ -68,20 +87,20 @@ export interface BaseFormField<
   hint?: string | (() => string)
   required?: boolean
   inlineLabel?: boolean
-  onValueChange?: (ctx: FieldValueChangeContext<TValues>) => void
+  onValueChange?: (ctx: FieldValueChangeContext<TValues, TValue>) => void
   debounceMs?: number
 }
 
 export interface TextInputFieldConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+> extends BaseFormField<TValues, string> {
   kind: 'text'
   type?: 'text' | 'email' | 'password' | 'url' | 'number' | 'tel'
   placeholder?: string | (() => string)
   prefix?: string | Component
   suffix?: string | Component
-  prefixAction?: FieldInlineAction<TValues>
-  suffixAction?: FieldInlineAction<TValues>
+  prefixAction?: FieldInlineAction<TValues, string>
+  suffixAction?: FieldInlineAction<TValues, string>
   uppercase?: boolean
   autocomplete?: string
   maxLength?: number
@@ -91,9 +110,10 @@ export interface TextInputFieldConfig<
   datalist?: readonly string[]
 }
 
-export interface TextareaFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface TextareaFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  string
+> {
   kind: 'textarea'
   placeholder?: string | (() => string)
   rows?: number
@@ -107,9 +127,10 @@ export interface SelectFieldConfig<
 > extends BaseFormField<TValues> {
   kind: 'select'
   options: ReactiveOpt<readonly (SelectOption | SelectOptionGroup)[], TValues>
+  asyncOptions?: AsyncOptionsFetcher<TValues>
   placeholder?: string | (() => string)
   multiple?: boolean
-  /** Sentinel token used when representing `null` in Select, defaults to undefined (non-nullable) */
+  searchable?: boolean
   nullableLabel?: string | (() => string)
 }
 
@@ -118,6 +139,7 @@ export interface ComboboxFieldConfig<
 > extends BaseFormField<TValues> {
   kind: 'combobox'
   options: ReactiveOpt<readonly SelectOption[], TValues>
+  asyncOptions?: AsyncOptionsFetcher<TValues>
   placeholder?: string | (() => string)
   searchPlaceholder?: string | (() => string)
   emptyText?: string | (() => string)
@@ -125,18 +147,20 @@ export interface ComboboxFieldConfig<
   clearable?: boolean
 }
 
-export interface SwitchFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface SwitchFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  boolean
+> {
   kind: 'switch' | 'checkbox'
   inlineLabelText?: string | (() => string)
 }
 
 export interface CheckboxListFieldConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+> extends BaseFormField<TValues, string[]> {
   kind: 'checkbox-list'
   options: ReactiveOpt<readonly SelectOption[], TValues>
+  asyncOptions?: AsyncOptionsFetcher<TValues>
   columns?: 1 | 2 | 3 | 4
   searchable?: boolean
   searchPlaceholder?: string | (() => string)
@@ -148,6 +172,7 @@ export interface RadioFieldConfig<
 > extends BaseFormField<TValues> {
   kind: 'radio'
   options: ReactiveOpt<readonly SelectOption[], TValues>
+  asyncOptions?: AsyncOptionsFetcher<TValues>
   inline?: boolean
   columns?: 1 | 2 | 3 | 4
   cards?: boolean
@@ -163,6 +188,7 @@ export interface ToggleButtonsFieldConfig<
 > extends BaseFormField<TValues> {
   kind: 'toggle-buttons'
   options?: ReactiveOpt<readonly SelectOption[], TValues>
+  asyncOptions?: AsyncOptionsFetcher<TValues>
   multiple?: boolean
   boolean?: boolean
   trueLabel?: string | (() => string)
@@ -171,13 +197,18 @@ export interface ToggleButtonsFieldConfig<
   hiddenButtonLabels?: boolean
 }
 
-export interface NumberFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface NumberFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  number
+> {
   kind: 'number'
   min?: number
   max?: number
   step?: number
+  stepper?: boolean
+  integer?: boolean
+  unit?: string
+  placeholder?: string | (() => string)
 }
 
 export interface SliderFieldConfig<
@@ -194,19 +225,29 @@ export interface SliderFieldConfig<
 
 export interface ColorPickerFieldConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+> extends BaseFormField<TValues, string> {
   kind: 'color'
   swatches?: readonly string[]
   clearable?: boolean
 }
 
-export interface TagsFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface TagsFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  string[]
+> {
   kind: 'tags'
   placeholder?: string | (() => string)
   max?: number
   suggestions?: readonly string[]
+}
+
+export interface OtpFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  string
+> {
+  kind: 'otp'
+  length?: number
+  separatorAfter?: number
 }
 
 export interface DateRangeValue {
@@ -229,9 +270,10 @@ export interface DatePickerFieldConfig<
   clearable?: boolean
 }
 
-export interface KeyValueFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface KeyValueFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  Record<string, string>
+> {
   kind: 'key-value'
   keyLabel?: string | (() => string)
   valueLabel?: string | (() => string)
@@ -253,13 +295,12 @@ export interface FileUploadFieldConfig<TValues extends FormValues = FormValues>
   imagePreview?: boolean
   reorderable?: boolean
   valueMode?: 'object' | 'url'
-  /** 自定义上传实现；提供时替代内置 XHR 上传 */
   onUpload?: (file: File) => Promise<UploadedFileItem | string>
 }
 
 export interface MarkdownEditorFieldConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+> extends BaseFormField<TValues, string> {
   kind: 'markdown'
   placeholder?: string | (() => string)
   minHeightClass?: string
@@ -284,7 +325,7 @@ export interface RichEditorFieldConfig<
 
 export interface CodeEditorFieldConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+> extends BaseFormField<TValues, string> {
   kind: 'code'
   language?: string
   placeholder?: string | (() => string)
@@ -295,9 +336,10 @@ export interface CodeEditorFieldConfig<
 
 export interface RepeaterFieldConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+  TItem extends FormValues = FormValues,
+> extends BaseFormField<TValues, TItem[]> {
   kind: 'repeater'
-  itemLabel?: string | ((index: number, item: FormValues) => string)
+  itemLabel?: string | ((index: number, item: TItem) => string)
   addLabel?: string | (() => string)
   minItems?: number
   maxItems?: number
@@ -307,7 +349,8 @@ export interface RepeaterFieldConfig<
   collapsible?: boolean
   collapsed?: boolean
   cloneable?: boolean
-  defaultItem: () => FormValues
+  distinct?: string
+  defaultItem: () => TItem
   fields: readonly FormFieldConfig<FormValues>[]
 }
 
@@ -326,9 +369,10 @@ export interface BuilderFieldValueItem {
   data: FormValues
 }
 
-export interface BuilderFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface BuilderFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  BuilderFieldValueItem[]
+> {
   kind: 'builder'
   addLabel?: string | (() => string)
   minItems?: number
@@ -348,18 +392,22 @@ export interface HiddenFieldConfig<
   label?: string
 }
 
-export interface CustomFieldRenderContext<TValues extends FormValues = FormValues> {
-  value: unknown
-  setValue: (next: unknown) => void
+export interface CustomFieldRenderContext<
+  TValues extends FormValues = FormValues,
+  TValue = unknown,
+> {
+  value: TValue
+  setValue: (next: TValue) => void
   values: TValues
   invalid: boolean
 }
 
 export interface CustomFieldConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+  TValue = unknown,
+> extends BaseFormField<TValues, TValue> {
   kind: 'custom'
-  render: (ctx: CustomFieldRenderContext<TValues>) => VNodeChild
+  render: (ctx: CustomFieldRenderContext<TValues, TValue>) => VNodeChild
 }
 
 export type FormFieldConfig<TValues extends FormValues = FormValues> =
@@ -375,6 +423,7 @@ export type FormFieldConfig<TValues extends FormValues = FormValues> =
   | SliderFieldConfig<TValues>
   | ColorPickerFieldConfig<TValues>
   | TagsFieldConfig<TValues>
+  | OtpFieldConfig<TValues>
   | DatePickerFieldConfig<TValues>
   | KeyValueFieldConfig<TValues>
   | FileUploadFieldConfig<TValues>
@@ -390,7 +439,7 @@ export interface FormGridConfig<
   TValues extends FormValues = FormValues,
 > extends BaseFormNode<TValues> {
   kind: 'grid'
-  columns?: 1 | 2 | 3 | 4 | FormGridColumns
+  columns?: LayoutGridColumns
   children: readonly FormSchemaNode<TValues>[]
 }
 
@@ -404,7 +453,7 @@ export interface FormSectionConfig<
   collapsible?: boolean
   defaultOpen?: boolean
   compact?: boolean
-  columns?: 1 | 2 | 3 | 4 | FormGridColumns
+  columns?: LayoutGridColumns
   children: readonly FormSchemaNode<TValues>[]
 }
 
@@ -413,7 +462,7 @@ export interface FormFieldsetConfig<
 > extends BaseFormNode<TValues> {
   kind: 'fieldset'
   label: string | (() => string)
-  columns?: 1 | 2 | 3 | 4 | FormGridColumns
+  columns?: LayoutGridColumns
   children: readonly FormSchemaNode<TValues>[]
 }
 
@@ -441,7 +490,7 @@ export interface FormTabItemConfig<TValues extends FormValues = FormValues> {
   label: string | (() => string)
   badge?: string | (() => string)
   icon?: Component
-  columns?: 1 | 2 | 3 | 4
+  columns?: LayoutGridColumns
   children: readonly FormSchemaNode<TValues>[]
 }
 
@@ -456,9 +505,8 @@ export interface FormWizardStepConfig<TValues extends FormValues = FormValues> {
   key: string
   label: string | (() => string)
   description?: string | (() => string)
-  /** Field names to validate when advancing from this step */
   validateFields?: readonly string[]
-  columns?: 1 | 2 | 3 | 4
+  columns?: LayoutGridColumns
   children: readonly FormSchemaNode<TValues>[]
 }
 
@@ -479,3 +527,19 @@ export type FormSchemaNode<TValues extends FormValues = FormValues> =
   | FormCalloutConfig<TValues>
   | FormTabsConfig<TValues>
   | FormWizardConfig<TValues>
+
+export interface FormNodeBuilderLike<TValues extends FormValues = FormValues> {
+  toConfig: () => FormSchemaNode<TValues>
+}
+
+export interface FormFieldBuilderLike<TValues extends FormValues = FormValues> {
+  toConfig: () => FormFieldConfig<TValues>
+}
+
+export type FormSchemaInput<TValues extends FormValues = FormValues> =
+  | FormNodeBuilderLike<TValues>
+  | FormSchemaNode<TValues>
+
+export type FormFieldInput<TValues extends FormValues = FormValues> =
+  | FormFieldBuilderLike<TValues>
+  | FormFieldConfig<TValues>

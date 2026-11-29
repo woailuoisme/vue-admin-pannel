@@ -250,14 +250,20 @@ export function resetInboxNotifications(useSeeds = true): void {
   }
 }
 
+let providerEpoch = 0
+
 export async function syncNotificationsFromProvider(): Promise<void> {
   if (!activeProvider) return
+  const token = providerEpoch
   const remote = await activeProvider.fetchList()
-  updateInbox(remote)
+  if (token === providerEpoch) {
+    updateInbox(remote)
+  }
 }
 
 /** 可选挂载远端 NotificationProvider 并启用轮询（默认 null 仅使用本地存储） */
 export function registerNotificationProvider(provider: NotificationProvider | null): void {
+  providerEpoch += 1
   if (pollingTimer !== null) {
     clearInterval(pollingTimer)
     pollingTimer = null
@@ -271,6 +277,15 @@ export function registerNotificationProvider(provider: NotificationProvider | nu
       }, provider.pollingMs)
     }
   }
+}
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    if (pollingTimer !== null) {
+      clearInterval(pollingTimer)
+      pollingTimer = null
+    }
+  })
 }
 
 /** 响应式通知中心组合式：返回只读列表、未读计数及全部状态变更操作 */

@@ -1,26 +1,7 @@
-import { computed, readonly, ref, shallowRef, unref, type MaybeRef, type Ref } from 'vue'
+import { computed, readonly, shallowRef, unref, type MaybeRef, type Ref } from 'vue'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
-  aggregationFn_count,
-  aggregationFn_extent,
-  aggregationFn_mean,
-  aggregationFn_sum,
-  columnGroupingFeature,
-  columnOrderingFeature,
-  columnPinningFeature,
-  columnResizingFeature,
-  columnSizingFeature,
-  columnVisibilityFeature,
-  createExpandedRowModel,
-  createGroupedRowModel,
-  rowAggregationFeature,
-  rowExpandingFeature,
-  rowPaginationFeature,
-  rowSelectionFeature,
-  rowSortingFeature,
-  tableFeatures,
   useTable,
-  type ColumnDef,
   type ColumnOrderState,
   type ColumnPinningState,
   type ColumnSizingState,
@@ -38,45 +19,25 @@ import {
   type ListQueryParams,
   type PaginatedResponse,
 } from '@/lib/api-types'
-import type { TableDensity, TableViewMode } from '../types'
+import type { DeepKeyOf } from '@/lib/path'
+import { resolveColumns } from '../columns/base-column'
+import { adminTableFeatures, type AdminTableFeatures } from '../features'
+import type { TableColumnInput, TableColumnMeta, TableDensity, TableViewMode } from '../types'
 import { executeClientQuery } from '../utils/client-engine'
 import { useTablePreferences } from './useTablePreferences'
 import { useUrlQuerySync } from './useUrlQuerySync'
 
-export const adminTableFeatures = tableFeatures({
-  rowPaginationFeature,
-  rowSortingFeature,
-  columnVisibilityFeature,
-  columnOrderingFeature,
-  columnPinningFeature,
-  columnSizingFeature,
-  columnResizingFeature,
-  rowSelectionFeature,
-  columnGroupingFeature,
-  rowExpandingFeature,
-  rowAggregationFeature,
-  groupedRowModel: createGroupedRowModel(),
-  expandedRowModel: createExpandedRowModel(),
-  aggregationFns: {
-    sum: aggregationFn_sum,
-    mean: aggregationFn_mean,
-    extent: aggregationFn_extent,
-    count: aggregationFn_count,
-  },
-})
-
-export type AdminTableFeatures = typeof adminTableFeatures
+export { adminTableFeatures, type AdminTableFeatures }
 
 export interface UseResourceTableOptions<TData extends object> {
   resource: string
-  // eslint-disable-next-line typescript/no-explicit-any
-  columns: MaybeRef<ColumnDef<AdminTableFeatures, TData, any>[]>
+  columns: MaybeRef<readonly TableColumnInput<TData>[]>
   /** Server-side data fetcher (API mode). Omit when supplying local `data`. */
   fetcher?: (params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<TData>>
   /** Client-side static/reactive dataset (Filament "Custom data" mode). */
   data?: MaybeRef<readonly TData[]>
   /** Searchable object keys used in local `data` mode. */
-  searchFields?: readonly (keyof TData & string)[]
+  searchFields?: readonly DeepKeyOf<TData>[]
   getRowId?: (row: TData) => string
   syncUrl?: boolean
   initialPageSize?: number
@@ -107,10 +68,10 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
   const page = shallowRef(1)
   const pageSize = shallowRef(defaultPageSize)
   const search = shallowRef('')
-  const sorting = ref<SortingState>([...defaultSort])
-  const filters = ref<Record<string, FilterValue>>({ ...options.initialFilters })
-  const rowSelection = ref<RowSelectionState>({})
-  const expanded = ref<ExpandedState>(true)
+  const sorting = shallowRef<SortingState>([...defaultSort])
+  const filters = shallowRef<Record<string, FilterValue>>({ ...options.initialFilters })
+  const rowSelection = shallowRef<RowSelectionState>({})
+  const expanded = shallowRef<ExpandedState>(true)
 
   useUrlQuerySync({
     enabled: options.syncUrl ?? isServerMode,
@@ -124,8 +85,22 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     filters,
   })
 
+  const resolvedColumns = computed(() => resolveColumns(unref(options.columns)))
+
+  const defaultColumnVisibility = computed<ColumnVisibilityState>(() => {
+    const vis: ColumnVisibilityState = {}
+    for (const col of resolvedColumns.value) {
+      const meta = col.meta as TableColumnMeta<TData> | undefined
+      if (meta?.defaultHidden && col.id) {
+        vis[col.id] = false
+      }
+    }
+    return vis
+  })
+
   const prefs = useTablePreferences({
     resource: options.resource,
+    defaultColumnVisibility,
     defaultColumnOrder: options.defaultColumnOrder,
     defaultColumnPinning: options.initialPinning,
     defaultDensity: options.defaultDensity,
@@ -213,7 +188,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
   const table = useTable({
     features: adminTableFeatures,
     data: items,
-    columns: options.columns,
+    columns: resolvedColumns,
     getRowId: resolveRowId,
     enableRowSelection: options.enableRowSelection ?? true,
     columnResizeMode: 'onChange',
@@ -322,10 +297,12 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     setFilter(key, remaining.length > 0 ? remaining : undefined)
   }
 
-  function resetFilters() {
+  function resetFilters(resetOptions?: { keepSorting?: boolean }) {
     search.value = ''
     filters.value = { ...options.initialFilters }
-    sorting.value = [...defaultSort]
+    if (!resetOptions?.keepSorting) {
+      sorting.value = [...defaultSort]
+    }
     page.value = 1
   }
 

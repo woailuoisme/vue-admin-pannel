@@ -1,37 +1,47 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { resolveInfoText } from '../factories'
+import { ColorSwatch } from '@/components/display'
+import { resolveLabel } from '@/lib/layout-grid'
 import type { ColorEntryConfig } from '../types'
 import InfolistEntryShell from './InfolistEntryShell.vue'
 
-const props = defineProps<{
+const {
+  config,
+  value,
+  record,
+  hideLabel = false,
+} = defineProps<{
   config: ColorEntryConfig
   value: unknown
+  record: Record<string, unknown>
   hideLabel?: boolean
 }>()
 
-const colorStr = computed(() => (props.value == null ? '' : String(props.value).trim()))
+const colorStr = computed(() => (value == null ? '' : String(value).trim()))
+const labelText = computed(() => resolveLabel(config.label))
+const hintText = computed(() => resolveLabel(config.hint))
+const placeholderText = computed(() => resolveLabel(config.placeholder) || '—')
+const descriptionText = computed(() =>
+  typeof config.description === 'function' ? config.description(record) : config.description,
+)
 </script>
 
 <template>
   <InfolistEntryShell
-    :label="resolveInfoText(config.label)"
-    :hint="resolveInfoText(config.hint)"
+    :label="labelText"
+    :hint="hintText"
+    :description="descriptionText"
+    :tooltip="typeof config.tooltip === 'function' ? config.tooltip(value, record) : config.tooltip"
     :copyable="colorStr ? config.copyable : false"
     :copy-value="colorStr"
     :align="config.align"
     :hide-label="hideLabel"
+    :action="config.action"
+    :record="record"
   >
     <span v-if="!colorStr" class="text-muted-foreground">
-      {{ resolveInfoText(config.placeholder) || '—' }}
+      {{ placeholderText }}
     </span>
-    <span v-else class="inline-flex items-center gap-2">
-      <span
-        class="size-5 shrink-0 rounded-md border border-border shadow-xs"
-        :style="{ backgroundColor: colorStr }"
-        aria-hidden="true"
-      />
-      <span v-if="config.showLabel ?? true" class="font-mono text-xs">{{ colorStr }}</span>
-    </span>
+    <ColorSwatch v-else :color="colorStr" :show-label="config.showLabel ?? true" />
   </InfolistEntryShell>
 </template>

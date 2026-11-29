@@ -71,7 +71,7 @@ const collapsed = shallowRef(defaultCollapsed)
       >
         <span class="flex items-center gap-2">
           <span
-            class="size-2.5 shrink-0 rounded-full border border-white/60 shadow-2xs"
+            class="size-2.5 shrink-0 rounded-full border border-background/60 shadow-2xs"
             :style="{ backgroundColor: item.color }"
           />
           <span class="font-medium">{{ item.label }}</span>

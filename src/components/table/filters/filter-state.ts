@@ -102,8 +102,11 @@ export function serializeQueryRule(
   }
   const trimmed = rule.value.trim()
   if (!trimmed) return undefined
-  if (rule.operator === '=' || (type === 'text' && rule.operator === '~')) {
+  if (rule.operator === '=') {
     return trimmed
+  }
+  if (type === 'text' && rule.operator === '~') {
+    return `~${trimmed}`
   }
   return `${rule.operator}${trimmed}`
 }
@@ -117,7 +120,7 @@ function parseRawConditionToRule(
   if (raw === 'isNull:true' || raw === 'isNull:false') {
     return { id, field, operator: raw, value: '' }
   }
-  for (const prefix of ['>=', '<=', '<>', '==', '^=', '$=', '!~', '>', '<'] as const) {
+  for (const prefix of ['>=', '<=', '<>', '==', '^=', '$=', '!~', '~', '>', '<'] as const) {
     if (raw.startsWith(prefix)) {
       return { id, field, operator: prefix, value: raw.slice(prefix.length) }
     }

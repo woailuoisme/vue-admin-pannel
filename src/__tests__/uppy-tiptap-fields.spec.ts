@@ -6,12 +6,12 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
-  fileUpload,
+  FileUploadField,
   FormFileUploadField,
   FormMarkdownField,
   FormRichEditorField,
-  markdownEditor,
-  richEditor,
+  MarkdownField,
+  RichEditorField,
   type UploadedFileItem,
 } from '@/components/form'
 import { i18n } from '@/locales'
@@ -148,16 +148,15 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
             url: '/mock-uploads/existing-1/contract.pdf',
           },
         ] satisfies UploadedFileItem[],
-        config: fileUpload({
-          name: 'attachments',
-          label: 'Attachments',
-          endpoint: '/uploads',
-          accept: 'image/*,.pdf',
-          maxSizeKb: 1,
-          maxFiles: 3,
-          multiple: true,
-          reorderable: true,
-        }),
+        config: FileUploadField.make('attachments')
+          .label('Attachments')
+          .endpoint('/uploads')
+          .accept('image/*,.pdf')
+          .maxSizeKb(1)
+          .maxFiles(3)
+          .multiple()
+          .reorderable()
+          .toConfig(),
         'onUpdate:modelValue': spy,
       },
       global: { plugins: [i18n] },
@@ -238,88 +237,88 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
   it('supports single-file mode replacement, surfaces 422 server messages, clears error on cancel, and revokes blob previews', async () => {
     const revokeSpy = vi.fn<(url: string) => void>()
     const createSpy = vi.fn<() => string>(() => 'blob:mock-preview')
-    vi.stubGlobal(
-      'URL',
-      Object.assign(URL, { createObjectURL: createSpy, revokeObjectURL: revokeSpy }),
-    )
-
-    let failCount = 1
-    server.use(
-      http.post('/v1/uploads', () => {
-        if (failCount > 0) {
-          failCount -= 1
+    const originalCreateObjectUrl = URL.createObjectURL
+    const originalRevokeObjectUrl = URL.revokeObjectURL
+    URL.createObjectURL = createSpy
+    URL.revokeObjectURL = revokeSpy
+    try {
+      let failCount = 1
+      server.use(
+        http.post('/v1/uploads', () => {
+          if (failCount > 0) {
+            failCount -= 1
+            return HttpResponse.json(
+              { code: 'VALIDATION_FAILED', message: 'Rejected by virus scan' },
+              { status: 422 },
+            )
+          }
           return HttpResponse.json(
-            { code: 'VALIDATION_FAILED', message: 'Rejected by virus scan' },
-            { status: 422 },
+            {
+              id: 'upl_ok',
+              name: 'replacement.png',
+              size: 16,
+              type: 'image/png',
+              url: '/mock-uploads/upl_ok/replacement.png',
+            },
+            { status: 201 },
           )
-        }
-        return HttpResponse.json(
-          {
-            id: 'upl_ok',
-            name: 'replacement.png',
-            size: 16,
-            type: 'image/png',
-            url: '/mock-uploads/upl_ok/replacement.png',
-          },
-          { status: 201 },
-        )
-      }),
-    )
-
-    const spy = vi.fn<(val: unknown) => void>()
-    // Omit multiple -> single-file consistently
-    const wrapper = mount(FormFileUploadField, {
-      props: {
-        id: 'single-replace-field',
-        modelValue: null,
-        config: fileUpload({
-          name: 'doc',
-          label: 'Doc',
-          valueMode: 'url',
         }),
-        'onUpdate:modelValue': spy,
-      },
-      global: { plugins: [i18n] },
-    })
-
-    const input = wrapper.find('input[type="file"]')
-    expect(input.attributes('multiple')).toBeUndefined()
-
-    const firstFile = new File(['bad'], 'first.png', { type: 'image/png' })
-    setInputFiles(input.element as HTMLInputElement, [firstFile])
-    await input.trigger('change')
-
-    await vi.waitFor(() => {
-      expect(wrapper.text()).toContain('Rejected by virus scan')
-      expect(
-        wrapper.find(`button[aria-label="${i18n.global.t('form.uploadRetry')}"]`).exists(),
-      ).toBe(true)
-    })
-
-    // Replacing errored single file directly should succeed without blocking & clear prior error
-    const replacement = new File(['good'], 'replacement.png', { type: 'image/png' })
-    setInputFiles(input.element as HTMLInputElement, [replacement])
-    await input.trigger('change')
-
-    await vi.waitFor(() => {
-      expect(spy).toHaveBeenCalledWith('/mock-uploads/upl_ok/replacement.png')
-    })
-    expect(revokeSpy).toHaveBeenCalledWith('blob:mock-preview')
-
-    // Trigger another error and cancel -> stale alert clears cleanly
-    failCount = 1
-    setInputFiles(input.element as HTMLInputElement, [firstFile])
-    await input.trigger('change')
-    await vi.waitFor(() => {
-      expect(wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).exists()).toBe(
-        true,
       )
-    })
-    await wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).trigger('click')
-    await nextTick()
-    expect(wrapper.text()).not.toContain('Rejected by virus scan')
 
-    wrapper.unmount()
+      const spy = vi.fn<(val: unknown) => void>()
+      // Omit multiple -> single-file consistently
+      const wrapper = mount(FormFileUploadField, {
+        props: {
+          id: 'single-replace-field',
+          modelValue: null,
+          config: FileUploadField.make('doc').label('Doc').valueMode('url').toConfig(),
+          'onUpdate:modelValue': spy,
+        },
+        global: { plugins: [i18n] },
+      })
+
+      const input = wrapper.find('input[type="file"]')
+      expect(input.attributes('multiple')).toBeUndefined()
+
+      const firstFile = new File(['bad'], 'first.png', { type: 'image/png' })
+      setInputFiles(input.element as HTMLInputElement, [firstFile])
+      await input.trigger('change')
+
+      await vi.waitFor(() => {
+        expect(wrapper.text()).toContain('Rejected by virus scan')
+        expect(
+          wrapper.find(`button[aria-label="${i18n.global.t('form.uploadRetry')}"]`).exists(),
+        ).toBe(true)
+      })
+
+      // Replacing errored single file directly should succeed without blocking & clear prior error
+      const replacement = new File(['good'], 'replacement.png', { type: 'image/png' })
+      setInputFiles(input.element as HTMLInputElement, [replacement])
+      await input.trigger('change')
+
+      await vi.waitFor(() => {
+        expect(spy).toHaveBeenCalledWith('/mock-uploads/upl_ok/replacement.png')
+      })
+      expect(revokeSpy).toHaveBeenCalledWith('blob:mock-preview')
+
+      // Trigger another error and cancel -> stale alert clears cleanly
+      failCount = 1
+      setInputFiles(input.element as HTMLInputElement, [firstFile])
+      await input.trigger('change')
+      await vi.waitFor(() => {
+        expect(
+          wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).exists(),
+        ).toBe(true)
+      })
+      await wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).trigger('click')
+      await nextTick()
+      expect(wrapper.text()).not.toContain('Rejected by virus scan')
+
+      wrapper.unmount()
+    } finally {
+      URL.createObjectURL = originalCreateObjectUrl
+      URL.revokeObjectURL = originalRevokeObjectUrl
+    }
   })
 
   it('supports autoProceed: false manual upload queue and disabled guards', async () => {
@@ -334,13 +333,12 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
         id: 'manual-upload',
         modelValue: null,
         disabled: false,
-        config: fileUpload({
-          name: 'manual',
-          label: 'Manual',
-          autoProceed: false,
-          multiple: false,
-          headers: headerFn,
-        }),
+        config: FileUploadField.make('manual')
+          .label('Manual')
+          .autoProceed(false)
+          .multiple(false)
+          .headers(headerFn)
+          .toConfig(),
         'onUpdate:modelValue': spy,
       },
       global: { plugins: [i18n] },
@@ -391,12 +389,11 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       props: {
         id: 'custom-upload-field',
         modelValue: null,
-        config: fileUpload({
-          name: 'logo',
-          label: 'Logo',
-          valueMode: 'url',
-          onUpload,
-        }),
+        config: FileUploadField.make('logo')
+          .label('Logo')
+          .valueMode('url')
+          .onUpload(onUpload)
+          .toConfig(),
         'onUpdate:modelValue': spy,
       },
       global: { plugins: [i18n] },
@@ -419,13 +416,12 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
   it('renders Tiptap v3 RichEditor with id/aria-invalid/minHeightClass on .tiptap, LinkPopover, TableKit, image upload, and disabled guard', async () => {
     const htmlSpy = vi.fn<(val: unknown) => void>()
     const configRef = shallowRef(
-      richEditor({
-        name: 'content',
-        label: 'Content',
-        maxLength: 500,
-        minHeightClass: 'min-h-64',
-        enableTables: true,
-      }),
+      RichEditorField.make('content')
+        .label('Content')
+        .maxLength(500)
+        .minHeightClass('min-h-64')
+        .enableTables()
+        .toConfig(),
     )
 
     const destroySpy = vi.spyOn(Editor.prototype, 'destroy')
@@ -583,11 +579,10 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       props: {
         id: 'rich-no-tables',
         modelValue: '<table><tr><th>H</th></tr><tr><td>C</td></tr></table>',
-        config: richEditor({
-          name: 'plainRich',
-          label: 'Plain Rich',
-          enableTables: false,
-        }),
+        config: RichEditorField.make('plainRich')
+          .label('Plain Rich')
+          .enableTables(false)
+          .toConfig(),
       },
       global: { plugins: [i18n] },
     })
@@ -621,11 +616,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       props: {
         id: 'md-tiptap',
         modelValue: initialMd,
-        config: markdownEditor({
-          name: 'notes',
-          label: 'Notes',
-          maxLength: 30,
-        }),
+        config: MarkdownField.make('notes').label('Notes').maxLength(30).toConfig(),
         'onUpdate:modelValue': mdSpy,
       },
       global: { plugins: [i18n] },

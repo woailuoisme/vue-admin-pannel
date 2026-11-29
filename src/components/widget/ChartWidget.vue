@@ -1,17 +1,10 @@
-<script setup lang="ts" generic="TDatum extends Record<string, unknown>">
+<script setup lang="ts" generic="TDatum extends object">
 import { computed, useTemplateRef } from 'vue'
-import { BarChart3, Download, Pause, Play, RefreshCw } from '@lucide/vue'
+import { BarChart3, Download, ImageDown, Pause, Play, RefreshCw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { EmptyState } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { ChartConfig } from '@/components/ui/chart'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import {
   Select,
   SelectContent,
@@ -20,8 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
+import WidgetCard from './WidgetCard.vue'
 import ChartRadialCanvas from './components/ChartRadialCanvas.vue'
 import ChartSeriesLegend, { type LegendSeriesEntry } from './components/ChartSeriesLegend.vue'
 import ChartXyCanvas from './components/ChartXyCanvas.vue'
@@ -33,11 +26,17 @@ import type {
   ChartCurveMode,
   ChartReferenceLineConfig,
   ChartWidgetFilterOption,
+  ChartWidgetSelectPayload,
   ChartWidgetType,
   WidgetFilterField,
   WidgetFilterValues,
 } from './types'
-import { exportChartDataToCsv, isRadialChartType, resolveChartConfigColor } from './utils'
+import {
+  exportChartDataToCsv,
+  exportChartSvg,
+  isRadialChartType,
+  resolveChartConfigColor,
+} from './utils'
 
 const activeFilter = defineModel<string>('filter', { default: '' })
 const filterValues = defineModel<WidgetFilterValues>('filterValues', { default: () => ({}) })
@@ -65,8 +64,10 @@ const {
   onRefresh = undefined,
   pausable = true,
   exportable = false,
+  svgExportable = false,
   exportFilename = undefined,
   loading = false,
+  error = null,
   heightClass = 'h-64',
   maxHeight = undefined,
   emptyTitle = undefined,
@@ -93,11 +94,18 @@ const {
   onRefresh?: () => Promise<void> | void
   pausable?: boolean
   exportable?: boolean
+  svgExportable?: boolean
   exportFilename?: string
   loading?: boolean
+  error?: string | Error | null
   heightClass?: string
   maxHeight?: string
   emptyTitle?: string
+}>()
+
+const emit = defineEmits<{
+  retry: []
+  select: [payload: ChartWidgetSelectPayload<TDatum>]
 }>()
 
 const { t } = useI18n()
@@ -142,6 +150,9 @@ const hasNoVisibleSeries = computed(
   () => !isRadial.value && visibility.visibleKeys.value.length === 0,
 )
 
+const activeError = computed(() => error ?? polling.error.value)
+const skeletonClass = computed(() => cn('w-full rounded-lg', heightClass))
+
 function handleExportCsv() {
   exportChartDataToCsv(
     exportFilename || title,
@@ -151,19 +162,34 @@ function handleExportCsv() {
     config,
   )
 }
+
+function handleExportSvg() {
+  exportChartSvg(exportFilename || title, containerEl.value)
+}
+
+function handleRetry() {
+  if (onRefresh) {
+    void polling.triggerRefresh()
+  }
+  emit('retry')
+}
 </script>
 
 <template>
-  <Card ref="chartHostRef" class="@container flex flex-col">
-    <CardHeader
-      class="flex flex-col gap-3 @[460px]:flex-row @[460px]:items-start @[460px]:justify-between"
+  <div ref="chartHostRef">
+    <WidgetCard
+      :title="title"
+      :description="description"
+      :loading="loading"
+      :error="activeError"
+      :empty="data.length === 0"
+      :empty-icon="BarChart3"
+      :empty-title="emptyTitle || t('table.emptyTitle')"
+      :empty-description="t('widget.noChartData')"
+      :skeleton-class="skeletonClass"
+      @retry="handleRetry"
     >
-      <div class="flex min-w-0 flex-col gap-1">
-        <CardTitle class="truncate">{{ title }}</CardTitle>
-        <CardDescription v-if="description">{{ description }}</CardDescription>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
+      <template #actions>
         <slot name="actions" />
 
         <WidgetFilterPopover
@@ -221,6 +247,17 @@ function handleExportCsv() {
         </Button>
 
         <Button
+          v-if="svgExportable && data.length > 0"
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="t('widget.exportSvg')"
+          @click="handleExportSvg"
+        >
+          <ImageDown />
+        </Button>
+
+        <Button
           v-if="exportable && data.length > 0"
           type="button"
           variant="ghost"
@@ -230,32 +267,21 @@ function handleExportCsv() {
         >
           <Download />
         </Button>
-      </div>
-    </CardHeader>
+      </template>
 
-    <CardContent class="flex flex-1 flex-col justify-center">
-      <Skeleton
-        v-if="loading"
-        :class="cn('w-full rounded-lg', heightClass)"
-        :style="maxHeight ? { maxHeight } : undefined"
+      <EmptyState
+        v-if="hasNoVisibleSeries"
+        :title="t('widget.noVisibleSeries')"
+        :actions="[
+          {
+            key: 'reset-series',
+            label: t('widget.resetSeries'),
+            variant: 'outline',
+            onClick: visibility.resetVisibility,
+          },
+        ]"
+        class="border-0 py-8"
       />
-
-      <Empty v-else-if="data.length === 0" class="py-8">
-        <EmptyMedia variant="icon">
-          <BarChart3 />
-        </EmptyMedia>
-        <EmptyTitle>{{ emptyTitle || t('table.emptyTitle') }}</EmptyTitle>
-        <EmptyDescription>{{ t('widget.noChartData') }}</EmptyDescription>
-      </Empty>
-
-      <Empty v-else-if="hasNoVisibleSeries" class="py-8">
-        <EmptyTitle>{{ t('widget.noVisibleSeries') }}</EmptyTitle>
-        <EmptyContent>
-          <Button type="button" variant="outline" size="xs" @click="visibility.resetVisibility">
-            {{ t('widget.resetSeries') }}
-          </Button>
-        </EmptyContent>
-      </Empty>
 
       <template v-else>
         <ChartRadialCanvas
@@ -270,6 +296,7 @@ function handleExportCsv() {
           :y-tick-format="yTickFormat"
           :height-class="heightClass"
           :max-height="maxHeight"
+          @select="(payload) => emit('select', payload)"
         />
 
         <ChartXyCanvas
@@ -288,6 +315,7 @@ function handleExportCsv() {
           :should-show-tick="shouldShowTick"
           :height-class="heightClass"
           :max-height="maxHeight"
+          @select="(payload) => emit('select', payload)"
         />
 
         <ChartSeriesLegend
@@ -299,6 +327,6 @@ function handleExportCsv() {
           @hover="visibility.setHovered"
         />
       </template>
-    </CardContent>
-  </Card>
+    </WidgetCard>
+  </div>
 </template>

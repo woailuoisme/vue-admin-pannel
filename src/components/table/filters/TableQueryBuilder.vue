@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useDebouncer } from '@tanstack/vue-pacer'
 import { Plus, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -47,26 +48,41 @@ const localRules = ref<QueryBuilderRule[]>(
 )
 
 let ruleSeq = localRules.value.length + 1
+let lastCommittedSignature = buildSignature(localRules.value)
 
-watch(
-  () => props.workingFilters,
-  (nextFilters) => {
-    const external = extractQueryBuilderRules(nextFilters, props.filter.constraints)
-    if (buildSignature(external) !== buildSignature(localRules.value)) {
-      localRules.value = external
-    }
-  },
-  { deep: true },
-)
-
-function commitRules(nextRules: QueryBuilderRule[]) {
-  localRules.value = nextRules
+function emitRules(nextRules: QueryBuilderRule[]) {
+  lastCommittedSignature = buildSignature(nextRules)
   const nextFilters = applyQueryBuilderRules(
     props.workingFilters,
     props.filter.constraints,
     nextRules,
   )
   emit('update:filters', nextFilters)
+}
+
+const commitDebouncer = useDebouncer(emitRules, { wait: 200 })
+
+watch(
+  () => props.workingFilters,
+  (nextFilters) => {
+    const external = extractQueryBuilderRules(nextFilters, props.filter.constraints)
+    const externalSig = buildSignature(external)
+    if (
+      externalSig !== lastCommittedSignature &&
+      externalSig !== buildSignature(localRules.value)
+    ) {
+      commitDebouncer.cancel()
+      localRules.value = external
+      lastCommittedSignature = externalSig
+    }
+  },
+  { deep: true },
+)
+
+function commitRules(nextRules: QueryBuilderRule[]) {
+  commitDebouncer.cancel()
+  localRules.value = nextRules
+  emitRules(nextRules)
 }
 
 function getConstraint(field: string): QueryBuilderConstraint | undefined {
@@ -124,7 +140,7 @@ function updateRuleOperator(index: number, nextOp: string) {
   commitRules(nextRules)
 }
 
-function updateRuleValue(index: number, nextValue: string) {
+function updateRuleValue(index: number, nextValue: string, immediate = false) {
   const existing = localRules.value[index]
   if (!existing) return
   const nextRules = [...localRules.value]
@@ -134,7 +150,12 @@ function updateRuleValue(index: number, nextValue: string) {
     operator: existing.operator,
     value: nextValue,
   }
-  commitRules(nextRules)
+  if (immediate) {
+    commitRules(nextRules)
+    return
+  }
+  localRules.value = nextRules
+  commitDebouncer.maybeExecute(nextRules)
 }
 
 function removeRule(index: number) {
@@ -216,7 +237,9 @@ function isUnaryOperator(op: string): boolean {
           <Select
             v-if="getConstraint(rule.field)?.type === 'select'"
             :model-value="rule.value"
-            @update:model-value="(val) => typeof val === 'string' && updateRuleValue(index, val)"
+            @update:model-value="
+              (val) => typeof val === 'string' && updateRuleValue(index, val, true)
+            "
           >
             <SelectTrigger class="h-8 min-w-28 flex-1 text-xs">
               <SelectValue :placeholder="t('table.queryBuilder.valuePlaceholder')" />
@@ -237,7 +260,9 @@ function isUnaryOperator(op: string): boolean {
           <Select
             v-else-if="getConstraint(rule.field)?.type === 'boolean'"
             :model-value="rule.value"
-            @update:model-value="(val) => typeof val === 'string' && updateRuleValue(index, val)"
+            @update:model-value="
+              (val) => typeof val === 'string' && updateRuleValue(index, val, true)
+            "
           >
             <SelectTrigger class="h-8 min-w-24 flex-1 text-xs">
               <SelectValue />

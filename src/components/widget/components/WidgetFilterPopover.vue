@@ -97,7 +97,7 @@ function handleReset() {
                   <FieldLabel :for="`wf-${field.key}`" class="text-xs font-medium">
                     {{ field.label }}
                   </FieldLabel>
-                  <FieldDescription v-if="field.description" class="text-[11px]">
+                  <FieldDescription v-if="field.description" class="text-xs">
                     {{ field.description }}
                   </FieldDescription>
                 </div>

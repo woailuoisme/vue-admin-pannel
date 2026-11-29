@@ -1,4 +1,5 @@
-import { shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { readonly, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { isEqual } from 'es-toolkit'
 import {
   mergeAttributes,
   nodeInputRule,
@@ -31,7 +32,7 @@ export interface UseTiptapEditorOptions {
   minHeightClass?: MaybeRefOrGetter<string>
   maxLength?: MaybeRefOrGetter<number | undefined>
   uploadEndpoint?: MaybeRefOrGetter<string | undefined>
-  enableTables?: MaybeRefOrGetter<boolean>
+  enableTables?: boolean
   onUpdate: (value: string | JSONContent) => void
   onBlur?: () => void
 }
@@ -141,7 +142,7 @@ const FORMAT_ADAPTERS: Record<EditorOutputFormat, FormatAdapter> = {
     serialize: (editor) => editor.getJSON(),
     equals: (editor, incoming) => {
       const incomingJson = incoming && typeof incoming === 'object' ? incoming : {}
-      return JSON.stringify(editor.getJSON()) === JSON.stringify(incomingJson)
+      return isEqual(editor.getJSON(), incomingJson)
     },
   },
 }
@@ -271,7 +272,7 @@ export function useTiptapEditor(options: UseTiptapEditorOptions) {
       limit: initialLimit ?? null,
       autoTrim: false,
     }),
-    ...(toValue(options.enableTables) === false
+    ...(options.enableTables === false
       ? []
       : [
           TableKit.configure({
@@ -360,8 +361,8 @@ export function useTiptapEditor(options: UseTiptapEditorOptions) {
 
   return {
     editor,
-    isUploadingImage,
-    uploadError,
+    isUploadingImage: readonly(isUploadingImage),
+    uploadError: readonly(uploadError),
     pickAndUploadImage,
   }
 }

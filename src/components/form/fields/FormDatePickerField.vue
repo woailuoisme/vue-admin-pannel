@@ -4,39 +4,53 @@ import { parseDate, type DateValue } from '@internationalized/date'
 import type { RangeCalendarRootProps } from 'reka-ui'
 import { CalendarIcon, Clock, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { resolveLabel } from '@/lib/layout-grid'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RangeCalendar } from '@/components/ui/range-calendar'
 import { cn } from 'cn'
-import { resolveLabel } from '../factories'
 import type { DatePickerFieldConfig, DatePickerPreset, DateRangeValue } from '../types'
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   config: DatePickerFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string | DateRangeValue | null]
   blur: []
 }>()
 
 const { t } = useI18n()
 const open = shallowRef(false)
 
-const mode = computed(() => props.config.mode ?? 'date')
-const stringValue = computed(() => (typeof props.modelValue === 'string' ? props.modelValue : ''))
+const mode = computed(() => config.mode ?? 'date')
+const stringValue = computed(() => (typeof modelValue.value === 'string' ? modelValue.value : ''))
+const placeholderText = computed(
+  () => resolveLabel(config.placeholder) || t('form.datePlaceholder'),
+)
+const resolvedPresets = computed(() =>
+  (config.presets ?? []).map((preset) => ({
+    preset,
+    label: resolveLabel(preset.label),
+  })),
+)
 
 const rangeValue = computed<DateRangeValue | null>(() => {
-  if (mode.value !== 'range' || !props.modelValue || typeof props.modelValue !== 'object') {
+  if (mode.value !== 'range' || !modelValue.value || typeof modelValue.value !== 'object') {
     return null
   }
-  const obj = props.modelValue as Partial<DateRangeValue>
+  const obj = modelValue.value as Partial<DateRangeValue>
   if (!obj.start && !obj.end) return null
   return { start: String(obj.start ?? ''), end: String(obj.end ?? '') }
 })
@@ -85,11 +99,11 @@ const hasValue = computed(() => Boolean(displayText.value))
 
 function onSelectDate(next: DateValue | undefined) {
   if (!next) {
-    emit('update:modelValue', '')
+    modelValue.value = ''
   } else if (mode.value === 'datetime') {
-    emit('update:modelValue', `${next.toString()}T${timePart.value}`)
+    modelValue.value = `${next.toString()}T${timePart.value}`
   } else {
-    emit('update:modelValue', next.toString())
+    modelValue.value = next.toString()
     open.value = false
   }
   emit('blur')
@@ -98,24 +112,24 @@ function onSelectDate(next: DateValue | undefined) {
 function onUpdateTime(val: string | number) {
   const nextTime = String(val || '00:00').slice(0, 5)
   if (mode.value === 'time') {
-    emit('update:modelValue', nextTime)
+    modelValue.value = nextTime
   } else {
     const datePart = stringValue.value
       ? stringValue.value.slice(0, 10)
       : new Date().toISOString().slice(0, 10)
-    emit('update:modelValue', `${datePart}T${nextTime}`)
+    modelValue.value = `${datePart}T${nextTime}`
   }
   emit('blur')
 }
 
 function onSelectRange(next: { start?: DateValue; end?: DateValue } | undefined) {
   if (!next?.start && !next?.end) {
-    emit('update:modelValue', null)
+    modelValue.value = null
     return
   }
   const start = next.start ? next.start.toString() : ''
   const end = next.end ? next.end.toString() : ''
-  emit('update:modelValue', { start, end })
+  modelValue.value = { start, end }
   if (start && end) {
     emit('blur')
     open.value = false
@@ -123,14 +137,13 @@ function onSelectRange(next: { start?: DateValue; end?: DateValue } | undefined)
 }
 
 function applyPreset(preset: DatePickerPreset) {
-  const val = preset.value()
-  emit('update:modelValue', val)
+  modelValue.value = preset.value()
   emit('blur')
   open.value = false
 }
 
 function clearValue() {
-  emit('update:modelValue', mode.value === 'range' ? null : '')
+  modelValue.value = mode.value === 'range' ? null : ''
   emit('blur')
 }
 </script>
@@ -160,22 +173,22 @@ function clearValue() {
         >
           <CalendarIcon data-icon="inline-start" />
           <span class="truncate">
-            {{ displayText || resolveLabel(config.placeholder) || t('form.datePlaceholder') }}
+            {{ displayText || placeholderText }}
           </span>
         </Button>
       </PopoverTrigger>
 
       <PopoverContent class="w-auto p-0" align="start">
-        <div v-if="config.presets?.length" class="flex flex-wrap gap-1 border-b px-3 py-2">
+        <div v-if="resolvedPresets.length" class="flex flex-wrap gap-1 border-b px-3 py-2">
           <Button
-            v-for="(preset, idx) in config.presets"
+            v-for="(item, idx) in resolvedPresets"
             :key="idx"
             type="button"
             variant="ghost"
             size="xs"
-            @click="applyPreset(preset)"
+            @click="applyPreset(item.preset)"
           >
-            {{ resolveLabel(preset.label) }}
+            {{ item.label }}
           </Button>
         </div>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, shallowRef } from 'vue'
+import { computed, onScopeDispose, shallowRef } from 'vue'
 import { useIsFetching } from '@tanstack/vue-query'
 import { useRouter } from 'vue-router'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
@@ -18,7 +18,7 @@ const removeErrorHook = router.onError(() => {
   isNavigating.value = false
 })
 
-onUnmounted(() => {
+onScopeDispose(() => {
   removeBeforeHook()
   removeAfterHook()
   removeErrorHook()

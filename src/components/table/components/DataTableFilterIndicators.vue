@@ -51,6 +51,7 @@ function formatQueryValue(raw: string, constraint?: QueryBuilderConstraint): str
   if (raw.startsWith('!~')) return `${t('table.queryBuilder.ops.notContains')} "${raw.slice(2)}"`
   if (raw.startsWith('>')) return `> ${raw.slice(1)}`
   if (raw.startsWith('<')) return `< ${raw.slice(1)}`
+  if (raw.startsWith('~')) return raw.slice(1)
   if (constraint?.type === 'select') {
     return constraint.options?.find((opt) => opt.value === raw)?.label ?? raw
   }
@@ -72,7 +73,7 @@ const chips = computed<ActiveChip[]>(() => {
     })
   }
 
-  const allFilters: TableFilterConfig[] = [...(ctx.filters?.() ?? []), ...(ctx.facets?.() ?? [])]
+  const allFilters: readonly TableFilterConfig[] = ctx.filters?.() ?? []
   const tabList = ctx.tabs?.() ?? []
   const directFilterMap = new Map<string, TableFilterConfig>()
   const constraintMap = new Map<string, QueryBuilderConstraint>()
@@ -88,7 +89,12 @@ const chips = computed<ActiveChip[]>(() => {
   }
 
   for (const [key, rawValue] of Object.entries(ctx.list.filters.value)) {
-    if (rawValue === undefined || rawValue === null || rawValue === '') {
+    if (
+      rawValue === undefined ||
+      rawValue === null ||
+      rawValue === '' ||
+      (Array.isArray(rawValue) && rawValue.length === 0)
+    ) {
       continue
     }
 
@@ -116,11 +122,13 @@ const chips = computed<ActiveChip[]>(() => {
       continue
     }
 
-    const values = isFilterAndGroup(rawValue)
-      ? rawValue.and
-      : Array.isArray(rawValue)
-        ? rawValue.map(String)
-        : [String(rawValue)]
+    const values = (
+      isFilterAndGroup(rawValue)
+        ? rawValue.and
+        : Array.isArray(rawValue)
+          ? rawValue.map(String)
+          : [String(rawValue)]
+    ).filter((v) => v !== '')
 
     for (const val of values) {
       let valueLabel = val
@@ -156,7 +164,7 @@ const chips = computed<ActiveChip[]>(() => {
       <span>{{ chip.label }}: {{ chip.valueLabel }}</span>
       <button
         type="button"
-        class="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20"
+        class="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         :aria-label="`${t('actions.clear')} ${chip.label}`"
         @click="chip.onRemove"
       >
@@ -164,7 +172,7 @@ const chips = computed<ActiveChip[]>(() => {
       </button>
     </Badge>
 
-    <Button variant="ghost" size="xs" @click="ctx.list.resetFilters()">
+    <Button variant="ghost" size="xs" @click="ctx.list.resetFilters({ keepSorting: true })">
       <RotateCcw data-icon="inline-start" />
       {{ t('table.clearAll') }}
     </Button>

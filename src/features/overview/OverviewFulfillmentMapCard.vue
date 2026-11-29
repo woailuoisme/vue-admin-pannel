@@ -2,6 +2,7 @@
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  MAP_TONE_HEX,
   MapClusterLayer,
   MapGeoJsonLayer,
   MapInspectorLayout,
@@ -30,21 +31,36 @@ const mapLayerToggles = computed<MapLayerToggleItem[]>(() => [
     id: 'hubs',
     label: t('overview.fulfillmentHubsLayer'),
     visible: showHubClusterLayer.value,
-    color: '#0ea5e9',
+    color: MAP_TONE_HEX.primary,
     count: fulfillmentPoints.value.length,
   },
   {
     id: 'heat',
     label: t('overview.fulfillmentHeatLayer'),
     visible: showHeatmapLayer.value,
-    color: '#f59e0b',
+    color: MAP_TONE_HEX.warning,
   },
 ])
 
 const mapLegendItems = computed<MapLegendItem[]>(() => [
-  { id: 'success', label: '华东 / 华南核心枢纽', color: '#10b981', count: '2 枢纽' },
-  { id: 'primary', label: '华北 / 华中干线枢纽', color: '#0ea5e9', count: '2 枢纽' },
-  { id: 'warning', label: '西南 / 西北区域仓', color: '#f59e0b', count: '2 枢纽' },
+  {
+    id: 'success',
+    label: t('overview.fulfillmentHubLegendEast'),
+    color: MAP_TONE_HEX.success,
+    count: t('overview.fulfillmentHubCount', { count: 2 }),
+  },
+  {
+    id: 'primary',
+    label: t('overview.fulfillmentHubLegendNorth'),
+    color: MAP_TONE_HEX.primary,
+    count: t('overview.fulfillmentHubCount', { count: 2 }),
+  },
+  {
+    id: 'warning',
+    label: t('overview.fulfillmentHubLegendWest'),
+    color: MAP_TONE_HEX.warning,
+    count: t('overview.fulfillmentHubCount', { count: 2 }),
+  },
 ])
 
 function handleToggleMapLayer(id: string, visible: boolean) {

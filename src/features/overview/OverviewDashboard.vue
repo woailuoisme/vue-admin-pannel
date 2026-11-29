@@ -5,7 +5,7 @@ import { Activity, CheckCircle2, DollarSign, Package, ShoppingBag, Users } from 
 import { useI18n } from 'vue-i18n'
 import PageHeader from '@/components/PageHeader.vue'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { StatsOverviewWidget, type StatItemConfig } from '@/components/widget'
+import { Stat, StatsOverviewWidget } from '@/components/widget'
 import { formatCurrencyCents } from '@/lib/format'
 import {
   fetchOverview,
@@ -29,67 +29,53 @@ const trendData = computed<OverviewTrendPoint[]>(() => data.value?.trend ?? [])
 const categoryData = computed<OverviewCategoryItem[]>(() => data.value?.categoryDistribution ?? [])
 const recentOrders = computed(() => data.value?.recentOrders ?? [])
 
-const stats = computed<StatItemConfig[]>(() => {
+const stats = computed<Stat[]>(() => {
   const kpis = data.value?.kpis
   if (!kpis) return []
   return [
-    {
-      key: 'revenue',
-      label: t('overview.revenue'),
-      value: formatCurrencyCents(kpis.revenueCents, locale.value),
-      deltaPct: kpis.revenueDeltaPct,
-      deltaLabel: t('overview.vsPrevious'),
-      tooltip: t('overview.revenueTooltip'),
-      icon: DollarSign,
-      color: 'primary',
-      chartType: 'area',
-      chart: trendData.value.map((p) => ({ value: p.revenueYuan, label: p.date })),
-      progress: {
-        value: kpis.revenueCents,
-        max: 250_000,
-        label: t('overview.monthlyGoal'),
-      },
-      to: '/orders',
-    },
-    {
-      key: 'orders',
-      label: t('overview.orders'),
-      value: kpis.orderCount,
-      badge: { label: t('overview.ordersBadge'), variant: 'outline' },
-      deltaPct: kpis.ordersDeltaPct,
-      deltaLabel: t('overview.vsPrevious'),
-      tooltip: t('overview.ordersTooltip'),
-      icon: ShoppingBag,
-      color: 'success',
-      chartType: 'bar',
-      chart: trendData.value.map((p) => ({ value: p.orders, label: p.date })),
-      to: '/orders',
-    },
-    {
-      key: 'products',
-      label: t('overview.products'),
-      value: kpis.activeProducts,
-      icon: Package,
-      iconPosition: 'start',
-      color: 'warning',
-      descriptionIcon: Activity,
-      description: t('overview.sparkProducts', {
-        count: Math.max(0, kpis.totalProducts - kpis.activeProducts),
-      }),
-      to: '/products',
-    },
-    {
-      key: 'users',
-      label: t('overview.users'),
-      value: kpis.activeUsers,
-      icon: Users,
-      iconPosition: 'start',
-      color: 'primary',
-      descriptionIcon: CheckCircle2,
-      descriptionTone: 'success',
-      description: t('overview.sparkUsers', { total: kpis.totalUsers }),
-      to: '/users',
-    },
+    Stat.make(t('overview.revenue'), formatCurrencyCents(kpis.revenueCents, locale.value))
+      .key('revenue')
+      .delta(kpis.revenueDeltaPct, t('overview.vsPrevious'))
+      .tooltip(t('overview.revenueTooltip'))
+      .icon(DollarSign)
+      .color('primary')
+      .chart(
+        trendData.value.map((p) => ({ value: p.revenueYuan, label: p.date })),
+        'area',
+      )
+      .progress(kpis.revenueCents, 250_000, t('overview.monthlyGoal'))
+      .to('/orders'),
+    Stat.make(t('overview.orders'), kpis.orderCount)
+      .key('orders')
+      .badge(t('overview.ordersBadge'), 'outline')
+      .delta(kpis.ordersDeltaPct, t('overview.vsPrevious'))
+      .tooltip(t('overview.ordersTooltip'))
+      .icon(ShoppingBag)
+      .color('success')
+      .chart(
+        trendData.value.map((p) => ({ value: p.orders, label: p.date })),
+        'bar',
+      )
+      .to('/orders'),
+    Stat.make(t('overview.products'), kpis.activeProducts)
+      .key('products')
+      .icon(Package, 'start')
+      .color('warning')
+      .descriptionIcon(Activity)
+      .description(
+        t('overview.sparkProducts', {
+          count: Math.max(0, kpis.totalProducts - kpis.activeProducts),
+        }),
+      )
+      .to('/products'),
+    Stat.make(t('overview.users'), kpis.activeUsers)
+      .key('users')
+      .icon(Users, 'start')
+      .color('primary')
+      .descriptionIcon(CheckCircle2)
+      .descriptionTone('success')
+      .description(t('overview.sparkUsers', { total: kpis.totalUsers }))
+      .to('/users'),
   ]
 })
 

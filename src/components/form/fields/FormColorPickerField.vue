@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { cn } from 'cn'
 import type { ColorPickerFieldConfig } from '../types'
 
 const DEFAULT_SWATCHES = [
@@ -19,30 +18,35 @@ const DEFAULT_SWATCHES = [
   '#14b8a6',
 ]
 
-const props = defineProps<{
+const {
+  id,
+  config,
+  disabled = false,
+  invalid = false,
+} = defineProps<{
   id: string
-  modelValue: unknown
   config: ColorPickerFieldConfig
   disabled?: boolean
   invalid?: boolean
 }>()
 
+const modelValue = defineModel<unknown>()
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
   blur: []
 }>()
 
 const { t } = useI18n()
 const open = shallowRef(false)
 
-const stringValue = computed(() => (typeof props.modelValue === 'string' ? props.modelValue : ''))
-const swatches = computed(() => props.config.swatches ?? DEFAULT_SWATCHES)
+const stringValue = computed(() => (typeof modelValue.value === 'string' ? modelValue.value : ''))
+const swatches = computed(() => config.swatches ?? DEFAULT_SWATCHES)
 const nativePickerValue = computed(() =>
   /^#[0-9a-fA-F]{6}$/.test(stringValue.value) ? stringValue.value : '#3b82f6',
 )
 
 function selectColor(color: string) {
-  emit('update:modelValue', color)
+  modelValue.value = color
   emit('blur')
 }
 </script>
@@ -107,7 +111,7 @@ function selectColor(color: string) {
       :disabled="disabled"
       :aria-invalid="invalid ? true : undefined"
       placeholder="#3b82f6"
-      :class="cn('font-mono')"
+      class="font-mono"
       @update:model-value="(val) => selectColor(String(val))"
       @blur="emit('blur')"
     />

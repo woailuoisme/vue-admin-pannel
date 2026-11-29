@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { ExternalLink } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import DetailSkeleton from '@/components/feedback/DetailSkeleton.vue'
+import { DetailSkeleton, ErrorAlert } from '@/components/feedback'
 import { AdaptiveOverlay, resolveOverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
 import { useResourceOne } from '../composables/useResourceQueries'
@@ -13,7 +13,6 @@ import type {
   ResourceOptimisticPatchInput,
   ResourceRecord,
 } from '../types'
-import ResourceErrorAlert from './ResourceErrorAlert.vue'
 import ResourceShowView from './ResourceShowView.vue'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -21,6 +20,7 @@ const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
   resource: AnyResourceDefinition
   recordId: string | null
+  deps?: unknown
   updating?: boolean
   onOptimisticPatch: (
     input: ResourceOptimisticPatchInput<ResourceRecord, object>,
@@ -67,7 +67,7 @@ const previewOverlayOptions = computed(() =>
       :with-map="Boolean(showConfig.skeletonWithMap)"
       :rows="showConfig.skeletonRows ?? 3"
     />
-    <ResourceErrorAlert
+    <ErrorAlert
       v-else-if="detailState.isError.value"
       :title="showConfig.loadFailedTitle?.()"
       :description="detailState.error.value?.message || showConfig.loadFailedDesc?.()"
@@ -77,6 +77,7 @@ const previewOverlayOptions = computed(() =>
       v-else-if="detailState.data.value"
       :record="detailState.data.value"
       :config="showConfig"
+      :deps="deps"
       :updating="updating"
       :on-optimistic-patch="onOptimisticPatch"
       :can="can"

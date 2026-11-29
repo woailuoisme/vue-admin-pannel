@@ -2,12 +2,15 @@
 import { computed } from 'vue'
 import { Pause, Play, RefreshCw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { EmptyState, ErrorAlert } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { cn } from 'cn'
+import type { Stat } from './Stat'
 import StatCard from './StatCard.vue'
 import { useWidgetPolling } from './composables/useWidgetPolling'
-import type { StatItemConfig, StatsOverviewColumns } from './types'
+import type { StatsOverviewColumns } from './types'
 import { resolveStatsGridClass } from './utils'
 
 const {
@@ -16,20 +19,26 @@ const {
   description = undefined,
   columns = 4,
   loading = false,
+  error = null,
   skeletonCount = 4,
   pollingInterval = null,
   onRefresh = undefined,
   pausable = true,
 } = defineProps<{
-  stats: readonly StatItemConfig[]
+  stats: readonly Stat[]
   heading?: string
   description?: string
   columns?: StatsOverviewColumns
   loading?: boolean
+  error?: string | Error | null
   skeletonCount?: number
   pollingInterval?: number | string | null
   onRefresh?: () => Promise<void> | void
   pausable?: boolean
+}>()
+
+const emit = defineEmits<{
+  retry: []
 }>()
 
 const { t } = useI18n()
@@ -38,6 +47,21 @@ const polling = useWidgetPolling({
   interval: () => pollingInterval,
   onRefresh,
 })
+const showSkeleton = useDelayedLoading(() => loading, { delayMs: 150, minDurationMs: 250 })
+
+const activeError = computed(() => error ?? polling.error.value)
+const errorMessage = computed(() => {
+  const err = activeError.value
+  if (!err) return undefined
+  return err instanceof Error ? err.message : err
+})
+
+function handleRetry() {
+  if (onRefresh) {
+    void polling.triggerRefresh()
+  }
+  emit('retry')
+}
 </script>
 
 <template>
@@ -88,12 +112,21 @@ const polling = useWidgetPolling({
       </div>
     </div>
 
-    <div v-if="loading" :class="cn('grid gap-4', gridClass)">
+    <div v-if="showSkeleton" :class="cn('grid gap-4', gridClass)">
       <Skeleton v-for="i in skeletonCount" :key="i" class="h-32 w-full rounded-xl" />
     </div>
 
+    <ErrorAlert v-else-if="activeError" :description="errorMessage" @retry="handleRetry" />
+
+    <EmptyState
+      v-else-if="stats.length === 0"
+      :title="t('table.emptyTitle')"
+      :description="t('widget.noChartData')"
+      class="border py-8"
+    />
+
     <div v-else :class="cn('grid gap-4', gridClass)">
-      <StatCard v-for="(item, idx) in stats" :key="item.key ?? idx" :stat="item" />
+      <StatCard v-for="(item, idx) in stats" :key="item.toConfig().key ?? idx" :stat="item" />
     </div>
   </section>
 </template>

@@ -22,16 +22,26 @@ export function createRestDataProvider(
       })
     },
     getOne<T>(resource: string, id: string, signal?: AbortSignal) {
-      return client.get<T>(`${resolveResourcePath(resource, endpointMap)}/${id}`, { signal })
+      return client.get<T>(
+        `${resolveResourcePath(resource, endpointMap)}/${encodeURIComponent(id)}`,
+        {
+          signal,
+        },
+      )
     },
     create<T, TPayload = unknown>(resource: string, payload: TPayload) {
       return client.post<T>(resolveResourcePath(resource, endpointMap), payload)
     },
     update<T, TPatch = unknown>(resource: string, id: string, data: TPatch) {
-      return client.patch<T>(`${resolveResourcePath(resource, endpointMap)}/${id}`, data)
+      return client.patch<T>(
+        `${resolveResourcePath(resource, endpointMap)}/${encodeURIComponent(id)}`,
+        data,
+      )
     },
     deleteOne(resource: string, id: string) {
-      return client.delete(`${resolveResourcePath(resource, endpointMap)}/${id}`)
+      return client.delete(
+        `${resolveResourcePath(resource, endpointMap)}/${encodeURIComponent(id)}`,
+      )
     },
   }
 }

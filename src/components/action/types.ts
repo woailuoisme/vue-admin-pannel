@@ -1,16 +1,14 @@
 import type { Component } from 'vue'
 import type { z } from 'zod'
 import type { ButtonVariants } from '@/components/ui/button'
-import type { FormSchemaNode, FormValues } from '@/components/form'
+import type { FormSchemaInput, FormValues } from '@/components/form'
 import type { OverlayOptions } from '@/components/overlay'
 
 export interface ActionModalConfig<TContext = void> extends OverlayOptions {
   title: string | ((ctx: TContext) => string)
   description?: string | ((ctx: TContext) => string)
   submitLabel?: string | ((ctx: TContext) => string)
-  /** @deprecated 请优先使用 presentation: 'sheet'，保留以向后兼容 */
-  slideOver?: boolean
-  schema: readonly FormSchemaNode[]
+  schema: readonly FormSchemaInput[]
   validationSchema?: z.ZodType<unknown>
   defaultValues?: (ctx: TContext) => FormValues
 }

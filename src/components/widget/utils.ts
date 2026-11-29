@@ -140,14 +140,7 @@ export function isRadialChartType(type: ChartWidgetType): boolean {
   return type === 'donut' || type === 'pie'
 }
 
-export function buildStackedSeriesMatrix<TDatum extends Record<string, unknown>>(
-  data: readonly TDatum[],
-  keys: readonly string[],
-): number[][] {
-  return data.map((row) => keys.map((k) => Number(row[k] ?? 0)))
-}
-
-export function exportChartDataToCsv<TDatum extends Record<string, unknown>>(
+export function exportChartDataToCsv<TDatum extends object>(
   filename: string,
   data: readonly TDatum[],
   labelKey: string,
@@ -158,16 +151,42 @@ export function exportChartDataToCsv<TDatum extends Record<string, unknown>>(
   const headerLabels = [
     labelKey,
     ...seriesKeys.map((k) => {
-      const label = config[k]?.label
-      return typeof label === 'string' && label ? label : k
+      const entry = config[k]
+      return typeof entry?.label === 'string' && entry.label ? entry.label : k
     }),
   ]
-  const lines = [
-    headerLabels.map(escapeCsvCell).join(','),
-    ...data.map((row) =>
-      [row[labelKey], ...seriesKeys.map((k) => row[k] ?? '')].map(escapeCsvCell).join(','),
-    ),
-  ]
-  downloadCsvText(filename || 'chart-export', `\uFEFF${lines.join('\r\n')}`)
+  const lines: string[] = [headerLabels.map(escapeCsvCell).join(',')]
+  for (const row of data) {
+    const rec = row as Record<string, unknown>
+    const cells = [escapeCsvCell(rec[labelKey]), ...seriesKeys.map((k) => escapeCsvCell(rec[k]))]
+    lines.push(cells.join(','))
+  }
+  const safeName = filename.replace(/\.csv$/i, '')
+  downloadCsvText(safeName, `\uFEFF${lines.join('\r\n')}`)
+  return true
+}
+
+/** 序列化导出图表容器内的首个 `<svg>` 为矢量图形文件 */
+export function exportChartSvg(filename: string, containerEl: HTMLElement | null): boolean {
+  if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined' || !containerEl) {
+    return false
+  }
+  const svg = containerEl.querySelector('svg')
+  if (!svg) return false
+
+  const clone = svg.cloneNode(true) as SVGSVGElement
+  if (!clone.getAttribute('xmlns')) {
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  }
+  const xml = new XMLSerializer().serializeToString(clone)
+  const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${filename.replace(/\.svg$/i, '')}.svg`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
   return true
 }
