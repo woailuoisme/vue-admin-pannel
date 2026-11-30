@@ -7,6 +7,7 @@ import { notify } from '@/components/notification'
 import { Button } from '@/components/ui/button'
 import type { ChartConfig } from '@/components/ui/chart'
 import { Label } from '@/components/ui/label'
+import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import {
   ChartWidget,
@@ -36,6 +37,17 @@ const { data, refetch } = useQuery({
   queryKey: ['showcase', 'metrics'] as const,
   queryFn: ({ signal }) => fetchShowcaseMetrics(refreshSeq.value, signal),
 })
+
+const { isFetching: isSimulatingSlowQuery, refetch: triggerSlowQuery } = useQuery({
+  queryKey: ['showcase', 'top-progress-demo'] as const,
+  queryFn: () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 1500)),
+  enabled: false,
+})
+
+async function handleSimulateTopProgress() {
+  await triggerSlowQuery()
+  notify.success('顶部 TopProgressBar 慢请求演示完成')
+}
 
 const trafficData = computed(() => data.value?.traffic ?? [])
 const channelData = computed(() => data.value?.channels ?? [])
@@ -220,6 +232,17 @@ function onChannelTypeChange(val: string) {
               5 秒自动轮询
             </Label>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            :disabled="isSimulatingSlowQuery"
+            @click="handleSimulateTopProgress"
+          >
+            <Spinner v-if="isSimulatingSlowQuery" data-icon="inline-start" />
+            <Activity v-else data-icon="inline-start" />
+            {{ isSimulatingSlowQuery ? '正在请求 (1.5s)...' : '演示 TopProgressBar' }}
+          </Button>
           <Button type="button" variant="outline" size="sm" @click="handleRefresh">
             <RefreshCw data-icon="inline-start" />
             刷新图表数据
