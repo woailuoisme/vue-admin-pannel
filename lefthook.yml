@@ -19,6 +19,11 @@ pre-commit:
       glob: '*.{ts,mts,cts,vue}'
       run: bun run type-check
 
+commit-msg:
+  jobs:
+    - name: commit-message
+      run: bunx commitlint --edit "{1}"
+
 pre-push:
   parallel: true
   jobs:

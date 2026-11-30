@@ -6,21 +6,22 @@ $:
       services:
         - docker
       stages:
+        - name: docker login
+          script: echo "$CNB_TOKEN" | docker login "$CNB_DOCKER_REGISTRY" -u "$CNB_TOKEN_USER_NAME" --password-stdin
         - name: Build and push release image
           script: |
-            set -euo pipefail
+            set -eu
             REGISTRY="${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}"
             VERSION="${CNB_BRANCH##*/}"
 
             docker buildx build \
               --platform linux/amd64 \
+              --pull \
               --cache-from type=registry,ref="${REGISTRY}:cache" \
               --cache-to type=registry,ref="${REGISTRY}:cache,mode=max,image-manifest=true,oci-mediatypes=true" \
-              -f Dockerfile \
               -t "${REGISTRY}:latest" \
               -t "${REGISTRY}:${VERSION}" \
               --push .
-
         - name: Generate CHANGELOG
           image: orhunp/git-cliff:latest
           script: |
@@ -39,15 +40,17 @@ $:
       services:
         - docker
       stages:
+        - name: docker login
+          script: echo "$CNB_TOKEN" | docker login "$CNB_DOCKER_REGISTRY" -u "$CNB_TOKEN_USER_NAME" --password-stdin
         - name: Build and push multi-arch image
           script: |
-            set -euo pipefail
+            set -eu
             REGISTRY="${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}"
 
             docker buildx build \
               --platform linux/amd64,linux/arm64 \
-              --cache-from type=registry,ref="${REGISTRY}:cache" \
-              --cache-to type=registry,ref="${REGISTRY}:cache,mode=max,image-manifest=true,oci-mediatypes=true" \
-              -f Dockerfile \
+              --pull \
+              --cache-from type=registry,ref="${REGISTRY}:cache-multiarch" \
+              --cache-to type=registry,ref="${REGISTRY}:cache-multiarch",mode=max,image-manifest=true,oci-mediatypes=true \
               -t "${REGISTRY}:stable" \
               --push .
