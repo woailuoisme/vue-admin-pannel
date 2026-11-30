@@ -35,8 +35,16 @@ RUN bun run build
 FROM nginxinc/nginx-unprivileged:${NGINX_VERSION} AS runner
 
 ARG APP_VERSION=dev
-LABEL org.opencontainers.image.version="${APP_VERSION}"
-ENV APP_VERSION=${APP_VERSION}
+ARG GIT_COMMIT=unknown
+ARG BUILD_DATE=unknown
+
+ENV APP_VERSION=${APP_VERSION} \
+    GIT_COMMIT=${GIT_COMMIT} \
+    BUILD_DATE=${BUILD_DATE}
+
+LABEL org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${GIT_COMMIT}" \
+      org.opencontainers.image.created="${BUILD_DATE}"
 
 COPY --chown=101:101 nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder --chown=101:101 /app/dist /usr/share/nginx/html
