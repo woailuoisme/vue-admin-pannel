@@ -42,13 +42,15 @@ provideSidebarNav({
   setNodeOpen,
 })
 
+const appTitle = import.meta.env.VITE_APP_TITLE?.trim() || ''
+
 watchEffect(() => {
-  const appName = t('app.name')
+  const appName = appTitle || t('app.name')
   document.title = activeSectionTitle.value ? `${activeSectionTitle.value} - ${appName}` : appName
 })
 
 onUnmounted(() => {
-  document.title = t('app.name')
+  document.title = appTitle || t('app.name')
 })
 </script>
 
