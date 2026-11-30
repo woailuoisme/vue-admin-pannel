@@ -20,9 +20,7 @@ import {
   Flex,
   FormBuilderField,
   FormCodeField,
-  FormFileUploadField,
   FormKeyValueField,
-  FormMarkdownField,
   FormRepeaterField,
   HiddenField,
   KeyValueField,
@@ -37,6 +35,8 @@ import {
   type FormSchemaInput,
   type FormValues,
 } from '@/components/form'
+import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
+import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
 import { i18n } from '@/locales'
 
 describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {

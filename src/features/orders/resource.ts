@@ -1,4 +1,4 @@
-import { h } from 'vue'
+import { defineAsyncComponent, h } from 'vue'
 import {
   Ban,
   Check,
@@ -41,8 +41,8 @@ import type { ProductItem } from '@/features/products/resource'
 import type { UserItem } from '@/features/users/resource'
 import { centsToDecimalString, formatCurrencyCents, formatUtcDateTime } from '@/lib/format'
 import { i18n } from '@/locales'
-import OrderLocationField from './OrderLocationField.vue'
-import OrderLogisticsCard from './OrderLogisticsCard.vue'
+const OrderLocationField = defineAsyncComponent(() => import('./OrderLocationField.vue'))
+const OrderLogisticsCard = defineAsyncComponent(() => import('./OrderLogisticsCard.vue'))
 
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'completed' | 'cancelled'
 

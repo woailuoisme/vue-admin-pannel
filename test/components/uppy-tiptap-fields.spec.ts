@@ -7,13 +7,13 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   FileUploadField,
-  FormFileUploadField,
-  FormMarkdownField,
-  FormRichEditorField,
   MarkdownField,
   RichEditorField,
   type UploadedFileItem,
 } from '@/components/form'
+import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
+import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
+import FormRichEditorField from '@/components/form/fields/FormRichEditorField.vue'
 import { i18n } from '@/locales'
 import { uploadFileWithUppy } from '@/lib/upload'
 import { handlers } from '@/mocks/handlers'

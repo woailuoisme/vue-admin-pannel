@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineComponent, type PropType } from 'vue'
+import { computed, defineAsyncComponent, defineComponent, type PropType } from 'vue'
 import { resolveReactiveOpt } from '@/lib/layout-grid'
 import type { CustomFieldConfig, FormFieldConfig, FormValues } from '../types'
 import FormBuilderField from './FormBuilderField.vue'
@@ -8,14 +8,11 @@ import FormCodeField from './FormCodeField.vue'
 import FormColorPickerField from './FormColorPickerField.vue'
 import FormComboboxField from './FormComboboxField.vue'
 import FormDatePickerField from './FormDatePickerField.vue'
-import FormFileUploadField from './FormFileUploadField.vue'
 import FormKeyValueField from './FormKeyValueField.vue'
-import FormMarkdownField from './FormMarkdownField.vue'
 import FormNumberField from './FormNumberField.vue'
 import FormOtpInputField from './FormOtpInputField.vue'
 import FormRadioField from './FormRadioField.vue'
 import FormRepeaterField from './FormRepeaterField.vue'
-import FormRichEditorField from './FormRichEditorField.vue'
 import FormSelectField from './FormSelectField.vue'
 import FormSliderField from './FormSliderField.vue'
 import FormSwitchField from './FormSwitchField.vue'
@@ -24,6 +21,10 @@ import FormTextField from './FormTextField.vue'
 import FormTextareaField from './FormTextareaField.vue'
 import FormToggleButtonsField from './FormToggleButtonsField.vue'
 import { toKeyValueRecord } from './string-record'
+
+const FormFileUploadField = defineAsyncComponent(() => import('./FormFileUploadField.vue'))
+const FormMarkdownField = defineAsyncComponent(() => import('./FormMarkdownField.vue'))
+const FormRichEditorField = defineAsyncComponent(() => import('./FormRichEditorField.vue'))
 
 const RenderCustomField = defineComponent({
   props: {

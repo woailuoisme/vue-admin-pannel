@@ -1,3 +1,5 @@
+import { defineAsyncComponent } from 'vue'
+
 export { default as FormFieldShell } from './FormFieldShell.vue'
 export { default as SchemaFieldHost } from './SchemaFieldHost.vue'
 export { default as SchemaForm } from './SchemaForm.vue'
@@ -10,14 +12,21 @@ export { default as FormCodeField } from './fields/FormCodeField.vue'
 export { default as FormColorPickerField } from './fields/FormColorPickerField.vue'
 export { default as FormComboboxField } from './fields/FormComboboxField.vue'
 export { default as FormDatePickerField } from './fields/FormDatePickerField.vue'
-export { default as FormFileUploadField } from './fields/FormFileUploadField.vue'
 export { default as FormKeyValueField } from './fields/FormKeyValueField.vue'
-export { default as FormMarkdownField } from './fields/FormMarkdownField.vue'
 export { default as FormNumberField } from './fields/FormNumberField.vue'
 export { default as FormOtpInputField } from './fields/FormOtpInputField.vue'
 export { default as FormRadioField } from './fields/FormRadioField.vue'
 export { default as FormRepeaterField } from './fields/FormRepeaterField.vue'
-export { default as FormRichEditorField } from './fields/FormRichEditorField.vue'
+
+export const FormFileUploadField = defineAsyncComponent(
+  () => import('./fields/FormFileUploadField.vue'),
+)
+export const FormMarkdownField = defineAsyncComponent(
+  () => import('./fields/FormMarkdownField.vue'),
+)
+export const FormRichEditorField = defineAsyncComponent(
+  () => import('./fields/FormRichEditorField.vue'),
+)
 export { default as FormSelectField } from './fields/FormSelectField.vue'
 export { default as FormSliderField } from './fields/FormSliderField.vue'
 export { default as FormSwitchField } from './fields/FormSwitchField.vue'
