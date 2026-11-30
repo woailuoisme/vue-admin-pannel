@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { animate, useReducedMotion } from 'motion-v'
 import { clamp } from 'es-toolkit/math'
 import { Info, TrendingDown, TrendingUp } from '@lucide/vue'
 import { useRouter } from 'vue-router'
@@ -23,9 +24,48 @@ const cfg = computed(() => stat.toConfig())
 const hasValue = computed(
   () => cfg.value.value !== null && cfg.value.value !== undefined && String(cfg.value.value) !== '',
 )
-const displayValue = computed(() =>
-  hasValue.value ? String(cfg.value.value) : (cfg.value.placeholder ?? '-'),
+const numericValue = computed(() => (typeof cfg.value.value === 'number' ? cfg.value.value : null))
+const reduceMotion = useReducedMotion()
+const animatedValue = shallowRef(0)
+let stopAnimation: (() => void) | undefined
+let hasAnimatedOnce = false
+
+watch(
+  numericValue,
+  (target) => {
+    stopAnimation?.()
+    if (target === null) return
+    if (reduceMotion.value) {
+      animatedValue.value = target
+      return
+    }
+    const controls = animate(animatedValue.value, target, {
+      duration: hasAnimatedOnce ? 0.25 : 0.6,
+      ease: 'easeOut',
+      onUpdate: (latest) => {
+        animatedValue.value = latest
+      },
+    })
+    hasAnimatedOnce = true
+    stopAnimation = () => controls.stop()
+  },
+  { immediate: true },
 )
+
+onScopeDispose(() => stopAnimation?.())
+
+/** 整数目标取整，小数目标按原精度展示，避免 Math.round 改变 4.5 这类合法数值 */
+function formatNumeric(value: number, target: number): string {
+  if (Number.isInteger(target)) return String(Math.round(value))
+  const decimals = Math.min(2, (String(target).split('.')[1] ?? '').length)
+  return value.toFixed(decimals)
+}
+
+const displayValue = computed(() => {
+  if (!hasValue.value) return cfg.value.placeholder ?? '-'
+  if (numericValue.value !== null) return formatNumeric(animatedValue.value, numericValue.value)
+  return String(cfg.value.value)
+})
 
 const isPositive = computed(() => (cfg.value.deltaPct ?? 0) >= 0)
 const deltaText = computed(() => {

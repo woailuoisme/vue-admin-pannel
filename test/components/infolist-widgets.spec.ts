@@ -172,6 +172,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
         .chart([4, 8, 6, 12], 'bar')
         .description('较上周小幅波动')
         .descriptionIcon(TrendingUp, 'after'),
+      Stat.make('评分', 4.5).key('rating'),
       Stat.make('退款额', null).key('blank').placeholder('暂无记录'),
     ]
 
@@ -194,6 +195,8 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(wrapper.text()).toContain('68%')
     expect(wrapper.text()).toContain('-3.2%')
     expect(wrapper.text()).toContain('暂无记录')
+    expect(wrapper.text()).toContain('42')
+    expect(wrapper.text()).toContain('4.5')
     expect(wrapper.find('svg polyline').exists()).toBe(true)
     expect(wrapper.findAll('svg rect')).toHaveLength(4)
 

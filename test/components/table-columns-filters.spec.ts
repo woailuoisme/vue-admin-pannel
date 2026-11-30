@@ -357,6 +357,12 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     await flushPromises()
     expect(wrapper.vm.list.filters.value.sortOrder).toBe('<=20')
 
+    // Removing the last chip keeps the bar mounted for the leave transition, then unmounts
+    wrapper.vm.list.resetFilters({ keepSorting: true })
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(wrapper.text()).not.toContain('Hierarchy: 未设置')
+
     // Switch layout to above-content-collapsible (auto-expands when filters are active) & modal
     layoutMode.value = 'above-content-collapsible'
     await flushPromises()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { RotateCcw, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
@@ -154,25 +154,66 @@ const chips = computed<ActiveChip[]>(() => {
 
   return result
 })
+
+/** 最后一个 chip 移除时保留容器，等 leave 过渡结束再卸载，避免整条筛选栏瞬间消失 */
+const barVisible = shallowRef(false)
+let hideTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(
+  () => chips.value.length,
+  (count) => {
+    clearTimeout(hideTimer)
+    if (count > 0) {
+      barVisible.value = true
+      return
+    }
+    hideTimer = setTimeout(() => {
+      barVisible.value = false
+    }, 150)
+  },
+  { immediate: true },
+)
+
+onScopeDispose(() => clearTimeout(hideTimer))
 </script>
 
 <template>
-  <div v-if="chips.length > 0" class="flex flex-wrap items-center gap-2">
-    <span class="text-xs text-muted-foreground">{{ t('table.activeFilters') }}:</span>
+  <div v-if="barVisible" class="flex flex-wrap items-center gap-2">
+    <span v-if="chips.length > 0" class="text-xs text-muted-foreground">
+      {{ t('table.activeFilters') }}:
+    </span>
 
-    <Badge v-for="chip in chips" :key="chip.id" variant="secondary">
-      <span>{{ chip.label }}: {{ chip.valueLabel }}</span>
-      <button
-        type="button"
-        class="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        :aria-label="`${t('actions.clear')} ${chip.label}`"
-        @click="chip.onRemove"
-      >
-        <X class="size-3" />
-      </button>
-    </Badge>
+    <TransitionGroup
+      tag="div"
+      class="contents"
+      appear
+      enter-active-class="transition duration-150 ease-out motion-reduce:transition-none"
+      enter-from-class="scale-90 opacity-0"
+      enter-to-class="scale-100 opacity-100"
+      leave-active-class="transition duration-100 ease-in motion-reduce:transition-none"
+      leave-from-class="scale-100 opacity-100"
+      leave-to-class="scale-90 opacity-0"
+      move-class="transition-transform duration-150 motion-reduce:transition-none"
+    >
+      <Badge v-for="chip in chips" :key="chip.id" variant="secondary">
+        <span>{{ chip.label }}: {{ chip.valueLabel }}</span>
+        <button
+          type="button"
+          class="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :aria-label="`${t('actions.clear')} ${chip.label}`"
+          @click="chip.onRemove"
+        >
+          <X class="size-3" />
+        </button>
+      </Badge>
+    </TransitionGroup>
 
-    <Button variant="ghost" size="xs" @click="ctx.list.resetFilters({ keepSorting: true })">
+    <Button
+      v-if="chips.length > 0"
+      variant="ghost"
+      size="xs"
+      @click="ctx.list.resetFilters({ keepSorting: true })"
+    >
       <RotateCcw data-icon="inline-start" />
       {{ t('table.clearAll') }}
     </Button>

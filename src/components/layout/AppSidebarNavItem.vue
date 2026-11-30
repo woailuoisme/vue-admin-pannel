@@ -45,6 +45,11 @@ const railSubItems = computed(() =>
     { key: props.item.id, label: props.item.title, items: props.item.children },
   ]),
 )
+
+/** 选中态：叶子节点用主色实心，父节点用主色浅底，层级区分更明显 */
+const activeLeafClass =
+  'data-active:bg-sidebar-primary! data-active:text-sidebar-primary-foreground! data-active:font-medium! data-active:shadow-xs data-active:[&>svg]:text-sidebar-primary-foreground!'
+const activeParentClass = 'data-active:bg-sidebar-primary/10! data-active:text-sidebar-primary!'
 </script>
 
 <template>
@@ -68,6 +73,7 @@ const railSubItems = computed(() =>
       as-child
       :is-active="isRouteActive(item.to, item.matchPaths)"
       :tooltip="item.title"
+      :class="activeLeafClass"
     >
       <ReuseLeafLink :leaf="item" />
     </SidebarMenuButton>
@@ -77,7 +83,12 @@ const railSubItems = computed(() =>
   <SidebarMenuItem v-else-if="hasChildren && isCollapsedRail">
     <DropdownMenu>
       <DropdownMenuTrigger as-child>
-        <SidebarMenuButton :is-active="active" :aria-label="item.title" :data-nav-node="item.id">
+        <SidebarMenuButton
+          :is-active="active"
+          :aria-label="item.title"
+          :data-nav-node="item.id"
+          :class="activeParentClass"
+        >
           <component :is="item.icon" v-if="item.icon" />
           <span class="flex-1 truncate">{{ item.title }}</span>
         </SidebarMenuButton>
@@ -99,7 +110,7 @@ const railSubItems = computed(() =>
               :class="
                 cn(
                   isRouteActive(leaf.to, leaf.matchPaths) &&
-                    'bg-accent font-medium text-accent-foreground',
+                    'bg-sidebar-primary font-medium text-sidebar-primary-foreground',
                 )
               "
             >
@@ -121,7 +132,7 @@ const railSubItems = computed(() =>
   >
     <component :is="nested ? SidebarMenuSubItem : SidebarMenuItem">
       <CollapsibleTrigger as-child>
-        <SidebarMenuButton :is-active="active" :data-nav-node="item.id">
+        <SidebarMenuButton :is-active="active" :data-nav-node="item.id" :class="activeParentClass">
           <component :is="item.icon" v-if="item.icon" />
           <span class="flex-1 truncate">{{ item.title }}</span>
           <Badge
@@ -146,7 +157,11 @@ const railSubItems = computed(() =>
         <SidebarMenuSub>
           <template v-for="child in item.children" :key="child.id">
             <SidebarMenuSubItem v-if="child.children.length === 0 && child.to">
-              <SidebarMenuSubButton as-child :is-active="isRouteActive(child.to, child.matchPaths)">
+              <SidebarMenuSubButton
+                as-child
+                :is-active="isRouteActive(child.to, child.matchPaths)"
+                :class="activeLeafClass"
+              >
                 <ReuseLeafLink :leaf="child" />
               </SidebarMenuSubButton>
             </SidebarMenuSubItem>

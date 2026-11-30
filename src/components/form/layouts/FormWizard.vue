@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Check } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { resolveGridColumnsClass, resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
@@ -28,6 +28,11 @@ const { config } = defineProps<{
 const { t } = useI18n()
 const ctx = useFormSchemaContext()
 const currentStep = shallowRef(1)
+/** 1 = 前进，-1 = 后退，用于决定步骤切换的位移方向（含点击 Stepper 跳转） */
+const direction = shallowRef<1 | -1>(1)
+/** 步骤切换过渡期间的导航锁，避免旧步骤尚未卸载时再次提交校验而跳过新步骤 */
+const isTransitioning = shallowRef(false)
+let transitionTimer: ReturnType<typeof setTimeout> | undefined
 
 const resolvedSteps = computed(() =>
   config.steps.map((step) => ({
@@ -49,9 +54,34 @@ const isLast = computed(() => currentStep.value >= resolvedSteps.value.length)
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 const submitButtonLabel = computed(() => resolveLabel(config.submitLabel) || t('actions.save'))
 
+const stepActiveClass = 'transition duration-200 ease-out motion-reduce:transition-none'
+const stepEnterFromClass = computed(() =>
+  direction.value === 1 ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6',
+)
+const stepLeaveToClass = computed(() =>
+  direction.value === 1 ? 'opacity-0 -translate-x-6' : 'opacity-0 translate-x-6',
+)
+
+/** 与 200ms 过渡对齐；即使 after-enter 因环境（如 jsdom）未触发也能自动解锁 */
+const TRANSITION_GUARD_MS = 300
+
+watch(currentStep, (next, prev) => {
+  direction.value = next >= prev ? 1 : -1
+})
+
+onScopeDispose(() => clearTimeout(transitionTimer))
+
+function beginTransition() {
+  isTransitioning.value = true
+  clearTimeout(transitionTimer)
+  transitionTimer = setTimeout(() => {
+    isTransitioning.value = false
+  }, TRANSITION_GUARD_MS)
+}
+
 async function goNext() {
   const step = activeStep.value
-  if (!step || isLast.value) return
+  if (!step || isLast.value || isTransitioning.value) return
 
   const targetFields = step.raw.validateFields ?? collectFieldNames(step.raw.children)
   if (targetFields.length > 0) {
@@ -66,13 +96,14 @@ async function goNext() {
       return
     }
   }
+  beginTransition()
   currentStep.value += 1
 }
 
 function goPrev() {
-  if (!isFirst.value) {
-    currentStep.value -= 1
-  }
+  if (isFirst.value || isTransitioning.value) return
+  beginTransition()
+  currentStep.value -= 1
 }
 </script>
 
@@ -104,13 +135,24 @@ function goPrev() {
       </StepperItem>
     </Stepper>
 
-    <div v-if="activeStep" :class="cn('grid gap-4', activeStep.gridClass)">
-      <SchemaNodeRenderer
-        v-for="(child, idx) in activeStep.children"
-        :key="`${activeStep.key}-${child.key ?? idx}`"
-        :node="child"
-      />
-    </div>
+    <Transition
+      mode="out-in"
+      :enter-active-class="stepActiveClass"
+      :enter-from-class="stepEnterFromClass"
+      enter-to-class="translate-x-0 opacity-100"
+      leave-from-class="translate-x-0 opacity-100"
+      :leave-to-class="stepLeaveToClass"
+      :leave-active-class="stepActiveClass"
+      @after-enter="isTransitioning = false"
+    >
+      <div v-if="activeStep" :key="activeStep.key" :class="cn('grid gap-4', activeStep.gridClass)">
+        <SchemaNodeRenderer
+          v-for="(child, idx) in activeStep.children"
+          :key="`${activeStep.key}-${child.key ?? idx}`"
+          :node="child"
+        />
+      </div>
+    </Transition>
 
     <Separator />
 
@@ -118,19 +160,19 @@ function goPrev() {
       <Button
         type="button"
         variant="outline"
-        :disabled="isFirst || ctx.isSubmitting.value"
+        :disabled="isFirst || ctx.isSubmitting.value || isTransitioning"
         @click="goPrev"
       >
         <ArrowLeft data-icon="inline-start" />
         {{ t('form.prevStep') }}
       </Button>
 
-      <Button v-if="!isLast" type="button" @click="goNext">
+      <Button v-if="!isLast" type="button" :disabled="isTransitioning" @click="goNext">
         {{ t('form.nextStep') }}
         <ArrowRight data-icon="inline-end" />
       </Button>
 
-      <Button v-else type="submit" :disabled="ctx.isSubmitting.value">
+      <Button v-else type="submit" :disabled="ctx.isSubmitting.value || isTransitioning">
         <Spinner v-if="ctx.isSubmitting.value" data-icon="inline-start" />
         {{ submitButtonLabel }}
       </Button>

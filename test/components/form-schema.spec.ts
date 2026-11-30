@@ -211,6 +211,47 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
     wrapper.unmount()
   })
 
+  it('blocks advancing while the previous step transition is still leaving', async () => {
+    const schema: FormSchemaInput<FormValues>[] = [
+      Wizard.make().steps([
+        WizardStep.make('step1')
+          .label('第一步')
+          .schema([TextInput.make('a').label('A')]),
+        WizardStep.make('step2')
+          .label('第二步')
+          .schema([TextInput.make('b').label('步骤二字段')]),
+        WizardStep.make('step3')
+          .label('第三步')
+          .schema([TextInput.make('c').label('步骤三字段')]),
+      ]),
+    ]
+
+    const wrapper = mount(SchemaForm, {
+      props: {
+        schema,
+        defaultValues: { a: 'x', b: 'y', c: 'z' },
+      },
+      global: {
+        plugins: [i18n],
+      },
+    })
+
+    await flushPromises()
+    const nextButton = () =>
+      wrapper.findAll('button').find((btn) => btn.text().includes(i18n.global.t('form.nextStep')))
+
+    await nextButton()!.trigger('click')
+    await flushPromises()
+    // 切换过渡尚未结束时的第二次点击应被导航锁拦截
+    await nextButton()!.trigger('click')
+    await flushPromises()
+    await nextTick()
+
+    expect(wrapper.text()).toContain('步骤二字段')
+    expect(wrapper.text()).not.toContain('步骤三字段')
+    wrapper.unmount()
+  })
+
   it('maps 422 ApiError serverErrors into getFieldErrors and submitError', async () => {
     let formCtx!: ReturnType<typeof useFormSchema<{ sku: string }>>
 
