@@ -34,6 +34,10 @@ RUN bun run build
 # =============================================================================
 FROM nginxinc/nginx-unprivileged:${NGINX_VERSION} AS runner
 
+ARG APP_VERSION=dev
+LABEL org.opencontainers.image.version="${APP_VERSION}"
+ENV APP_VERSION=${APP_VERSION}
+
 COPY --chown=101:101 nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder --chown=101:101 /app/dist /usr/share/nginx/html
 
