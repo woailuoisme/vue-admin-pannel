@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { ShieldCheck, UserCheck } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { motion, useAnimate, useReducedMotion } from 'motion-v'
 import { notify } from '@/components/notification'
 import { z } from 'zod'
 import { SchemaForm, TextInput, useFormSchema, type FormSchemaInput } from '@/components/form'
@@ -36,6 +37,8 @@ const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
 
+const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1]
+
 const formContext = useFormSchema<LoginFormValues>({
   defaultValues: {
     email: '',
@@ -60,6 +63,18 @@ const formContext = useFormSchema<LoginFormValues>({
     }
   },
 })
+
+const cardEl = useTemplateRef<HTMLDivElement>('cardEl')
+const [, animateCard] = useAnimate()
+const prefersReducedMotion = useReducedMotion()
+
+watch(
+  () => formContext.submitError.value,
+  (error) => {
+    if (!error || prefersReducedMotion.value || !cardEl.value) return
+    void animateCard(cardEl.value, { x: [0, -9, 9, -6, 6, -3, 0] }, { duration: 0.45 })
+  },
+)
 
 const schema = computed<FormSchemaInput<LoginFormValues>[]>(() => [
   TextInput.make<LoginFormValues>('email')
@@ -86,39 +101,65 @@ function fillDemo(role: 'admin' | 'viewer') {
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle class="text-xl">{{ t('auth.title') }}</CardTitle>
-      <CardDescription>{{ t('auth.description') }}</CardDescription>
-    </CardHeader>
+  <div ref="cardEl">
+    <motion.div
+      :initial="{ opacity: 0, y: 18, scale: 0.985 }"
+      :animate="{ opacity: 1, y: 0, scale: 1 }"
+      :transition="{ type: 'spring', stiffness: 300, damping: 28, mass: 0.9 }"
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle class="text-xl">{{ t('auth.title') }}</CardTitle>
+          <CardDescription>{{ t('auth.description') }}</CardDescription>
+        </CardHeader>
 
-    <CardContent>
-      <SchemaForm :schema="schema" :context="formContext">
-        <template #footer="{ isSubmitting }">
-          <Button type="submit" class="w-full" :disabled="isSubmitting">
-            <Spinner v-if="isSubmitting" data-icon="inline-start" />
-            {{ t('auth.submit') }}
-          </Button>
-        </template>
-      </SchemaForm>
-    </CardContent>
+        <CardContent>
+          <motion.div
+            :initial="{ opacity: 0, y: 8 }"
+            :animate="{ opacity: 1, y: 0 }"
+            :transition="{ duration: 0.4, delay: 0.12, ease: EASE_OUT }"
+          >
+            <SchemaForm :schema="schema" :context="formContext">
+              <template #footer="{ isSubmitting }">
+                <motion.div
+                  class="w-full"
+                  :while-press="{ scale: 0.98 }"
+                  :transition="{ type: 'spring', stiffness: 520, damping: 34 }"
+                >
+                  <Button type="submit" class="w-full" :disabled="isSubmitting">
+                    <Spinner v-if="isSubmitting" data-icon="inline-start" />
+                    {{ t('auth.submit') }}
+                  </Button>
+                </motion.div>
+              </template>
+            </SchemaForm>
+          </motion.div>
+        </CardContent>
 
-    <Separator />
+        <Separator />
 
-    <CardFooter class="flex flex-col items-stretch gap-3 pt-4">
-      <p class="text-xs font-medium text-muted-foreground">
-        {{ t('auth.demoSection') }}
-      </p>
-      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Button type="button" variant="outline" size="sm" @click="fillDemo('admin')">
-          <ShieldCheck data-icon="inline-start" />
-          {{ t('auth.demoAdmin') }}
-        </Button>
-        <Button type="button" variant="outline" size="sm" @click="fillDemo('viewer')">
-          <UserCheck data-icon="inline-start" />
-          {{ t('auth.demoViewer') }}
-        </Button>
-      </div>
-    </CardFooter>
-  </Card>
+        <motion.div
+          :initial="{ opacity: 0, y: 8 }"
+          :animate="{ opacity: 1, y: 0 }"
+          :transition="{ duration: 0.4, delay: 0.2, ease: EASE_OUT }"
+        >
+          <CardFooter class="flex flex-col items-stretch gap-3 pt-4">
+            <p class="text-xs font-medium text-muted-foreground">
+              {{ t('auth.demoSection') }}
+            </p>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button type="button" variant="outline" size="sm" @click="fillDemo('admin')">
+                <ShieldCheck data-icon="inline-start" />
+                {{ t('auth.demoAdmin') }}
+              </Button>
+              <Button type="button" variant="outline" size="sm" @click="fillDemo('viewer')">
+                <UserCheck data-icon="inline-start" />
+                {{ t('auth.demoViewer') }}
+              </Button>
+            </div>
+          </CardFooter>
+        </motion.div>
+      </Card>
+    </motion.div>
+  </div>
 </template>

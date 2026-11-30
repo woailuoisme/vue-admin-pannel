@@ -47,6 +47,7 @@
     "embla-carousel-vue": "^8.6.0",
     "es-toolkit": "^1.53.2",
     "maplibre-gl": "^6.20.0",
+    "motion-v": "^2.13.0",
     "ofetch": "^1.5.1",
     "pinia": "^4.1.0",
     "reka-ui": "^2.12.0",
