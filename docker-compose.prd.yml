@@ -1,0 +1,9 @@
+services:
+  vue-admin:
+    image: docker.cnb.cool/ailuoga/vue-admin:stable
+    container_name: vue-admin
+    env_file:
+      - .env.production
+    ports:
+      - '8389:8080'
+    restart: unless-stopped
