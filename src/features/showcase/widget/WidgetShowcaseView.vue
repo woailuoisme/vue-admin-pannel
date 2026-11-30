@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { Activity, AlertCircle, Cpu, DollarSign, RefreshCw, Users } from '@lucide/vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -33,7 +33,7 @@ const channelChartType = shallowRef<'donut' | 'pie' | 'horizontal-bar' | 'bar'>(
 const refreshSeq = shallowRef(0)
 
 const { data, refetch } = useQuery({
-  queryKey: computed(() => ['showcase', 'metrics', refreshSeq.value] as const),
+  queryKey: ['showcase', 'metrics'] as const,
   queryFn: ({ signal }) => fetchShowcaseMetrics(refreshSeq.value, signal),
 })
 
@@ -151,7 +151,6 @@ const curveMode = computed<ChartCurveMode>(() => {
 
 async function refreshMetrics(silent = false) {
   refreshSeq.value += 1
-  await nextTick()
   const result = await refetch()
   if (result.error) {
     if (!silent) {

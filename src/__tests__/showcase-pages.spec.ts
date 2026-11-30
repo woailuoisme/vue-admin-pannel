@@ -173,6 +173,8 @@ describe('Showcase Pages & Navigation Group', () => {
       '/showcase/map',
       '/showcase/table',
       '/showcase/widget',
+      '/showcase/graph',
+      '/showcase/realtime',
     ])
     expect(navGroupsResult!.isNodeOpen(showcaseRoot!)).toBe(true)
     expect(navGroupsResult!.breadcrumbs.value.map((b) => b.title)).toEqual([

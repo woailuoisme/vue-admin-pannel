@@ -38,6 +38,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/403': RouteRecordInfo<
+      '/403',
+      '/403',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/categories/': RouteRecordInfo<
       '/categories/',
       '/categories',
@@ -94,6 +101,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/showcase/graph': RouteRecordInfo<
+      '/showcase/graph',
+      '/showcase/graph',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/showcase/infolist': RouteRecordInfo<
       '/showcase/infolist',
       '/showcase/infolist',
@@ -104,6 +118,13 @@ declare module 'vue-router/auto-routes' {
     '/showcase/map': RouteRecordInfo<
       '/showcase/map',
       '/showcase/map',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/showcase/realtime': RouteRecordInfo<
+      '/showcase/realtime',
+      '/showcase/realtime',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -145,6 +166,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/index.vue': {
       routes:
         | '/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/403.vue': {
+      routes:
+        | '/403'
       views:
         | never
       pathParamNames:
@@ -214,6 +243,14 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/showcase/graph.vue': {
+      routes:
+        | '/showcase/graph'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/showcase/infolist.vue': {
       routes:
         | '/showcase/infolist'
@@ -225,6 +262,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/showcase/map.vue': {
       routes:
         | '/showcase/map'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/showcase/realtime.vue': {
+      routes:
+        | '/showcase/realtime'
       views:
         | never
       pathParamNames:

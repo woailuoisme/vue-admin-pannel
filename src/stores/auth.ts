@@ -10,6 +10,8 @@ import type {
 } from '@/lib/api-types'
 import { http, registerHttpAuthHandlers } from '@/lib/http'
 import { i18n } from '@/locales'
+import { resetAbilityRules, updateAbilityRules } from '@/plugins/casl'
+import type { MeRolesResponse, PermissionsResponse, RoleSummary } from '@/types/permission'
 
 let onAuthFailureRedirect: (() => void) | null = null
 
@@ -25,31 +27,93 @@ export const useAuthStore = defineStore('auth', () => {
   const accessToken = shallowRef<string | null>(null)
   const user = shallowRef<AuthUser | null>(null)
   const bootstrapped = shallowRef(false)
+  const roles = shallowRef<readonly RoleSummary[]>([])
+  const permissionCodes = shallowRef<readonly string[]>([])
+  const permissionsLoaded = shallowRef(false)
+  const permissionsError = shallowRef<string | null>(null)
+
+  let authEpoch = 0
 
   const isAuthenticated = computed(() => Boolean(accessToken.value && user.value))
-  const isAdmin = computed(() => user.value?.role === 'admin')
+  const roleCodes = computed(() => roles.value.map((item) => item.code))
+
+  function hasRole(code: string): boolean {
+    if (permissionsLoaded.value) {
+      return roleCodes.value.includes(code)
+    }
+    return user.value?.role === code
+  }
+
+  const isAdmin = computed(() => hasRole('admin'))
+
+  function clearAuthorizationState() {
+    roles.value = []
+    permissionCodes.value = []
+    permissionsLoaded.value = false
+    permissionsError.value = null
+    resetAbilityRules()
+  }
 
   function clearSession() {
+    authEpoch += 1
     accessToken.value = null
     user.value = null
+    clearAuthorizationState()
   }
 
   function applySession(session: AuthSessionResponse) {
+    authEpoch += 1
     accessToken.value = session.accessToken
     user.value = session.user
   }
 
+  async function syncAuthorization(): Promise<boolean> {
+    if (!accessToken.value) {
+      clearAuthorizationState()
+      return false
+    }
+    const epoch = authEpoch
+    permissionsError.value = null
+    try {
+      const [permissionsRes, rolesRes] = await Promise.all([
+        http.get<PermissionsResponse>('/permissions'),
+        http.get<MeRolesResponse>('/me/roles'),
+      ])
+      if (epoch !== authEpoch || !accessToken.value) {
+        return false
+      }
+      roles.value = rolesRes.roles
+      permissionCodes.value = permissionsRes.codes
+      permissionsLoaded.value = true
+      updateAbilityRules(permissionsRes.rules)
+      return true
+    } catch (error) {
+      if (epoch === authEpoch) {
+        clearAuthorizationState()
+        permissionsError.value = error instanceof Error ? error.message : String(error)
+      }
+      return false
+    }
+  }
+
   async function refreshSession(): Promise<string | null> {
+    const epoch = authEpoch
     try {
       const session = await http.post<AuthSessionResponse>('/auth/refresh', undefined, {
         skipAuth: true,
         skipAuthRefresh: true,
         retry: 0,
       })
+      if (epoch !== authEpoch) {
+        return null
+      }
       applySession(session)
-      return session.accessToken
+      await syncAuthorization()
+      return accessToken.value
     } catch {
-      clearSession()
+      if (epoch === authEpoch) {
+        clearSession()
+      }
       return null
     }
   }
@@ -76,11 +140,16 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function signIn(payload: SignInPayload): Promise<AuthUser> {
+    const epoch = authEpoch
     const session = await http.post<AuthSessionResponse>('/auth/sign-in/email', payload, {
       skipAuth: true,
       skipAuthRefresh: true,
     })
+    if (epoch !== authEpoch) {
+      return session.user
+    }
     applySession(session)
+    await syncAuthorization()
     bootstrapped.value = true
     return session.user
   }
@@ -121,8 +190,15 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken,
     user,
     bootstrapped,
+    roles,
+    roleCodes,
+    permissionCodes,
+    permissionsLoaded,
+    permissionsError,
     isAuthenticated,
     isAdmin,
+    hasRole,
+    syncAuthorization,
     signIn,
     signOut,
     fetchMe,

@@ -7,6 +7,8 @@ import {
   LayoutDashboard,
   ListChecks,
   Map as MapIcon,
+  Network,
+  Radio,
   ShieldCheck,
   ShoppingCart,
   Table2,
@@ -58,7 +60,7 @@ export const appNavigation: AppNavigationSchema = {
           id: 'showcase-root',
           title: () => i18n.global.t('nav.showcase'),
           icon: Layers,
-          badge: 5,
+          badge: 7,
           defaultOpen: false,
           children: [
             {
@@ -90,6 +92,18 @@ export const appNavigation: AppNavigationSchema = {
               title: () => i18n.global.t('nav.showcaseWidget'),
               to: '/showcase/widget',
               icon: BarChart3,
+            },
+            {
+              id: 'showcase-graph',
+              title: () => i18n.global.t('nav.showcaseGraph'),
+              to: '/showcase/graph',
+              icon: Network,
+            },
+            {
+              id: 'showcase-realtime',
+              title: () => i18n.global.t('nav.showcaseRealtime'),
+              to: '/showcase/realtime',
+              icon: Radio,
             },
           ],
         },

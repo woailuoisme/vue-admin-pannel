@@ -347,3 +347,80 @@ X-RateLimit-Reset: 1756137600
 - **破坏性变更**：修改字段类型、将可选参数改为必填、删除或改名既有字段、变更既有成功状态码——此类变更仅通过新版本（如 `/v2`）提供。
 
 请调用方对响应中的新增字段保持宽容（忽略未知字段），以平滑获取新能力。
+
+---
+
+## 9. 角色与有效权限契约 (RBAC & CASL Permissions)
+
+客户端登录或刷新会话成功后并行拉取当前用户角色与有效 CASL 权限规则：
+
+### `GET /v1/permissions`
+
+返回当前登录用户的有效 CASL 规则集与权限码列表（未携带有效 Bearer Token 时返回 `401`）：
+
+```json
+{
+  "rules": [{ "action": "manage", "subject": "all" }],
+  "codes": ["*"]
+}
+```
+
+只读角色（`viewer`）示例：
+
+```json
+{
+  "rules": [
+    {
+      "action": ["list", "show"],
+      "subject": ["overview", "categories", "products", "orders", "users", "showcase", "profile", "notifications"]
+    }
+  ],
+  "codes": ["overview:list", "overview:show", "categories:list", "categories:show"]
+}
+```
+
+### `GET /v1/me/roles`
+
+返回当前登录用户生效的角色摘要列表（未携带有效 Bearer Token 时返回 `401`）：
+
+```json
+{
+  "roles": [
+    {
+      "id": "role_admin",
+      "code": "admin",
+      "name": "系统管理员",
+      "description": "拥有控制台全部资源与系统配置权限"
+    }
+  ]
+}
+```
+
+---
+
+## 10. 实时连接与订阅令牌契约 (Centrifuge Realtime)
+
+前端集成 `centrifuge` SDK 时通过以下两个 REST 端点获取连接与频道订阅 JWT（均要求携带 Bearer Token，未认证返回 `401`）：
+
+### `POST /v1/realtime/token`
+
+签发当前认证用户的 Centrifugo Connection JWT：
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "expiresAt": "2026-11-30T10:45:00Z"
+}
+```
+
+### `POST /v1/realtime/subscription-token`
+
+为受保护频道签发 Channel Subscription JWT（请求体 `{ "channel": "notifications#usr_01" }`）：
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "channel": "notifications#usr_01",
+  "expiresAt": "2026-11-30T10:45:00Z"
+}
+```

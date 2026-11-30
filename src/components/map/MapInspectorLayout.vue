@@ -3,6 +3,7 @@ import { computed, onScopeDispose, shallowRef, useTemplateRef } from 'vue'
 import { List, Map as MapIcon, MapPin, Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -156,13 +157,14 @@ defineExpose({
 
         <ScrollArea class="min-h-0 flex-1 pr-2">
           <div class="flex flex-col gap-1.5">
-            <button
+            <Button
               v-for="pt in filteredPoints"
               :key="pt.id"
               type="button"
+              variant="ghost"
               :class="
                 cn(
-                  'flex w-full cursor-pointer flex-col gap-1 rounded-md border p-2.5 text-left transition-colors hover:bg-accent/50',
+                  'h-auto w-full flex-col items-stretch justify-start gap-1 border p-2.5 text-left font-normal whitespace-normal hover:bg-accent/50',
                   selectedId === pt.id && 'border-primary bg-primary/5 ring-1 ring-primary/30',
                 )
               "
@@ -200,7 +202,7 @@ defineExpose({
                   </span>
                 </div>
               </slot>
-            </button>
+            </Button>
 
             <Empty v-if="filteredPoints.length === 0" class="border-0 py-10">
               <EmptyHeader>

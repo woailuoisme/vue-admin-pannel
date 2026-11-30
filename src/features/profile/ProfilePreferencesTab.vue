@@ -3,7 +3,6 @@ import { computed, type Component } from 'vue'
 import { useColorMode } from '@vueuse/core'
 import { Check, Languages, Monitor, Moon, Sun } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { cn } from 'cn'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -66,12 +65,7 @@ function onLocaleChange(next: unknown) {
             v-for="item in themeOptions"
             :key="item.value"
             :value="item.value"
-            :class="
-              cn(
-                'h-auto w-full justify-between rounded-lg p-3.5 text-left',
-                colorMode === item.value && 'border-primary bg-accent text-accent-foreground',
-              )
-            "
+            class="h-auto w-full justify-between rounded-lg p-3.5 text-left data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
           >
             <span class="flex items-center gap-2.5 font-medium">
               <component :is="item.icon" class="text-muted-foreground" />
@@ -102,12 +96,7 @@ function onLocaleChange(next: unknown) {
             v-for="item in languageOptions"
             :key="item.value"
             :value="item.value"
-            :class="
-              cn(
-                'h-auto w-full justify-between rounded-lg p-3.5 text-left',
-                locale === item.value && 'border-primary bg-accent text-accent-foreground',
-              )
-            "
+            class="h-auto w-full justify-between rounded-lg p-3.5 text-left data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
           >
             <span class="flex items-center gap-2.5 font-medium">
               <Languages class="text-muted-foreground" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
 
 export interface LegendSeriesEntry {
@@ -25,17 +26,17 @@ const emit = defineEmits<{
 
 <template>
   <div v-if="items.length > 0" class="flex flex-wrap items-center justify-center gap-2 pt-3">
-    <button
+    <Button
       v-for="item in items"
       :key="item.key"
       type="button"
+      variant="outline"
+      size="xs"
       :aria-pressed="!hiddenKeys.has(item.key)"
       :class="
         cn(
-          'inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-opacity',
-          hiddenKeys.has(item.key)
-            ? 'border-dashed opacity-45 line-through'
-            : 'border-border bg-background hover:bg-muted/60',
+          'gap-1.5 transition-opacity',
+          hiddenKeys.has(item.key) ? 'border-dashed opacity-45 line-through' : 'hover:bg-muted/60',
           hoveredKey && hoveredKey !== item.key && !hiddenKeys.has(item.key) && 'opacity-55',
         )
       "
@@ -49,6 +50,6 @@ const emit = defineEmits<{
         aria-hidden="true"
       />
       <span>{{ item.label }}</span>
-    </button>
+    </Button>
   </div>
 </template>

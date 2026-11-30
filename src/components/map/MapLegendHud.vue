@@ -55,14 +55,16 @@ const collapsed = shallowRef(defaultCollapsed)
     </div>
 
     <div v-if="!collapsed" class="flex flex-col gap-1">
-      <button
+      <Button
         v-for="item in items"
         :key="item.id"
         type="button"
+        variant="ghost"
+        size="xs"
         :disabled="!interactive"
         :class="
           cn(
-            'flex items-center justify-between gap-3 rounded px-1.5 py-1 text-left transition-colors',
+            'h-auto w-full justify-between gap-3 px-1.5 py-1 text-left font-normal',
             interactive && 'cursor-pointer hover:bg-accent/70',
             item.active === false && 'opacity-45',
           )
@@ -82,7 +84,7 @@ const collapsed = shallowRef(defaultCollapsed)
         >
           {{ item.count }}
         </span>
-      </button>
+      </Button>
     </div>
   </div>
 </template>

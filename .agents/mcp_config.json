@@ -4,13 +4,13 @@
       "command": "uvx",
       "args": ["--from", "git+https://github.com/ast-grep/ast-grep-mcp", "ast-grep-server"]
     },
-    "codegraph": {
-      "command": "codegraph",
-      "args": ["serve", "--mcp"]
-    },
-    "shadcn": {
+    "shadcn-vue": {
       "command": "npx",
-      "args": ["shadcn@latest", "mcp"]
+      "args": ["shadcn-vue@latest", "mcp"]
+    },
+    "unovis": {
+      "command": "npx",
+      "args": ["-y", "@unovis/mcp"]
     }
   }
 }

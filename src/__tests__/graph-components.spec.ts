@@ -1,0 +1,138 @@
+import { defineComponent } from 'vue'
+import { FitMode } from '@unovis/ts'
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { GraphCanvas, SankeyCanvas, TreemapCanvas, type RelationNode } from '@/components/graph'
+import { resolveRelationColor } from '@/components/graph/utils'
+import type { ChartConfig } from '@/components/ui/chart'
+
+const capturedProps = vi.hoisted(() => ({
+  singleData: null as unknown,
+  sankeyProps: null as Record<string, unknown> | null,
+  treemapProps: null as Record<string, unknown> | null,
+  graphEvents: null as Record<string, Record<string, (datum: unknown) => void>> | null,
+}))
+
+vi.mock('@unovis/vue', () => {
+  const PassThrough = defineComponent({
+    props: ['data'],
+    setup(props, { slots }) {
+      capturedProps.singleData = props.data
+      return () => slots.default?.()
+    },
+  })
+
+  return {
+    VisSingleContainer: PassThrough,
+    VisGraph: defineComponent({
+      inheritAttrs: false,
+      setup(_, { attrs }) {
+        capturedProps.graphEvents =
+          (attrs.events as Record<string, Record<string, (datum: unknown) => void>>) ?? null
+        return () => null
+      },
+    }),
+    VisSankey: defineComponent({
+      inheritAttrs: false,
+      setup(_, { attrs }) {
+        capturedProps.sankeyProps = attrs as Record<string, unknown>
+        return () => null
+      },
+    }),
+    VisChordDiagram: defineComponent({
+      setup: () => () => null,
+    }),
+    VisTreemap: defineComponent({
+      inheritAttrs: false,
+      setup(_, { attrs }) {
+        capturedProps.treemapProps = attrs as Record<string, unknown>
+        return () => null
+      },
+    }),
+  }
+})
+
+describe('graph components (graph/, Unovis props, immutability)', () => {
+  beforeEach(() => {
+    capturedProps.singleData = null
+    capturedProps.sankeyProps = null
+    capturedProps.treemapProps = null
+    capturedProps.graphEvents = null
+  })
+
+  it('clones relation data before passing to Unovis and emits clean source nodes on click', () => {
+    const sourceNode: RelationNode = { id: 'svc-a', label: 'Gateway', group: 'edge', value: 42 }
+    const inputData = {
+      nodes: [sourceNode],
+      links: [{ source: 'svc-a', target: 'svc-a', value: 1 }],
+    }
+    const config: ChartConfig = {
+      edge: { label: 'Edge', color: 'var(--chart-1)' },
+    }
+
+    const wrapper = mount(GraphCanvas, {
+      props: { data: inputData, config },
+    })
+
+    const cloned = capturedProps.singleData as typeof inputData
+    expect(cloned.nodes).not.toBe(inputData.nodes)
+    expect(cloned.nodes[0]).not.toBe(sourceNode)
+    expect(cloned.links[0]).not.toBe(inputData.links[0])
+
+    // Simulate Unovis mutating cloned node and firing node click
+    cloned.nodes[0]!.fx = 120
+    const handlerMap = Object.values(capturedProps.graphEvents ?? {})[0]
+    handlerMap?.click?.({ datum: cloned.nodes[0] })
+
+    const emitted = wrapper.emitted('nodeClick')
+    expect(emitted).toHaveLength(1)
+    expect(emitted?.[0]?.[0]).toBe(sourceNode)
+    expect('fx' in sourceNode).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('passes FitMode.Wrap via labelFit prop on SankeyCanvas', () => {
+    const wrapper = mount(SankeyCanvas, {
+      props: {
+        data: {
+          nodes: [{ id: 'a', label: 'A', group: 'src' }],
+          links: [],
+        },
+        config: { src: { label: 'Source', color: 'var(--chart-2)' } },
+      },
+    })
+
+    expect(capturedProps.sankeyProps?.['label-fit'] ?? capturedProps.sankeyProps?.labelFit).toBe(
+      FitMode.Wrap,
+    )
+    wrapper.unmount()
+  })
+
+  it('colors only depth === 1 tiles on TreemapCanvas and accepts optional config + non-ASCII keys', () => {
+    const wrapper = mount(TreemapCanvas, {
+      props: {
+        data: [
+          { branch: '数码', leaf: '手机', value: 420 },
+          { branch: '家居', leaf: '沙发', value: 180 },
+        ],
+        layers: ['branch', 'leaf'],
+      },
+    })
+
+    const tileColor = (capturedProps.treemapProps?.['tile-color'] ??
+      capturedProps.treemapProps?.tileColor) as (node: unknown) => string | undefined
+
+    expect(tileColor({ depth: 1, data: { key: '数码' } })).toBe('var(--chart-1)')
+    expect(tileColor({ depth: 1, data: { key: '家居' } })).toBe('var(--chart-2)')
+    expect(tileColor({ depth: 2, data: { key: '手机' } })).toBeUndefined()
+
+    // Direct non-ASCII vs ASCII CSS var resolution
+    const cfg: ChartConfig = {
+      数码: { label: '数码', color: 'var(--chart-3)' },
+      digital: { label: 'Digital', color: 'var(--chart-4)' },
+    }
+    expect(resolveRelationColor(cfg, '数码', 0)).toBe('var(--chart-3)')
+    expect(resolveRelationColor(cfg, 'digital', 0)).toBe('var(--color-digital)')
+    wrapper.unmount()
+  })
+})

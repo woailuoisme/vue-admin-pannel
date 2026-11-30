@@ -18,6 +18,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import AppPreferencesActions from './AppPreferencesActions.vue'
+import RealtimeStatusBadge from './RealtimeStatusBadge.vue'
 import type { NavBreadcrumbItem } from './navigation'
 
 const props = defineProps<{
@@ -104,6 +105,7 @@ const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to
           <Kbd class="hidden shrink-0 sm:inline-flex">{{ shortcutLabel }}</Kbd>
         </Button>
       </SafeTooltip>
+      <RealtimeStatusBadge />
       <NotificationBell />
       <AppPreferencesActions />
     </div>

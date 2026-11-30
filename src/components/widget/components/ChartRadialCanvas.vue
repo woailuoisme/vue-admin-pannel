@@ -2,7 +2,9 @@
 import { computed, shallowRef } from 'vue'
 import { Donut } from '@unovis/ts'
 import { VisDonut, VisSingleContainer } from '@unovis/vue'
+import { Button } from '@/components/ui/button'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
+import { escapeHtml } from '@/lib/format'
 import { cn } from 'cn'
 import type { ChartWidgetSelectPayload } from '../types'
 import { WIDGET_PALETTE } from '../utils'
@@ -101,15 +103,6 @@ function toggleSlice(idx: number) {
   hiddenIndices.value = next
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
-}
-
 const radialTooltipTriggers = computed(() => ({
   [Donut.selectors.segment]: (arcDatum: unknown): string => {
     const slice =
@@ -181,12 +174,14 @@ const sliceColor = (item: RadialSlice<TDatum>) => item.color
 
     <ul class="flex min-w-44 flex-col gap-1.5 text-xs">
       <li v-for="item in indexedItems" :key="item.idx">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           :aria-pressed="!item.hidden"
           :class="
             cn(
-              'flex w-full items-center justify-between gap-3 rounded-md px-2 py-1 text-left transition-colors hover:bg-muted/60',
+              'h-auto w-full justify-between gap-3 px-2 py-1 text-left text-xs font-normal hover:bg-muted/60',
               item.hidden && 'opacity-45 line-through',
               hoveredIndex === item.idx && !item.hidden && 'bg-muted/80',
             )
@@ -209,7 +204,7 @@ const sliceColor = (item: RadialSlice<TDatum>) => item.color
               {{ sharePercent(item.value) }}
             </span>
           </span>
-        </button>
+        </Button>
       </li>
     </ul>
   </div>

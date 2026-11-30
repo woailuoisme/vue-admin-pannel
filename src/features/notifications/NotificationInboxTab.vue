@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { BellOff, Check, CheckCheck, Search, Trash2, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -60,6 +60,8 @@ const searchDebouncer = useDebouncer(
   },
   { wait: 200 },
 )
+
+onScopeDispose(() => searchDebouncer.cancel())
 
 const statusOptions = computed<readonly { value: StatusFilter; label: string }[]>(() => [
   { value: 'all', label: t('notificationsPage.statusAll') },

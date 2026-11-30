@@ -97,3 +97,16 @@ export function formatRelativeTime(
   if (absSec < 31_536_000) return rtf.format(Math.round(diffSec / 2_592_000), 'month')
   return rtf.format(Math.round(diffSec / 31_536_000), 'year')
 }
+
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+
+/** Escape untrusted text before interpolating into HTML tooltip strings */
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch] ?? ch)
+}
