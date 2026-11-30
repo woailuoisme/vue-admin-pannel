@@ -2,7 +2,7 @@
 # 文档：https://docs.cnb.cool/zh/build/web-trigger.html
 branch:
   - buttons:
-      - name: 多架构构建
+      - name: 多架构构建(stable)
         description: 构建 linux/amd64 + linux/arm64 镜像并推送
         event: web_trigger_multiarch
         groupName: 镜像构建
