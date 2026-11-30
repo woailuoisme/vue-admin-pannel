@@ -67,7 +67,7 @@ const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to
           <template v-else>
             <BreadcrumbItem class="hidden md:block">
               <BreadcrumbLink as-child>
-                <RouterLink to="/">{{ t('app.name') }}</RouterLink>
+                <RouterLink to="/">{{ t('nav.home') }}</RouterLink>
               </BreadcrumbLink>
             </BreadcrumbItem>
 

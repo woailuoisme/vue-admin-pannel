@@ -4,6 +4,7 @@ export default {
     subtitle: '商贸管理控制台',
   },
   nav: {
+    home: '首页',
     overview: '数据概览',
     catalog: '商品中心',
     categories: '产品分类',

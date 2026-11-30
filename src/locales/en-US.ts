@@ -4,6 +4,7 @@ export default {
     subtitle: 'Commerce Console',
   },
   nav: {
+    home: 'Home',
     overview: 'Overview',
     catalog: 'Catalog',
     categories: 'Categories',
