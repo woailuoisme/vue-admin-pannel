@@ -25,10 +25,11 @@ export function useFilterDraft() {
   const ctx = useDataTableContext()
 
   const open = shallowRef(false)
+  const inlineOpen = ctx.inlineFilterOpen ?? shallowRef(false)
   const draftFilters = ref<Record<string, FilterValue>>(cloneFilterMap(ctx.list.filters.value))
 
-  watch(open, (isOpen) => {
-    if (isOpen) {
+  watch([open, inlineOpen], ([isOpen, isInlineOpen]) => {
+    if (isOpen || isInlineOpen) {
       draftFilters.value = cloneFilterMap(ctx.list.filters.value)
     }
   })
@@ -106,6 +107,8 @@ export function useFilterDraft() {
 
   return {
     open,
+    inlineOpen,
+    inlinePanelId: ctx.inlineFilterPanelId,
     layout,
     allFilters,
     deferFilters,

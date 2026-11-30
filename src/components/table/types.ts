@@ -7,7 +7,7 @@ import type { AdminTableFeatures } from './features'
 
 export type TableDensity = 'compact' | 'default' | 'comfortable'
 export type TableViewMode = 'table' | 'grid'
-export type FiltersLayout = 'dropdown' | 'above-content' | 'above-content-collapsible' | 'modal'
+export type FiltersLayout = 'dropdown' | 'above-content' | 'modal'
 
 export type SummaryType = 'sum' | 'average' | 'count' | 'range'
 

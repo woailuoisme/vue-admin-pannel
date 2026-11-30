@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, type CSSProperties } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch, type CSSProperties } from 'vue'
 import { useRouter } from 'vue-router'
 import { FlexRender, type Column, type Row } from '@tanstack/vue-table'
 import { ChevronDown, ChevronRight } from '@lucide/vue'
@@ -54,9 +54,86 @@ const rows = computed(() => {
   return all
 })
 
-const headerGroups = computed(() => ctx.list.table.getHeaderGroups())
+const headerGroups = computed(() => {
+  const table = ctx.list.table
+  const startGroups = table.getStartHeaderGroups()
+  const centerGroups = table.getCenterHeaderGroups()
+  const endGroups = table.getEndHeaderGroups()
+
+  return centerGroups.map((centerGroup, idx) => ({
+    id: centerGroup.id,
+    headers: [
+      ...(startGroups[idx]?.headers ?? []),
+      ...centerGroup.headers,
+      ...(endGroups[idx]?.headers ?? []),
+    ],
+  }))
+})
+
+function getOrderedCells(row: Row<AdminTableFeatures, Record<string, unknown>>) {
+  return [
+    ...row.getStartVisibleCells(),
+    ...row.getCenterVisibleCells(),
+    ...row.getEndVisibleCells(),
+  ]
+}
+
+const tableWrapperRef = useTemplateRef<HTMLDivElement>('tableWrapper')
+const canScrollStart = shallowRef(false)
+const canScrollEnd = shallowRef(false)
+let activeScrollContainer: HTMLElement | null = null
+
+function updateScrollShadows(container: HTMLElement | null = activeScrollContainer) {
+  if (!container) {
+    canScrollStart.value = false
+    canScrollEnd.value = false
+    return
+  }
+  const { scrollLeft, scrollWidth, clientWidth } = container
+  canScrollStart.value = scrollLeft > 1
+  canScrollEnd.value = scrollLeft + clientWidth < scrollWidth - 1
+}
+
+watch(
+  tableWrapperRef,
+  (wrapper, _, onCleanup) => {
+    const container = wrapper?.querySelector<HTMLElement>('[data-slot="table-container"]') ?? null
+    activeScrollContainer = container
+    if (!container) {
+      updateScrollShadows(null)
+      return
+    }
+
+    const syncShadows = () => updateScrollShadows(container)
+    container.addEventListener('scroll', syncShadows, { passive: true })
+
+    let resizeObserver: ResizeObserver | undefined
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(syncShadows)
+      resizeObserver.observe(container)
+      const tableEl = container.querySelector('table')
+      if (tableEl) resizeObserver.observe(tableEl)
+    }
+
+    syncShadows()
+
+    onCleanup(() => {
+      container.removeEventListener('scroll', syncShadows)
+      resizeObserver?.disconnect()
+      if (activeScrollContainer === container) {
+        activeScrollContainer = null
+      }
+    })
+  },
+  { flush: 'post' },
+)
+
 const visibleColumns = computed(() => ctx.list.table.getVisibleLeafColumns())
 const visibleColCount = computed(() => Math.max(visibleColumns.value.length, 1))
+
+watch([visibleColumns, () => ctx.list.columnPinning.value], () => updateScrollShadows(), {
+  flush: 'post',
+})
 
 const densityCellClass = computed(() => {
   switch (ctx.list.density.value) {
@@ -80,19 +157,20 @@ function getPinnedClass(
   isHeader = false,
 ): string {
   const pinned = column.getIsPinned()
-  if (pinned === 'start') {
-    return cn(
-      'sticky bg-card shadow-[1px_0_0_var(--border)]',
-      isHeader ? 'z-20' : 'z-10 group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
-    )
-  }
-  if (pinned === 'end') {
-    return cn(
-      'sticky bg-card shadow-[-1px_0_0_var(--border)]',
-      isHeader ? 'z-20' : 'z-10 group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
-    )
-  }
-  return ''
+  if (!pinned) return ''
+
+  const showStartShadow =
+    pinned === 'start' && column.getIsLastColumn('start') && canScrollStart.value
+  const showEndShadow = pinned === 'end' && column.getIsFirstColumn('end') && canScrollEnd.value
+
+  return cn(
+    'sticky bg-card',
+    showStartShadow &&
+      'shadow-[1px_0_0_var(--border),4px_0_8px_-4px_color-mix(in_oklch,var(--foreground)_12%,transparent)]',
+    showEndShadow &&
+      'shadow-[-1px_0_0_var(--border),-4px_0_8px_-4px_color-mix(in_oklch,var(--foreground)_12%,transparent)]',
+    isHeader ? 'z-20' : 'z-10 group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+  )
 }
 
 function getColumnStyle(
@@ -168,6 +246,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
     />
     <div
       v-if="!isError || rows.length > 0"
+      ref="tableWrapper"
       class="relative min-w-0 overflow-hidden rounded-lg border bg-card"
     >
       <div
@@ -269,7 +348,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                 @click="handleRowClick($event, row.original)"
               >
                 <TableCell
-                  v-for="cell in row.getVisibleCells()"
+                  v-for="cell in getOrderedCells(row)"
                   :key="cell.id"
                   :style="getColumnStyle(cell.column)"
                   :class="

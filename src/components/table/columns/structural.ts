@@ -16,7 +16,7 @@ export class SelectionColumn<
 > implements ColumnBuilderLike<TData> {
   private allLabel: () => string = () => i18n.global.t('table.selectAll')
   private rowLabel: () => string = () => i18n.global.t('table.selectRow')
-  private width = 44
+  private width = 40
 
   static make<TData extends object = Record<string, unknown>>(): SelectionColumn<TData> {
     return new SelectionColumn<TData>()
@@ -45,6 +45,8 @@ export class SelectionColumn<
       enableSorting: false,
       enableResizing: false,
       size: this.width,
+      minSize: this.width,
+      maxSize: this.width,
       meta: {
         exportable: false,
       },
@@ -189,6 +191,8 @@ export class ActionsColumn<
       enableSorting: false,
       enableResizing: false,
       size: this.width,
+      minSize: this.width,
+      maxSize: this.width,
       meta: {
         align: 'end',
         exportable: false,

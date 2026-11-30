@@ -347,8 +347,6 @@ export default {
     searchFilterOptions: 'Search options...',
     noFilterOptions: 'No matching options',
     filterModalDescription: 'Combine multiple conditions to narrow down records',
-    expandFilters: 'Expand filters',
-    collapseFilters: 'Collapse filters',
     copyable: {
       copied: 'Copied to clipboard',
       failed: 'Copy failed, check clipboard permissions',
@@ -367,7 +365,6 @@ export default {
       sortAsc: 'Sort ascending',
       sortDesc: 'Sort descending',
       clearSort: 'Clear sorting',
-      pinLeft: 'Pin to left',
       pinRight: 'Pin to right',
       unpin: 'Unpin column',
       resetWidth: 'Reset width',

@@ -346,8 +346,6 @@ export default {
     searchFilterOptions: '搜索选项...',
     noFilterOptions: '无匹配选项',
     filterModalDescription: '组合多个条件快速过滤当前数据列表',
-    expandFilters: '展开筛选条件',
-    collapseFilters: '收起筛选条件',
     copyable: {
       copied: '已复制到剪贴板',
       failed: '复制失败，请检查剪贴板权限',
@@ -366,7 +364,6 @@ export default {
       sortAsc: '升序排列',
       sortDesc: '降序排列',
       clearSort: '清除排序',
-      pinLeft: '固定到左侧',
       pinRight: '固定到右侧',
       unpin: '取消固定',
       resetWidth: '重置列宽',

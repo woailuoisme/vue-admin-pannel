@@ -159,10 +159,6 @@ const headerAlignClass = computed(() => {
         <DropdownMenuSeparator v-if="canSort && (canPin || canHide || hasCustomSize)" />
 
         <DropdownMenuGroup v-if="canPin">
-          <DropdownMenuItem v-if="isPinned !== 'start'" @click="column.pin('start')">
-            <Pin />
-            <span>{{ t('table.headerMenu.pinLeft') }}</span>
-          </DropdownMenuItem>
           <DropdownMenuItem v-if="isPinned !== 'end'" @click="column.pin('end')">
             <Pin />
             <span>{{ t('table.headerMenu.pinRight') }}</span>

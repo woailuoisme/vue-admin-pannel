@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { shallowRef, watch } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { ChevronDown, Filter } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import {
   Dialog,
   DialogContent,
@@ -25,9 +24,12 @@ const { placement = 'toolbar' } = defineProps<{
 
 const { t } = useI18n()
 const [DefineFilterPanel, ReuseFilterPanel] = createReusableTemplate<{ inline?: boolean }>()
+const [DefineTriggerContent, ReuseTriggerContent] = createReusableTemplate()
 
 const {
   open,
+  inlineOpen,
+  inlinePanelId,
   layout,
   allFilters,
   deferFilters,
@@ -39,14 +41,6 @@ const {
   applyDrafts,
   resetDrafts,
 } = useFilterDraft()
-
-const collapsibleOpen = shallowRef(activeCount.value > 0)
-
-watch(activeCount, (count) => {
-  if (count > 0) {
-    collapsibleOpen.value = true
-  }
-})
 </script>
 
 <template>
@@ -64,17 +58,20 @@ watch(activeCount, (count) => {
     />
   </DefineFilterPanel>
 
+  <DefineTriggerContent>
+    <Filter data-icon="inline-start" />
+    <span>{{ t('table.filter') }}</span>
+    <Badge v-if="activeCount > 0" variant="secondary">
+      {{ activeCount }}
+    </Badge>
+  </DefineTriggerContent>
+
   <template v-if="allFilters.length > 0">
-    <!-- Toolbar-based layouts: dropdown & modal -->
     <template v-if="placement === 'toolbar'">
       <Popover v-if="layout === 'dropdown'" v-model:open="open">
         <PopoverTrigger as-child>
-          <Button variant="outline" size="sm">
-            <Filter data-icon="inline-start" />
-            <span>{{ t('table.filter') }}</span>
-            <Badge v-if="activeCount > 0" variant="secondary">
-              {{ activeCount }}
-            </Badge>
+          <Button type="button" variant="outline" size="sm">
+            <ReuseTriggerContent />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" class="w-96 max-w-[calc(100vw-2rem)]">
@@ -84,12 +81,8 @@ watch(activeCount, (count) => {
 
       <Dialog v-else-if="layout === 'modal'" v-model:open="open">
         <DialogTrigger as-child>
-          <Button variant="outline" size="sm">
-            <Filter data-icon="inline-start" />
-            <span>{{ t('table.filter') }}</span>
-            <Badge v-if="activeCount > 0" variant="secondary">
-              {{ activeCount }}
-            </Badge>
+          <Button type="button" variant="outline" size="sm">
+            <ReuseTriggerContent />
           </Button>
         </DialogTrigger>
         <DialogContent class="sm:max-w-2xl">
@@ -100,42 +93,37 @@ watch(activeCount, (count) => {
           <ReuseFilterPanel inline />
         </DialogContent>
       </Dialog>
-    </template>
 
-    <!-- Inline above-content layouts -->
-    <template v-else-if="placement === 'above-content'">
-      <div v-if="layout === 'above-content'" class="rounded-lg border bg-card p-4">
-        <ReuseFilterPanel inline />
-      </div>
-
-      <Collapsible
-        v-else-if="layout === 'above-content-collapsible'"
-        v-model:open="collapsibleOpen"
-        class="rounded-lg border bg-card"
+      <Button
+        v-else-if="layout === 'above-content'"
+        type="button"
+        variant="outline"
+        size="sm"
+        :aria-expanded="inlineOpen"
+        :aria-controls="inlinePanelId"
+        :class="cn(inlineOpen && 'bg-accent text-accent-foreground')"
+        @click="inlineOpen = !inlineOpen"
       >
-        <div class="flex items-center justify-between px-4 py-2.5">
-          <CollapsibleTrigger as-child>
-            <Button type="button" variant="ghost" size="sm" class="-ml-2">
-              <Filter data-icon="inline-start" />
-              <span>{{ t('table.filter') }}</span>
-              <Badge v-if="activeCount > 0" variant="secondary">
-                {{ activeCount }}
-              </Badge>
-              <ChevronDown
-                data-icon="inline-end"
-                :class="cn('transition-transform', collapsibleOpen && 'rotate-180')"
-              />
-            </Button>
-          </CollapsibleTrigger>
-          <span class="text-xs text-muted-foreground">
-            {{ collapsibleOpen ? t('table.collapseFilters') : t('table.expandFilters') }}
-          </span>
-        </div>
-
-        <CollapsibleContent class="border-t px-4 py-4">
-          <ReuseFilterPanel inline />
-        </CollapsibleContent>
-      </Collapsible>
+        <ReuseTriggerContent />
+        <ChevronDown
+          data-icon="inline-end"
+          :class="cn('transition-transform duration-200', inlineOpen && 'rotate-180')"
+        />
+      </Button>
     </template>
+
+    <Collapsible
+      v-else-if="placement === 'above-content' && layout === 'above-content'"
+      v-model:open="inlineOpen"
+    >
+      <CollapsibleContent
+        :id="inlinePanelId"
+        class="overflow-hidden data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
+      >
+        <div class="rounded-lg border bg-card p-4">
+          <ReuseFilterPanel inline />
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   </template>
 </template>

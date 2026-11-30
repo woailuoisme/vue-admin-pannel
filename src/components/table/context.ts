@@ -1,4 +1,4 @@
-import { inject, provide, type InjectionKey } from 'vue'
+import { inject, provide, type InjectionKey, type Ref } from 'vue'
 import type { BulkProgressState } from './composables/useBulkActions'
 import type { UseResourceTableReturn } from './composables/useResourceTable'
 import type {
@@ -19,6 +19,8 @@ export interface DataTableContext<TData extends object = Record<string, unknown>
   /** Unified filter definitions (Select, Ternary, QueryBuilder, Custom). */
   filters?: () => readonly TableFilterConfig[]
   filtersLayout?: () => FiltersLayout
+  inlineFilterOpen?: Ref<boolean>
+  inlineFilterPanelId?: string
   groupingOptions?: () => readonly TableGroupingOption[]
   gridConfig?: () => TableGridConfig<TData> | undefined
   bulkActions?: () => readonly BulkAction[]

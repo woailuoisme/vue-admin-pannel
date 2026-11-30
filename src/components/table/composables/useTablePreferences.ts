@@ -43,7 +43,7 @@ function clonePinning(pinning?: ColumnPinningState): ColumnPinningState {
 }
 
 export function useTablePreferences(options: UseTablePreferencesOptions) {
-  const storageKey = `vue-admin:table:${options.resource}`
+  const storageKey = `vue-admin:table:v3:${options.resource}`
   const defaultOrder = options.defaultColumnOrder ? [...options.defaultColumnOrder] : []
   const defaultPinning: ColumnPinningState = options.defaultColumnPinning
     ? clonePinning(options.defaultColumnPinning)

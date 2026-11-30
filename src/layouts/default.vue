@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { onUnmounted, shallowRef, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterView } from 'vue-router'
 import TopProgressBar from '@/components/feedback/TopProgressBar.vue'
@@ -40,6 +40,15 @@ provideSidebarNav({
   isItemActive,
   isNodeOpen,
   setNodeOpen,
+})
+
+watchEffect(() => {
+  const appName = t('app.name')
+  document.title = activeSectionTitle.value ? `${activeSectionTitle.value} - ${appName}` : appName
+})
+
+onUnmounted(() => {
+  document.title = t('app.name')
 })
 </script>
 

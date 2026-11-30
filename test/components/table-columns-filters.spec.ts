@@ -275,7 +275,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     wrapper.unmount()
   })
 
-  it('supports TernaryFilter, CustomFilter, QueryBuilder AND groups, and above-content / collapsible / modal FiltersLayout', async () => {
+  it('supports TernaryFilter, CustomFilter, QueryBuilder AND groups, and collapsible above-content / modal FiltersLayout', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/filters', component: { template: '<div />' } }],
@@ -332,7 +332,12 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     })
 
     await flushPromises()
-    // Above-content renders filters inline immediately
+    // Above-content starts collapsed when no filters are active; toolbar trigger expands it
+    expect(wrapper.text()).not.toContain('ActiveFlag')
+    const filterToggle = wrapper.find('button[aria-expanded="false"]')
+    expect(filterToggle.exists()).toBe(true)
+    await filterToggle.trigger('click')
+    await flushPromises()
     expect(wrapper.text()).toContain('ActiveFlag')
     expect(wrapper.text()).toContain('Hierarchy')
     expect(wrapper.text()).toContain('CustomSKU')
@@ -363,15 +368,50 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(wrapper.text()).not.toContain('Hierarchy: 未设置')
 
-    // Switch layout to above-content-collapsible (auto-expands when filters are active) & modal
-    layoutMode.value = 'above-content-collapsible'
+    // Collapse panel, then verify activating a filter auto-expands it
+    const expandedToggle = wrapper.find('button[aria-expanded="true"]')
+    expect(expandedToggle.exists()).toBe(true)
+    await expandedToggle.trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('收起筛选条件')
+    expect(wrapper.text()).not.toContain('ActiveFlag')
+
+    wrapper.vm.list.setFilter('active', 'true')
+    await flushPromises()
+    expect(wrapper.find('button[aria-expanded="true"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('ActiveFlag')
 
     layoutMode.value = 'modal'
     await flushPromises()
     expect(wrapper.text()).toContain('筛选')
     wrapper.unmount()
+
+    // Verify filtersDefaultOpen: true and initialFilters auto-expand on mount
+    const DefaultOpenHost = defineComponent({
+      setup() {
+        const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
+          TextColumn.make<ShowcaseRow, string>('name').label('Name'),
+        ])
+        const list = useResourceTable({
+          resource: 'showcase-filters-default-open',
+          columns,
+          data: SAMPLE_ROWS,
+          defaultDeferFilters: false,
+          initialFilters: { active: 'true' },
+        })
+        const filters: TableFilterInput[] = [TernaryFilter.make('active').label('ActiveFlag')]
+        return { list, filters }
+      },
+      components: { DataTableRoot },
+      template: '<DataTableRoot :list="list" :filters="filters" filters-layout="above-content" />',
+    })
+
+    const autoExpandedWrapper = mount(DefaultOpenHost, {
+      global: { plugins: [i18n, router] },
+    })
+    await flushPromises()
+    expect(autoExpandedWrapper.find('button[aria-expanded="true"]').exists()).toBe(true)
+    expect(autoExpandedWrapper.text()).toContain('ActiveFlag')
+    autoExpandedWrapper.unmount()
   })
 
   it('renders statusColumn, booleanColumn, linkColumn, numberColumn, ratingColumn, and sparklineColumn', async () => {

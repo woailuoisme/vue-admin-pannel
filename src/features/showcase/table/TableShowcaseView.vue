@@ -49,10 +49,6 @@ const fullTable = useResourceTable<ShowcaseServiceRow>({
   fetcher: fetchShowcaseServices,
   syncUrl: false,
   defaultDeferFilters: false,
-  initialPinning: {
-    start: ['select', 'name'],
-    end: ['actions'],
-  },
 })
 
 const variantsTable = useResourceTable<ShowcaseServiceRow>({
@@ -114,12 +110,7 @@ function handleTabChange(val: unknown) {
 }
 
 function handleLayoutChange(val: unknown) {
-  if (
-    val === 'dropdown' ||
-    val === 'above-content' ||
-    val === 'above-content-collapsible' ||
-    val === 'modal'
-  ) {
+  if (val === 'dropdown' || val === 'above-content' || val === 'modal') {
     filtersLayout.value = val
   }
 }
@@ -169,8 +160,7 @@ async function handleReset() {
             :model-value="filtersLayout"
             @update:model-value="handleLayoutChange"
           >
-            <ToggleGroupItem value="above-content">上方展开</ToggleGroupItem>
-            <ToggleGroupItem value="above-content-collapsible">可折叠</ToggleGroupItem>
+            <ToggleGroupItem value="above-content">上方内联</ToggleGroupItem>
             <ToggleGroupItem value="dropdown">下拉面板</ToggleGroupItem>
             <ToggleGroupItem value="modal">弹窗</ToggleGroupItem>
           </ToggleGroup>

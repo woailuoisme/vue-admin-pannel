@@ -130,7 +130,7 @@ export const categoriesResource = defineResource<
       'isActive',
       'updatedAt',
     ],
-    filtersLayout: 'above-content-collapsible',
+    filtersLayout: 'above-content',
     columns: ({ t, helpers }) => [
       SelectionColumn.make<CategoryItem>()
         .selectAllLabel(() => t('table.selectAll'))
