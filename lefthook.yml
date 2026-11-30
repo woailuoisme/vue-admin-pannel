@@ -2,7 +2,9 @@ pre-commit:
   parallel: true
   jobs:
     - name: format-check
-      glob: 'src/**/*.{js,mjs,cjs,ts,mts,cts,vue,css}'
+      glob:
+        - 'src/**/*.{js,mjs,cjs,ts,mts,cts,vue,css}'
+        - 'test/**/*.ts'
       exclude:
         - 'src/components/ui/**'
         - 'src/types/**'
@@ -28,7 +30,7 @@ pre-push:
   parallel: true
   jobs:
     - name: format-check
-      run: bunx oxfmt --check src/
+      run: bunx oxfmt --check src/ test/
 
     - name: lint
       run: bun run lint

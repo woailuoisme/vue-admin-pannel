@@ -8,7 +8,8 @@ export default defineConfig((env) =>
     defineConfig({
       test: {
         environment: 'jsdom',
-        setupFiles: ['./src/__tests__/setup.ts'],
+        setupFiles: ['./test/setup.ts'],
+        include: ['test/**/*.spec.ts'],
         exclude: [...configDefaults.exclude, 'e2e/**'],
         root: fileURLToPath(new URL('./', import.meta.url)),
       },
