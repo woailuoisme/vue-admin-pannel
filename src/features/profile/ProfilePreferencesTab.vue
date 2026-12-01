@@ -14,13 +14,11 @@ type ThemeChoice = 'light' | 'dark' | 'auto'
 const { t, locale } = useI18n()
 const colorMode = useColorMode()
 
-const themeOptions = computed<readonly { value: ThemeChoice; label: string; icon: Component }[]>(
-  () => [
-    { value: 'light', label: t('profile.themeLight'), icon: Sun },
-    { value: 'dark', label: t('profile.themeDark'), icon: Moon },
-    { value: 'auto', label: t('profile.themeSystem'), icon: Monitor },
-  ],
-)
+const themeOptions = computed<readonly { value: ThemeChoice; label: string; icon: Component }[]>(() => [
+  { value: 'light', label: t('profile.themeLight'), icon: Sun },
+  { value: 'dark', label: t('profile.themeDark'), icon: Moon },
+  { value: 'auto', label: t('profile.themeSystem'), icon: Monitor },
+])
 
 const languageOptions = computed<readonly { value: AppLocale; label: string }[]>(() => [
   { value: 'zh-CN', label: t('profile.languageZh') },

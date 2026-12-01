@@ -34,12 +34,7 @@ interface DemoRow {
   status: 'draft' | 'active'
 }
 
-function createListResponse<T>(
-  items: T[],
-  page = 1,
-  total = 20,
-  pageSize = 10,
-): PaginatedResponse<T> {
+function createListResponse<T>(items: T[], page = 1, total = 20, pageSize = 10): PaginatedResponse<T> {
   return {
     items,
     meta: {
@@ -52,11 +47,7 @@ function createListResponse<T>(
 }
 
 function createMockDataProvider(spies?: {
-  getList?: (
-    resource: string,
-    params: ListQueryParams,
-    signal?: AbortSignal,
-  ) => Promise<PaginatedResponse<unknown>>
+  getList?: (resource: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<unknown>>
   getOne?: (resource: string, id: string, signal?: AbortSignal) => Promise<unknown>
   create?: (resource: string, payload: unknown) => Promise<unknown>
   update?: (resource: string, id: string, data: unknown) => Promise<unknown>
@@ -64,14 +55,12 @@ function createMockDataProvider(spies?: {
 }): DataProvider {
   return {
     getList: (resource, params, signal) =>
-      (spies?.getList?.(resource, params, signal) ??
-        Promise.resolve(createListResponse([]))) as Promise<PaginatedResponse<never>>,
-    getOne: (resource, id, signal) =>
-      (spies?.getOne?.(resource, id, signal) ?? Promise.resolve({})) as Promise<never>,
-    create: (resource, payload) =>
-      (spies?.create?.(resource, payload) ?? Promise.resolve({})) as Promise<never>,
-    update: (resource, id, data) =>
-      (spies?.update?.(resource, id, data) ?? Promise.resolve({})) as Promise<never>,
+      (spies?.getList?.(resource, params, signal) ?? Promise.resolve(createListResponse([]))) as Promise<
+        PaginatedResponse<never>
+      >,
+    getOne: (resource, id, signal) => (spies?.getOne?.(resource, id, signal) ?? Promise.resolve({})) as Promise<never>,
+    create: (resource, payload) => (spies?.create?.(resource, payload) ?? Promise.resolve({})) as Promise<never>,
+    update: (resource, id, data) => (spies?.update?.(resource, id, data) ?? Promise.resolve({})) as Promise<never>,
     deleteOne: (resource, id) => spies?.deleteOne?.(resource, id) ?? Promise.resolve(),
   }
 }
@@ -91,9 +80,7 @@ describe('UX Pacer & Query composables', () => {
   it('prevents skeleton flash under 150ms and enforces minDurationMs once visible', async () => {
     const scope = effectScope()
     const isLoading = ref(true)
-    const showSkeleton = scope.run(() =>
-      useDelayedLoading(isLoading, { delayMs: 150, minDurationMs: 250 }),
-    )!
+    const showSkeleton = scope.run(() => useDelayedLoading(isLoading, { delayMs: 150, minDurationMs: 250 }))!
 
     expect(showSkeleton.value).toBe(false)
 
@@ -143,9 +130,7 @@ describe('UX Pacer & Query composables', () => {
     )
     const dataProvider = createMockDataProvider({ update: updateMock })
 
-    let patcher!: ReturnType<
-      typeof useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>
-    >
+    let patcher!: ReturnType<typeof useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>>
     const Host = defineComponent({
       setup() {
         patcher = useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>({
@@ -172,9 +157,7 @@ describe('UX Pacer & Query composables', () => {
     })
 
     await vi.waitFor(() => {
-      expect(queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items[0]?.status).toBe(
-        'draft',
-      )
+      expect(queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items[0]?.status).toBe('draft')
     })
     expect(queryClient.getQueryData<DemoRow>(detailKey)?.status).toBe('draft')
     expect(updateMock).toHaveBeenCalledTimes(1)
@@ -194,9 +177,7 @@ describe('UX Pacer & Query composables', () => {
       expect(updateMock).toHaveBeenLastCalledWith('products', 'p1', { status: 'active' })
     })
     await vi.waitFor(() => {
-      expect(queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items[0]?.status).toBe(
-        'active',
-      )
+      expect(queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items[0]?.status).toBe('active')
     })
 
     updateMock.mockRejectedValueOnce(new Error('Network failure'))
@@ -207,9 +188,7 @@ describe('UX Pacer & Query composables', () => {
       }),
     ).rejects.toThrow('Network failure')
 
-    expect(queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items[0]?.status).toBe(
-      'active',
-    )
+    expect(queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items[0]?.status).toBe('active')
     expect(queryClient.getQueryData<DemoRow>(detailKey)?.status).toBe('active')
     expect(mockToastError).toHaveBeenCalledWith('Network failure')
     hostWrapper.unmount()
@@ -267,14 +246,13 @@ describe('UX Pacer & Query composables', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
-    const fetcher = vi.fn<
-      (params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<DemoRow>>
-    >(async (params) =>
-      createListResponse(
-        [{ id: `id-${params.page ?? 1}`, name: `Page ${params.page ?? 1}`, status: 'active' }],
-        params.page ?? 1,
-        20,
-      ),
+    const fetcher = vi.fn<(params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<DemoRow>>>(
+      async (params) =>
+        createListResponse(
+          [{ id: `id-${params.page ?? 1}`, name: `Page ${params.page ?? 1}`, status: 'active' }],
+          params.page ?? 1,
+          20,
+        ),
     )
 
     let tableState!: ReturnType<typeof useResourceTable<DemoRow>>
@@ -313,28 +291,16 @@ describe('UX Pacer & Query composables', () => {
     await vi.waitFor(() => {
       expect(fetcher).toHaveBeenCalledTimes(2)
     })
-    expect(fetcher).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 2 }),
-      expect.any(AbortSignal),
-    )
+    expect(fetcher).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.any(AbortSignal))
     hostWrapper.unmount()
   })
 
   it('debounces concurrent cross-entity search in useResourceGlobalSearch and resets cleanly', async () => {
     const getListMock = vi.fn<
-      (
-        resource: string,
-        params: ListQueryParams,
-        signal?: AbortSignal,
-      ) => Promise<PaginatedResponse<unknown>>
+      (resource: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<unknown>>
     >(async (resource) => {
       if (resource === 'orders') {
-        return createListResponse(
-          [{ id: 'o1', orderNo: 'ORD-100', customerName: 'Alice' }],
-          1,
-          1,
-          4,
-        )
+        return createListResponse([{ id: 'o1', orderNo: 'ORD-100', customerName: 'Alice' }], 1, 1, 4)
       }
       if (resource === 'products') {
         return createListResponse([{ id: 'p1', sku: 'SKU-1', name: 'Mouse' }], 1, 1, 4)
@@ -417,11 +383,7 @@ describe('UX Pacer & Query composables', () => {
     await vi.advanceTimersByTimeAsync(180)
     await Promise.resolve()
 
-    expect(getListMock).toHaveBeenCalledWith(
-      'orders',
-      { page: 1, pageSize: 4, search: 'ORD' },
-      expect.any(AbortSignal),
-    )
+    expect(getListMock).toHaveBeenCalledWith('orders', { page: 1, pageSize: 4, search: 'ORD' }, expect.any(AbortSignal))
     expect(commandSearch.groups.value).toHaveLength(3)
     expect(commandSearch.groups.value[0]?.items[0]?.title).toBe('ORD-100')
 

@@ -92,9 +92,7 @@ function handleClick(event: MouseEvent) {
   <component
     :is="interactive ? 'button' : 'span'"
     :type="interactive ? 'button' : undefined"
-    :aria-label="
-      interactive ? (ariaLabel ?? (alt || t('table.image.previewSingleAria'))) : undefined
-    "
+    :aria-label="interactive ? (ariaLabel ?? (alt || t('table.image.previewSingleAria'))) : undefined"
     :class="containerClass"
     @click="handleClick"
   >
@@ -110,10 +108,7 @@ function handleClick(event: MouseEvent) {
       @load="loadState = 'loaded'"
       @error="loadState = 'error'"
     />
-    <span
-      v-else-if="fallback"
-      class="text-muted-foreground relative px-1 text-xs font-medium leading-none"
-    >
+    <span v-else-if="fallback" class="text-muted-foreground relative px-1 text-xs font-medium leading-none">
       {{ fallback }}
     </span>
     <ImageOff v-else class="text-muted-foreground/70 relative size-3.5" aria-hidden="true" />

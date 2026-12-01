@@ -26,9 +26,7 @@ export function useFilterDraft() {
 
   const open = shallowRef(false)
   const inlineOpen = ctx.inlineFilterOpen ?? shallowRef(false)
-  const draftFilters = shallowRef<Record<string, FilterValue>>(
-    cloneFilterMap(ctx.list.filters.value),
-  )
+  const draftFilters = shallowRef<Record<string, FilterValue>>(cloneFilterMap(ctx.list.filters.value))
 
   watch([open, inlineOpen], ([isOpen, isInlineOpen]) => {
     if (isOpen || isInlineOpen) {
@@ -50,9 +48,7 @@ export function useFilterDraft() {
   const layout = computed(() => ctx.filtersLayout?.() ?? 'dropdown')
   const deferFilters = computed(() => ctx.list.deferFilters.value)
 
-  const workingFilters = computed(() =>
-    deferFilters.value ? draftFilters.value : ctx.list.filters.value,
-  )
+  const workingFilters = computed(() => (deferFilters.value ? draftFilters.value : ctx.list.filters.value))
 
   const activeCount = computed(() => {
     let total = 0

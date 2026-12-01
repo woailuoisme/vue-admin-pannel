@@ -36,10 +36,7 @@ export function computeSummaryValue<TData extends object>(
   return { min: minBy(values, (v) => v)!, max: maxBy(values, (v) => v)! }
 }
 
-export function resolveColumnLabel(col: {
-  id: string
-  columnDef: { header?: unknown; meta?: unknown }
-}): string {
+export function resolveColumnLabel(col: { id: string; columnDef: { header?: unknown; meta?: unknown } }): string {
   const metaLabel = (col.columnDef.meta as { label?: string } | undefined)?.label
   if (metaLabel) return metaLabel
   const header = col.columnDef.header

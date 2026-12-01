@@ -18,9 +18,7 @@ const resolveSlot = useFormFieldSlotResolver()
 const values = ctx.values
 
 const isDisabled = computed(
-  () =>
-    ctx.operation.value === 'view' ||
-    Boolean(config.disabled && resolveReactiveOpt(config.disabled, values.value)),
+  () => ctx.operation.value === 'view' || Boolean(config.disabled && resolveReactiveOpt(config.disabled, values.value)),
 )
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 const fieldId = computed(() => `sf-${config.name}`)
@@ -86,9 +84,7 @@ function emitValueChange(val: unknown) {
           :required="isRequired"
           :disabled="isDisabled"
           :inline-label="regularField.inlineLabel ?? ctx.inlineLabels.value"
-          :errors="
-            ctx.getFieldErrors(config.name, field.state.meta.errors, field.state.meta.isTouched)
-          "
+          :errors="ctx.getFieldErrors(config.name, field.state.meta.errors, field.state.meta.isTouched)"
         >
           <template #default="{ id, invalid }">
             <RenderVNode

@@ -19,14 +19,7 @@ export {
   type StatusColumnEntry,
   type TextColumnBadgeOptions,
 } from './display'
-export {
-  DateTimeColumn,
-  MoneyColumn,
-  NumberColumn,
-  ProgressColumn,
-  RatingColumn,
-  SparklineColumn,
-} from './domain'
+export { DateTimeColumn, MoneyColumn, NumberColumn, ProgressColumn, RatingColumn, SparklineColumn } from './domain'
 export { CheckboxColumn, SelectColumn, TextInputColumn, ToggleColumn } from './editable'
 export { ActionsColumn, CustomColumn, IndexColumn, SelectionColumn } from './structural'
 export type {

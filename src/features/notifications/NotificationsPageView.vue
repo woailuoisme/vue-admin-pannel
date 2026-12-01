@@ -33,10 +33,7 @@ function sendTestNotification() {
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader
-      :title="t('notificationsPage.title')"
-      :description="t('notificationsPage.description')"
-    >
+    <PageHeader :title="t('notificationsPage.title')" :description="t('notificationsPage.description')">
       <template v-if="isMockEnabled" #actions>
         <Button type="button" variant="outline" size="sm" @click="sendTestNotification">
           <BellPlus data-icon="inline-start" />

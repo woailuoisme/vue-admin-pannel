@@ -112,10 +112,7 @@ const {
       </Button>
     </template>
 
-    <Collapsible
-      v-else-if="placement === 'above-content' && layout === 'above-content'"
-      v-model:open="inlineOpen"
-    >
+    <Collapsible v-else-if="placement === 'above-content' && layout === 'above-content'" v-model:open="inlineOpen">
       <CollapsibleContent
         :id="inlinePanelId"
         class="overflow-hidden data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"

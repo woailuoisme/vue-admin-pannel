@@ -13,13 +13,7 @@ const { isDark, toggleTheme } = useThemeToggle()
 <template>
   <div class="flex items-center gap-2">
     <SafeTooltip :content="t('actions.switchLocale')">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        :aria-label="t('actions.switchLocale')"
-        @click="toggleAppLocale"
-      >
+      <Button type="button" variant="ghost" size="sm" :aria-label="t('actions.switchLocale')" @click="toggleAppLocale">
         <Languages data-icon="inline-start" />
         {{ locale === 'zh-CN' ? 'EN' : '中文' }}
       </Button>

@@ -23,14 +23,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { cn } from 'cn'
 import type { OverlayOptions } from './types'
 import { buildDialogContentClass, buildSheetContentClass, resolveOverlayOptions } from './variants'
@@ -74,25 +67,16 @@ watch(open, (isOpen) => {
 
 const resolved = computed(() => resolveOverlayOptions(options))
 
-const canToggleFullscreen = computed(
-  () => resolved.value.fullscreen === 'toggle' || resolved.value.fullscreen === true,
-)
+const canToggleFullscreen = computed(() => resolved.value.fullscreen === 'toggle' || resolved.value.fullscreen === true)
 
-const isMobileForcedFullscreen = computed(
-  () => isMobileViewport.value && resolved.value.responsive === 'fullscreen',
-)
+const isMobileForcedFullscreen = computed(() => isMobileViewport.value && resolved.value.responsive === 'fullscreen')
 
 const isFullscreen = computed(() =>
-  Boolean(
-    isMobileForcedFullscreen.value || (userFullscreen.value ?? resolved.value.fullscreen === true),
-  ),
+  Boolean(isMobileForcedFullscreen.value || (userFullscreen.value ?? resolved.value.fullscreen === true)),
 )
 
 const useMobileDrawer = computed(
-  () =>
-    isMobileViewport.value &&
-    resolved.value.responsive === 'drawer' &&
-    resolved.value.fullscreen !== true,
+  () => isMobileViewport.value && resolved.value.responsive === 'drawer' && resolved.value.fullscreen !== true,
 )
 
 const isSheet = computed(() => !useMobileDrawer.value && resolved.value.presentation === 'sheet')
@@ -206,13 +190,7 @@ defineExpose({
           </component>
 
           <component
-            :is="
-              kind === 'sheet'
-                ? SheetDescription
-                : kind === 'drawer'
-                  ? DrawerDescription
-                  : DialogDescription
-            "
+            :is="kind === 'sheet' ? SheetDescription : kind === 'drawer' ? DrawerDescription : DialogDescription"
             :class="cn('text-xs', !description && 'sr-only')"
           >
             {{ description || title }}
@@ -242,11 +220,7 @@ defineExpose({
 
   <DefineBody>
     <div data-slot="overlay-body" :class="bodyScrollClass">
-      <slot
-        :request-close="requestClose"
-        :is-fullscreen="isFullscreen"
-        :is-drawer="useMobileDrawer"
-      />
+      <slot :request-close="requestClose" :is-fullscreen="isFullscreen" :is-drawer="useMobileDrawer" />
     </div>
   </DefineBody>
 
@@ -262,12 +236,7 @@ defineExpose({
         )
       "
     >
-      <slot
-        name="footer"
-        :request-close="requestClose"
-        :is-fullscreen="isFullscreen"
-        :is-drawer="useMobileDrawer"
-      />
+      <slot name="footer" :request-close="requestClose" :is-fullscreen="isFullscreen" :is-drawer="useMobileDrawer" />
     </component>
   </DefineFooterBar>
 

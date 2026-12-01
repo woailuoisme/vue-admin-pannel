@@ -180,9 +180,7 @@ function handleCopyCoords() {
       </template>
 
       <template #hud-top-right>
-        <div
-          class="flex items-center gap-1 rounded-md border bg-popover/90 p-1 shadow-sm backdrop-blur-md"
-        >
+        <div class="flex items-center gap-1 rounded-md border bg-popover/90 p-1 shadow-sm backdrop-blur-md">
           <Button
             type="button"
             variant="ghost"
@@ -207,9 +205,7 @@ function handleCopyCoords() {
     </MapCanvas>
 
     <!-- 已选位置坐标与快速操作栏 -->
-    <div
-      class="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs"
-    >
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
       <div v-if="modelValue" class="flex min-w-0 flex-col gap-0.5">
         <span class="truncate font-medium">
           {{ modelValue.label ?? t('map.selectedLocation') }}
@@ -226,13 +222,7 @@ function handleCopyCoords() {
         <Badge variant="outline" class="font-mono text-[11px] tabular-nums">
           {{ formatLngLat([modelValue.lng, modelValue.lat], 4) }}
         </Badge>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          :title="t('map.copyCoords')"
-          @click="handleCopyCoords"
-        >
+        <Button type="button" variant="ghost" size="icon-xs" :title="t('map.copyCoords')" @click="handleCopyCoords">
           <Check v-if="copied" class="text-chart-2" />
           <Copy v-else />
         </Button>

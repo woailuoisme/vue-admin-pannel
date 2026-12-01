@@ -1,14 +1,5 @@
 import { h } from 'vue'
-import {
-  AlertTriangle,
-  Box,
-  Layers,
-  Megaphone,
-  ShieldCheck,
-  Sparkles,
-  Tag,
-  Wand2,
-} from '@lucide/vue'
+import { AlertTriangle, Box, Layers, Megaphone, ShieldCheck, Sparkles, Tag, Wand2 } from '@lucide/vue'
 import { z } from 'zod'
 import { notify } from '@/components/notification'
 import {
@@ -147,8 +138,7 @@ export function createDefaultFormShowcaseValues(): FormShowcaseValues {
       '```',
     ].join('\n'),
     webhookSnippet: '{\n  "event": "order.paid",\n  "retry": 3\n}',
-    richContent:
-      '<p>支持 <strong>Tiptap v3</strong> 富文本编辑、表格、任务清单与 Uppy 图片上传。</p>',
+    richContent: '<p>支持 <strong>Tiptap v3</strong> 富文本编辑、表格、任务清单与 Uppy 图片上传。</p>',
     milestones: [
       { title: '原型设计评审', owner: 'Alice', hours: 8 },
       { title: '联调与单测验收', owner: 'Bob', hours: 12 },
@@ -229,15 +219,8 @@ export function buildBasicFormSchema(): FormSchemaInput<FormShowcaseValues>[] {
               setValue(`SKU-${suffix}`)
             },
           }),
-        TextInput.make<FormShowcaseValues>('secretToken')
-          .label('API 访问密钥')
-          .password()
-          .copyable(),
-        NumberInput.make<FormShowcaseValues>('priceYuan')
-          .label('标准售价 (元)')
-          .min(0)
-          .max(99999)
-          .step(10),
+        TextInput.make<FormShowcaseValues>('secretToken').label('API 访问密钥').password().copyable(),
+        NumberInput.make<FormShowcaseValues>('priceYuan').label('标准售价 (元)').min(0).max(99999).step(10),
         SliderField.make<FormShowcaseValues>('discountRange')
           .label('折扣预算区间')
           .range()
@@ -258,9 +241,7 @@ export function buildBasicFormSchema(): FormSchemaInput<FormShowcaseValues>[] {
           .columnSpan('full'),
       ]),
     Section.make<FormShowcaseValues>('选择器、日期与布尔交互控件')
-      .description(
-        '展示 Select / Combobox / Radio Cards / ToggleButtons / CheckboxList / DatePicker / TagsInput',
-      )
+      .description('展示 Select / Combobox / Radio Cards / ToggleButtons / CheckboxList / DatePicker / TagsInput')
       .icon(Tag)
       .columns(2)
       .schema([
@@ -410,10 +391,7 @@ export function buildAdvancedFormSchema(): FormSchemaInput<FormShowcaseValues>[]
               .icon(Box)
               .columns(2)
               .defaultData(() => ({ heading: '横幅标题', badge: 'HOT' }))
-              .schema([
-                TextInput.make('heading').label('主标题'),
-                TextInput.make('badge').label('角标文本'),
-              ]),
+              .schema([TextInput.make('heading').label('主标题'), TextInput.make('badge').label('角标文本')]),
             BuilderBlock.make('notice')
               .label('提示横条块')
               .icon(Megaphone)
@@ -471,12 +449,8 @@ export function buildLayoutFormSchema(): FormSchemaInput<FormShowcaseValues>[] {
               .from('sm')
               .gap('md')
               .schema([
-                SelectField.make<FormShowcaseValues, string>('category')
-                  .label('分类')
-                  .options(CATEGORY_OPTIONS),
-                SelectField.make<FormShowcaseValues, string>('region')
-                  .label('区域')
-                  .options(REGION_OPTIONS),
+                SelectField.make<FormShowcaseValues, string>('category').label('分类').options(CATEGORY_OPTIONS),
+                SelectField.make<FormShowcaseValues, string>('region').label('区域').options(REGION_OPTIONS),
               ]),
           ]),
       ]),
@@ -529,11 +503,7 @@ export function buildLayoutFormSchema(): FormSchemaInput<FormShowcaseValues>[] {
   ]
 }
 
-function recalcEstimatedTotal(
-  cost: unknown,
-  count: unknown,
-  setFieldValue: (field: string, value: unknown) => void,
-) {
+function recalcEstimatedTotal(cost: unknown, count: unknown, setFieldValue: (field: string, value: unknown) => void) {
   setFieldValue('estimatedTotal', Number(cost ?? 0) * Number(count ?? 0))
 }
 
@@ -557,9 +527,7 @@ export function buildReactiveFormSchema(): FormSchemaInput<FormShowcaseValues>[]
           .onValueChange(({ value, values, setFieldValue }) =>
             recalcEstimatedTotal(values.unitCost, value, setFieldValue),
           ),
-        NumberInput.make<FormShowcaseValues>('estimatedTotal')
-          .label('实时估算总额（自动派生）')
-          .disabled(),
+        NumberInput.make<FormShowcaseValues>('estimatedTotal').label('实时估算总额（自动派生）').disabled(),
         ToggleField.make<FormShowcaseValues>('enableDiscount')
           .label('启用优惠券码字段')
           .inlineLabelText('开启后展示下方折扣码输入框'),

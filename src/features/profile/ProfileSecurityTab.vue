@@ -6,11 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { useAuthStore } from '@/stores/auth'
-import {
-  createPasswordFormNodes,
-  passwordValidationSchema,
-  type PasswordFormValues,
-} from './schemas'
+import { createPasswordFormNodes, passwordValidationSchema, type PasswordFormValues } from './schemas'
 
 const { t } = useI18n()
 const authStore = useAuthStore()

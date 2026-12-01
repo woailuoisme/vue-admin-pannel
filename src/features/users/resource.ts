@@ -75,13 +75,7 @@ function toUserPayload(values: UserFormValues): UserPayload {
   }
 }
 
-export const usersResource = defineResource<
-  UserItem,
-  UserItem,
-  UserPayload,
-  Partial<UserPayload>,
-  UserFormValues
->({
+export const usersResource = defineResource<UserItem, UserItem, UserPayload, Partial<UserPayload>, UserFormValues>({
   name: 'users',
   i18nPrefix: 'users',
   invalidateKeys: [overviewKeys.all],
@@ -125,9 +119,7 @@ export const usersResource = defineResource<
         .label(() => t('users.columns.emailVerified'))
         .disabled((row) => !helpers.can('edit', row))
         .ariaLabel((row) => `${row.name} - ${t('users.columns.emailVerified')}`)
-        .tooltip((row) =>
-          row.emailVerified ? t('users.verified.true') : t('users.verified.false'),
-        )
+        .tooltip((row) => (row.emailVerified ? t('users.verified.true') : t('users.verified.false')))
         .onUpdate(async (item, next) => {
           await helpers.optimisticPatch({
             id: item.id,
@@ -142,9 +134,7 @@ export const usersResource = defineResource<
       ActionsColumn.make<UserItem>(() => t('users.columns.actions')).actions([
         resourceEditAction(helpers),
         Action.make<UserItem>('toggleBan')
-          .label((item) =>
-            item.status === 'active' ? t('users.banAction') : t('users.unbanAction'),
-          )
+          .label((item) => (item.status === 'active' ? t('users.banAction') : t('users.unbanAction')))
           .icon(Ban)
           .grouped()
           .visible((row) => helpers.can('edit', row))

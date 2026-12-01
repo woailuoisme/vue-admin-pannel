@@ -30,9 +30,7 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const tagList = computed(() =>
-  Array.isArray(modelValue.value) ? modelValue.value.map(String) : [],
-)
+const tagList = computed(() => (Array.isArray(modelValue.value) ? modelValue.value.map(String) : []))
 const placeholderText = computed(() => resolveLabel(config.placeholder))
 
 const availableSuggestions = computed(() => {
@@ -42,9 +40,7 @@ const availableSuggestions = computed(() => {
   return suggestions.filter((s) => !existing.has(s))
 })
 
-const isMaxReached = computed(
-  () => typeof config.max === 'number' && tagList.value.length >= config.max,
-)
+const isMaxReached = computed(() => typeof config.max === 'number' && tagList.value.length >= config.max)
 
 function onUpdate(val: unknown[]) {
   const clean = compact(val.map((item) => String(item).trim()))
@@ -77,10 +73,7 @@ function addSuggestion(tag: string) {
       <TagsInputInput :placeholder="placeholderText" @blur="emit('blur')" />
     </TagsInput>
 
-    <div
-      v-if="availableSuggestions.length > 0 && !isMaxReached"
-      class="flex flex-wrap items-center gap-1.5"
-    >
+    <div v-if="availableSuggestions.length > 0 && !isMaxReached" class="flex flex-wrap items-center gap-1.5">
       <button
         v-for="tag in availableSuggestions"
         :key="tag"

@@ -30,12 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from '@/components/ui/input-group'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
@@ -116,9 +111,7 @@ function clearSearch() {
   ctx.list.setSearch('')
 }
 
-const exportColumns = computed(
-  () => ctx.exportColumns?.() ?? deriveCsvColumnsFromTable(ctx.list.table),
-)
+const exportColumns = computed(() => ctx.exportColumns?.() ?? deriveCsvColumnsFromTable(ctx.list.table))
 const groupingOptions = computed(() => ctx.groupingOptions?.() ?? [])
 const hasGridView = computed(() => Boolean(ctx.gridConfig?.()))
 const isFetching = computed(() => ctx.list.query.isFetching.value)
@@ -126,9 +119,7 @@ const isFetching = computed(() => ctx.list.query.isFetching.value)
 const currentGroupingColumn = computed(() => ctx.list.grouping.value[0] ?? '__none__')
 
 const manageableColumns = computed(() => {
-  const leafCols = ctx.list.table
-    .getAllLeafColumns()
-    .filter((col) => col.id !== 'select' && col.id !== 'actions')
+  const leafCols = ctx.list.table.getAllLeafColumns().filter((col) => col.id !== 'select' && col.id !== 'actions')
   const order = ctx.list.columnOrder.value
   if (order.length === 0) {
     return leafCols
@@ -228,18 +219,11 @@ function handleExportCsv() {
           <DropdownMenuGroup>
             <DropdownMenuLabel>{{ t('table.grouping.groupBy') }}</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuRadioGroup
-              :model-value="currentGroupingColumn"
-              @update:model-value="onGroupingChange"
-            >
+            <DropdownMenuRadioGroup :model-value="currentGroupingColumn" @update:model-value="onGroupingChange">
               <DropdownMenuRadioItem value="__none__">
                 {{ t('table.grouping.none') }}
               </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem
-                v-for="opt in groupingOptions"
-                :key="opt.columnId"
-                :value="opt.columnId"
-              >
+              <DropdownMenuRadioItem v-for="opt in groupingOptions" :key="opt.columnId" :value="opt.columnId">
                 {{ opt.label }}
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
@@ -286,10 +270,7 @@ function handleExportCsv() {
           <DropdownMenuGroup>
             <DropdownMenuLabel>{{ t('table.density') }}</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuRadioGroup
-              :model-value="ctx.list.density.value"
-              @update:model-value="onDensityChange"
-            >
+            <DropdownMenuRadioGroup :model-value="ctx.list.density.value" @update:model-value="onDensityChange">
               <DropdownMenuRadioItem value="compact">
                 {{ t('table.densityCompact') }}
               </DropdownMenuRadioItem>

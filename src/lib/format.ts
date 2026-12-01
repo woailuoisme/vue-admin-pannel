@@ -23,9 +23,7 @@ const dateTimeFormatters = memoize(
     }),
 )
 
-const relativeFormatters = memoize(
-  (locale: string) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
-)
+const relativeFormatters = memoize((locale: string) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }))
 
 const numberFormatters = memoize((cacheKey: string) => {
   const [locale, rawDecimals] = cacheKey.split(':')
@@ -78,10 +76,7 @@ export function formatUtcDateTime(iso: string | null | undefined, locale = 'zh-C
   return dateTimeFormatters(locale).format(date)
 }
 
-export function formatRelativeTime(
-  iso: string | null | undefined,
-  locale = 'zh-CN',
-): string | null {
+export function formatRelativeTime(iso: string | null | undefined, locale = 'zh-CN'): string | null {
   if (!iso) return null
   const target = new Date(iso)
   if (Number.isNaN(target.getTime())) return null

@@ -38,9 +38,7 @@ const showSkeleton = useDelayedLoading(() => loading, { delayMs: 150, minDuratio
 const resolvedSchema = computed(() => resolveInfolistNodes(schema))
 const gridClass = computed(() => resolveGridColumnsClass(columns))
 const skeletonItems = computed(() => (typeof columns === 'number' ? columns : 2) * 2)
-const errorMessage = computed(() =>
-  error instanceof Error ? error.message : typeof error === 'string' ? error : '',
-)
+const errorMessage = computed(() => (error instanceof Error ? error.message : typeof error === 'string' ? error : ''))
 
 const { runner: infolistActionRunner, ownsHost: ownsActionHost } = useActionScope()
 </script>
@@ -54,12 +52,7 @@ const { runner: infolistActionRunner, ownsHost: ownsActionHost } = useActionScop
       </div>
     </div>
 
-    <ErrorAlert
-      v-else-if="error"
-      :description="errorMessage || undefined"
-      :class="className"
-      @retry="emit('retry')"
-    />
+    <ErrorAlert v-else-if="error" :description="errorMessage || undefined" :class="className" @retry="emit('retry')" />
 
     <div v-else-if="record" :class="cn('grid gap-5', gridClass, className)">
       <InfolistNodeRenderer

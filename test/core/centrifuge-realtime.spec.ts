@@ -56,13 +56,10 @@ const fakeEnv = vi.hoisted(() => {
     channel: string
     options?: { getToken?: (ctx: { channel: string }) => Promise<string> }
     state = 'unsubscribed'
-    historyMock = vi.fn<() => Promise<{ publications: Array<{ offset: number; data: unknown }> }>>(
-      async () => ({ publications: [{ offset: 5, data: { replay: true } }] }),
-    )
-    constructor(
-      channel: string,
-      options?: { getToken?: (ctx: { channel: string }) => Promise<string> },
-    ) {
+    historyMock = vi.fn<() => Promise<{ publications: Array<{ offset: number; data: unknown }> }>>(async () => ({
+      publications: [{ offset: 5, data: { replay: true } }],
+    }))
+    constructor(channel: string, options?: { getToken?: (ctx: { channel: string }) => Promise<string> }) {
       super()
       this.channel = channel
       this.options = options
@@ -113,10 +110,7 @@ const fakeEnv = vi.hoisted(() => {
     getSubscription(channel: string) {
       return this.subs.get(channel) ?? null
     }
-    newSubscription(
-      channel: string,
-      options?: { getToken?: (ctx: { channel: string }) => Promise<string> },
-    ) {
+    newSubscription(channel: string, options?: { getToken?: (ctx: { channel: string }) => Promise<string> }) {
       const sub = new FakeSubscription(channel, options)
       this.subs.set(channel, sub)
       createdSubs.push(sub)
@@ -247,9 +241,7 @@ describe('Centrifuge WSS realtime integration', () => {
     expect(resolveCentrifugeEndpoint('wss://centrifugo.local/connection/websocket')).toBe(
       'wss://centrifugo.local/connection/websocket',
     )
-    expect(resolveCentrifugeEndpoint('/connection/websocket')).toMatch(
-      /^wss?:\/\/.+\/connection\/websocket$/,
-    )
+    expect(resolveCentrifugeEndpoint('/connection/websocket')).toMatch(/^wss?:\/\/.+\/connection\/websocket$/)
   })
 
   it('reference-counts channel subscriptions across consumers and cleans up on scope dispose', async () => {
@@ -325,9 +317,7 @@ describe('Centrifuge WSS realtime integration', () => {
     const { state } = useCentrifuge()
     expect(state.value).toBe('connected')
 
-    const personalSub = fakeEnv.createdSubs.find(
-      (item) => item.channel === `notifications#${authStore.user?.id}`,
-    )
+    const personalSub = fakeEnv.createdSubs.find((item) => item.channel === `notifications#${authStore.user?.id}`)
     const adminSub = fakeEnv.createdSubs.find((item) => item.channel === 'admin:events')
     expect(personalSub).toBeDefined()
     expect(adminSub).toBeDefined()
@@ -436,9 +426,7 @@ describe('Centrifuge WSS realtime integration', () => {
         HttpResponse.json({ error: { code: 103, message: 'permission denied' } }),
       ),
     )
-    await expect(publishViaDevProxy('admin:events', { ping: true })).rejects.toThrow(
-      'permission denied',
-    )
+    await expect(publishViaDevProxy('admin:events', { ping: true })).rejects.toThrow('permission denied')
   })
 
   it('maps 401/403 token errors to UnauthorizedError, surfaces errors, and caps recentMessages at 50', async () => {
@@ -548,9 +536,7 @@ describe('Centrifuge WSS realtime integration', () => {
     })
 
     // Connect with endpoint input
-    await wrapper
-      .get('#centrifuge-endpoint')
-      .setValue('wss://centrifugo.local/connection/websocket')
+    await wrapper.get('#centrifuge-endpoint').setValue('wss://centrifugo.local/connection/websocket')
     const applyBtn = wrapper.findAll('button').find((b) => b.text().includes('应用并连接'))!
     await applyBtn.trigger('click')
     await flushPromises()
@@ -592,15 +578,11 @@ describe('Centrifuge WSS realtime integration', () => {
     await sendBtn.trigger('click')
     await flushPromises()
 
-    const notifyPresetBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes('模拟实时通知'))!
+    const notifyPresetBtn = wrapper.findAll('button').find((b) => b.text().includes('模拟实时通知'))!
     await notifyPresetBtn.trigger('click')
     await flushPromises()
 
-    const invalidatePresetBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes('刷新订单缓存'))!
+    const invalidatePresetBtn = wrapper.findAll('button').find((b) => b.text().includes('刷新订单缓存'))!
     await invalidatePresetBtn.trigger('click')
     await flushPromises()
 

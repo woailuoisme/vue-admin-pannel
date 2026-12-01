@@ -38,9 +38,7 @@ const descText = computed(() => resolveLabel(config.description))
 const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? defaultColumns))
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 const hasHeaderActions = computed(() => Boolean(config.headerActions?.length))
-const toggleAriaLabel = computed(() =>
-  t(open.value ? 'table.grouping.collapseGroup' : 'table.grouping.expandGroup'),
-)
+const toggleAriaLabel = computed(() => t(open.value ? 'table.grouping.collapseGroup' : 'table.grouping.expandGroup'))
 </script>
 
 <template>
@@ -48,8 +46,7 @@ const toggleAriaLabel = computed(() =>
     <CardHeader
       :class="
         cn(
-          (config.collapsible || hasHeaderActions) &&
-            'flex flex-row items-center justify-between gap-2',
+          (config.collapsible || hasHeaderActions) && 'flex flex-row items-center justify-between gap-2',
           config.compact && 'px-4',
         )
       "
@@ -67,11 +64,7 @@ const toggleAriaLabel = computed(() =>
         </div>
       </div>
       <div v-if="hasHeaderActions || config.collapsible" class="flex shrink-0 items-center gap-2">
-        <ActionGroup
-          v-if="hasHeaderActions"
-          :actions="config.headerActions!"
-          :context="actionContext"
-        />
+        <ActionGroup v-if="hasHeaderActions" :actions="config.headerActions!" :context="actionContext" />
         <CollapsibleTrigger v-if="config.collapsible" as-child>
           <Button type="button" variant="ghost" size="icon-sm" :aria-label="toggleAriaLabel">
             <ChevronDown class="transition-transform" :class="{ '-rotate-90': !open }" />
@@ -83,11 +76,7 @@ const toggleAriaLabel = computed(() =>
 
   <DefineSectionBody>
     <CardContent :class="cn('grid gap-4', config.compact && 'gap-3 px-4', gridClass)">
-      <RenderSchemaNode
-        v-for="(child, idx) in config.children"
-        :key="child.key ?? idx"
-        :node="child"
-      />
+      <RenderSchemaNode v-for="(child, idx) in config.children" :key="child.key ?? idx" :node="child" />
     </CardContent>
   </DefineSectionBody>
 

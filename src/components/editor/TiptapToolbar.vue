@@ -188,10 +188,7 @@ function onAlignChange(next: unknown) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuGroup>
-          <DropdownMenuItem
-            :disabled="editor.isActive('table')"
-            @select="insertDefaultTable(editor)"
-          >
+          <DropdownMenuItem :disabled="editor.isActive('table')" @select="insertDefaultTable(editor)">
             <Table2 />
             <span>{{ t('form.editorInsertTable') }}</span>
           </DropdownMenuItem>
@@ -214,10 +211,7 @@ function onAlignChange(next: unknown) {
               <span>{{ t('form.editorDeleteRow') }}</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              @select="editor.chain().focus().deleteTable().run()"
-            >
+            <DropdownMenuItem variant="destructive" @select="editor.chain().focus().deleteTable().run()">
               <Trash2 />
               <span>{{ t('form.editorDeleteTable') }}</span>
             </DropdownMenuItem>

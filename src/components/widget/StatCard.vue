@@ -99,9 +99,7 @@ const resolvedSparklineTone = computed<SparklineTone>(() => {
 
 const iconBgClass = computed(() => TONE_ICON_BG_CLASS_MAP[resolvedTone.value])
 const descriptionToneClass = computed(() =>
-  cfg.value.descriptionTone
-    ? TONE_ACCENT_CLASS_MAP[cfg.value.descriptionTone]
-    : 'text-muted-foreground',
+  cfg.value.descriptionTone ? TONE_ACCENT_CLASS_MAP[cfg.value.descriptionTone] : 'text-muted-foreground',
 )
 
 const sparklinePoints = computed(() => normalizeSparklinePoints(cfg.value.chart))
@@ -161,18 +159,12 @@ function handleCardActivate() {
         <Badge v-if="cfg.badge" :variant="cfg.badge.variant ?? 'secondary'">
           {{ cfg.badge.label }}
         </Badge>
-        <component
-          :is="cfg.icon"
-          v-if="cfg.icon && !iconAtStart"
-          class="size-4 text-muted-foreground"
-        />
+        <component :is="cfg.icon" v-if="cfg.icon && !iconAtStart" class="size-4 text-muted-foreground" />
       </div>
     </CardHeader>
 
     <CardContent class="flex flex-col gap-3">
-      <div
-        class="flex flex-col gap-2.5 @[240px]:flex-row @[240px]:items-end @[240px]:justify-between"
-      >
+      <div class="flex flex-col gap-2.5 @[240px]:flex-row @[240px]:items-end @[240px]:justify-between">
         <div class="flex min-w-0 items-center gap-3">
           <div
             v-if="iconAtStart"
@@ -212,10 +204,7 @@ function handleCardActivate() {
         <Progress :model-value="progressPercentage" />
       </div>
 
-      <div
-        v-if="cfg.deltaPct != null || cfg.description"
-        class="flex flex-wrap items-center gap-2 text-xs"
-      >
+      <div v-if="cfg.deltaPct != null || cfg.description" class="flex flex-wrap items-center gap-2 text-xs">
         <Badge v-if="cfg.deltaPct != null" :variant="isPositive ? 'secondary' : 'destructive'">
           <TrendingUp v-if="isPositive" data-icon="inline-start" />
           <TrendingDown v-else data-icon="inline-start" />
@@ -224,10 +213,7 @@ function handleCardActivate() {
 
         <span v-if="cfg.deltaLabel" class="text-muted-foreground">{{ cfg.deltaLabel }}</span>
 
-        <span
-          v-if="cfg.description"
-          :class="cn('inline-flex items-center gap-1', descriptionToneClass)"
-        >
+        <span v-if="cfg.description" :class="cn('inline-flex items-center gap-1', descriptionToneClass)">
           <component
             :is="cfg.descriptionIcon"
             v-if="cfg.descriptionIcon && cfg.descriptionIconPosition !== 'after'"

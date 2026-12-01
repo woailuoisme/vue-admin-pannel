@@ -70,9 +70,7 @@ function onUpdate(val: unknown) {
           cn(
             'flex cursor-pointer items-start gap-2.5',
             config.cards && 'rounded-lg border p-3 transition-colors hover:bg-muted/40',
-            config.cards &&
-              currentStringValue === opt.value &&
-              'border-primary bg-primary/5 ring-1 ring-primary/30',
+            config.cards && currentStringValue === opt.value && 'border-primary bg-primary/5 ring-1 ring-primary/30',
             (disabled || opt.disabled) && 'cursor-not-allowed opacity-60',
           )
         "

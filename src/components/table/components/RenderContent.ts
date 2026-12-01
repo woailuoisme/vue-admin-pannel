@@ -9,7 +9,6 @@ export const RenderContent = defineComponent({
     },
   },
   setup(props) {
-    return () =>
-      typeof props.content === 'function' ? (props.content as () => VNodeChild)() : props.content
+    return () => (typeof props.content === 'function' ? (props.content as () => VNodeChild)() : props.content)
   },
 })

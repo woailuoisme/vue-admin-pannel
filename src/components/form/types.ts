@@ -14,12 +14,7 @@ import type {
   SchemaTabsConfig,
   SchemaTypedNode,
 } from '@/components/schema'
-import type {
-  GridColumnCount,
-  LayoutColumnSpan,
-  LayoutGridColumns,
-  ResponsiveGridColumns,
-} from '@/lib/layout-grid'
+import type { GridColumnCount, LayoutColumnSpan, LayoutGridColumns, ResponsiveGridColumns } from '@/lib/layout-grid'
 import type { SharedFileUploadOptions, UploadedFileItem } from '@/lib/upload-types'
 
 export type { SharedFileUploadOptions, UploadedFileItem }
@@ -51,10 +46,7 @@ export type AsyncOptionsFetcher<TValues extends FormValues = FormValues> = (
   signal?: AbortSignal,
 ) => Promise<readonly SelectOption[]>
 
-export interface FieldInlineActionContext<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> {
+export interface FieldInlineActionContext<TValues extends FormValues = FormValues, TValue = unknown> {
   value: TValue
   setValue: (next: TValue) => void
   values: TValues
@@ -73,10 +65,7 @@ export type TextInputInlineAction<TValues extends FormValues = FormValues, TValu
   | FieldInlineAction<TValues, TValue>
   | Action<FieldInlineActionContext<TValues, TValue>>
 
-export interface FieldValueChangeContext<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> {
+export interface FieldValueChangeContext<TValues extends FormValues = FormValues, TValue = unknown> {
   value: TValue
   values: TValues
   setFieldValue: (name: string, next: unknown) => void
@@ -103,9 +92,7 @@ export interface BaseFormField<
   debounceMs?: number
 }
 
-export interface TextInputFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues, string> {
+export interface TextInputFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues, string> {
   kind: 'text'
   type?: 'text' | 'email' | 'password' | 'url' | 'number' | 'tel'
   placeholder?: string | (() => string)
@@ -122,10 +109,7 @@ export interface TextInputFieldConfig<
   datalist?: readonly string[]
 }
 
-export interface TextareaFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
-  TValues,
-  string
-> {
+export interface TextareaFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues, string> {
   kind: 'textarea'
   placeholder?: string | (() => string)
   rows?: number
@@ -134,9 +118,7 @@ export interface TextareaFieldConfig<TValues extends FormValues = FormValues> ex
   maxLength?: number
 }
 
-export interface SelectFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface SelectFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues> {
   kind: 'select'
   options: ReactiveOpt<readonly (SelectOption | SelectOptionGroup)[], TValues>
   asyncOptions?: AsyncOptionsFetcher<TValues>
@@ -145,9 +127,7 @@ export interface SelectFieldConfig<
   nullableLabel?: string | (() => string)
 }
 
-export interface ComboboxFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface ComboboxFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues> {
   kind: 'combobox'
   options: ReactiveOpt<readonly SelectOption[], TValues>
   asyncOptions?: AsyncOptionsFetcher<TValues>
@@ -158,17 +138,15 @@ export interface ComboboxFieldConfig<
   clearable?: boolean
 }
 
-export interface SwitchFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
-  TValues,
-  boolean
-> {
+export interface SwitchFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues, boolean> {
   kind: 'switch' | 'checkbox'
   inlineLabelText?: string | (() => string)
 }
 
-export interface CheckboxListFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues, string[]> {
+export interface CheckboxListFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  string[]
+> {
   kind: 'checkbox-list'
   options: ReactiveOpt<readonly SelectOption[], TValues>
   asyncOptions?: AsyncOptionsFetcher<TValues>
@@ -178,9 +156,7 @@ export interface CheckboxListFieldConfig<
   bulkToggleable?: boolean
 }
 
-export interface RadioFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface RadioFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues> {
   kind: 'radio'
   options: ReactiveOpt<readonly SelectOption[], TValues>
   asyncOptions?: AsyncOptionsFetcher<TValues>
@@ -194,9 +170,7 @@ export interface RadioFieldConfig<
 
 export type ToggleButtonColor = 'primary' | 'success' | 'warning' | 'danger' | 'neutral'
 
-export interface ToggleButtonsFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface ToggleButtonsFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues> {
   kind: 'toggle-buttons'
   options?: ReactiveOpt<readonly SelectOption[], TValues>
   asyncOptions?: AsyncOptionsFetcher<TValues>
@@ -208,10 +182,7 @@ export interface ToggleButtonsFieldConfig<
   hiddenButtonLabels?: boolean
 }
 
-export interface NumberFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
-  TValues,
-  number
-> {
+export interface NumberFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues, number> {
   kind: 'number'
   min?: number
   max?: number
@@ -222,9 +193,7 @@ export interface NumberFieldConfig<TValues extends FormValues = FormValues> exte
   placeholder?: string | (() => string)
 }
 
-export interface SliderFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface SliderFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues> {
   kind: 'slider'
   min?: number
   max?: number
@@ -234,28 +203,23 @@ export interface SliderFieldConfig<
   showValue?: boolean
 }
 
-export interface ColorPickerFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues, string> {
+export interface ColorPickerFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  string
+> {
   kind: 'color'
   swatches?: readonly string[]
   clearable?: boolean
 }
 
-export interface TagsFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
-  TValues,
-  string[]
-> {
+export interface TagsFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues, string[]> {
   kind: 'tags'
   placeholder?: string | (() => string)
   max?: number
   suggestions?: readonly string[]
 }
 
-export interface OtpFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
-  TValues,
-  string
-> {
+export interface OtpFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues, string> {
   kind: 'otp'
   length?: number
   separatorAfter?: number
@@ -271,9 +235,7 @@ export interface DatePickerPreset {
   value: () => string | DateRangeValue
 }
 
-export interface DatePickerFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface DatePickerFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues> {
   kind: 'date'
   mode?: 'date' | 'datetime' | 'time' | 'range'
   placeholder?: string | (() => string)
@@ -309,9 +271,10 @@ export interface FileUploadFieldConfig<TValues extends FormValues = FormValues>
   onUpload?: (file: File) => Promise<UploadedFileItem | string>
 }
 
-export interface MarkdownEditorFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues, string> {
+export interface MarkdownEditorFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<
+  TValues,
+  string
+> {
   kind: 'markdown'
   placeholder?: string | (() => string)
   minHeightClass?: string
@@ -320,9 +283,7 @@ export interface MarkdownEditorFieldConfig<
   defaultViewMode?: 'wysiwyg' | 'split' | 'source'
 }
 
-export interface RichEditorFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues> {
+export interface RichEditorFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues> {
   kind: 'rich-editor'
   placeholder?: string | (() => string)
   minHeightClass?: string
@@ -334,9 +295,7 @@ export interface RichEditorFieldConfig<
   enableFloatingMenu?: boolean
 }
 
-export interface CodeEditorFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormField<TValues, string> {
+export interface CodeEditorFieldConfig<TValues extends FormValues = FormValues> extends BaseFormField<TValues, string> {
   kind: 'code'
   language?: string
   placeholder?: string | (() => string)
@@ -395,18 +354,13 @@ export interface BuilderFieldConfig<TValues extends FormValues = FormValues> ext
   blocks: readonly BuilderBlockConfig[]
 }
 
-export interface HiddenFieldConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormNode<TValues> {
+export interface HiddenFieldConfig<TValues extends FormValues = FormValues> extends BaseFormNode<TValues> {
   kind: 'hidden'
   name: string
   label?: string
 }
 
-export interface CustomFieldRenderContext<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> {
+export interface CustomFieldRenderContext<TValues extends FormValues = FormValues, TValue = unknown> {
   value: TValue
   setValue: (next: TValue) => void
   setFieldValue: (name: string, next: unknown) => void
@@ -414,10 +368,10 @@ export interface CustomFieldRenderContext<
   invalid: boolean
 }
 
-export interface CustomFieldConfig<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> extends BaseFormField<TValues, TValue> {
+export interface CustomFieldConfig<TValues extends FormValues = FormValues, TValue = unknown> extends BaseFormField<
+  TValues,
+  TValue
+> {
   kind: 'custom'
   render: (ctx: CustomFieldRenderContext<TValues, TValue>) => VNodeChild
 }
@@ -451,21 +405,20 @@ export interface FormGridConfig<TValues extends FormValues = FormValues> extends
   SchemaTypedNode<TValues>,
   TValues
 > {}
-export interface FormSectionConfig<
-  TValues extends FormValues = FormValues,
-> extends SchemaSectionConfig<SchemaTypedNode<TValues>, TValues> {}
-export interface FormFieldsetConfig<
-  TValues extends FormValues = FormValues,
-> extends SchemaFieldsetConfig<SchemaTypedNode<TValues>, TValues> {}
+export interface FormSectionConfig<TValues extends FormValues = FormValues> extends SchemaSectionConfig<
+  SchemaTypedNode<TValues>,
+  TValues
+> {}
+export interface FormFieldsetConfig<TValues extends FormValues = FormValues> extends SchemaFieldsetConfig<
+  SchemaTypedNode<TValues>,
+  TValues
+> {}
 export interface FormFlexConfig<TValues extends FormValues = FormValues> extends SchemaFlexConfig<
   SchemaTypedNode<TValues>,
   TValues
 > {}
-export type FormCalloutConfig<TValues extends FormValues = FormValues> =
-  SchemaCalloutConfig<TValues>
-export type FormTabItemConfig<TValues extends FormValues = FormValues> = SchemaTabItemConfig<
-  SchemaTypedNode<TValues>
->
+export type FormCalloutConfig<TValues extends FormValues = FormValues> = SchemaCalloutConfig<TValues>
+export type FormTabItemConfig<TValues extends FormValues = FormValues> = SchemaTabItemConfig<SchemaTypedNode<TValues>>
 export interface FormTabsConfig<TValues extends FormValues = FormValues> extends SchemaTabsConfig<
   SchemaTypedNode<TValues>,
   TValues
@@ -480,9 +433,7 @@ export interface FormWizardStepConfig<TValues extends FormValues = FormValues> {
   children: readonly FormSchemaNode<TValues>[]
 }
 
-export interface FormWizardConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormNode<TValues> {
+export interface FormWizardConfig<TValues extends FormValues = FormValues> extends BaseFormNode<TValues> {
   kind: 'wizard'
   steps: readonly FormWizardStepConfig<TValues>[]
   submitLabel?: string | (() => string)
@@ -507,9 +458,7 @@ export interface FormFieldBuilderLike<TValues extends FormValues = FormValues> {
   toConfig: () => FormFieldConfig<TValues>
 }
 
-export type FormSchemaInput<TValues extends FormValues = FormValues> = SchemaNodeInput<
-  FormSchemaNode<TValues>
->
+export type FormSchemaInput<TValues extends FormValues = FormValues> = SchemaNodeInput<FormSchemaNode<TValues>>
 
 export type FormFieldInput<TValues extends FormValues = FormValues> =
   | FormFieldBuilderLike<TValues>

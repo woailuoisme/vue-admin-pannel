@@ -1,22 +1,12 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  type Action,
-  ActionGroup,
-  ActionModalHost,
-  useScopedActionRunner,
-} from '@/components/action'
+import { type Action, ActionGroup, ActionModalHost, useScopedActionRunner } from '@/components/action'
 import { Infolist, type InfolistNodeInput } from '@/components/infolist'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { cn } from 'cn'
-import type {
-  ResourceAction,
-  ResourceOptimisticPatchInput,
-  ResourceRecord,
-  ResourceShowConfig,
-} from '../types'
+import type { ResourceAction, ResourceOptimisticPatchInput, ResourceRecord, ResourceShowConfig } from '../types'
 
 const {
   record,
@@ -31,9 +21,7 @@ const {
   config: ResourceShowConfig<any, any, any>
   deps?: unknown
   updating?: boolean
-  onOptimisticPatch: (
-    input: ResourceOptimisticPatchInput<ResourceRecord, object>,
-  ) => Promise<unknown>
+  onOptimisticPatch: (input: ResourceOptimisticPatchInput<ResourceRecord, object>) => Promise<unknown>
   can: (action: ResourceAction, record?: ResourceRecord) => boolean
 }>()
 
@@ -81,12 +69,7 @@ const footerSummary = computed(() => config.footerSummary?.(record, { t, locale 
         </span>
       </div>
 
-      <ActionGroup
-        v-if="headerActions.length > 0"
-        :actions="headerActions"
-        :context="record"
-        :runner="actionRunner"
-      />
+      <ActionGroup v-if="headerActions.length > 0" :actions="headerActions" :context="record" :runner="actionRunner" />
     </div>
 
     <Separator />

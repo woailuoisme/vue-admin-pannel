@@ -194,8 +194,7 @@ export function connectRealtime(): boolean {
 /** 断开 Centrifugo WebSocket 连接并保持配置 */
 export function disconnectRealtime(): void {
   if (!client) {
-    connectionState.value =
-      isRealtimeConfigured() && connectionState.value !== 'idle' ? 'disconnected' : 'idle'
+    connectionState.value = isRealtimeConfigured() && connectionState.value !== 'idle' ? 'disconnected' : 'idle'
     return
   }
   client.disconnect()
@@ -317,13 +316,10 @@ export async function publishViaDevProxy(channel: string, data: unknown): Promis
   if (!import.meta.env.DEV) {
     throw new Error('publishViaDevProxy is only available in Vite dev mode')
   }
-  const response = await ofetch<{ error?: { code?: number; message?: string } }>(
-    '/_centrifuge/api/publish',
-    {
-      method: 'POST',
-      body: { channel, data },
-    },
-  )
+  const response = await ofetch<{ error?: { code?: number; message?: string } }>('/_centrifuge/api/publish', {
+    method: 'POST',
+    body: { channel, data },
+  })
   if (response?.error) {
     throw new Error(response.error.message || `Centrifugo publish error (${response.error.code})`)
   }
@@ -346,15 +342,11 @@ if (import.meta.hot) {
 }
 
 const readonlyRealtimeState = {
-  connectionState: shallowReadonly(connectionState) as Readonly<
-    ShallowRef<RealtimeConnectionState>
-  >,
+  connectionState: shallowReadonly(connectionState) as Readonly<ShallowRef<RealtimeConnectionState>>,
   clientError: shallowReadonly(clientError) as Readonly<ShallowRef<string | null>>,
   clientId: shallowReadonly(clientId) as Readonly<ShallowRef<string | null>>,
   lastConnectedAt: shallowReadonly(lastConnectedAt) as Readonly<ShallowRef<string | null>>,
-  recentMessages: shallowReadonly(recentMessages) as Readonly<
-    ShallowRef<readonly RealtimeEnvelope[]>
-  >,
+  recentMessages: shallowReadonly(recentMessages) as Readonly<ShallowRef<readonly RealtimeEnvelope[]>>,
   configuredEndpoint: shallowReadonly(configuredEndpoint) as Readonly<ShallowRef<string | null>>,
   clientEpoch: shallowReadonly(clientEpoch) as Readonly<ShallowRef<number>>,
 } as const

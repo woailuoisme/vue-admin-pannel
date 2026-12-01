@@ -50,8 +50,4 @@ export const adminTableHook = createTableHook({
   groupedColumnMode: false,
 })
 
-export const {
-  useAppTable,
-  createAppColumnHelper,
-  useTableContext: useAppTableContext,
-} = adminTableHook
+export const { useAppTable, createAppColumnHelper, useTableContext: useAppTableContext } = adminTableHook

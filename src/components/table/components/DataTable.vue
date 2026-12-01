@@ -8,14 +8,7 @@ import { ErrorAlert } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { cn } from 'cn'
 import { resolvePathValue } from '@/lib/path'
@@ -66,20 +59,12 @@ const headerGroups = computed(() => {
 
   return centerGroups.map((centerGroup, idx) => ({
     id: centerGroup.id,
-    headers: [
-      ...(startGroups[idx]?.headers ?? []),
-      ...centerGroup.headers,
-      ...(endGroups[idx]?.headers ?? []),
-    ],
+    headers: [...(startGroups[idx]?.headers ?? []), ...centerGroup.headers, ...(endGroups[idx]?.headers ?? [])],
   }))
 })
 
 function getOrderedCells(row: Row<AdminTableFeatures, Record<string, unknown>>) {
-  return [
-    ...row.getStartVisibleCells(),
-    ...row.getCenterVisibleCells(),
-    ...row.getEndVisibleCells(),
-  ]
+  return [...row.getStartVisibleCells(), ...row.getCenterVisibleCells(), ...row.getEndVisibleCells()]
 }
 
 const tableWrapperRef = useTemplateRef<HTMLDivElement>('tableWrapper')
@@ -163,8 +148,7 @@ function getPinnedClass(
   const pinned = column.getIsPinned()
   if (!pinned) return ''
 
-  const showStartShadow =
-    pinned === 'start' && column.getIsLastColumn('start') && canScrollStart.value
+  const showStartShadow = pinned === 'start' && column.getIsLastColumn('start') && canScrollStart.value
   const showEndShadow = pinned === 'end' && column.getIsFirstColumn('end') && canScrollEnd.value
 
   return cn(
@@ -177,9 +161,7 @@ function getPinnedClass(
   )
 }
 
-function getColumnStyle(
-  column: Column<AdminTableFeatures, Record<string, unknown>, unknown>,
-): CSSProperties {
+function getColumnStyle(column: Column<AdminTableFeatures, Record<string, unknown>, unknown>): CSSProperties {
   const style: CSSProperties = {}
   const pinned = column.getIsPinned()
   if (pinned === 'start') {
@@ -188,8 +170,7 @@ function getColumnStyle(
     style.right = `${column.getAfter('end')}px`
   }
 
-  const hasCustomWidth =
-    ctx.list.columnSizing.value[column.id] !== undefined || column.columnDef.size !== undefined
+  const hasCustomWidth = ctx.list.columnSizing.value[column.id] !== undefined || column.columnDef.size !== undefined
   if (hasCustomWidth) {
     style.width = `${column.getSize()}px`
   }
@@ -258,12 +239,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
 
 <template>
   <div class="flex min-w-0 flex-col gap-4">
-    <ErrorAlert
-      v-if="isError"
-      :description="errorMessage"
-      :retrying="fetching"
-      @retry="ctx.list.refetch()"
-    />
+    <ErrorAlert v-if="isError" :description="errorMessage" :retrying="fetching" @retry="ctx.list.refetch()" />
     <div
       v-if="!isError || rows.length > 0"
       ref="tableWrapper"
@@ -297,9 +273,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
           </TableRow>
         </TableHeader>
 
-        <TableBody
-          :class="cn(fetching && !loading && 'opacity-70 transition-opacity duration-150')"
-        >
+        <TableBody :class="cn(fetching && !loading && 'opacity-70 transition-opacity duration-150')">
           <template v-if="showLoadingSkeleton">
             <TableRow v-for="n in 5" :key="n">
               <TableCell v-for="c in visibleColCount" :key="c" :class="densityCellClass">
@@ -320,9 +294,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                         variant="ghost"
                         size="icon-xs"
                         :aria-label="
-                          row.getIsExpanded()
-                            ? t('table.grouping.collapseGroup')
-                            : t('table.grouping.expandGroup')
+                          row.getIsExpanded() ? t('table.grouping.collapseGroup') : t('table.grouping.expandGroup')
                         "
                         @click="row.toggleExpanded()"
                       >
@@ -355,11 +327,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                 v-else
                 :data-state="row.getIsSelected() ? 'selected' : undefined"
                 :class="
-                  cn(
-                    'group/row',
-                    striped && 'even:bg-muted/30',
-                    isClickable && 'cursor-pointer hover:bg-muted/50',
-                  )
+                  cn('group/row', striped && 'even:bg-muted/30', isClickable && 'cursor-pointer hover:bg-muted/50')
                 "
                 @mouseenter="ctx.onRowHover?.(row.original)"
                 @mouseleave="ctx.onRowLeave?.()"
@@ -374,8 +342,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                   :class="
                     cn(
                       densityCellClass,
-                      (cell.column.columnDef.meta as TableColumnMeta | undefined)?.truncate &&
-                        'max-w-0 truncate',
+                      (cell.column.columnDef.meta as TableColumnMeta | undefined)?.truncate && 'max-w-0 truncate',
                       getAlignClass(cell.column.columnDef.meta as TableColumnMeta | undefined),
                       getPinnedClass(cell.column),
                     )

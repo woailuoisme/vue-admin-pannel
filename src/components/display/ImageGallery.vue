@@ -6,13 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { cn } from 'cn'
 import ImageThumb from './ImageThumb.vue'
@@ -70,9 +64,7 @@ const activeIndex = shallowRef(0)
 const stageError = shallowRef(false)
 
 const activeItem = computed(() => items[activeIndex.value] ?? items[0])
-const lightboxTitle = computed(
-  () => activeItem.value?.alt || title || t('table.image.lightboxTitle'),
-)
+const lightboxTitle = computed(() => activeItem.value?.alt || title || t('table.image.lightboxTitle'))
 
 /** 仅允许 http(s) 与站内相对路径，避免数据注入 `javascript:` 等危险协议 */
 const originHref = computed(() => {
@@ -128,8 +120,7 @@ const countBadgeClass = computed(() =>
     aspect === 'square' && 'aspect-square',
     SHAPE_CLASSES[shape],
     layout === 'stacked' && 'ring-2 ring-background',
-    previewEnabled.value &&
-      'cursor-pointer transition-colors hover:bg-accent hover:text-accent-foreground',
+    previewEnabled.value && 'cursor-pointer transition-colors hover:bg-accent hover:text-accent-foreground',
   ),
 )
 </script>
@@ -160,10 +151,7 @@ const countBadgeClass = computed(() =>
       @select="openAt(0)"
     />
 
-    <div
-      v-else
-      :class="cn('inline-flex items-center', layout === 'stacked' ? 'group/gallery' : 'gap-1.5')"
-    >
+    <div v-else :class="cn('inline-flex items-center', layout === 'stacked' ? 'group/gallery' : 'gap-1.5')">
       <ImageThumb
         v-for="(item, idx) in visibleItems"
         :key="`${item.src}-${idx}`"
@@ -176,11 +164,7 @@ const countBadgeClass = computed(() =>
         :ring="ring || layout === 'stacked'"
         :interactive="previewEnabled"
         :class="stackedOffsetClass(idx)"
-        :aria-label="
-          previewEnabled
-            ? t('table.image.previewAria', { index: idx + 1, total: items.length })
-            : undefined
-        "
+        :aria-label="previewEnabled ? t('table.image.previewAria', { index: idx + 1, total: items.length }) : undefined"
         @select="openAt(idx)"
       />
 
@@ -217,11 +201,7 @@ const countBadgeClass = computed(() =>
     </div>
 
     <Dialog v-if="previewEnabled" v-model:open="lightboxOpen">
-      <DialogContent
-        class="max-w-3xl gap-3 p-4 sm:p-5"
-        @click.stop
-        @keydown="handleLightboxKeydown"
-      >
+      <DialogContent class="max-w-3xl gap-3 p-4 sm:p-5" @click.stop @keydown="handleLightboxKeydown">
         <DialogHeader class="flex-row items-center justify-between gap-3 pr-6 text-left">
           <div class="flex min-w-0 items-center gap-2">
             <DialogTitle class="truncate text-sm font-medium">
@@ -246,12 +226,7 @@ const countBadgeClass = computed(() =>
             class="max-h-[65vh] w-auto max-w-full object-contain"
             @error="stageError = true"
           />
-          <EmptyState
-            v-else
-            :icon="ImageOff"
-            :description="t('table.image.brokenImage')"
-            class="border-0 py-12"
-          />
+          <EmptyState v-else :icon="ImageOff" :description="t('table.image.brokenImage')" class="border-0 py-12" />
 
           <template v-if="items.length > 1">
             <Button
@@ -278,10 +253,7 @@ const countBadgeClass = computed(() =>
         </div>
 
         <div class="flex items-center justify-between gap-3">
-          <div
-            v-if="items.length > 1"
-            class="flex flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
-          >
+          <div v-if="items.length > 1" class="flex flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
             <button
               v-for="(item, idx) in items"
               :key="`strip-${item.src}-${idx}`"

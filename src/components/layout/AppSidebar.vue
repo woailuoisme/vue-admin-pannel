@@ -33,9 +33,7 @@ const { t } = useI18n()
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" as-child>
             <RouterLink to="/">
-              <div
-                class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"
-              >
+              <div class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <LayoutDashboard class="size-4" />
               </div>
               <div class="grid flex-1 text-left text-sm leading-tight">

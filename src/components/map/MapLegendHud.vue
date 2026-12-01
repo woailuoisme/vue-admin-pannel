@@ -78,10 +78,7 @@ const collapsed = shallowRef(defaultCollapsed)
           />
           <span class="font-medium">{{ item.label }}</span>
         </span>
-        <span
-          v-if="item.count !== undefined"
-          class="font-mono text-[11px] text-muted-foreground tabular-nums"
-        >
+        <span v-if="item.count !== undefined" class="font-mono text-[11px] text-muted-foreground tabular-nums">
           {{ item.count }}
         </span>
       </Button>

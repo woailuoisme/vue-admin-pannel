@@ -12,12 +12,7 @@ import { useCan } from '../composables/useResourceContext'
 import { useResourceDetailController } from '../composables/useResourceDetailController'
 import { useResourceMutations } from '../composables/useResourceMutations'
 import { createResourceDeleteAction } from '../presets'
-import type {
-  AnyResourceDefinition,
-  ResourceAction,
-  ResourceOptimisticPatchInput,
-  ResourceRecord,
-} from '../types'
+import type { AnyResourceDefinition, ResourceAction, ResourceOptimisticPatchInput, ResourceRecord } from '../types'
 import ResourceFormModal from './ResourceFormModal.vue'
 import ResourceShowView from './ResourceShowView.vue'
 
@@ -85,9 +80,7 @@ async function handleEditSubmit(payload: unknown, editingId?: string) {
   await mutations.submitRecord(payload as object, editingId)
 }
 
-async function handleOptimisticPatch(
-  input: ResourceOptimisticPatchInput<ResourceRecord, object>,
-): Promise<unknown> {
+async function handleOptimisticPatch(input: ResourceOptimisticPatchInput<ResourceRecord, object>): Promise<unknown> {
   updating.value = true
   try {
     return await mutations.optimisticPatch(input)
@@ -127,10 +120,7 @@ async function handleOptimisticPatch(
 
     <Card v-if="detailState.showSkeleton.value">
       <CardContent class="pt-6">
-        <DetailSkeleton
-          :with-map="Boolean(showConfig.skeletonWithMap)"
-          :rows="showConfig.skeletonRows ?? 4"
-        />
+        <DetailSkeleton :with-map="Boolean(showConfig.skeletonWithMap)" :rows="showConfig.skeletonRows ?? 4" />
       </CardContent>
     </Card>
 

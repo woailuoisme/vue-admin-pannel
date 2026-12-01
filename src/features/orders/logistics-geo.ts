@@ -138,9 +138,7 @@ const STATUS_PROGRESS: Record<OrderStatus, number> = {
 /** 根据订单收货地址及状态生成确定性仓库与履约路径 */
 export function resolveOrderLogisticsTrace(order: OrderDetail): OrderLogisticsTrace {
   const normalizedAddr = order.shippingAddress.toLowerCase()
-  const matchedCity = CITY_MATCHERS.find((entry) =>
-    entry.keywords.some((kw) => normalizedAddr.includes(kw)),
-  )
+  const matchedCity = CITY_MATCHERS.find((entry) => entry.keywords.some((kw) => normalizedAddr.includes(kw)))
 
   const destination: LngLatTuple = matchedCity?.coordinates ?? [120.1551, 30.2741]
 

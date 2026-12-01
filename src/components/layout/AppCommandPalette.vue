@@ -2,25 +2,12 @@
 import { computed, watch, type Component } from 'vue'
 import { useMagicKeys } from '@vueuse/core'
 import { Languages, Moon, Search, Sun } from '@lucide/vue'
-import {
-  ListboxContent,
-  ListboxFilter,
-  ListboxGroup,
-  ListboxGroupLabel,
-  ListboxItem,
-  ListboxRoot,
-} from 'reka-ui'
+import { ListboxContent, ListboxFilter, ListboxGroup, ListboxGroupLabel, ListboxItem, ListboxRoot } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useResourceGlobalSearch } from '@/components/resource'
 import { Badge } from '@/components/ui/badge'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Separator } from '@/components/ui/separator'
@@ -100,12 +87,9 @@ const navCommandGroups = computed<PaletteGroup[]>(() => {
   for (const item of filteredNavItems.value) {
     const isExtra = item.source === 'extra'
     const fallbackKey = isExtra ? '__account__' : '__default__'
-    const groupKey =
-      item.groupKey ?? (item.parentTitle ? `parent:${item.parentTitle}` : fallbackKey)
+    const groupKey = item.groupKey ?? (item.parentTitle ? `parent:${item.parentTitle}` : fallbackKey)
     const groupLabel =
-      item.groupTitle ??
-      item.parentTitle ??
-      (isExtra ? t('nav.commandAccountGroup') : t('nav.commandGroup'))
+      item.groupTitle ?? item.parentTitle ?? (isExtra ? t('nav.commandAccountGroup') : t('nav.commandGroup'))
 
     let group = grouped.get(groupKey)
     if (!group) {
@@ -182,9 +166,7 @@ const orderedGroups = computed<PaletteGroup[]>(() => {
   return [...nav, ...search, ...actions]
 })
 
-const isSearching = computed(
-  () => commandSearch.state.value.isPending || commandSearch.state.value.isExecuting,
-)
+const isSearching = computed(() => commandSearch.state.value.isPending || commandSearch.state.value.isExecuting)
 
 async function navigateTo(to: string) {
   open.value = false
@@ -258,9 +240,7 @@ function handleToggleLocale() {
                   class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs font-medium text-muted-foreground"
                 >
                   <span>{{ group.label }}</span>
-                  <span class="tabular-nums text-muted-foreground/80">{{
-                    group.items.length
-                  }}</span>
+                  <span class="tabular-nums text-muted-foreground/80">{{ group.items.length }}</span>
                 </ListboxGroupLabel>
 
                 <ListboxItem
@@ -275,17 +255,10 @@ function handleToggleLocale() {
                   <span :class="cn('min-w-0 truncate', entry.monoLabel && 'font-mono')">
                     {{ entry.label }}
                   </span>
-                  <span
-                    v-if="entry.subtitle"
-                    class="min-w-0 truncate text-xs text-muted-foreground"
-                  >
+                  <span v-if="entry.subtitle" class="min-w-0 truncate text-xs text-muted-foreground">
                     {{ entry.subtitle }}
                   </span>
-                  <Badge
-                    v-if="entry.badge !== undefined"
-                    variant="secondary"
-                    class="ml-auto shrink-0 tabular-nums"
-                  >
+                  <Badge v-if="entry.badge !== undefined" variant="secondary" class="ml-auto shrink-0 tabular-nums">
                     {{ entry.badge }}
                   </Badge>
                 </ListboxItem>

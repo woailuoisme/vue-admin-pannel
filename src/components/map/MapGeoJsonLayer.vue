@@ -131,16 +131,8 @@ const layerSpec = computed<LayerSpecification>(() => {
   } as LayerSpecification
 })
 
-function handleLayerClick(event: {
-  features: GeoJSON.Feature[]
-  coordinates: { lng: number; lat: number }
-}) {
-  emit(
-    'click',
-    event.features[0] ?? null,
-    [event.coordinates.lng, event.coordinates.lat],
-    event.features,
-  )
+function handleLayerClick(event: { features: GeoJSON.Feature[]; coordinates: { lng: number; lat: number } }) {
+  emit('click', event.features[0] ?? null, [event.coordinates.lng, event.coordinates.lat], event.features)
 }
 </script>
 

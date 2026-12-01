@@ -26,12 +26,7 @@ export const overviewHandlers = [
     const url = new URL(request.url)
     const rawRange = url.searchParams.get('range')
     if (rawRange && rawRange !== '7d' && rawRange !== '30d' && rawRange !== '90d') {
-      return errorResponse(
-        400,
-        'BAD_REQUEST',
-        'Invalid range parameter. Use 7d, 30d, or 90d.',
-        request,
-      )
+      return errorResponse(400, 'BAD_REQUEST', 'Invalid range parameter. Use 7d, 30d, or 90d.', request)
     }
 
     const days = getRangeDays(rawRange)
@@ -81,9 +76,7 @@ export const overviewHandlers = [
       const bucketStart = bucketEnd - stepDays * 86_400_000
       const bucketOrders = currentOrders.filter((o) => {
         const ts = new Date(o.createdAt).getTime()
-        return idx === 0
-          ? ts >= bucketStart && ts <= bucketEnd
-          : ts > bucketStart && ts <= bucketEnd
+        return idx === 0 ? ts >= bucketStart && ts <= bucketEnd : ts > bucketStart && ts <= bucketEnd
       })
       const labelDate = new Date(bucketEnd)
       const label = `${String(labelDate.getUTCMonth() + 1).padStart(2, '0')}/${String(labelDate.getUTCDate()).padStart(2, '0')}`

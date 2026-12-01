@@ -36,20 +36,11 @@ export function buildNodeIndex(nodes: readonly RelationNode[]): Map<string, Rela
 }
 
 /** 解析 ChartConfig 中声明的系列颜色（兼容 color 与 theme），缺失时按索引回落到主题色板 */
-export function resolveRelationColor(
-  config: ChartConfig,
-  key: string | null | undefined,
-  index = 0,
-): string {
+export function resolveRelationColor(config: ChartConfig, key: string | null | undefined, index = 0): string {
   const entry = key ? config[key] : undefined
   if (key && (entry?.color || entry?.theme)) {
     if (CSS_IDENT_RE.test(key)) return `var(--color-${key})`
-    return (
-      entry.color ??
-      entry.theme?.light ??
-      entry.theme?.dark ??
-      RELATION_PALETTE[index % RELATION_PALETTE.length]!
-    )
+    return entry.color ?? entry.theme?.light ?? entry.theme?.dark ?? RELATION_PALETTE[index % RELATION_PALETTE.length]!
   }
   return RELATION_PALETTE[index % RELATION_PALETTE.length]!
 }

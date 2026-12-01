@@ -39,11 +39,7 @@ const {
 } = defineProps<MapClusterLayerProps>()
 
 const emit = defineEmits<{
-  'point-click': [
-    point: MapPointFeature | null,
-    coordinates: LngLatTuple,
-    rawFeature: GeoJSON.Feature,
-  ]
+  'point-click': [point: MapPointFeature | null, coordinates: LngLatTuple, rawFeature: GeoJSON.Feature]
   'cluster-click': [coordinates: LngLatTuple, pointCount: number, rawFeatures: GeoJSON.Feature[]]
 }>()
 
@@ -67,10 +63,7 @@ const resolvedPointColor = computed<DataDrivenPropertyValueSpecification<string>
   () => pointColor ?? ['coalesce', ['get', 'toneColor'], '#0ea5e9'],
 )
 
-async function handleClusterClick(event: {
-  features: GeoJSON.Feature[]
-  coordinates: { lng: number; lat: number }
-}) {
+async function handleClusterClick(event: { features: GeoJSON.Feature[]; coordinates: { lng: number; lat: number } }) {
   const coords: LngLatTuple = [event.coordinates.lng, event.coordinates.lat]
   const firstFeature = event.features[0]
   const count = Number(firstFeature?.properties?.point_count ?? event.features.length)
@@ -82,11 +75,7 @@ async function handleClusterClick(event: {
       | { getClusterExpansionZoom?: (id: number) => Promise<number> }
       | undefined
 
-    if (
-      mapSource &&
-      typeof mapSource.getClusterExpansionZoom === 'function' &&
-      Number.isFinite(clusterId)
-    ) {
+    if (mapSource && typeof mapSource.getClusterExpansionZoom === 'function' && Number.isFinite(clusterId)) {
       try {
         const nextZoom = await mapSource.getClusterExpansionZoom(clusterId)
         mapContext.flyTo(coords, { zoom: nextZoom, duration: 500 })
@@ -101,10 +90,7 @@ async function handleClusterClick(event: {
   emit('cluster-click', coords, count, event.features)
 }
 
-function handlePointClick(event: {
-  features: GeoJSON.Feature[]
-  coordinates: { lng: number; lat: number }
-}) {
+function handlePointClick(event: { features: GeoJSON.Feature[]; coordinates: { lng: number; lat: number } }) {
   const raw = event.features[0]
   if (!raw) return
   const coords: LngLatTuple = [event.coordinates.lng, event.coordinates.lat]

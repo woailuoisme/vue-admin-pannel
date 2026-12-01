@@ -72,17 +72,10 @@ export function sanitizeUser(user: UserRecord): Omit<UserRecord, 'password' | 'u
 }
 
 export function getRequestId(request: Request): string {
-  return (
-    request.headers.get('x-request-id') ??
-    `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
-  )
+  return request.headers.get('x-request-id') ?? `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
 }
 
-export function jsonResponse(
-  data: unknown,
-  status: number,
-  request: Request,
-): HttpResponse<JsonBodyType> {
+export function jsonResponse(data: unknown, status: number, request: Request): HttpResponse<JsonBodyType> {
   if (status === 204) {
     return new HttpResponse(null, {
       status: 204,
@@ -121,12 +114,7 @@ export async function requireAuth(
   const entry = activeTokens.get(token)
   if (!entry || entry.expiresAt <= Date.now()) {
     activeTokens.delete(token)
-    return errorResponse(
-      401,
-      'AUTH_TOKEN_INVALID',
-      'Access token is invalid or has expired.',
-      request,
-    )
+    return errorResponse(401, 'AUTH_TOKEN_INVALID', 'Access token is invalid or has expired.', request)
   }
   const user = usersCollection.findFirst((q) => q.where({ id: entry.userId }))
   if (!user || user.status === 'banned') {
@@ -135,17 +123,9 @@ export async function requireAuth(
   return { user, token }
 }
 
-export function requireAdmin(
-  user: UserRecord,
-  request: Request,
-): HttpResponse<JsonBodyType> | null {
+export function requireAdmin(user: UserRecord, request: Request): HttpResponse<JsonBodyType> | null {
   if (user.role !== 'admin') {
-    return errorResponse(
-      403,
-      'FORBIDDEN',
-      '当前账号为只读观察员 (viewer)，无权执行变更操作。',
-      request,
-    )
+    return errorResponse(403, 'FORBIDDEN', '当前账号为只读观察员 (viewer)，无权执行变更操作。', request)
   }
   return null
 }
@@ -153,9 +133,7 @@ export function requireAdmin(
 export async function parseBodyWithZod<Schema extends z.ZodType>(
   request: Request,
   schema: Schema,
-): Promise<
-  { ok: true; data: z.infer<Schema> } | { ok: false; response: HttpResponse<JsonBodyType> }
-> {
+): Promise<{ ok: true; data: z.infer<Schema> } | { ok: false; response: HttpResponse<JsonBodyType> }> {
   let raw: unknown
   try {
     raw = await request.json()
@@ -195,12 +173,7 @@ export async function withIdempotency(
   }
 
   if (key.length !== 36) {
-    return errorResponse(
-      400,
-      'BAD_REQUEST',
-      'Idempotency-Key must be a 36-character UUID.',
-      request,
-    )
+    return errorResponse(400, 'BAD_REQUEST', 'Idempotency-Key must be a 36-character UUID.', request)
   }
 
   const cacheKey = `${scope}:${request.method}:${new URL(request.url).pathname}:${key}`

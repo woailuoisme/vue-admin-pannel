@@ -30,8 +30,7 @@ function wrapProviderWithEndpoints(
   }
   const mapResource = (name: string) => endpointOverrides.get(name) ?? name
   return {
-    getList: (resource, params, signal) =>
-      baseProvider.getList(mapResource(resource), params, signal),
+    getList: (resource, params, signal) => baseProvider.getList(mapResource(resource), params, signal),
     getOne: (resource, id, signal) => baseProvider.getOne(mapResource(resource), id, signal),
     create: (resource, payload) => baseProvider.create(mapResource(resource), payload),
     update: (resource, id, data) => baseProvider.update(mapResource(resource), id, data),
@@ -59,9 +58,7 @@ export function createResourcePlugin(options: CreateResourcePluginOptions): Plug
 }
 
 /** 作用域注入 Resource 上下文（适合组件测试或局部覆写 Provider） */
-export function provideResourceContext(
-  options: CreateResourcePluginOptions,
-): ResourcePluginContext {
+export function provideResourceContext(options: CreateResourcePluginOptions): ResourcePluginContext {
   const context = normalizePluginContext(options)
   provide(RESOURCE_CONTEXT_KEY, context)
   return context

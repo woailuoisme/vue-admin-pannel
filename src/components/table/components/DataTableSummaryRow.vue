@@ -84,9 +84,7 @@ const summaryMetrics = computed<readonly SummaryMetricItem[]>(() => {
         :key="metric.key"
         class="inline-flex items-center gap-2 rounded-md border bg-card px-2.5 py-1 text-xs"
       >
-        <span class="text-muted-foreground">
-          {{ metric.columnLabel }} · {{ metric.metricLabel }}
-        </span>
+        <span class="text-muted-foreground"> {{ metric.columnLabel }} · {{ metric.metricLabel }} </span>
         <span class="font-semibold text-foreground tabular-nums">
           {{ metric.value }}
         </span>

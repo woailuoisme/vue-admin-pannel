@@ -132,9 +132,7 @@ export function buildShowcaseGridConfig(): TableGridConfig<ShowcaseServiceRow> {
   }
 }
 
-export function buildFullShowcaseColumns(
-  handlers: ShowcaseColumnHandlers,
-): TableColumnInput<ShowcaseServiceRow>[] {
+export function buildFullShowcaseColumns(handlers: ShowcaseColumnHandlers): TableColumnInput<ShowcaseServiceRow>[] {
   return [
     SelectionColumn.make<ShowcaseServiceRow>()
       .selectAllLabel(() => '全选')
@@ -160,12 +158,8 @@ export function buildFullShowcaseColumns(
       .limit(3)
       .thumbSize('sm')
       .exportable(false),
-    TextColumn.make<ShowcaseServiceRow, string>('category')
-      .label('分类')
-      .badge({ variant: 'outline' }),
-    TextColumn.make<ShowcaseServiceRow, string[]>('tags')
-      .label('特性标签 (limitList)')
-      .limitList(2),
+    TextColumn.make<ShowcaseServiceRow, string>('category').label('分类').badge({ variant: 'outline' }),
+    TextColumn.make<ShowcaseServiceRow, string[]>('tags').label('特性标签 (limitList)').limitList(2),
     StatusColumn.make<ShowcaseServiceRow, ShowcaseServiceStatus>('status')
       .label('运行状态')
       .options(SHOWCASE_STATUS_CATALOG.toColumnOptions()),
@@ -174,16 +168,8 @@ export function buildFullShowcaseColumns(
       .sortable()
       .summary(['sum', 'average'])
       .exportUsing((r) => (r.monthlyCostCents / 100).toFixed(2)),
-    NumberColumn.make<ShowcaseServiceRow>('latencyMs')
-      .label('响应延迟')
-      .sortable()
-      .suffix(' ms')
-      .summary(['average']),
-    ProgressColumn.make<ShowcaseServiceRow>('capacityPct')
-      .label('负载水位')
-      .max(100)
-      .lowThreshold(35)
-      .showPercent(),
+    NumberColumn.make<ShowcaseServiceRow>('latencyMs').label('响应延迟').sortable().suffix(' ms').summary(['average']),
+    ProgressColumn.make<ShowcaseServiceRow>('capacityPct').label('负载水位').max(100).lowThreshold(35).showPercent(),
     RatingColumn.make<ShowcaseServiceRow>('rating')
       .label('稳定性评分')
       .reviewCount((r) => r.reviewCount),
@@ -197,9 +183,7 @@ export function buildFullShowcaseColumns(
       .onUpdate(async (row, next) => {
         const status = next as ShowcaseServiceStatus
         await handlers.onPatchRow(row.id, { status })
-        notify.success(
-          `已将 ${row.code} 状态更新为 ${SHOWCASE_STATUS_CATALOG.get(status)?.label() ?? status}`,
-        )
+        notify.success(`已将 ${row.code} 状态更新为 ${SHOWCASE_STATUS_CATALOG.get(status)?.label() ?? status}`)
       }),
     ToggleColumn.make<ShowcaseServiceRow>('enabled')
       .label('调度启用')
@@ -292,10 +276,7 @@ export function buildVariantShowcaseColumns(): TableColumnInput<ShowcaseServiceR
       .variant('text')
       .trueLabel('在线')
       .falseLabel('离线'),
-    LinkColumn.make<ShowcaseServiceRow, string>('docsUrl')
-      .label('Link (URL 去协议)')
-      .kind('url')
-      .stripProtocol(),
+    LinkColumn.make<ShowcaseServiceRow, string>('docsUrl').label('Link (URL 去协议)').kind('url').stripProtocol(),
     LinkColumn.make<ShowcaseServiceRow, string>('ownerEmail').label('Link (Email)').kind('email'),
     LinkColumn.make<ShowcaseServiceRow, string>('supportPhone').label('Link (Phone)').kind('phone'),
     IconColumn.make<ShowcaseServiceRow, boolean>('verified')
@@ -303,11 +284,7 @@ export function buildVariantShowcaseColumns(): TableColumnInput<ShowcaseServiceR
       .boolean()
       .valueLabel((v) => (v ? '合规' : '待审')),
     ColorColumn.make<ShowcaseServiceRow, string>('accentHex').label('ColorColumn').copyable(),
-    NumberColumn.make<ShowcaseServiceRow>('growthDelta')
-      .label('Number (Delta %)')
-      .decimals(1)
-      .suffix('%')
-      .delta(),
+    NumberColumn.make<ShowcaseServiceRow>('growthDelta').label('Number (Delta %)').decimals(1).suffix('%').delta(),
   ]
 }
 
@@ -329,9 +306,7 @@ export function createShowcaseBulkActions(
       .variant('destructive')
       .requiresConfirmation()
       .confirmTitle('移出所选演示节点')
-      .confirmDescription(
-        '将从当前演练数据集中移除已选节点，点击右上角「重置演示状态」可随时恢复。',
-      )
+      .confirmDescription('将从当前演练数据集中移除已选节点，点击右上角「重置演示状态」可随时恢复。')
       .handler(async (ids) => {
         await onBulkDelete(ids)
         notify.warning(`已移出 ${ids.length} 条记录`)

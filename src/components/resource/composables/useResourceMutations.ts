@@ -55,10 +55,7 @@ export function useResourceMutations<
   const emitError = options.onError ?? defaultHandleMutationError
 
   async function invalidateAll() {
-    const targets: (readonly unknown[])[] = [
-      resourceKeys.all(options.resource),
-      ...(options.extraInvalidateKeys ?? []),
-    ]
+    const targets: (readonly unknown[])[] = [resourceKeys.all(options.resource), ...(options.extraInvalidateKeys ?? [])]
     await Promise.all(targets.map((key) => queryClient.invalidateQueries({ queryKey: [...key] })))
   }
 
@@ -146,11 +143,7 @@ export function useResourceMutations<
     applyCachePatch(input.id, optimisticPatch)
 
     try {
-      const updated = await dataProvider.update<TItem, TPatchPayload>(
-        options.resource,
-        input.id,
-        input.data,
-      )
+      const updated = await dataProvider.update<TItem, TPatchPayload>(options.resource, input.id, input.data)
       if (optimisticVersions.get(input.id) === nextVersion) {
         optimisticVersions.delete(input.id)
         void invalidateAll()

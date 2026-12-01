@@ -88,11 +88,7 @@ async function handleKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div
-    :class="
-      cn('flex flex-col overflow-hidden rounded-lg border bg-card', invalid && 'border-destructive')
-    "
-  >
+  <div :class="cn('flex flex-col overflow-hidden rounded-lg border bg-card', invalid && 'border-destructive')">
     <div class="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-1.5">
       <Badge variant="outline" class="font-mono text-xs uppercase">
         {{ language }}
@@ -101,11 +97,7 @@ async function handleKeydown(event: KeyboardEvent) {
       <CopyButton v-if="config.copyable !== false && stringValue" :text="stringValue" />
     </div>
 
-    <div
-      :class="
-        cn('relative flex overflow-hidden font-mono text-xs', config.minHeightClass ?? 'min-h-44')
-      "
-    >
+    <div :class="cn('relative flex overflow-hidden font-mono text-xs', config.minHeightClass ?? 'min-h-44')">
       <div
         v-if="config.lineNumbers !== false"
         ref="gutterRef"

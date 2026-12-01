@@ -8,21 +8,14 @@ import type { RealtimeEnvelope } from '@/types/realtime'
 import { useCentrifuge, useChannelSubscription } from './useCentrifuge'
 
 const VALID_STATUSES = new Set<NotificationStatus>(['info', 'success', 'warning', 'danger'])
-const VALID_CATEGORIES = new Set<NotificationCategory>([
-  'orders',
-  'inventory',
-  'bulkTasks',
-  'system',
-])
+const VALID_CATEGORIES = new Set<NotificationCategory>(['orders', 'inventory', 'bulkTasks', 'system'])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
 function resolveNotificationStatus(raw: unknown): NotificationStatus {
-  return typeof raw === 'string' && VALID_STATUSES.has(raw as NotificationStatus)
-    ? (raw as NotificationStatus)
-    : 'info'
+  return typeof raw === 'string' && VALID_STATUSES.has(raw as NotificationStatus) ? (raw as NotificationStatus) : 'info'
 }
 
 function resolveNotificationCategory(raw: unknown): NotificationCategory {
@@ -41,12 +34,7 @@ export function useRealtimeBridge() {
   const centrifuge = useCentrifuge()
 
   watch(
-    () =>
-      [
-        authStore.isAuthenticated,
-        centrifuge.isConfigured.value,
-        centrifuge.endpoint.value,
-      ] as const,
+    () => [authStore.isAuthenticated, centrifuge.isConfigured.value, centrifuge.endpoint.value] as const,
     ([authenticated, configured], previous) => {
       if (authenticated && configured) {
         centrifuge.connect()
@@ -60,9 +48,7 @@ export function useRealtimeBridge() {
     { immediate: true },
   )
 
-  const personalChannel = computed(() =>
-    authStore.user?.id ? `notifications#${authStore.user.id}` : null,
-  )
+  const personalChannel = computed(() => (authStore.user?.id ? `notifications#${authStore.user.id}` : null))
 
   const broadcastChannel = computed(() => (authStore.isAuthenticated ? 'admin:events' : null))
 

@@ -27,9 +27,7 @@ const orderColumns = [
     .label(() => t('orders.columns.orderNo'))
     .mono()
     .to((row) => `/orders/${row.id}`),
-  TextColumn.make<OverviewRecentOrder>('customerName').label(() =>
-    t('orders.columns.customerName'),
-  ),
+  TextColumn.make<OverviewRecentOrder>('customerName').label(() => t('orders.columns.customerName')),
   StatusColumn.make<OverviewRecentOrder>('status')
     .label(() => t('orders.columns.status'))
     .options(ORDER_STATUS_CATALOG.toColumnOptions()),

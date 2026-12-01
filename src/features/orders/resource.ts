@@ -170,14 +170,7 @@ export const ordersResource = defineResource<
   },
   table: {
     initialSort: [{ id: 'createdAt', desc: true }],
-    defaultColumnOrder: [
-      'orderNo',
-      'customerName',
-      'itemCount',
-      'totalCents',
-      'status',
-      'createdAt',
-    ],
+    defaultColumnOrder: ['orderNo', 'customerName', 'itemCount', 'totalCents', 'status', 'createdAt'],
     filtersLayout: 'modal',
     prefetchOnRowHover: true,
     recordUrl: (row) => `/orders/${row.id}`,
@@ -293,8 +286,7 @@ export const ordersResource = defineResource<
       notes: values.notes.trim() || null,
     }),
     schema: (_editing, { t, locale, deps }) => {
-      const getActiveProducts = () =>
-        deps.products.items.value.filter((p) => p.status !== 'archived')
+      const getActiveProducts = () => deps.products.items.value.filter((p) => p.status !== 'archived')
       return [
         Grid.make<OrderCreateFormValues>(1).schema([
           ComboboxField.make<OrderCreateFormValues, string>('userId')
@@ -345,10 +337,7 @@ export const ordersResource = defineResource<
           CustomField.make<OrderCreateFormValues>('_summary')
             .label(() => t('orders.form.totalLabel'))
             .render(({ values }) =>
-              formatCurrencyCents(
-                computeEstimatedTotalCents(values.items, getActiveProducts()),
-                locale.value,
-              ),
+              formatCurrencyCents(computeEstimatedTotalCents(values.items, getActiveProducts()), locale.value),
             ),
           TextInput.make<OrderCreateFormValues>('shippingAddress')
             .label(() => t('orders.form.addressLabel'))
@@ -372,8 +361,7 @@ export const ordersResource = defineResource<
     },
   },
   show: {
-    pageTitle: (record, id) =>
-      i18n.global.t('orders.detail.pageTitle', { orderNo: record?.orderNo ?? id }),
+    pageTitle: (record, id) => i18n.global.t('orders.detail.pageTitle', { orderNo: record?.orderNo ?? id }),
     pageDescription: () => i18n.global.t('orders.detail.pageDesc'),
     backToListLabel: () => i18n.global.t('orders.detail.backToList'),
     cardTitle: () => i18n.global.t('orders.detail.cardTitle'),
@@ -411,9 +399,7 @@ export const ordersResource = defineResource<
           .disabled(() => Boolean(updating.value))
           .requiresConfirmation(item.target === 'cancelled')
           .confirmTitle(() => t('orders.detail.cancelConfirmTitle'))
-          .confirmDescription((ctx) =>
-            t('orders.detail.cancelConfirmDesc', { orderNo: ctx.orderNo }),
-          )
+          .confirmDescription((ctx) => t('orders.detail.cancelConfirmDesc', { orderNo: ctx.orderNo }))
           .handler(async () => {
             try {
               await optimisticPatch({
@@ -465,11 +451,7 @@ export const ordersResource = defineResource<
             .render((line) =>
               h('div', { class: 'flex flex-col' }, [
                 h('span', { class: 'font-medium' }, String(line.productName ?? '')),
-                h(
-                  'span',
-                  { class: 'font-mono text-xs text-muted-foreground' },
-                  String(line.sku ?? ''),
-                ),
+                h('span', { class: 'font-mono text-xs text-muted-foreground' }, String(line.sku ?? '')),
               ]),
             ),
           TextEntry.make<OrderLineItem, 'unitPriceCents'>('unitPriceCents')

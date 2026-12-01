@@ -2,14 +2,7 @@
 import type { Component, HTMLAttributes } from 'vue'
 import { Inbox } from '@lucide/vue'
 import { Button, type ButtonVariants } from '@/components/ui/button'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 
 export interface EmptyStateAction {
   key: string

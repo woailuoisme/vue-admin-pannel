@@ -12,17 +12,12 @@ import type { DeepKeyOf } from '@/lib/path'
 import { i18n } from '@/locales'
 import type { SummaryType, TableSummarizerConfig } from '../types'
 import { BaseColumn } from './base-column'
-import {
-  buildFormattedSummarizers,
-  renderCellShell,
-  resolveRowOption,
-  resolveSummaryTypes,
-} from './cell-render'
+import { buildFormattedSummarizers, renderCellShell, resolveRowOption, resolveSummaryTypes } from './cell-render'
 
-export class DateTimeColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = string | null,
-> extends BaseColumn<TData, TValue> {
+export class DateTimeColumn<TData extends object = Record<string, unknown>, TValue = string | null> extends BaseColumn<
+  TData,
+  TValue
+> {
   private useRelative = false
   private targetLocale?: string
   private formatFn?: (iso: string, row: TData) => string
@@ -71,20 +66,14 @@ export class DateTimeColumn<
       variant: 'table',
     })
 
-    return renderCellShell(
-      row,
-      value,
-      presented.node,
-      this.getShellOptions(),
-      presented.autoTooltip,
-    )
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip)
   }
 }
 
-export class NumberColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = number,
-> extends BaseColumn<TData, TValue> {
+export class NumberColumn<TData extends object = Record<string, unknown>, TValue = number> extends BaseColumn<
+  TData,
+  TValue
+> {
   private decimalPlaces?: number
   private targetLocale?: string
   private showDelta = false
@@ -172,10 +161,10 @@ export class NumberColumn<
   }
 }
 
-export class MoneyColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = number,
-> extends BaseColumn<TData, TValue> {
+export class MoneyColumn<TData extends object = Record<string, unknown>, TValue = number> extends BaseColumn<
+  TData,
+  TValue
+> {
   private isCents = true
   private currencyCode = 'CNY'
   private targetLocale?: string
@@ -258,10 +247,10 @@ export class MoneyColumn<
   }
 }
 
-export class ProgressColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = number,
-> extends BaseColumn<TData, TValue> {
+export class ProgressColumn<TData extends object = Record<string, unknown>, TValue = number> extends BaseColumn<
+  TData,
+  TValue
+> {
   private maxOpt: number | ((row: TData) => number) = 100
   private lowThresholdVal?: number
   private showPercentFlag = false
@@ -317,10 +306,10 @@ export class ProgressColumn<
   }
 }
 
-export class RatingColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = number,
-> extends BaseColumn<TData, TValue> {
+export class RatingColumn<TData extends object = Record<string, unknown>, TValue = number> extends BaseColumn<
+  TData,
+  TValue
+> {
   private maxStars = 5
   private showValueFlag = true
   private reviewCountResolver?: (row: TData) => number | null | undefined

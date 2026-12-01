@@ -10,8 +10,7 @@ export function escapeCsvCell(value: unknown): string {
     return Number.isFinite(value) ? String(value) : ''
   }
   const raw = String(value)
-  const neutralized =
-    FORMULA_PREFIX_RE.test(raw) && !NUMERIC_STRING_RE.test(raw.trim()) ? `'${raw}` : raw
+  const neutralized = FORMULA_PREFIX_RE.test(raw) && !NUMERIC_STRING_RE.test(raw.trim()) ? `'${raw}` : raw
 
   if (/[",\r\n]/.test(neutralized)) {
     return `"${neutralized.replaceAll('"', '""')}"`

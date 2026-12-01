@@ -131,9 +131,7 @@ export const orderHandlers = [
       for (const line of parsed.data.items) {
         const product = productsCollection.findFirst((q) => q.where({ id: line.productId }))
         if (!product || product.status !== 'active') {
-          const message = !product
-            ? `商品 ${line.productId} 不存在`
-            : `商品 ${product.name} 当前不可下单`
+          const message = !product ? `商品 ${line.productId} 不存在` : `商品 ${product.name} 当前不可下单`
           return {
             status: 422,
             body: {

@@ -3,11 +3,7 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { BellOff, Check, CheckCheck, Search, Trash2, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import {
-  NotificationItem,
-  useNotificationCenter,
-  type NotificationStatus,
-} from '@/components/notification'
+import { NotificationItem, useNotificationCenter, type NotificationStatus } from '@/components/notification'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,12 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from '@/components/ui/input-group'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
@@ -85,8 +76,7 @@ const filteredItems = computed(() => {
 })
 
 const hasActiveFilters = computed(
-  () =>
-    debouncedSearch.value.length > 0 || readFilter.value !== 'all' || statusFilter.value !== 'all',
+  () => debouncedSearch.value.length > 0 || readFilter.value !== 'all' || statusFilter.value !== 'all',
 )
 
 const selectedVisibleCount = computed(() => {
@@ -140,13 +130,7 @@ function onReadFilterChange(val: unknown) {
 }
 
 function onStatusFilterChange(val: unknown) {
-  if (
-    val === 'all' ||
-    val === 'info' ||
-    val === 'success' ||
-    val === 'warning' ||
-    val === 'danger'
-  ) {
+  if (val === 'all' || val === 'info' || val === 'success' || val === 'warning' || val === 'danger') {
     statusFilter.value = val
   }
 }
@@ -208,11 +192,7 @@ function confirmClearAll() {
             @update:model-value="onSearchInput"
           />
           <InputGroupAddon v-if="rawSearch" align="inline-end">
-            <InputGroupButton
-              size="icon-xs"
-              :aria-label="t('notificationsPage.clearSearch')"
-              @click="clearSearch"
-            >
+            <InputGroupButton size="icon-xs" :aria-label="t('notificationsPage.clearSearch')" @click="clearSearch">
               <X />
             </InputGroupButton>
           </InputGroupAddon>
@@ -231,19 +211,11 @@ function confirmClearAll() {
             </ToggleGroupItem>
             <ToggleGroupItem value="unread">
               {{ t('notificationsPage.filterUnread') }}
-              <span v-if="unreadCount > 0" class="text-xs text-muted-foreground">
-                ({{ unreadCount }})
-              </span>
+              <span v-if="unreadCount > 0" class="text-xs text-muted-foreground"> ({{ unreadCount }}) </span>
             </ToggleGroupItem>
           </ToggleGroup>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            :disabled="unreadCount === 0"
-            @click="markAllAsRead"
-          >
+          <Button type="button" variant="outline" size="sm" :disabled="unreadCount === 0" @click="markAllAsRead">
             <CheckCheck data-icon="inline-start" />
             {{ t('notification.markAllRead') }}
           </Button>
@@ -355,13 +327,7 @@ function confirmClearAll() {
             }}
           </EmptyDescription>
         </EmptyHeader>
-        <Button
-          v-if="hasActiveFilters"
-          type="button"
-          variant="outline"
-          size="sm"
-          @click="resetFilters"
-        >
+        <Button v-if="hasActiveFilters" type="button" variant="outline" size="sm" @click="resetFilters">
           {{ t('notificationsPage.resetFilters') }}
         </Button>
       </Empty>

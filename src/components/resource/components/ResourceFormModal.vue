@@ -43,9 +43,7 @@ const modalTitle = computed(() =>
 )
 
 const submitLabel = computed(() =>
-  editing
-    ? (config.updateSubmitLabel?.() ?? t('actions.save'))
-    : (config.createSubmitLabel?.() ?? t('actions.save')),
+  editing ? (config.updateSubmitLabel?.() ?? t('actions.save')) : (config.createSubmitLabel?.() ?? t('actions.save')),
 )
 
 const overlayOptions = computed(() =>
@@ -90,12 +88,7 @@ async function handleSubmit(values: FormValues) {
     />
 
     <template v-if="!hasWizard" #footer="{ requestClose }">
-      <Button
-        type="button"
-        variant="outline"
-        :disabled="Boolean(formRef?.isSubmitting)"
-        @click="requestClose"
-      >
+      <Button type="button" variant="outline" :disabled="Boolean(formRef?.isSubmitting)" @click="requestClose">
         {{ t('actions.cancel') }}
       </Button>
       <Button type="button" :disabled="Boolean(formRef?.isSubmitting)" @click="formRef?.submit()">

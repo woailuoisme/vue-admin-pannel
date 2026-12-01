@@ -175,9 +175,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
     await flushPromises()
 
     // Try clicking "下一步" while title is empty -> should remain on step 1 and show error
-    const nextButton = wrapper
-      .findAll('button')
-      .find((btn) => btn.text().includes(i18n.global.t('form.nextStep')))
+    const nextButton = wrapper.findAll('button').find((btn) => btn.text().includes(i18n.global.t('form.nextStep')))
     expect(nextButton).toBeTruthy()
     await nextButton!.trigger('click')
     await flushPromises()
@@ -325,9 +323,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
     // 未脏状态下外部 defaultValues 异步就绪应自动同步
     defaultValues.value = { target: 'async-loaded', trigger: '' }
     await flushPromises()
-    expect((wrapper.find('input[id$="target"]').element as HTMLInputElement).value).toBe(
-      'async-loaded',
-    )
+    expect((wrapper.find('input[id$="target"]').element as HTMLInputElement).value).toBe('async-loaded')
 
     // CustomField 直接调用 setFieldValue 回填其他字段
     await wrapper.get('[data-test="fill-target"]').trigger('click')
@@ -352,10 +348,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
       Section.make('混合表单')
         .headerActions([fillPresetAction])
         .columns(2)
-        .schema([
-          TextInput.make('name').label('名称'),
-          TextEntry.make('previewCode').label('只读编号').mono(),
-        ]),
+        .schema([TextInput.make('name').label('名称'), TextEntry.make('previewCode').label('只读编号').mono()]),
     ]
 
     const wrapper = mount(SchemaForm, {

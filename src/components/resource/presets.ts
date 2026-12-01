@@ -3,12 +3,7 @@ import { ExternalLink, Eye, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { Action } from '@/components/action'
 import type { TableEmptyStateConfig } from '@/components/table'
 import { i18n } from '@/locales'
-import type {
-  AnyResourceDefinition,
-  ResourceListHelpers,
-  ResourceRecord,
-  ResourceTranslateFn,
-} from './types'
+import type { AnyResourceDefinition, ResourceListHelpers, ResourceRecord, ResourceTranslateFn } from './types'
 
 export interface ResourceDeleteActionOptions<TItem extends ResourceRecord> {
   resource: Pick<AnyResourceDefinition, 'deleteConfirm'>
@@ -34,10 +29,9 @@ export function createResourceDeleteAction<TItem extends ResourceRecord>(
 }
 
 /** 标准表格行「编辑」操作（自动检查 edit 权限并打开编辑弹窗） */
-export function resourceEditAction<
-  TItem extends ResourceRecord,
-  TPatch extends object = Partial<TItem>,
->(helpers: ResourceListHelpers<TItem, TPatch>): Action<TItem> {
+export function resourceEditAction<TItem extends ResourceRecord, TPatch extends object = Partial<TItem>>(
+  helpers: ResourceListHelpers<TItem, TPatch>,
+): Action<TItem> {
   return Action.make<TItem>('edit')
     .label(() => i18n.global.t('actions.edit'))
     .icon(Pencil)
@@ -46,10 +40,9 @@ export function resourceEditAction<
 }
 
 /** 标准表格行「删除」操作（分组收拢为危险操作并自动触发确认弹窗） */
-export function resourceDeleteAction<
-  TItem extends ResourceRecord,
-  TPatch extends object = Partial<TItem>,
->(helpers: ResourceListHelpers<TItem, TPatch>): Action<TItem> {
+export function resourceDeleteAction<TItem extends ResourceRecord, TPatch extends object = Partial<TItem>>(
+  helpers: ResourceListHelpers<TItem, TPatch>,
+): Action<TItem> {
   return Action.make<TItem>('delete')
     .label(() => i18n.global.t('actions.delete'))
     .icon(Trash2)
@@ -60,10 +53,10 @@ export function resourceDeleteAction<
 }
 
 /** 标准表格行「快速预览」操作 */
-export function resourcePreviewAction<
-  TItem extends ResourceRecord,
-  TPatch extends object = Partial<TItem>,
->(helpers: ResourceListHelpers<TItem, TPatch>, label?: () => string): Action<TItem> {
+export function resourcePreviewAction<TItem extends ResourceRecord, TPatch extends object = Partial<TItem>>(
+  helpers: ResourceListHelpers<TItem, TPatch>,
+  label?: () => string,
+): Action<TItem> {
   return Action.make<TItem>('preview')
     .label(label ?? (() => i18n.global.t('actions.view')))
     .icon(Eye)
@@ -90,10 +83,7 @@ export interface ResourceBulkPatchActionOptions<TPatch extends object> {
 }
 
 /** 资源绑定的批量局部更新 Action 预设 */
-export function resourceBulkPatchAction<
-  TItem extends ResourceRecord,
-  TPatch extends object = Partial<TItem>,
->(
+export function resourceBulkPatchAction<TItem extends ResourceRecord, TPatch extends object = Partial<TItem>>(
   key: string,
   helpers: ResourceListHelpers<TItem, TPatch>,
   options: ResourceBulkPatchActionOptions<TPatch>,
@@ -111,10 +101,10 @@ export function resourceBulkPatchAction<
 }
 
 /** 资源绑定的批量删除 Action 预设 */
-export function resourceBulkDeleteAction<
-  TItem extends ResourceRecord,
-  TPatch extends object = Partial<TItem>,
->(helpers: ResourceListHelpers<TItem, TPatch>, label: () => string): Action<readonly string[]> {
+export function resourceBulkDeleteAction<TItem extends ResourceRecord, TPatch extends object = Partial<TItem>>(
+  helpers: ResourceListHelpers<TItem, TPatch>,
+  label: () => string,
+): Action<readonly string[]> {
   return Action.make<readonly string[]>('delete')
     .label(label)
     .icon(Trash2)
@@ -126,10 +116,10 @@ export function resourceBulkDeleteAction<
 }
 
 /** 列表空状态「新建」按钮预设（自动联动 create 权限） */
-export function resourceCreateEmptyState<
-  TItem extends ResourceRecord,
-  TPatch extends object = Partial<TItem>,
->(helpers: ResourceListHelpers<TItem, TPatch>, label: string): TableEmptyStateConfig {
+export function resourceCreateEmptyState<TItem extends ResourceRecord, TPatch extends object = Partial<TItem>>(
+  helpers: ResourceListHelpers<TItem, TPatch>,
+  label: string,
+): TableEmptyStateConfig {
   return {
     actions: helpers.can('create')
       ? [

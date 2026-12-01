@@ -81,12 +81,7 @@ function onHrefUpdate(nextVal: string | number) {
 <template>
   <Popover :open="open" @update:open="syncFromSelection">
     <PopoverTrigger as-child>
-      <Toggle
-        size="sm"
-        :model-value="editor.isActive('link')"
-        :disabled="disabled"
-        :aria-label="t('form.editorLink')"
-      >
+      <Toggle size="sm" :model-value="editor.isActive('link')" :disabled="disabled" :aria-label="t('form.editorLink')">
         <Link2 />
       </Toggle>
     </PopoverTrigger>
@@ -107,13 +102,7 @@ function onHrefUpdate(nextVal: string | number) {
           </FieldError>
         </Field>
         <div class="flex items-center justify-end gap-1.5">
-          <Button
-            v-if="editor.isActive('link')"
-            type="button"
-            variant="ghost"
-            size="xs"
-            @click="removeLink"
-          >
+          <Button v-if="editor.isActive('link')" type="button" variant="ghost" size="xs" @click="removeLink">
             <Unlink data-icon="inline-start" />
             <span>{{ t('form.editorUnlink') }}</span>
           </Button>

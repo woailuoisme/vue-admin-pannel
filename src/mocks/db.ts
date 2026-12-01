@@ -143,8 +143,7 @@ async function seedInitialData(): Promise<void> {
 
 export async function ensureSeeded(): Promise<void> {
   const versionMismatch =
-    typeof localStorage !== 'undefined' &&
-    localStorage.getItem(SEED_VERSION_KEY) !== MOCK_SEED_VERSION
+    typeof localStorage !== 'undefined' && localStorage.getItem(SEED_VERSION_KEY) !== MOCK_SEED_VERSION
 
   if (usersCollection.count() > 0 && !versionMismatch) {
     return

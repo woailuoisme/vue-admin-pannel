@@ -92,11 +92,7 @@ function handleNodeClick(node: RelationNode) {
                 :model-value="layout"
                 @update:model-value="handleLayoutChange"
               >
-                <ToggleGroupItem
-                  v-for="option in GRAPH_LAYOUT_OPTIONS"
-                  :key="option.value"
-                  :value="option.value"
-                >
+                <ToggleGroupItem v-for="option in GRAPH_LAYOUT_OPTIONS" :key="option.value" :value="option.value">
                   {{ option.label }}
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -122,18 +118,11 @@ function handleNodeClick(node: RelationNode) {
             <CardHeader class="pb-2">
               <CardTitle>节点明细</CardTitle>
               <CardDescription>
-                {{
-                  selectedNode ? '来自 GraphCanvas 的 nodeClick 事件' : '点击上方任意节点查看数据'
-                }}
+                {{ selectedNode ? '来自 GraphCanvas 的 nodeClick 事件' : '点击上方任意节点查看数据' }}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Infolist
-                v-if="selectedNode"
-                :record="selectedNode"
-                :schema="selectedNodeSchema"
-                :columns="4"
-              />
+              <Infolist v-if="selectedNode" :record="selectedNode" :schema="selectedNodeSchema" :columns="4" />
               <EmptyState v-else description="暂无选中节点" class="border-0 py-4" />
             </CardContent>
           </Card>
@@ -147,11 +136,7 @@ function handleNodeClick(node: RelationNode) {
             <CardDescription>悬停节点高亮整条子树，连线宽度由 value 决定</CardDescription>
           </CardHeader>
           <CardContent>
-            <SankeyCanvas
-              :data="trafficSankey"
-              :config="trafficSankeyConfig"
-              height-class="h-[420px]"
-            />
+            <SankeyCanvas :data="trafficSankey" :config="trafficSankeyConfig" height-class="h-[420px]" />
           </CardContent>
         </Card>
       </TabsContent>

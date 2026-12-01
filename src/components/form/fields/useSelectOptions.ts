@@ -64,11 +64,7 @@ export function useSelectOptions(input: UseSelectOptionsInput) {
   }
 
   watch(
-    [
-      () => toValue(input.asyncOptions),
-      () => toValue(input.searchQuery) ?? '',
-      () => toValue(input.values),
-    ],
+    [() => toValue(input.asyncOptions), () => toValue(input.searchQuery) ?? '', () => toValue(input.values)],
     ([fetcher, q]) => {
       if (!fetcher) return
       cleanupPending()

@@ -1,18 +1,6 @@
 export type OverlayPresentation = 'dialog' | 'sheet'
 
-export type OverlaySize =
-  | 'xs'
-  | 'sm'
-  | 'md'
-  | 'lg'
-  | 'xl'
-  | '2xl'
-  | '3xl'
-  | '4xl'
-  | '5xl'
-  | '6xl'
-  | '7xl'
-  | 'full'
+export type OverlaySize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | '7xl' | 'full'
 
 export type OverlaySide = 'right' | 'left' | 'top' | 'bottom'
 

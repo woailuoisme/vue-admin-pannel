@@ -1,14 +1,7 @@
 import { computed, h } from 'vue'
 import { Archive, CheckCircle2, FileEdit, Package, Sparkles } from '@lucide/vue'
 import { z } from 'zod'
-import {
-  ComboboxField,
-  NumberInput,
-  Section,
-  TextareaInput,
-  TextInput,
-  ToggleButtonsField,
-} from '@/components/form'
+import { ComboboxField, NumberInput, Section, TextareaInput, TextInput, ToggleButtonsField } from '@/components/form'
 import {
   defineResource,
   resourceBulkDeleteAction,
@@ -164,15 +157,7 @@ export const productsResource = defineResource<
   },
   table: {
     initialSort: [{ id: 'createdAt', desc: true }],
-    defaultColumnOrder: [
-      'name',
-      'categoryName',
-      'priceCents',
-      'stockLevel',
-      'stock',
-      'status',
-      'createdAt',
-    ],
+    defaultColumnOrder: ['name', 'categoryName', 'priceCents', 'stockLevel', 'stock', 'status', 'createdAt'],
     columns: ({ t, helpers }) => [
       TextColumn.make<ProductItem, string>('name')
         .label(() => t('products.columns.name'))
@@ -235,9 +220,7 @@ export const productsResource = defineResource<
             id: item.id,
             data: { status: nextStatus },
             successMessage: t('products.messages.updated'),
-            ...(nextStatus !== 'active' && item.status !== nextStatus
-              ? { undoData: { status: item.status } }
-              : {}),
+            ...(nextStatus !== 'active' && item.status !== nextStatus ? { undoData: { status: item.status } } : {}),
           })
         }),
       DateTimeColumn.make<ProductItem>('createdAt')
@@ -271,9 +254,7 @@ export const productsResource = defineResource<
       title: (row) => row.name,
       subtitle: (row) => row.sku,
       badge: (row) =>
-        h(Badge, { variant: PRODUCT_STATUS_CATALOG.getVariant(row.status) }, () =>
-          t(`products.status.${row.status}`),
-        ),
+        h(Badge, { variant: PRODUCT_STATUS_CATALOG.getVariant(row.status) }, () => t(`products.status.${row.status}`)),
       stack: [
         { label: t('products.columns.categoryName'), render: (row) => row.categoryName },
         {
@@ -361,9 +342,7 @@ export const productsResource = defineResource<
             .emptyText(() => t('products.form.categoryEmpty'))
             .required()
             .columnSpan('full')
-            .options(() =>
-              deps.categories.items.value.map((cat) => ({ label: cat.name, value: cat.id })),
-            ),
+            .options(() => deps.categories.items.value.map((cat) => ({ label: cat.name, value: cat.id }))),
           TextareaInput.make<ProductFormValues>('description')
             .label(() => t('products.form.descLabel'))
             .placeholder(() => t('products.form.descPlaceholder'))

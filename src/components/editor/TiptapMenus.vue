@@ -70,9 +70,7 @@ function shouldShowFloating({
     return false
   }
   const { $from } = state.selection
-  return (
-    $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.childCount === 0
-  )
+  return $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.childCount === 0
 }
 
 watch(
@@ -89,32 +87,20 @@ watch(
   <!-- Keep detached BubbleMenu/FloatingMenu nodes inside dedicated static host containers -->
   <div class="contents">
     <div v-if="enableBubbleMenu" class="contents">
-      <BubbleMenu
-        :editor="editor"
-        :options="{ placement: 'top', offset: 6 }"
-        :should-show="shouldShowBubble"
-      >
+      <BubbleMenu :editor="editor" :options="{ placement: 'top', offset: 6 }" :should-show="shouldShowBubble">
         <div
           v-show="!disabled"
           class="flex items-center gap-0.5 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
         >
           <TiptapMarkToggles :editor="editor" :disabled="disabled" />
           <Separator orientation="vertical" class="mx-0.5 h-4" />
-          <TiptapLinkPopover
-            :editor="editor"
-            :disabled="disabled"
-            @open-change="isLinkPopoverOpen = $event"
-          />
+          <TiptapLinkPopover :editor="editor" :disabled="disabled" @open-change="isLinkPopoverOpen = $event" />
         </div>
       </BubbleMenu>
     </div>
 
     <div v-if="enableFloatingMenu" class="contents">
-      <FloatingMenu
-        :editor="editor"
-        :options="{ placement: 'right', offset: 8 }"
-        :should-show="shouldShowFloating"
-      >
+      <FloatingMenu :editor="editor" :options="{ placement: 'right', offset: 8 }" :should-show="shouldShowFloating">
         <div
           v-show="!disabled"
           class="flex items-center gap-0.5 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"

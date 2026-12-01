@@ -1,13 +1,4 @@
-type PathLeaf =
-  | string
-  | number
-  | boolean
-  | bigint
-  | symbol
-  | null
-  | undefined
-  | Date
-  | readonly unknown[]
+type PathLeaf = string | number | boolean | bigint | symbol | null | undefined | Date | readonly unknown[]
 
 /**
  * 提取最多 3 层嵌套对象属性点路径（如 `customer.email`），用于表格与详情列的类型安全补全。

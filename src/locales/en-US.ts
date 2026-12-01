@@ -248,8 +248,7 @@ export default {
     sparkProducts: '{count} draft or low-stock products',
     sparkUsers: '{total} registered users total',
     fulfillmentMapTitle: 'Regional Fulfillment & Hub Network',
-    fulfillmentMapDesc:
-      'Filter regional warehouses, toggle heatmap density, and fly to selected hubs',
+    fulfillmentMapDesc: 'Filter regional warehouses, toggle heatmap density, and fly to selected hubs',
     fulfillmentHubsLayer: 'Fulfillment Hubs',
     fulfillmentHeatLayer: 'Order Density Heatmap',
     fulfillmentHubLegendEast: 'East / South Core Hubs',
@@ -510,8 +509,7 @@ export default {
   },
   products: {
     title: 'Products',
-    description:
-      'Filter by category and status, server-side sorting, and drawer SKU/pricing editor',
+    description: 'Filter by category and status, server-side sorting, and drawer SKU/pricing editor',
     createBtn: 'New Product',
     searchPlaceholder: 'Search product name, SKU...',
     tabs: {
@@ -630,8 +628,7 @@ export default {
     deleteDesc: 'Delete order "{orderNo}"? Only pending or cancelled orders can be deleted (409).',
     form: {
       createTitle: 'New Order',
-      description:
-        'Supports multi-line items and idempotent submission with server-calculated totals.',
+      description: 'Supports multi-line items and idempotent submission with server-calculated totals.',
       customerLabel: 'Customer',
       customerPlaceholder: 'Select customer...',
       customerEmpty: 'No matching customers',
@@ -654,14 +651,12 @@ export default {
     },
     detail: {
       pageTitle: 'Order Detail · {orderNo}',
-      pageDesc:
-        'Deep-linkable fulfillment view constrained by idempotency keys and status transitions',
+      pageDesc: 'Deep-linkable fulfillment view constrained by idempotency keys and status transitions',
       backToList: 'Back to Orders',
       loadFailedTitle: 'Failed to load order',
       loadFailedDesc: 'Matching order record could not be found',
       cardTitle: 'Order Items & Fulfillment',
-      cardDesc:
-        'Inspect purchased line items, shipping destination, and execute status transitions',
+      cardDesc: 'Inspect purchased line items, shipping destination, and execute status transitions',
       orderId: 'Order ID',
       createdAt: 'Created At',
       customerSection: 'Customer & Shipping',
@@ -786,8 +781,7 @@ export default {
     seedStockBody: 'Some top-selling products have fewer than 15 units remaining.',
     seedStockAction: 'Open products',
     seedWelcomeTitle: 'Welcome to Notifications',
-    seedWelcomeBody:
-      'Supports quick actions, unread filters, and automatic archiving of bulk job results.',
+    seedWelcomeBody: 'Supports quick actions, unread filters, and automatic archiving of bulk job results.',
     viewAll: 'View all notifications',
   },
   profile: {
@@ -863,8 +857,7 @@ export default {
     bulkDelete: 'Delete selected',
     clearSelection: 'Clear selection',
     clearConfirmTitle: 'Clear all notifications?',
-    clearConfirmDescription:
-      'This will permanently remove every notification from your inbox and cannot be undone.',
+    clearConfirmDescription: 'This will permanently remove every notification from your inbox and cannot be undone.',
     clearConfirmAction: 'Clear all',
     filteredEmptyTitle: 'No matching notifications',
     filteredEmptyDesc: 'Try adjusting your search keywords, status filter, or unread toggle.',
@@ -886,30 +879,25 @@ export default {
   },
   realtime: {
     title: 'Centrifuge Realtime Console',
-    description:
-      'Live WSS connection, channel subscription, and server broadcast sandbox backed by Docker Centrifugo',
+    description: 'Live WSS connection, channel subscription, and server broadcast sandbox backed by Docker Centrifugo',
     connect: 'Connect',
     reconnect: 'Reconnect',
     disconnect: 'Disconnect',
     connectionError: 'WebSocket connection error',
     subscriptionError: 'Subscription error',
     connectionCardTitle: 'Connection & Session State',
-    connectionCardDesc:
-      'Supports direct WSS endpoints or Vite WS dev proxy with automatic JWT token refresh',
+    connectionCardDesc: 'Supports direct WSS endpoints or Vite WS dev proxy with automatic JWT token refresh',
     endpointLabel: 'WebSocket Endpoint',
     applyEndpoint: 'Apply & Connect',
-    endpointHintActive:
-      'Endpoint configured. Connection tracks authenticated sessions automatically.',
-    endpointHintIdle:
-      'Standing by (set VITE_CENTRIFUGE_URL or enter an endpoint here to connect live).',
+    endpointHintActive: 'Endpoint configured. Connection tracks authenticated sessions automatically.',
+    endpointHintIdle: 'Standing by (set VITE_CENTRIFUGE_URL or enter an endpoint here to connect live).',
     clientId: 'Client ID',
     lastConnected: 'Last Connected',
     subscriptionState: 'Active Channel',
     subscribeChannelLabel: 'Subscribe to Channel',
     switchChannel: 'Subscribe',
     publishCardTitle: 'Server Publish Sandbox (Dev Proxy)',
-    publishCardDesc:
-      'Broadcast real publications to Docker Centrifugo via the Vite /_centrifuge/api dev proxy',
+    publishCardDesc: 'Broadcast real publications to Docker Centrifugo via the Vite /_centrifuge/api dev proxy',
     targetChannel: 'Target Channel',
     jsonPayload: 'JSON Payload',
     publishBtn: 'Publish',
@@ -921,11 +909,9 @@ export default {
     publishFailed: 'Publish failed: {message}',
     invalidJson: 'Please enter valid JSON payload',
     streamTitle: 'Live Publication Stream',
-    streamDesc:
-      'Displays the latest 50 incoming Centrifugo publication frames in reverse chronological order',
+    streamDesc: 'Displays the latest 50 incoming Centrifugo publication frames in reverse chronological order',
     emptyTitle: 'No realtime frames yet',
-    emptyDesc:
-      'Connect to the server and trigger a broadcast above to inspect incoming publications.',
+    emptyDesc: 'Connect to the server and trigger a broadcast above to inspect incoming publications.',
     status: {
       connected: 'Realtime Live',
       connecting: 'Connecting',

@@ -7,12 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Stat, StatsOverviewWidget } from '@/components/widget'
 import { formatCurrencyCents } from '@/lib/format'
-import {
-  fetchOverview,
-  type OverviewCategoryItem,
-  type OverviewRange,
-  type OverviewTrendPoint,
-} from './api'
+import { fetchOverview, type OverviewCategoryItem, type OverviewRange, type OverviewTrendPoint } from './api'
 import { overviewKeys } from './keys'
 import OverviewChartsSection from './OverviewChartsSection.vue'
 import OverviewFulfillmentMapCard from './OverviewFulfillmentMapCard.vue'
@@ -95,12 +90,7 @@ async function handleOverviewRefresh() {
   <div class="flex flex-col gap-6">
     <PageHeader :title="t('overview.title')" :description="t('overview.description')">
       <template #actions>
-        <ToggleGroup
-          :model-value="range"
-          type="single"
-          variant="outline"
-          @update:model-value="onRangeChange"
-        >
+        <ToggleGroup :model-value="range" type="single" variant="outline" @update:model-value="onRangeChange">
           <ToggleGroupItem value="7d">{{ t('overview.range7d') }}</ToggleGroupItem>
           <ToggleGroupItem value="30d">{{ t('overview.range30d') }}</ToggleGroupItem>
           <ToggleGroupItem value="90d">{{ t('overview.range90d') }}</ToggleGroupItem>

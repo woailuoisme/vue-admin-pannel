@@ -8,14 +8,7 @@ import { EmptyState, ErrorAlert } from '@/components/feedback'
 import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -177,13 +170,7 @@ function triggerOrderInvalidatePreset() {
             <StatusDot :tone="connectionTone" />
             <span>{{ t(`realtime.status.${state}`) }}</span>
           </Badge>
-          <Button
-            v-if="!isConnected"
-            type="button"
-            size="sm"
-            :disabled="isConnecting"
-            @click="applyEndpointAndConnect"
-          >
+          <Button v-if="!isConnected" type="button" size="sm" :disabled="isConnecting" @click="applyEndpointAndConnect">
             <Plug data-icon="inline-start" />
             {{ t('realtime.connect') }}
           </Button>
@@ -191,13 +178,7 @@ function triggerOrderInvalidatePreset() {
             <RefreshCw data-icon="inline-start" />
             {{ t('realtime.reconnect') }}
           </Button>
-          <Button
-            v-if="isConnected || isConnecting"
-            type="button"
-            variant="outline"
-            size="sm"
-            @click="disconnect"
-          >
+          <Button v-if="isConnected || isConnecting" type="button" variant="outline" size="sm" @click="disconnect">
             <Power data-icon="inline-start" />
             {{ t('realtime.disconnect') }}
           </Button>
@@ -206,11 +187,7 @@ function triggerOrderInvalidatePreset() {
     </PageHeader>
 
     <ErrorAlert v-if="error" :title="t('realtime.connectionError')" :description="error" />
-    <ErrorAlert
-      v-if="subscriptionError"
-      :title="t('realtime.subscriptionError')"
-      :description="subscriptionError"
-    />
+    <ErrorAlert v-if="subscriptionError" :title="t('realtime.subscriptionError')" :description="subscriptionError" />
 
     <div class="grid gap-6 lg:grid-cols-2">
       <Card>
@@ -233,9 +210,7 @@ function triggerOrderInvalidatePreset() {
                 </Button>
               </div>
               <FieldDescription>
-                {{
-                  isConfigured ? t('realtime.endpointHintActive') : t('realtime.endpointHintIdle')
-                }}
+                {{ isConfigured ? t('realtime.endpointHintActive') : t('realtime.endpointHintIdle') }}
               </FieldDescription>
             </Field>
           </FieldGroup>
@@ -250,9 +225,7 @@ function triggerOrderInvalidatePreset() {
               <span class="truncate text-xs tabular-nums">{{ lastConnectedLabel }}</span>
             </div>
             <div class="flex flex-col gap-1">
-              <span class="text-xs text-muted-foreground">{{
-                t('realtime.subscriptionState')
-              }}</span>
+              <span class="text-xs text-muted-foreground">{{ t('realtime.subscriptionState') }}</span>
               <div class="flex items-center gap-1.5 text-xs">
                 <StatusDot :tone="subscriptionTone" />
                 <span class="truncate">{{ activeChannel }} ({{ subscriptionState }})</span>
@@ -302,12 +275,7 @@ function triggerOrderInvalidatePreset() {
 
             <Field>
               <FieldLabel for="publish-payload">{{ t('realtime.jsonPayload') }}</FieldLabel>
-              <Textarea
-                id="publish-payload"
-                v-model="payloadText"
-                rows="6"
-                class="font-mono text-xs"
-              />
+              <Textarea id="publish-payload" v-model="payloadText" rows="6" class="font-mono text-xs" />
             </Field>
           </FieldGroup>
 
@@ -316,21 +284,11 @@ function triggerOrderInvalidatePreset() {
               <Send data-icon="inline-start" />
               {{ t('realtime.publishBtn') }}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              :disabled="publishDisabled"
-              @click="triggerNotificationPreset"
-            >
+            <Button type="button" variant="outline" :disabled="publishDisabled" @click="triggerNotificationPreset">
               <BellRing data-icon="inline-start" />
               {{ t('realtime.presetNotifyBtn') }}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              :disabled="publishDisabled"
-              @click="triggerOrderInvalidatePreset"
-            >
+            <Button type="button" variant="outline" :disabled="publishDisabled" @click="triggerOrderInvalidatePreset">
               <RefreshCw data-icon="inline-start" />
               {{ t('realtime.presetInvalidateBtn') }}
             </Button>
@@ -364,11 +322,7 @@ function triggerOrderInvalidatePreset() {
           :description="t('realtime.emptyDesc')"
         />
         <div v-else class="flex flex-col gap-3">
-          <div
-            v-for="msg in recentMessages"
-            :key="msg.id"
-            class="flex flex-col gap-2 rounded-lg border p-3"
-          >
+          <div v-for="msg in recentMessages" :key="msg.id" class="flex flex-col gap-2 rounded-lg border p-3">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div class="flex items-center gap-2">
                 <Badge variant="secondary" class="font-mono">{{ msg.channel }}</Badge>

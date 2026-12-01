@@ -48,17 +48,15 @@ export interface BaseEntryConfig<
   action?: Action<TRecord>
 }
 
-export interface TextEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface TextEntryConfig<TRecord = Record<string, unknown>, TValue = unknown> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'text'
   badge?:
     | boolean
     | {
-        variant?:
-          | BadgeVariants['variant']
-          | ((value: TValue, record: TRecord) => BadgeVariants['variant'])
+        variant?: BadgeVariants['variant'] | ((value: TValue, record: TRecord) => BadgeVariants['variant'])
         label?: (value: TValue, record: TRecord) => string
       }
   statusDot?: InfoStatusTone | ((value: TValue, record: TRecord) => InfoStatusTone | undefined)
@@ -83,10 +81,10 @@ export interface TextEntryConfig<
   to?: string | ((record: TRecord) => string | undefined)
 }
 
-export interface IconEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface IconEntryConfig<TRecord = Record<string, unknown>, TValue = unknown> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'icon'
   boolean?: boolean
   icon?: Component
@@ -95,10 +93,10 @@ export interface IconEntryConfig<
   valueLabel?: (value: TValue, record: TRecord) => string | undefined
 }
 
-export interface ImageEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface ImageEntryConfig<TRecord = Record<string, unknown>, TValue = unknown> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'image'
   circular?: boolean
   stacked?: boolean
@@ -113,36 +111,36 @@ export interface ImageEntryConfig<
   fallback?: string | ((record: TRecord) => string)
 }
 
-export interface ColorEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface ColorEntryConfig<TRecord = Record<string, unknown>, TValue = unknown> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'color'
   showLabel?: boolean
 }
 
-export interface CodeEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface CodeEntryConfig<TRecord = Record<string, unknown>, TValue = unknown> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'code'
   language?: string
   lineNumbers?: boolean
 }
 
-export interface KeyValueEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface KeyValueEntryConfig<TRecord = Record<string, unknown>, TValue = unknown> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'key-value'
   keyLabel?: string | (() => string)
   valueLabel?: string | (() => string)
 }
 
-export interface ProgressEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = number,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface ProgressEntryConfig<TRecord = Record<string, unknown>, TValue = number> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'progress'
   max?: number | ((record: TRecord) => number)
   lowThreshold?: number
@@ -150,10 +148,10 @@ export interface ProgressEntryConfig<
   formatLabel?: (value: number, max: number, record: TRecord) => string
 }
 
-export interface RatingEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = number,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface RatingEntryConfig<TRecord = Record<string, unknown>, TValue = number> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'rating'
   max?: number
   showValue?: boolean
@@ -189,10 +187,10 @@ export interface RepeatableEntryConfig<
   emptyText?: string | (() => string)
 }
 
-export interface CustomEntryConfig<
-  TRecord = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryConfig<TRecord, TValue> {
+export interface CustomEntryConfig<TRecord = Record<string, unknown>, TValue = unknown> extends BaseEntryConfig<
+  TRecord,
+  TValue
+> {
   kind: 'custom'
   render: (record: TRecord, value: TValue) => VNodeChild
 }
@@ -226,9 +224,7 @@ export interface InfoFlexConfig<TRecord = Record<string, unknown>> extends Schem
   SchemaTypedNode<TRecord>,
   TRecord
 > {}
-export type InfoTabConfig<TRecord = Record<string, unknown>> = SchemaTabItemConfig<
-  SchemaTypedNode<TRecord>
->
+export type InfoTabConfig<TRecord = Record<string, unknown>> = SchemaTabItemConfig<SchemaTypedNode<TRecord>>
 export interface InfoTabsConfig<TRecord = Record<string, unknown>> extends SchemaTabsConfig<
   SchemaTypedNode<TRecord>,
   TRecord
@@ -243,21 +239,11 @@ export type InfolistNode<TRecord = Record<string, unknown>> =
   | SchemaCalloutConfig<TRecord>
   | InfoTabsConfig<TRecord>
 
-export type {
-  SchemaCalloutConfig,
-  SchemaFieldsetConfig,
-  SchemaFlexConfig,
-  SchemaLayoutNode,
-  SchemaTabItemConfig,
-}
+export type { SchemaCalloutConfig, SchemaFieldsetConfig, SchemaFlexConfig, SchemaLayoutNode, SchemaTabItemConfig }
 
-export type InfolistNodeBuilderLike<TRecord = Record<string, unknown>> = SchemaNodeBuilderLike<
-  InfolistNode<TRecord>
->
+export type InfolistNodeBuilderLike<TRecord = Record<string, unknown>> = SchemaNodeBuilderLike<InfolistNode<TRecord>>
 
-export type InfolistNodeInput<TRecord = Record<string, unknown>> = SchemaNodeInput<
-  InfolistNode<TRecord>
->
+export type InfolistNodeInput<TRecord = Record<string, unknown>> = SchemaNodeInput<InfolistNode<TRecord>>
 
 export type InfolistImageInput = DisplayImageInput
 

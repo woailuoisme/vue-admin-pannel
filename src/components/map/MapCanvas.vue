@@ -12,13 +12,7 @@ import { Map, MapControls, MapMarker } from '@/components/ui/map'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
 import { computeRouteDistanceKm, MAP_TONE_HEX, resolveMapStylePair } from './geo'
-import type {
-  LngLatTuple,
-  MapCanvasExpose,
-  MapHudPosition,
-  MapStylePair,
-  MapThemePreset,
-} from './types'
+import type { LngLatTuple, MapCanvasExpose, MapHudPosition, MapStylePair, MapThemePreset } from './types'
 import { createMapCommands, provideMapContext } from './useMapContext'
 
 export interface MapCanvasProps {
@@ -221,10 +215,8 @@ onBeforeUnmount(() => {
 
 defineExpose<MapCanvasExpose>({
   getMap: () => mapInstance.value,
-  flyTo: (coords, targetZoom) =>
-    commands.flyTo(coords, targetZoom === undefined ? undefined : { zoom: targetZoom }),
-  fitPoints: (points, padding) =>
-    commands.fitPoints(points, padding === undefined ? undefined : { padding }),
+  flyTo: (coords, targetZoom) => commands.flyTo(coords, targetZoom === undefined ? undefined : { zoom: targetZoom }),
+  fitPoints: (points, padding) => commands.fitPoints(points, padding === undefined ? undefined : { padding }),
   resize: commands.resize,
 })
 </script>
@@ -279,12 +271,7 @@ defineExpose<MapCanvasExpose>({
         :dash-array="[4, 3]"
         :opacity="0.95"
       />
-      <MapMarker
-        v-for="(pt, idx) in measurePoints"
-        :key="`measure-pt-${idx}`"
-        :coordinates="pt"
-        anchor="center"
-      >
+      <MapMarker v-for="(pt, idx) in measurePoints" :key="`measure-pt-${idx}`" :coordinates="pt" anchor="center">
         <span
           class="flex size-3.5 items-center justify-center rounded-full border-2 border-background bg-chart-1 text-[9px] font-bold text-primary-foreground shadow-sm"
         >
@@ -349,13 +336,7 @@ defineExpose<MapCanvasExpose>({
       >
         {{ t('map.clear') }}
       </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        :aria-label="t('map.closeMeasure')"
-        @click="toggleMeasure"
-      >
+      <Button type="button" variant="ghost" size="icon-xs" :aria-label="t('map.closeMeasure')" @click="toggleMeasure">
         <X />
       </Button>
     </div>

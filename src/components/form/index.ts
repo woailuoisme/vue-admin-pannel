@@ -18,15 +18,9 @@ export { default as FormOtpInputField } from './fields/FormOtpInputField.vue'
 export { default as FormRadioField } from './fields/FormRadioField.vue'
 export { default as FormRepeaterField } from './fields/FormRepeaterField.vue'
 
-export const FormFileUploadField = defineAsyncComponent(
-  () => import('./fields/FormFileUploadField.vue'),
-)
-export const FormMarkdownField = defineAsyncComponent(
-  () => import('./fields/FormMarkdownField.vue'),
-)
-export const FormRichEditorField = defineAsyncComponent(
-  () => import('./fields/FormRichEditorField.vue'),
-)
+export const FormFileUploadField = defineAsyncComponent(() => import('./fields/FormFileUploadField.vue'))
+export const FormMarkdownField = defineAsyncComponent(() => import('./fields/FormMarkdownField.vue'))
+export const FormRichEditorField = defineAsyncComponent(() => import('./fields/FormRichEditorField.vue'))
 export { default as FormSelectField } from './fields/FormSelectField.vue'
 export { default as FormSliderField } from './fields/FormSliderField.vue'
 export { default as FormSwitchField } from './fields/FormSwitchField.vue'
@@ -95,12 +89,7 @@ export {
   resolveFormNodes,
 } from './schema-utils'
 
-export {
-  resolveGridColumnsClass,
-  resolveLabel,
-  resolveReactiveOpt,
-  resolveSpanClass,
-} from '@/lib/layout-grid'
+export { resolveGridColumnsClass, resolveLabel, resolveReactiveOpt, resolveSpanClass } from '@/lib/layout-grid'
 
 export type {
   AsyncOptionsFetcher,

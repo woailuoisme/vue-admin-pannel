@@ -50,9 +50,7 @@ const activeSchema = computed(() => {
 
 const defaultValues = createDefaultFormShowcaseValues()
 
-const liveJsonSnapshot = computed(() =>
-  JSON.stringify(formRef.value?.values ?? defaultValues, null, 2),
-)
+const liveJsonSnapshot = computed(() => JSON.stringify(formRef.value?.values ?? defaultValues, null, 2))
 
 function handleTabChange(val: unknown) {
   if (val === 'basic' || val === 'advanced' || val === 'layouts' || val === 'reactive') {
@@ -89,9 +87,7 @@ async function handleSubmit(values: FormShowcaseValues) {
               :model-value="readOnlyMode"
               @update:model-value="readOnlyMode = Boolean($event)"
             />
-            <Label for="showcase-form-readonly" class="cursor-pointer text-sm">
-              只读预览模式
-            </Label>
+            <Label for="showcase-form-readonly" class="cursor-pointer text-sm"> 只读预览模式 </Label>
           </div>
           <div class="flex items-center gap-2">
             <Switch
@@ -109,11 +105,7 @@ async function handleSubmit(values: FormShowcaseValues) {
       </template>
     </PageHeader>
 
-    <Tabs
-      :model-value="activeTab"
-      class="flex flex-col gap-6"
-      @update:model-value="handleTabChange"
-    >
+    <Tabs :model-value="activeTab" class="flex flex-col gap-6" @update:model-value="handleTabChange">
       <TabsList class="w-fit flex-wrap">
         <TabsTrigger value="basic">基础与选择输入</TabsTrigger>
         <TabsTrigger value="advanced">复合与媒体编辑器</TabsTrigger>

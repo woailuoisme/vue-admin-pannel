@@ -14,21 +14,15 @@ import {
 } from '@/components/notification'
 import { i18n } from '@/locales'
 
-const {
-  mockToastSuccess,
-  mockToastInfo,
-  mockToastWarning,
-  mockToastError,
-  mockToastCustom,
-  mockToastDismiss,
-} = vi.hoisted(() => ({
-  mockToastSuccess: vi.fn<(...args: unknown[]) => unknown>(),
-  mockToastInfo: vi.fn<(...args: unknown[]) => unknown>(),
-  mockToastWarning: vi.fn<(...args: unknown[]) => unknown>(),
-  mockToastError: vi.fn<(...args: unknown[]) => unknown>(),
-  mockToastCustom: vi.fn<(...args: unknown[]) => unknown>(),
-  mockToastDismiss: vi.fn<(...args: unknown[]) => unknown>(),
-}))
+const { mockToastSuccess, mockToastInfo, mockToastWarning, mockToastError, mockToastCustom, mockToastDismiss } =
+  vi.hoisted(() => ({
+    mockToastSuccess: vi.fn<(...args: unknown[]) => unknown>(),
+    mockToastInfo: vi.fn<(...args: unknown[]) => unknown>(),
+    mockToastWarning: vi.fn<(...args: unknown[]) => unknown>(),
+    mockToastError: vi.fn<(...args: unknown[]) => unknown>(),
+    mockToastCustom: vi.fn<(...args: unknown[]) => unknown>(),
+    mockToastDismiss: vi.fn<(...args: unknown[]) => unknown>(),
+  }))
 
 vi.mock('vue-sonner', () => ({
   toast: {
@@ -201,9 +195,7 @@ describe('Filament 5 Notification Engine (src/components/notification)', () => {
     await flushPromises()
     expect(useNotificationCenter().unreadCount.value).toBe(0)
 
-    const clearBtn = Array.from(document.body.querySelectorAll('button')).find((el) =>
-      el.textContent?.includes('清空'),
-    )
+    const clearBtn = Array.from(document.body.querySelectorAll('button')).find((el) => el.textContent?.includes('清空'))
     clearBtn!.click()
     await flushPromises()
     expect(document.body.textContent).toContain('全部已读')

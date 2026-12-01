@@ -123,11 +123,7 @@ export interface CustomFilterConfig {
   formatChipValue?: (value: FilterValue) => string
 }
 
-export type TableFilterConfig =
-  | SelectFilterConfig
-  | TernaryFilterConfig
-  | QueryBuilderFilterConfig
-  | CustomFilterConfig
+export type TableFilterConfig = SelectFilterConfig | TernaryFilterConfig | QueryBuilderFilterConfig | CustomFilterConfig
 
 export interface FilterBuilderLike {
   toConfig: () => TableFilterConfig
@@ -176,7 +172,4 @@ export interface CsvColumnDef<TData> {
   accessor: (row: TData) => string | number | boolean | null | undefined
 }
 
-export type ServerFetcher<TData> = (
-  params: ListQueryParams,
-  signal?: AbortSignal,
-) => Promise<PaginatedResponse<TData>>
+export type ServerFetcher<TData> = (params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<TData>>

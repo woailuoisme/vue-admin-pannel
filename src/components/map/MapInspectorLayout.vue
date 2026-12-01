@@ -171,14 +171,7 @@ defineExpose({
               <slot name="list-item" :point="pt" :selected="selectedId === pt.id">
                 <span class="flex items-center justify-between gap-2">
                   <span class="flex min-w-0 items-center gap-2">
-                    <span
-                      :class="
-                        cn(
-                          'size-2 shrink-0 rounded-full',
-                          MAP_TONE_CLASSES[pt.tone ?? 'primary'].softBg,
-                        )
-                      "
-                    />
+                    <span :class="cn('size-2 shrink-0 rounded-full', MAP_TONE_CLASSES[pt.tone ?? 'primary'].softBg)" />
                     <span class="truncate text-sm font-medium">{{ pt.title }}</span>
                   </span>
                   <Badge v-if="pt.badge" variant="outline" class="shrink-0 text-[10px]">
@@ -186,19 +179,13 @@ defineExpose({
                   </Badge>
                 </span>
 
-                <span
-                  v-if="pt.subtitle || pt.address"
-                  class="truncate text-xs text-muted-foreground"
-                >
+                <span v-if="pt.subtitle || pt.address" class="truncate text-xs text-muted-foreground">
                   {{ pt.subtitle ?? pt.address }}
                 </span>
 
                 <span class="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span class="font-mono tabular-nums">{{ formatLngLat(pt.coordinates, 2) }}</span>
-                  <span
-                    v-if="pt.metricValue !== undefined"
-                    class="font-semibold text-foreground tabular-nums"
-                  >
+                  <span v-if="pt.metricValue !== undefined" class="font-semibold text-foreground tabular-nums">
                     {{ pt.metricValue }} {{ pt.metricLabel }}
                   </span>
                 </span>
@@ -220,9 +207,7 @@ defineExpose({
       </div>
 
       <!-- 右侧画布区 -->
-      <div
-        :class="cn('@[760px]:col-span-8 @[760px]:block', mobileView === 'map' ? 'block' : 'hidden')"
-      >
+      <div :class="cn('@[760px]:col-span-8 @[760px]:block', mobileView === 'map' ? 'block' : 'hidden')">
         <MapCanvas
           ref="canvasRef"
           :center="center"
@@ -249,12 +234,7 @@ defineExpose({
             />
           </template>
 
-          <slot
-            name="layers"
-            :points="filteredPoints"
-            :selected-id="selectedId"
-            :select-point="selectPoint"
-          ></slot>
+          <slot name="layers" :points="filteredPoints" :selected-id="selectedId" :select-point="selectPoint"></slot>
 
           <template #hud-top-left>
             <slot name="hud-top-left" :fit-targets="fitCoords"></slot>

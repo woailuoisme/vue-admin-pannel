@@ -15,22 +15,15 @@ function toBase64Url(bytes: Uint8Array): string {
 }
 
 /** 使用标准 WebCrypto API 签发 Centrifugo 兼容的 HS256 JWT */
-export async function signHs256Jwt(
-  payload: Record<string, unknown>,
-  secret: string,
-): Promise<string> {
+export async function signHs256Jwt(payload: Record<string, unknown>, secret: string): Promise<string> {
   const encoder = new TextEncoder()
   const headerSegment = toBase64Url(encoder.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })))
   const payloadSegment = toBase64Url(encoder.encode(JSON.stringify(payload)))
   const signingInput = `${headerSegment}.${payloadSegment}`
 
-  const key = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+  ])
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(signingInput))
   return `${signingInput}.${toBase64Url(new Uint8Array(signature))}`
 }

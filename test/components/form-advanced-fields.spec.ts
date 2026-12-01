@@ -124,9 +124,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     const sourceInput = wrapper.find('input[id$="sourceName"]')
     await sourceInput.setValue('PRO-PLAN')
     await flushPromises()
-    expect((wrapper.find('input[id$="slugPreview"]').element as HTMLInputElement).value).toBe(
-      'pro-plan',
-    )
+    expect((wrapper.find('input[id$="slugPreview"]').element as HTMLInputElement).value).toBe('pro-plan')
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -186,9 +184,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(wrapper.text()).toContain('2026-05-01 ~ 2026-05-07')
 
     // Click bulk toggle "全选" -> selects all features
-    const selectAllBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text() === i18n.global.t('form.selectAll'))
+    const selectAllBtn = wrapper.findAll('button').find((b) => b.text() === i18n.global.t('form.selectAll'))
     expect(selectAllBtn).toBeTruthy()
     await selectAllBtn!.trigger('click')
     await flushPromises()
@@ -213,16 +209,12 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       global: { plugins: [i18n] },
     })
 
-    const addRowBtn = kvWrapper
-      .findAll('button')
-      .find((b) => b.text().includes(i18n.global.t('form.addRow')))
+    const addRowBtn = kvWrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('form.addRow')))
     await addRowBtn!.trigger('click')
     const keyInputs = kvWrapper.findAll('input')
     // Existing row + new row = 4 inputs (2 keys, 2 values)
     expect(keyInputs).toHaveLength(4)
-    expect(
-      kvWrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`),
-    ).toHaveLength(2)
+    expect(kvWrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)).toHaveLength(2)
     await keyInputs[2]!.setValue('env')
     expect(kvWrapper.text()).toContain(i18n.global.t('form.duplicateKeyError'))
 
@@ -334,9 +326,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     await flushPromises()
 
     const builderComp = wrapper.findComponent(FormBuilderField)
-    const cloneBlockBtn = builderComp.find(
-      `button[aria-label="${i18n.global.t('form.cloneItem')}"]`,
-    )
+    const cloneBlockBtn = builderComp.find(`button[aria-label="${i18n.global.t('form.cloneItem')}"]`)
     await cloneBlockBtn.trigger('click')
     await flushPromises()
     expect(builderComp.text()).toContain('#2')
@@ -346,12 +336,8 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     await cloneRowBtn.trigger('click')
     await flushPromises()
     expect(repeaterComp.text()).toContain('#2')
-    expect(
-      repeaterComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`),
-    ).toHaveLength(2)
-    expect(
-      builderComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`),
-    ).toHaveLength(2)
+    expect(repeaterComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)).toHaveLength(2)
+    expect(builderComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)).toHaveLength(2)
 
     // Repeater collapse toggles subfields visibility cleanly
     const collapseBtn = repeaterComp.findAll('button').find((b) => b.text().includes('#1'))
@@ -369,9 +355,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(onSubmit.mock.calls[0]?.[0]?.tags).toHaveLength(2)
 
     // Delete second repeater item
-    const repeaterDeleteBtns = repeaterComp.findAll(
-      `button[aria-label="${i18n.global.t('actions.delete')}"]`,
-    )
+    const repeaterDeleteBtns = repeaterComp.findAll(`button[aria-label="${i18n.global.t('actions.delete')}"]`)
     await repeaterDeleteBtns[1]!.trigger('click')
     expect(repeaterComp.findAll('input')).toHaveLength(1)
     wrapper.unmount()
@@ -422,14 +406,10 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
 
     // Compact mode renders left drag handles without top card titles (#1 / #2)
     expect(repeaterComp.text()).not.toContain('#1')
-    const dragHandles = repeaterComp.findAll(
-      `button[aria-label="${i18n.global.t('form.dragToReorder')}"]`,
-    )
+    const dragHandles = repeaterComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)
     expect(dragHandles).toHaveLength(2)
 
-    const moveDownButtons = repeaterComp.findAll(
-      `button[aria-label="${i18n.global.t('table.moveDown')}"]`,
-    )
+    const moveDownButtons = repeaterComp.findAll(`button[aria-label="${i18n.global.t('table.moveDown')}"]`)
     await moveDownButtons[0]!.trigger('click')
     await compactWrapper.find('form').trigger('submit')
     await flushPromises()

@@ -4,13 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterView } from 'vue-router'
 import { ErrorAlert } from '@/components/feedback'
 import TopProgressBar from '@/components/feedback/TopProgressBar.vue'
-import {
-  AppCommandPalette,
-  AppSidebar,
-  AppTopbar,
-  provideSidebarNav,
-  useAppNavigation,
-} from '@/components/layout'
+import { AppCommandPalette, AppSidebar, AppTopbar, provideSidebarNav, useAppNavigation } from '@/components/layout'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
@@ -58,17 +52,10 @@ onUnmounted(() => {
 <template>
   <TopProgressBar />
   <SidebarProvider>
-    <AppSidebar
-      :nav-groups="navGroups"
-      :on-reset-mock="isMockEnabled ? handleResetMock : undefined"
-    />
+    <AppSidebar :nav-groups="navGroups" :on-reset-mock="isMockEnabled ? handleResetMock : undefined" />
 
     <SidebarInset class="min-w-0">
-      <AppTopbar
-        :section-title="activeSectionTitle"
-        :breadcrumbs="breadcrumbs"
-        @open-command="commandOpen = true"
-      />
+      <AppTopbar :section-title="activeSectionTitle" :breadcrumbs="breadcrumbs" @open-command="commandOpen = true" />
 
       <main class="flex min-w-0 flex-1 flex-col gap-6 p-6">
         <ErrorAlert

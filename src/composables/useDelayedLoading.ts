@@ -1,11 +1,4 @@
-import {
-  onScopeDispose,
-  shallowRef,
-  toValue,
-  watch,
-  type MaybeRefOrGetter,
-  type ShallowRef,
-} from 'vue'
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue'
 
 export interface UseDelayedLoadingOptions {
   /** 请求耗时未超过该阈值时不显示骨架屏，避免快速缓存闪烁（默认 150ms） */

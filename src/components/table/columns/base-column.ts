@@ -3,12 +3,7 @@ import { createColumnHelper, type CellContext, type ColumnDef } from '@tanstack/
 import { resolvePathValue } from '@/lib/path'
 import type { CopyableMode, StatusDotTone } from '@/components/display'
 import type { AdminTableFeatures } from '../features'
-import type {
-  ColumnBuilderLike,
-  TableColumnInput,
-  TableColumnMeta,
-  TableSummarizerConfig,
-} from '../types'
+import type { ColumnBuilderLike, TableColumnInput, TableColumnMeta, TableSummarizerConfig } from '../types'
 import {
   isEmptyCellValue,
   resolveText,
@@ -19,9 +14,7 @@ import {
   type TextOrFn,
 } from './cell-render'
 
-function isColumnBuilder<TData extends object>(
-  item: TableColumnInput<TData>,
-): item is ColumnBuilderLike<TData> {
+function isColumnBuilder<TData extends object>(item: TableColumnInput<TData>): item is ColumnBuilderLike<TData> {
   return typeof (item as ColumnBuilderLike<TData>).toColumnDef === 'function'
 }
 
@@ -32,10 +25,7 @@ export function resolveColumns<TData extends object>(
   return items.map((item) => (isColumnBuilder(item) ? item.toColumnDef() : item))
 }
 
-export abstract class BaseColumn<
-  TData extends object,
-  TValue = unknown,
-> implements ColumnBuilderLike<TData> {
+export abstract class BaseColumn<TData extends object, TValue = unknown> implements ColumnBuilderLike<TData> {
   protected columnId: string
   protected readonly fieldKey?: string
   protected readonly customAccessorFn?: (row: TData) => TValue
@@ -61,9 +51,7 @@ export abstract class BaseColumn<
   protected tooltipOpt?: string | ((row: TData) => string | undefined)
   protected hoverCardOpt?: (row: TData) => VNodeChild
   protected leadingOpt?: LeadingAvatarOption<TData, TValue>
-  protected statusDotOpt?:
-    | StatusDotTone
-    | ((value: TValue, row: TData) => StatusDotTone | undefined)
+  protected statusDotOpt?: StatusDotTone | ((value: TValue, row: TData) => StatusDotTone | undefined)
   protected linkToOpt?: string | ((row: TData) => string | undefined)
   protected copyableOpt?: boolean | CopyableMode | CopyableOption<TData>
   protected customSummarizers?: readonly TableSummarizerConfig<TData>[]
@@ -191,9 +179,7 @@ export abstract class BaseColumn<
     return this
   }
 
-  statusDot(
-    tone: StatusDotTone | ((value: TValue, row: TData) => StatusDotTone | undefined),
-  ): this {
+  statusDot(tone: StatusDotTone | ((value: TValue, row: TData) => StatusDotTone | undefined)): this {
     this.statusDotOpt = tone
     return this
   }
@@ -241,9 +227,7 @@ export abstract class BaseColumn<
     return this.customSummarizers
   }
 
-  protected getShellOptions(
-    overrides?: Partial<CellShellOptions<TData, TValue>>,
-  ): CellShellOptions<TData, TValue> {
+  protected getShellOptions(overrides?: Partial<CellShellOptions<TData, TValue>>): CellShellOptions<TData, TValue> {
     return {
       align: this.cellAlign,
       wrap: this.shouldWrap,
@@ -262,9 +246,7 @@ export abstract class BaseColumn<
     }
   }
 
-  protected getExportFormatter():
-    | ((row: TData) => string | number | boolean | null | undefined)
-    | undefined {
+  protected getExportFormatter(): ((row: TData) => string | number | boolean | null | undefined) | undefined {
     return this.exportValueFn
   }
 

@@ -8,14 +8,7 @@ import { notify } from '@/components/notification'
 import { z } from 'zod'
 import { SchemaForm, TextInput, useFormSchema, type FormSchemaInput } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { isApiError } from '@/lib/api-error'
@@ -51,9 +44,7 @@ const formContext = useFormSchema<LoginFormValues>({
       notify.success(t('auth.welcomeBack', { name: user.name }))
       const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
       const redirect =
-        rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && rawRedirect !== '/login'
-          ? rawRedirect
-          : '/'
+        rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && rawRedirect !== '/login' ? rawRedirect : '/'
       await router.push(redirect)
     } catch (error) {
       if (isApiError(error) || error instanceof Error) {

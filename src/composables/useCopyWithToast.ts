@@ -20,10 +20,7 @@ export function useCopyWithToast(copiedDuring = 1500) {
     { immediate: false },
   )
 
-  async function copyText(
-    value: string | null | undefined,
-    customSuccess?: string,
-  ): Promise<boolean> {
+  async function copyText(value: string | null | undefined, customSuccess?: string): Promise<boolean> {
     if (!value) return false
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {

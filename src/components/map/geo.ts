@@ -53,10 +53,7 @@ export const MAP_TONE_HEX: Record<MapTone, string> = {
 }
 
 /** 语义色到 Tailwind 样式类的映射（用于 HTML DOM 标注与 HUD） */
-export const MAP_TONE_CLASSES: Record<
-  MapTone,
-  { dot: string; ring: string; badge: string; softBg: string }
-> = {
+export const MAP_TONE_CLASSES: Record<MapTone, { dot: string; ring: string; badge: string; softBg: string }> = {
   primary: {
     dot: 'bg-primary text-primary-foreground border-background',
     ring: 'bg-primary/30',
@@ -95,9 +92,7 @@ function toRadians(deg: number): number {
 }
 
 /** 计算一组坐标的轴对齐地理包围盒 `[[minLng, minLat], [maxLng, maxLat]]` */
-export function computeLngLatBounds(
-  points: readonly LngLatTuple[],
-): [LngLatTuple, LngLatTuple] | null {
+export function computeLngLatBounds(points: readonly LngLatTuple[]): [LngLatTuple, LngLatTuple] | null {
   if (points.length === 0) return null
 
   let minLng = Infinity
@@ -151,10 +146,7 @@ export function computeRouteDistanceKm(coords: readonly LngLatTuple[]): number {
 }
 
 /** 按比例进度（0..1）沿折线长度线性插值计算当前实时坐标点 */
-export function interpolateRoutePosition(
-  coords: readonly LngLatTuple[],
-  progress: number,
-): LngLatTuple | null {
+export function interpolateRoutePosition(coords: readonly LngLatTuple[], progress: number): LngLatTuple | null {
   if (coords.length === 0) return null
   if (coords.length === 1) return coords[0] ?? null
 
@@ -236,10 +228,7 @@ export function buildMapExternalNavUrl(coords: LngLatTuple, zoom = 14): string {
 }
 
 /** 按预设名解析明暗双底图配置 */
-export function resolveMapStylePair(
-  preset: MapThemePreset,
-  customStyles?: MapStylePair,
-): MapStylePair {
+export function resolveMapStylePair(preset: MapThemePreset, customStyles?: MapStylePair): MapStylePair {
   if (customStyles) return customStyles
   if (preset === 'auto') return MAP_STYLE_PRESETS.positron
   return MAP_STYLE_PRESETS[preset]

@@ -4,14 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { resolveGridColumnsClass, resolveLabel } from '@/lib/layout-grid'
 import { resolvePathValue } from '@/lib/path'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from 'cn'
 import InfolistNodeRenderer from '../InfolistNodeRenderer.vue'
 import {
@@ -55,9 +48,7 @@ const tableEntries = computed<InfolistEntryConfig[]>(() =>
   config.schema.filter((node): node is InfolistEntryConfig => isInfolistEntryNode(node)),
 )
 
-const tableEntryMap = computed(
-  () => new Map(tableEntries.value.map((entry) => [entry.name, entry] as const)),
-)
+const tableEntryMap = computed(() => new Map(tableEntries.value.map((entry) => [entry.name, entry] as const)))
 
 const resolvedTableCols = computed<ResolvedTableCol[]>(() => {
   if (config.tableColumns?.length) {
@@ -116,12 +107,7 @@ function formatFallbackCell(item: Record<string, unknown>, key: string): string 
                 :key="itemCol.col.key"
                 :class="alignClass(itemCol.col.align)"
               >
-                <InfolistNodeRenderer
-                  v-if="itemCol.entry"
-                  :node="itemCol.entry"
-                  :record="item"
-                  hide-label
-                />
+                <InfolistNodeRenderer v-if="itemCol.entry" :node="itemCol.entry" :record="item" hide-label />
                 <span v-else class="text-sm text-foreground">
                   {{ formatFallbackCell(item, itemCol.col.key) }}
                 </span>

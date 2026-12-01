@@ -48,9 +48,7 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
   const defaultPinning: ColumnPinningState = options.defaultColumnPinning
     ? clonePinning(options.defaultColumnPinning)
     : { start: ['select'], end: ['actions'] }
-  const initialVisibility = options.defaultColumnVisibility
-    ? { ...toValue(options.defaultColumnVisibility) }
-    : {}
+  const initialVisibility = options.defaultColumnVisibility ? { ...toValue(options.defaultColumnVisibility) } : {}
 
   const storage = useStorage<TablePreferencesState>(
     storageKey,
@@ -100,11 +98,7 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
     }
   }
 
-  function moveColumnOrder(
-    columnId: string,
-    direction: 'up' | 'down',
-    reorderableIds: readonly string[],
-  ) {
+  function moveColumnOrder(columnId: string, direction: 'up' | 'down', reorderableIds: readonly string[]) {
     const base =
       storage.value.columnOrder.length > 0
         ? storage.value.columnOrder.filter((id) => reorderableIds.includes(id))
@@ -154,9 +148,7 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
   }
 
   function resetColumns() {
-    const resetVisibility = options.defaultColumnVisibility
-      ? { ...toValue(options.defaultColumnVisibility) }
-      : {}
+    const resetVisibility = options.defaultColumnVisibility ? { ...toValue(options.defaultColumnVisibility) } : {}
     storage.value = {
       ...storage.value,
       columnVisibility: resetVisibility,

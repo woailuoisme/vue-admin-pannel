@@ -2,12 +2,7 @@
 import { computed, shallowRef } from 'vue'
 import { Check, Copy, Eye, EyeOff, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import {
-  ActionModalHost,
-  resolveActionValue,
-  useScopedActionRunner,
-  type Action,
-} from '@/components/action'
+import { ActionModalHost, resolveActionValue, useScopedActionRunner, type Action } from '@/components/action'
 import { SafeTooltip } from '@/components/feedback'
 import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
@@ -19,12 +14,7 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@/components/ui/input-group'
-import type {
-  FieldInlineActionContext,
-  FormValues,
-  TextInputFieldConfig,
-  TextInputInlineAction,
-} from '../types'
+import type { FieldInlineActionContext, FormValues, TextInputFieldConfig, TextInputInlineAction } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
 
 const {
@@ -66,17 +56,13 @@ const inputType = computed(() => {
 })
 
 const showPasswordToggle = computed(() => config.type === 'password' && Boolean(config.revealable))
-const showClearBtn = computed(
-  () => Boolean(config.clearable) && !disabled && stringValue.value.length > 0,
-)
+const showClearBtn = computed(() => Boolean(config.clearable) && !disabled && stringValue.value.length > 0)
 const showCopyBtn = computed(() => Boolean(config.copyable) && stringValue.value.length > 0)
 
 function isUnifiedAction(
   act: TextInputInlineAction<FormValues, string>,
 ): act is Action<FieldInlineActionContext<FormValues, string>> {
-  return (
-    typeof (act as Action<FieldInlineActionContext<FormValues, string>>).toConfig === 'function'
-  )
+  return typeof (act as Action<FieldInlineActionContext<FormValues, string>>).toConfig === 'function'
 }
 
 function buildInlineContext(): FieldInlineActionContext<FormValues, string> {
@@ -106,10 +92,7 @@ function resolveInlineAction(act?: TextInputInlineAction<FormValues, string>) {
       icon: resolveActionValue(cfg.resolveIcon, ctx) ?? cfg.icon,
       label,
       tooltip,
-      disabled:
-        disabled ||
-        Boolean(resolveActionValue(cfg.disabled, ctx)) ||
-        inlineRunner.pendingKey.value === cfg.key,
+      disabled: disabled || Boolean(resolveActionValue(cfg.disabled, ctx)) || inlineRunner.pendingKey.value === cfg.key,
       trigger: async () => {
         if (disabled || resolveActionValue(cfg.disabled, ctx)) return
         await inlineRunner.trigger(act, buildInlineContext())
@@ -167,10 +150,7 @@ function handleClear() {
   <div class="flex flex-col gap-1">
     <InputGroup v-if="hasAddons">
       <InputGroupAddon v-if="hasPrefix" align="inline-start">
-        <SafeTooltip
-          v-if="prefixActionResolved"
-          :content="prefixActionResolved.tooltip || undefined"
-        >
+        <SafeTooltip v-if="prefixActionResolved" :content="prefixActionResolved.tooltip || undefined">
           <InputGroupButton
             :disabled="prefixActionResolved.disabled"
             :aria-label="prefixActionResolved.tooltip || undefined"
@@ -180,9 +160,7 @@ function handleClear() {
             <span v-if="prefixActionResolved.label">{{ prefixActionResolved.label }}</span>
           </InputGroupButton>
         </SafeTooltip>
-        <InputGroupText v-else-if="typeof config.prefix === 'string'">{{
-          config.prefix
-        }}</InputGroupText>
+        <InputGroupText v-else-if="typeof config.prefix === 'string'">{{ config.prefix }}</InputGroupText>
         <component :is="config.prefix" v-else-if="config.prefix" />
       </InputGroupAddon>
 
@@ -212,18 +190,11 @@ function handleClear() {
           <EyeOff v-if="revealed" />
           <Eye v-else />
         </InputGroupButton>
-        <InputGroupButton
-          v-if="showCopyBtn"
-          :aria-label="t('table.copyable.copyTooltip')"
-          @click="handleCopy"
-        >
+        <InputGroupButton v-if="showCopyBtn" :aria-label="t('table.copyable.copyTooltip')" @click="handleCopy">
           <Check v-if="copied" />
           <Copy v-else />
         </InputGroupButton>
-        <SafeTooltip
-          v-if="suffixActionResolved"
-          :content="suffixActionResolved.tooltip || undefined"
-        >
+        <SafeTooltip v-if="suffixActionResolved" :content="suffixActionResolved.tooltip || undefined">
           <InputGroupButton
             :disabled="suffixActionResolved.disabled"
             :aria-label="suffixActionResolved.tooltip || undefined"
@@ -233,9 +204,7 @@ function handleClear() {
             <span v-if="suffixActionResolved.label">{{ suffixActionResolved.label }}</span>
           </InputGroupButton>
         </SafeTooltip>
-        <InputGroupText v-if="typeof config.suffix === 'string'">{{
-          config.suffix
-        }}</InputGroupText>
+        <InputGroupText v-if="typeof config.suffix === 'string'">{{ config.suffix }}</InputGroupText>
         <component :is="config.suffix" v-else-if="config.suffix" />
       </InputGroupAddon>
     </InputGroup>

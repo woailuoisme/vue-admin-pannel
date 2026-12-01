@@ -8,16 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator'
 import type { ColorPickerFieldConfig } from '../types'
 
-const DEFAULT_SWATCHES = [
-  '#0f172a',
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#ec4899',
-  '#14b8a6',
-]
+const DEFAULT_SWATCHES = ['#0f172a', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6']
 
 const {
   id,
@@ -42,9 +33,7 @@ const open = shallowRef(false)
 
 const stringValue = computed(() => (typeof modelValue.value === 'string' ? modelValue.value : ''))
 const swatches = computed(() => config.swatches ?? DEFAULT_SWATCHES)
-const nativePickerValue = computed(() =>
-  /^#[0-9a-fA-F]{6}$/.test(stringValue.value) ? stringValue.value : '#3b82f6',
-)
+const nativePickerValue = computed(() => (/^#[0-9a-fA-F]{6}$/.test(stringValue.value) ? stringValue.value : '#3b82f6'))
 
 function selectColor(color: string) {
   modelValue.value = color
@@ -56,13 +45,7 @@ function selectColor(color: string) {
   <div class="flex items-center gap-2">
     <Popover v-model:open="open">
       <PopoverTrigger as-child>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          :disabled="disabled"
-          :aria-label="t('form.pickColor')"
-        >
+        <Button type="button" variant="outline" size="icon" :disabled="disabled" :aria-label="t('form.pickColor')">
           <span
             v-if="stringValue"
             class="size-4 rounded-sm border border-border/60"
@@ -84,10 +67,7 @@ function selectColor(color: string) {
               :style="{ backgroundColor: color }"
               @click="selectColor(color)"
             >
-              <Check
-                v-if="stringValue.toLowerCase() === color.toLowerCase()"
-                class="size-4 text-white drop-shadow"
-              />
+              <Check v-if="stringValue.toLowerCase() === color.toLowerCase()" class="size-4 text-white drop-shadow" />
             </button>
           </div>
           <Separator />

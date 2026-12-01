@@ -5,11 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { AppCommandPalette, AppSidebarUserMenu, AppTopbar } from '@/components/layout'
-import {
-  flattenNavLeafItems,
-  resolveNavigationTree,
-  type AppNavigationSchema,
-} from '@/components/layout'
+import { flattenNavLeafItems, resolveNavigationTree, type AppNavigationSchema } from '@/components/layout'
 import { createResourcePlugin, defineResource, type DataProvider } from '@/components/resource'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import DefaultLayout from '@/layouts/default.vue'
@@ -29,11 +25,7 @@ function createTestRouter() {
 }
 
 function createSampleResource(
-  getListSpy: (
-    res: string,
-    params: ListQueryParams,
-    signal?: AbortSignal,
-  ) => Promise<PaginatedResponse<unknown>>,
+  getListSpy: (res: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<unknown>>,
 ) {
   const resource = defineResource<{ id: string; name: string }>({
     name: 'products',
@@ -51,8 +43,7 @@ function createSampleResource(
   })
 
   const dataProvider: DataProvider = {
-    getList: (res, params, signal) =>
-      getListSpy(res, params, signal) as Promise<PaginatedResponse<never>>,
+    getList: (res, params, signal) => getListSpy(res, params, signal) as Promise<PaginatedResponse<never>>,
     getOne: async () => ({}) as never,
     create: async () => ({}) as never,
     update: async () => ({}) as never,
@@ -94,9 +85,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     )
 
     expect(wrapper.text()).toContain('商品管理')
-    const searchBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes('⌘K') || b.text().includes('Ctrl+K'))
+    const searchBtn = wrapper.findAll('button').find((b) => b.text().includes('⌘K') || b.text().includes('Ctrl+K'))
     expect(searchBtn).toBeTruthy()
     await searchBtn!.trigger('click')
     expect(onOpenCommand).toHaveBeenCalledTimes(1)
@@ -162,12 +151,12 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await router.push('/')
     await router.isReady()
 
-    const getListSpy = vi.fn<
-      (res: string, params: ListQueryParams) => Promise<PaginatedResponse<unknown>>
-    >(async () => ({
-      items: [{ id: 'p1', name: 'Pro Keyboard' }],
-      meta: { page: 1, pageSize: 4, total: 1, totalPages: 1 },
-    }))
+    const getListSpy = vi.fn<(res: string, params: ListQueryParams) => Promise<PaginatedResponse<unknown>>>(
+      async () => ({
+        items: [{ id: 'p1', name: 'Pro Keyboard' }],
+        meta: { page: 1, pageSize: 4, total: 1, totalPages: 1 },
+      }),
+    )
     const { resource, dataProvider } = createSampleResource(getListSpy)
 
     const wrapper = mount(AppCommandPalette, {
@@ -356,12 +345,12 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await router.push('/')
     await router.isReady()
 
-    const getListSpy = vi.fn<
-      (res: string, params: ListQueryParams) => Promise<PaginatedResponse<unknown>>
-    >(async () => ({
-      items: [{ id: 'p1', name: 'Pro Keyboard' }],
-      meta: { page: 1, pageSize: 4, total: 1, totalPages: 1 },
-    }))
+    const getListSpy = vi.fn<(res: string, params: ListQueryParams) => Promise<PaginatedResponse<unknown>>>(
+      async () => ({
+        items: [{ id: 'p1', name: 'Pro Keyboard' }],
+        meta: { page: 1, pageSize: 4, total: 1, totalPages: 1 },
+      }),
+    )
     const { resource, dataProvider } = createSampleResource(getListSpy)
 
     const schema: AppNavigationSchema = {
@@ -378,9 +367,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
             {
               id: 'showcase',
               title: '组件演示',
-              children: [
-                { id: 'showcase-table', title: '数据表格', to: '/products', icon: Package },
-              ],
+              children: [{ id: 'showcase-table', title: '数据表格', to: '/products', icon: Package }],
             },
           ],
         },
@@ -403,9 +390,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     })
     await flushPromises()
 
-    const dialogEl = document.body.querySelector(
-      '[data-slot="dialog-content"]',
-    ) as HTMLElement | null
+    const dialogEl = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement | null
     expect(dialogEl).toBeTruthy()
     expect(dialogEl!.className).toContain('max-w-[calc(100vw-1.5rem)]')
     expect(dialogEl!.className).toContain('sm:max-w-lg')
@@ -413,23 +398,15 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     expect(dialogEl!.className).toContain('lg:max-w-2xl')
     expect(dialogEl!.className).not.toContain('sm:max-w-sm')
 
-    const headingTexts = Array.from(
-      document.body.querySelectorAll('[data-slot="command-group-heading"]'),
-    ).map((el) => el.textContent?.trim())
-    expect(headingTexts).toEqual([
-      '控制台模块1',
-      '商品中心1',
-      '组件演示1',
-      '账户与通知1',
-      '快捷操作2',
-    ])
-
-    expect(document.body.querySelectorAll('[data-slot="separator"]').length).toBeGreaterThanOrEqual(
-      4,
+    const headingTexts = Array.from(document.body.querySelectorAll('[data-slot="command-group-heading"]')).map((el) =>
+      el.textContent?.trim(),
     )
-    const productItem = Array.from(
-      document.body.querySelectorAll('[data-slot="command-item"]'),
-    ).find((el) => el.textContent?.includes('商品管理'))
+    expect(headingTexts).toEqual(['控制台模块1', '商品中心1', '组件演示1', '账户与通知1', '快捷操作2'])
+
+    expect(document.body.querySelectorAll('[data-slot="separator"]').length).toBeGreaterThanOrEqual(4)
+    const productItem = Array.from(document.body.querySelectorAll('[data-slot="command-item"]')).find((el) =>
+      el.textContent?.includes('商品管理'),
+    )
     expect(productItem?.textContent).not.toContain('商品中心')
 
     // When search keyword matches both a nav group ("商品管理" / "商品中心") and global search ("Pro Keyboard")
@@ -441,9 +418,9 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await vi.advanceTimersByTimeAsync(180)
     await flushPromises()
 
-    const searchHeadings = Array.from(
-      document.body.querySelectorAll('[data-slot="command-group-heading"]'),
-    ).map((el) => el.textContent?.trim())
+    const searchHeadings = Array.from(document.body.querySelectorAll('[data-slot="command-group-heading"]')).map((el) =>
+      el.textContent?.trim(),
+    )
     expect(searchHeadings).toEqual(['商品1', '商品中心1'])
 
     await wrapper.setProps({ open: false })

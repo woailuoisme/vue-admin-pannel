@@ -45,9 +45,7 @@ const resolvedSteps = computed(() =>
   })),
 )
 
-const activeIndex = computed(() =>
-  Math.max(0, Math.min(currentStep.value - 1, resolvedSteps.value.length - 1)),
-)
+const activeIndex = computed(() => Math.max(0, Math.min(currentStep.value - 1, resolvedSteps.value.length - 1)))
 const activeStep = computed(() => resolvedSteps.value[activeIndex.value])
 const isFirst = computed(() => currentStep.value <= 1)
 const isLast = computed(() => currentStep.value >= resolvedSteps.value.length)

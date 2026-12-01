@@ -8,13 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useNotificationCenter } from '../store'
 import NotificationItem from './NotificationItem.vue'
@@ -23,22 +17,12 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const router = useRouter()
-const {
-  notifications,
-  unreadNotifications,
-  unreadCount,
-  markAsRead,
-  markAsUnread,
-  markAllAsRead,
-  remove,
-  clear,
-} = useNotificationCenter()
+const { notifications, unreadNotifications, unreadCount, markAsRead, markAsUnread, markAllAsRead, remove, clear } =
+  useNotificationCenter()
 
 const activeTab = shallowRef<'all' | 'unread'>('all')
 
-const visibleItems = computed(() =>
-  activeTab.value === 'unread' ? unreadNotifications.value : notifications.value,
-)
+const visibleItems = computed(() => (activeTab.value === 'unread' ? unreadNotifications.value : notifications.value))
 
 async function handleViewAll() {
   open.value = false
@@ -71,31 +55,17 @@ async function handleViewAll() {
             <TabsTrigger value="all">{{ t('notification.tabAll') }}</TabsTrigger>
             <TabsTrigger value="unread">
               {{ t('notification.tabUnread') }}
-              <span v-if="unreadCount > 0" class="ml-1 text-xs text-muted-foreground">
-                ({{ unreadCount }})
-              </span>
+              <span v-if="unreadCount > 0" class="ml-1 text-xs text-muted-foreground"> ({{ unreadCount }}) </span>
             </TabsTrigger>
           </TabsList>
         </Tabs>
 
         <div class="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            :disabled="unreadCount === 0"
-            @click="markAllAsRead"
-          >
+          <Button type="button" variant="ghost" size="sm" :disabled="unreadCount === 0" @click="markAllAsRead">
             <CheckCheck data-icon="inline-start" />
             {{ t('notification.markAllRead') }}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            :disabled="notifications.length === 0"
-            @click="clear"
-          >
+          <Button type="button" variant="ghost" size="sm" :disabled="notifications.length === 0" @click="clear">
             <Trash2 data-icon="inline-start" />
             {{ t('notification.clearAll') }}
           </Button>
@@ -123,18 +93,10 @@ async function handleViewAll() {
               <BellOff />
             </EmptyMedia>
             <EmptyTitle>
-              {{
-                activeTab === 'unread'
-                  ? t('notification.emptyUnreadTitle')
-                  : t('notification.emptyAllTitle')
-              }}
+              {{ activeTab === 'unread' ? t('notification.emptyUnreadTitle') : t('notification.emptyAllTitle') }}
             </EmptyTitle>
             <EmptyDescription>
-              {{
-                activeTab === 'unread'
-                  ? t('notification.emptyUnreadDesc')
-                  : t('notification.emptyAllDesc')
-              }}
+              {{ activeTab === 'unread' ? t('notification.emptyUnreadDesc') : t('notification.emptyAllDesc') }}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -143,13 +105,7 @@ async function handleViewAll() {
       <Separator />
 
       <div class="p-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          class="w-full justify-between"
-          @click="handleViewAll"
-        >
+        <Button type="button" variant="ghost" size="sm" class="w-full justify-between" @click="handleViewAll">
           <span>{{ t('notification.viewAll') }}</span>
           <ArrowRight data-icon="inline-end" />
         </Button>

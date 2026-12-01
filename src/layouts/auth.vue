@@ -6,9 +6,7 @@ import { AppPreferencesActions } from '@/components/layout'
 
 <template>
   <MotionConfig reduced-motion="user">
-    <div
-      class="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-muted/40 p-6"
-    >
+    <div class="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-muted/40 p-6">
       <div class="pointer-events-none absolute inset-0" aria-hidden="true">
         <motion.div
           class="absolute -top-40 -left-32 size-[34rem] rounded-full bg-primary/10 blur-3xl"

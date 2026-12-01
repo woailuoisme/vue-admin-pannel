@@ -19,11 +19,7 @@ export function fetchShowcaseServices(params: ListQueryParams, signal?: AbortSig
 }
 
 export function patchShowcaseService(id: string, patch: ShowcaseServicePatch) {
-  return showcaseProvider.update<ShowcaseServiceRow, ShowcaseServicePatch>(
-    'showcase/services',
-    id,
-    patch,
-  )
+  return showcaseProvider.update<ShowcaseServiceRow, ShowcaseServicePatch>('showcase/services', id, patch)
 }
 
 export function deleteShowcaseService(id: string) {

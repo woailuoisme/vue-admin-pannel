@@ -59,9 +59,7 @@ const routes = computed(() => bundle.value?.routes ?? [])
 const markerVariants = computed(() => bundle.value?.markerVariants ?? [])
 const locationPresets = computed(() => bundle.value?.presets ?? [])
 const legendItems = computed(() => bundle.value?.legend ?? [])
-const zoneGeoJson = computed<GeoJSON.FeatureCollection | null>(
-  () => bundle.value?.zoneGeoJson ?? null,
-)
+const zoneGeoJson = computed<GeoJSON.FeatureCollection | null>(() => bundle.value?.zoneGeoJson ?? null)
 
 const hubCoordinates = computed(() => hubs.value.map((p) => p.coordinates))
 
@@ -132,11 +130,7 @@ function handleDragMarker(coords: LngLatTuple) {
       description="展示 MapLibre 矢量底图、点聚合、GeoJSON 热力/围栏、动态进度轨迹、RichMarker 与坐标拾取器（数据来自 MSW + faker 服务端）"
     />
 
-    <Tabs
-      :model-value="activeTab"
-      class="flex flex-col gap-6"
-      @update:model-value="handleTabChange"
-    >
+    <Tabs :model-value="activeTab" class="flex flex-col gap-6" @update:model-value="handleTabChange">
       <TabsList class="w-fit flex-wrap">
         <TabsTrigger value="inspector">聚合巡检与热力图层</TabsTrigger>
         <TabsTrigger value="routes">物流轨迹与标注变体</TabsTrigger>
@@ -148,9 +142,7 @@ function handleDragMarker(coords: LngLatTuple) {
           <CardHeader class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-col gap-1">
               <CardTitle class="text-base">MapInspectorLayout + Cluster + GeoJSON + HUD</CardTitle>
-              <CardDescription
-                >左侧网点列表检索联动飞跃，右上角实时切换底图风格与测距工具</CardDescription
-              >
+              <CardDescription>左侧网点列表检索联动飞跃，右上角实时切换底图风格与测距工具</CardDescription>
             </div>
             <div class="flex items-center gap-2">
               <Flame class="text-muted-foreground size-4" />
@@ -159,17 +151,11 @@ function handleDragMarker(coords: LngLatTuple) {
                 :model-value="useHeatmapMode"
                 @update:model-value="useHeatmapMode = Boolean($event)"
               />
-              <Label for="showcase-map-heat" class="cursor-pointer text-sm">
-                切换热力/区域图层
-              </Label>
+              <Label for="showcase-map-heat" class="cursor-pointer text-sm"> 切换热力/区域图层 </Label>
             </div>
           </CardHeader>
           <CardContent>
-            <MapInspectorLayout
-              v-model:selected-id="selectedHubId"
-              :points="hubs"
-              height-class="h-[460px]"
-            >
+            <MapInspectorLayout v-model:selected-id="selectedHubId" :points="hubs" height-class="h-[460px]">
               <template #layers="{ points }">
                 <MapGeoJsonLayer
                   v-if="zoneGeoJson && showZoneLayer && !useHeatmapMode"
@@ -213,9 +199,7 @@ function handleDragMarker(coords: LngLatTuple) {
             <CardHeader class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex flex-col gap-1">
                 <CardTitle class="text-base">MapRouteLayer + 4 种 MapRichMarker 标注形态</CardTitle>
-                <CardDescription
-                  >支持分段渐变轨迹、运输实时进度节点及可拖拽标点回调</CardDescription
-                >
+                <CardDescription>支持分段渐变轨迹、运输实时进度节点及可拖拽标点回调</CardDescription>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <Button
@@ -227,12 +211,7 @@ function handleDragMarker(coords: LngLatTuple) {
                   <Navigation data-icon="inline-start" />
                   定位上海中心
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  @click="routeCanvasRef?.fitPoints(hubCoordinates)"
-                >
+                <Button type="button" variant="outline" size="sm" @click="routeCanvasRef?.fitPoints(hubCoordinates)">
                   <Compass data-icon="inline-start" />
                   自适应全览
                 </Button>
@@ -284,8 +263,7 @@ function handleDragMarker(coords: LngLatTuple) {
                     <span class="font-medium">{{ route.label }}</span>
                   </div>
                   <Badge variant="secondary" class="tabular-nums">
-                    约 {{ route.distanceKm }} km · 进度
-                    {{ Math.round((route.progress ?? 0) * 100) }}%
+                    约 {{ route.distanceKm }} km · 进度 {{ Math.round((route.progress ?? 0) * 100) }}%
                   </Badge>
                 </div>
               </div>
@@ -295,23 +273,14 @@ function handleDragMarker(coords: LngLatTuple) {
       </TabsContent>
 
       <TabsContent value="picker" class="mt-0">
-        <div
-          v-if="activeTab === 'picker'"
-          class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12"
-        >
+        <div v-if="activeTab === 'picker'" class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <Card class="lg:col-span-7">
             <CardHeader>
               <CardTitle class="text-base">MapLocationPicker 坐标拾取器</CardTitle>
-              <CardDescription
-                >支持预设网点检索快速跳转、点击地图精确定位、复制或重置坐标</CardDescription
-              >
+              <CardDescription>支持预设网点检索快速跳转、点击地图精确定位、复制或重置坐标</CardDescription>
             </CardHeader>
             <CardContent>
-              <MapLocationPicker
-                v-model="pickedLocation"
-                :presets="locationPresets"
-                height-class="h-[340px]"
-              />
+              <MapLocationPicker v-model="pickedLocation" :presets="locationPresets" height-class="h-[340px]" />
             </CardContent>
           </Card>
 

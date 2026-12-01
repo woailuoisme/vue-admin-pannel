@@ -1,24 +1,10 @@
 import { h, type VNodeChild } from 'vue'
-import {
-  CheckCircle2,
-  ExternalLink,
-  Mail,
-  Phone,
-  Star,
-  TrendingDown,
-  TrendingUp,
-  XCircle,
-} from '@lucide/vue'
+import { CheckCircle2, ExternalLink, Mail, Phone, Star, TrendingDown, TrendingUp, XCircle } from '@lucide/vue'
 import { compact } from 'es-toolkit/array'
 import { clamp } from 'es-toolkit/math'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import {
-  formatCurrencyCents,
-  formatNumber,
-  formatRelativeTime,
-  formatUtcDateTime,
-} from '@/lib/format'
+import { formatCurrencyCents, formatNumber, formatRelativeTime, formatUtcDateTime } from '@/lib/format'
 import { i18n } from '@/locales'
 import { cn } from 'cn'
 import ColorSwatch from '../ColorSwatch.vue'
@@ -57,10 +43,7 @@ export function isEmptyDisplayValue(value: unknown): boolean {
   return value === null || value === undefined || value === ''
 }
 
-export function presentTextValue(
-  value: unknown,
-  opts: TextPresentOptions = {},
-): PresentedNodeResult {
+export function presentTextValue(value: unknown, opts: TextPresentOptions = {}): PresentedNodeResult {
   if (Array.isArray(value)) {
     const items = compact(value.map(String))
     const node = items.length > 0 ? h(TagList, { items, limit: opts.tagLimit ?? 3 }) : null
@@ -77,8 +60,7 @@ export function presentTextValue(
     return { node: null, isEmpty: true }
   }
 
-  const isTruncated =
-    typeof opts.charLimit === 'number' && opts.charLimit > 0 && formatted.length > opts.charLimit
+  const isTruncated = typeof opts.charLimit === 'number' && opts.charLimit > 0 && formatted.length > opts.charLimit
   const displayText = isTruncated ? `${formatted.slice(0, opts.charLimit)}…` : formatted
   const IconComp = opts.icon
   const iconPos = opts.iconPosition ?? 'before'
@@ -117,11 +99,7 @@ export function presentTextValue(
     const textSpan = h(
       'span',
       {
-        class: cn(
-          opts.mono && 'font-mono text-xs',
-          opts.numeric && 'tabular-nums',
-          opts.extraClass,
-        ),
+        class: cn(opts.mono && 'font-mono text-xs', opts.numeric && 'tabular-nums', opts.extraClass),
       },
       displayText,
     )
@@ -144,16 +122,11 @@ export function presentTextValue(
   }
 }
 
-export function presentStatusValue(
-  value: unknown,
-  opts: StatusPresentOptions = {},
-): PresentedNodeResult {
+export function presentStatusValue(value: unknown, opts: StatusPresentOptions = {}): PresentedNodeResult {
   if (isEmptyDisplayValue(value)) {
     return { node: null, isEmpty: true }
   }
-  const labelText = opts.entry
-    ? resolveLabelText(opts.entry.label)
-    : (opts.fallbackLabel ?? String(value ?? ''))
+  const labelText = opts.entry ? resolveLabelText(opts.entry.label) : (opts.fallbackLabel ?? String(value ?? ''))
 
   const node = h(Badge, { variant: opts.entry?.variant ?? 'secondary' }, () => [
     opts.entry?.icon ? h(opts.entry.icon, { 'data-icon': 'inline-start' }) : null,
@@ -168,10 +141,7 @@ export function presentStatusValue(
   }
 }
 
-export function presentBooleanValue(
-  value: unknown,
-  opts: BooleanPresentOptions = {},
-): PresentedNodeResult {
+export function presentBooleanValue(value: unknown, opts: BooleanPresentOptions = {}): PresentedNodeResult {
   const truthy = Boolean(value)
   const labelText = truthy
     ? (opts.trueLabel ?? i18n.global.t('table.ternary.yes'))
@@ -198,11 +168,10 @@ export function presentBooleanValue(
       labelText,
     )
   } else {
-    node = h(
-      Badge,
-      { variant: truthy ? (opts.trueBadge ?? 'secondary') : (opts.falseBadge ?? 'outline') },
-      () => [h(IconComp, { 'data-icon': 'inline-start' }), labelText],
-    )
+    node = h(Badge, { variant: truthy ? (opts.trueBadge ?? 'secondary') : (opts.falseBadge ?? 'outline') }, () => [
+      h(IconComp, { 'data-icon': 'inline-start' }),
+      labelText,
+    ])
   }
 
   return {
@@ -213,10 +182,7 @@ export function presentBooleanValue(
   }
 }
 
-export function presentLinkValue(
-  value: unknown,
-  opts: LinkPresentOptions = {},
-): PresentedNodeResult {
+export function presentLinkValue(value: unknown, opts: LinkPresentOptions = {}): PresentedNodeResult {
   const rawStr = value == null ? '' : String(value).trim()
   const linkKind = opts.kind ?? 'url'
   const external = opts.external ?? linkKind === 'url'
@@ -247,8 +213,7 @@ export function presentLinkValue(
     {
       href: targetHref,
       ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
-      class:
-        'inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline',
+      class: 'inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline',
       onClick: (event: MouseEvent) => event.stopPropagation(),
     },
     [
@@ -265,10 +230,7 @@ export function presentLinkValue(
   }
 }
 
-export function presentIconValue(
-  value: unknown,
-  opts: IconPresentOptions = {},
-): PresentedNodeResult {
+export function presentIconValue(value: unknown, opts: IconPresentOptions = {}): PresentedNodeResult {
   const truthy = Boolean(value)
   const IconComp = opts.icon ?? (opts.boolean ? (truthy ? CheckCircle2 : XCircle) : undefined)
   if (!IconComp) {
@@ -280,8 +242,7 @@ export function presentIconValue(
 
   const trueColor = opts.colorScheme === 'entry' ? 'text-chart-2' : 'text-primary'
   const colorClass =
-    opts.colorClass ??
-    (opts.boolean ? (truthy ? trueColor : 'text-muted-foreground') : 'text-foreground')
+    opts.colorClass ?? (opts.boolean ? (truthy ? trueColor : 'text-muted-foreground') : 'text-foreground')
 
   const textClass = opts.colorScheme === 'entry' ? 'text-sm' : 'text-xs'
   const node = h('span', { class: 'inline-flex items-center gap-1.5' }, [
@@ -299,10 +260,7 @@ export function presentIconValue(
   }
 }
 
-export function presentImageValue(
-  value: unknown,
-  opts: ImagePresentOptions = {},
-): PresentedNodeResult {
+export function presentImageValue(value: unknown, opts: ImagePresentOptions = {}): PresentedNodeResult {
   const isMultiple = Array.isArray(value)
   const items = normalizeDisplayImages(value as never, opts.alt ?? '')
   const fallback = opts.fallback ?? ''
@@ -311,8 +269,7 @@ export function presentImageValue(
     return { node: null, isEmpty: true }
   }
 
-  const resolvedLayout: ImageDisplayLayout =
-    opts.layout ?? (opts.stacked === false ? 'strip' : 'stacked')
+  const resolvedLayout: ImageDisplayLayout = opts.layout ?? (opts.stacked === false ? 'strip' : 'stacked')
   const resolvedShape: ImageDisplayShape =
     opts.shape ??
     (opts.circular === true
@@ -345,10 +302,7 @@ export function presentImageValue(
   }
 }
 
-export function presentColorValue(
-  value: unknown,
-  opts: ColorPresentOptions = {},
-): PresentedNodeResult {
+export function presentColorValue(value: unknown, opts: ColorPresentOptions = {}): PresentedNodeResult {
   const colorStr = value == null ? '' : String(value).trim()
   if (!colorStr) {
     return { node: null, isEmpty: true }
@@ -360,10 +314,7 @@ export function presentColorValue(
   }
 }
 
-export function presentDateTimeValue(
-  value: unknown,
-  opts: DateTimePresentOptions = {},
-): PresentedNodeResult {
+export function presentDateTimeValue(value: unknown, opts: DateTimePresentOptions = {}): PresentedNodeResult {
   const iso = value == null ? '' : String(value)
   if (!iso) {
     return { node: null, isEmpty: true }
@@ -371,8 +322,7 @@ export function presentDateTimeValue(
   const activeLocale = opts.locale ?? i18n.global.locale.value
   const exactFormatted = formatUtcDateTime(iso, activeLocale)
   const displayText =
-    opts.customText ??
-    (opts.since ? (formatRelativeTime(iso, activeLocale) ?? exactFormatted) : exactFormatted)
+    opts.customText ?? (opts.since ? (formatRelativeTime(iso, activeLocale) ?? exactFormatted) : exactFormatted)
 
   const node =
     opts.variant === 'entry'
@@ -390,15 +340,11 @@ export function presentDateTimeValue(
     node,
     isEmpty: false,
     copyValue: exactFormatted,
-    autoTooltip:
-      opts.since && exactFormatted && exactFormatted !== '—' ? exactFormatted : undefined,
+    autoTooltip: opts.since && exactFormatted && exactFormatted !== '—' ? exactFormatted : undefined,
   }
 }
 
-export function presentNumberValue(
-  value: unknown,
-  opts: NumberPresentOptions = {},
-): PresentedNodeResult {
+export function presentNumberValue(value: unknown, opts: NumberPresentOptions = {}): PresentedNodeResult {
   const num = typeof value === 'number' ? value : Number(value)
   if (value === null || value === undefined || value === '' || !Number.isFinite(num)) {
     return { node: null, isEmpty: true }
@@ -440,10 +386,7 @@ export function presentNumberValue(
   }
 }
 
-export function presentMoneyValue(
-  value: unknown,
-  opts: MoneyPresentOptions = {},
-): PresentedNodeResult {
+export function presentMoneyValue(value: unknown, opts: MoneyPresentOptions = {}): PresentedNodeResult {
   const num = typeof value === 'number' ? value : Number(value)
   if (value === null || value === undefined || value === '' || !Number.isFinite(num)) {
     return { node: null, isEmpty: true }
@@ -460,10 +403,7 @@ export function presentMoneyValue(
   }
 }
 
-export function presentProgressValue(
-  value: unknown,
-  opts: ProgressPresentOptions = {},
-): PresentedNodeResult {
+export function presentProgressValue(value: unknown, opts: ProgressPresentOptions = {}): PresentedNodeResult {
   const val = typeof value === 'number' ? value : Number(value)
   if (value === null || value === undefined || !Number.isFinite(val)) {
     return { node: null, isEmpty: true }
@@ -496,10 +436,7 @@ export function presentProgressValue(
         h(
           'span',
           {
-            class: cn(
-              'text-xs font-medium tabular-nums',
-              isLow ? 'text-destructive' : 'text-muted-foreground',
-            ),
+            class: cn('text-xs font-medium tabular-nums', isLow ? 'text-destructive' : 'text-muted-foreground'),
           },
           labelText,
         ),
@@ -512,10 +449,7 @@ export function presentProgressValue(
   }
 }
 
-export function presentRatingValue(
-  value: unknown,
-  opts: RatingPresentOptions = {},
-): PresentedNodeResult {
+export function presentRatingValue(value: unknown, opts: RatingPresentOptions = {}): PresentedNodeResult {
   const num = typeof value === 'number' ? value : Number(value)
   if (value === null || value === undefined || !Number.isFinite(num)) {
     return { node: null, isEmpty: true }
@@ -527,19 +461,14 @@ export function presentRatingValue(
 
   const stars = Array.from({ length: maxStars }, (_, idx) =>
     h(Star, {
-      class: cn(
-        'size-3.5 shrink-0',
-        idx < filledCount ? 'fill-primary text-primary' : 'text-muted-foreground/30',
-      ),
+      class: cn('size-3.5 shrink-0', idx < filledCount ? 'fill-primary text-primary' : 'text-muted-foreground/30'),
       'aria-hidden': 'true',
     }),
   )
 
   const node = h('span', { class: 'inline-flex items-center gap-1.5' }, [
     h('span', { class: 'inline-flex items-center gap-0.5' }, stars),
-    opts.showValue !== false
-      ? h('span', { class: 'text-xs font-medium tabular-nums' }, clamped.toFixed(1))
-      : null,
+    opts.showValue !== false ? h('span', { class: 'text-xs font-medium tabular-nums' }, clamped.toFixed(1)) : null,
     typeof opts.reviewCount === 'number'
       ? h('span', { class: 'text-xs text-muted-foreground tabular-nums' }, `(${opts.reviewCount})`)
       : null,
@@ -552,10 +481,7 @@ export function presentRatingValue(
   }
 }
 
-export function presentSparklineValue(
-  value: unknown,
-  opts: SparklinePresentOptions = {},
-): PresentedNodeResult {
+export function presentSparklineValue(value: unknown, opts: SparklinePresentOptions = {}): PresentedNodeResult {
   const values = Array.isArray(value) ? value.map((item) => Number(item)) : []
   const node = h(SparklineChart, {
     values,

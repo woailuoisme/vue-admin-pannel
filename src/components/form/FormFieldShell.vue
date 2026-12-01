@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { cn } from 'cn'
 
 const {
@@ -42,10 +36,7 @@ const isInvalid = computed(() => errorList.value.length > 0)
     :data-invalid="isInvalid ? true : undefined"
     :data-disabled="disabled ? true : undefined"
     :class="
-      cn(
-        '@container',
-        inlineLabel && '@[420px]:grid @[420px]:grid-cols-12 @[420px]:items-start @[420px]:gap-x-4',
-      )
+      cn('@container', inlineLabel && '@[420px]:grid @[420px]:grid-cols-12 @[420px]:items-start @[420px]:gap-x-4')
     "
   >
     <div
@@ -53,8 +44,7 @@ const isInvalid = computed(() => errorList.value.length > 0)
       :class="
         cn(
           'flex items-center justify-between gap-2',
-          inlineLabel &&
-            '@[420px]:col-span-4 @[420px]:flex-col @[420px]:items-start @[420px]:gap-0.5 @[420px]:pt-2',
+          inlineLabel && '@[420px]:col-span-4 @[420px]:flex-col @[420px]:items-start @[420px]:gap-0.5 @[420px]:pt-2',
         )
       "
     >

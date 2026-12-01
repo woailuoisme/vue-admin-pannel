@@ -13,9 +13,7 @@ const { config } = defineProps<{
 const titleText = computed(() => resolveLabel(config.title))
 const descText = computed(() => resolveLabel(config.description))
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
-const iconComp = computed(
-  () => config.icon ?? (config.variant === 'destructive' ? AlertCircle : Info),
-)
+const iconComp = computed(() => config.icon ?? (config.variant === 'destructive' ? AlertCircle : Info))
 </script>
 
 <template>

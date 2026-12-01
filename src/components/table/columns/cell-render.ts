@@ -1,12 +1,6 @@
 import { h, type Component, type VNodeChild } from 'vue'
 import { RouterLink } from 'vue-router'
-import {
-  CopyButton,
-  ImageThumb,
-  StatusDot,
-  type CopyableMode,
-  type StatusDotTone,
-} from '@/components/display'
+import { CopyButton, ImageThumb, StatusDot, type CopyableMode, type StatusDotTone } from '@/components/display'
 import { resolvePathValue } from '@/lib/path'
 import { cn } from 'cn'
 import type { SummaryType, TableSummarizerConfig } from '../types'
@@ -59,9 +53,7 @@ export function resolveRowOption<TValue, TData, TResult>(
   row: TData,
 ): TResult | undefined {
   if (option === undefined) return undefined
-  return typeof option === 'function'
-    ? (option as (v: TValue, r: TData) => TResult)(value, row)
-    : option
+  return typeof option === 'function' ? (option as (v: TValue, r: TData) => TResult)(value, row) : option
 }
 
 export function resolveIconComponent<TArgs extends unknown[]>(
@@ -183,11 +175,7 @@ function resolveAffixedNode<TData extends object, TValue>(
         ])
       : coreNode
 
-  const linkTarget = !isEmpty
-    ? typeof options.to === 'function'
-      ? options.to(row)
-      : options.to
-    : undefined
+  const linkTarget = !isEmpty ? (typeof options.to === 'function' ? options.to(row) : options.to) : undefined
 
   return linkTarget
     ? h(
@@ -219,13 +207,11 @@ export function renderCellShell<TData extends object, TValue = unknown>(
   const statusDotNode = renderStatusDot(tone)
   const copyNode = resolveCopyNode(row, rawValue, options.copyable, isEmpty)
 
-  const tooltipText =
-    (typeof options.tooltip === 'function' ? options.tooltip(row) : options.tooltip) || autoTooltip
+  const tooltipText = (typeof options.tooltip === 'function' ? options.tooltip(row) : options.tooltip) || autoTooltip
   const hoverContent = options.hoverCard?.(row)
 
   const descOpt = options.description
-  const descText =
-    typeof descOpt === 'function' ? descOpt(row) : descOpt ? descOpt.text(row) : undefined
+  const descText = typeof descOpt === 'function' ? descOpt(row) : descOpt ? descOpt.text(row) : undefined
   const leadingNode = options.leading ? renderLeadingNode(row, rawValue, options.leading) : null
 
   if (!statusDotNode && !copyNode && !tooltipText && !hoverContent && !descText && !leadingNode) {
@@ -277,14 +263,8 @@ export function renderCellShell<TData extends object, TValue = unknown>(
         'div',
         { class: cn('flex min-w-0 flex-col gap-0.5', colAlignClass) },
         descPosition === 'above'
-          ? [
-              h('span', { class: 'text-xs leading-tight text-muted-foreground' }, descText),
-              overlayNode,
-            ]
-          : [
-              overlayNode,
-              h('span', { class: 'text-xs leading-tight text-muted-foreground' }, descText),
-            ],
+          ? [h('span', { class: 'text-xs leading-tight text-muted-foreground' }, descText), overlayNode]
+          : [overlayNode, h('span', { class: 'text-xs leading-tight text-muted-foreground' }, descText)],
       )
     : overlayNode
 
@@ -292,8 +272,5 @@ export function renderCellShell<TData extends object, TValue = unknown>(
     return stackedBody
   }
 
-  return h('div', { class: cn('flex min-w-0 items-center gap-2.5', alignClass) }, [
-    leadingNode,
-    stackedBody,
-  ])
+  return h('div', { class: cn('flex min-w-0 items-center gap-2.5', alignClass) }, [leadingNode, stackedBody])
 }

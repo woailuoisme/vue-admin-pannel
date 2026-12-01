@@ -1,12 +1,4 @@
-import {
-  computed,
-  onScopeDispose,
-  readonly,
-  shallowRef,
-  watch,
-  type MaybeRefOrGetter,
-  toValue,
-} from 'vue'
+import { computed, onScopeDispose, readonly, shallowRef, watch, type MaybeRefOrGetter, toValue } from 'vue'
 import { i18n } from '@/locales'
 import {
   createUppyInstance,
@@ -71,9 +63,7 @@ function normalizePersistedItem(raw: unknown, idx: number): UploadedFileItem | n
       id: `url-${idx}-${safeUrl}`,
       name: extractUrlFileName(safeUrl),
       size: 0,
-      type: /\.(png|jpe?g|gif|webp)$/i.test(cleanPath)
-        ? 'image/unknown'
-        : 'application/octet-stream',
+      type: /\.(png|jpe?g|gif|webp)$/i.test(cleanPath) ? 'image/unknown' : 'application/octet-stream',
       url: safeUrl,
     }
   }
@@ -103,12 +93,8 @@ export function useUppyFileField(options: UseUppyFileFieldOptions) {
   const previewUrls = new Map<string, string>()
 
   const isMultiple = computed(() => Boolean(toValue(options.config).multiple))
-  const canDragSort = computed(() =>
-    Boolean(toValue(options.config).reorderable && isMultiple.value),
-  )
-  const effectiveMaxFiles = computed(() =>
-    isMultiple.value ? toValue(options.config).maxFiles : 1,
-  )
+  const canDragSort = computed(() => Boolean(toValue(options.config).reorderable && isMultiple.value))
+  const effectiveMaxFiles = computed(() => (isMultiple.value ? toValue(options.config).maxFiles : 1))
   const hasIdleFiles = computed(() => queueFiles.value.some((item) => item.status === 'idle'))
   const isUploading = computed(() => queueFiles.value.some((item) => item.status === 'uploading'))
 
@@ -123,11 +109,7 @@ export function useUppyFileField(options: UseUppyFileFieldOptions) {
   function getOrCreatePreviewUrl(file: AppUppyFile): string {
     const cached = previewUrls.get(file.id)
     if (cached) return cached
-    if (
-      file.data instanceof Blob &&
-      file.type?.startsWith('image/') &&
-      typeof URL.createObjectURL === 'function'
-    ) {
+    if (file.data instanceof Blob && file.type?.startsWith('image/') && typeof URL.createObjectURL === 'function') {
       const objectUrl = URL.createObjectURL(file.data)
       previewUrls.set(file.id, objectUrl)
       return objectUrl
@@ -139,9 +121,7 @@ export function useUppyFileField(options: UseUppyFileFieldOptions) {
     () => toValue(options.modelValue),
     (next) => {
       if (Array.isArray(next)) {
-        persistedList.value = next
-          .map(normalizePersistedItem)
-          .filter((item): item is UploadedFileItem => item !== null)
+        persistedList.value = next.map(normalizePersistedItem).filter((item): item is UploadedFileItem => item !== null)
         return
       }
       const single = normalizePersistedItem(next, 0)

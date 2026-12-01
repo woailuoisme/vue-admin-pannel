@@ -24,12 +24,7 @@ export type FilterValue =
   | undefined
 
 export function isFilterAndGroup(value: unknown): value is FilterAndGroup {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'and' in value &&
-    Array.isArray((value as FilterAndGroup).and)
-  )
+  return typeof value === 'object' && value !== null && 'and' in value && Array.isArray((value as FilterAndGroup).and)
 }
 
 export interface ListQueryParams {

@@ -17,12 +17,7 @@ import { notify } from '@/components/notification'
 import { isApiError } from '@/lib/api-error'
 import { extractFormFieldErrors } from '@/lib/form-errors'
 import { i18n } from '@/locales'
-import {
-  applyDehydration,
-  collectFieldConfigs,
-  extractRequiredFieldsFromZod,
-  resolveFormNodes,
-} from './schema-utils'
+import { applyDehydration, collectFieldConfigs, extractRequiredFieldsFromZod, resolveFormNodes } from './schema-utils'
 import type { FormOperation, FormSchemaInput, FormValidateMode, FormValues } from './types'
 
 export interface UseFormSchemaOptions<TValues extends FormValues> {
@@ -48,9 +43,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
 
   const resolvedZodSchema = computed(() => toValue(options.schema))
   const requiredFieldPaths = computed(() => extractRequiredFieldsFromZod(resolvedZodSchema.value))
-  const resolvedNodes = computed(() =>
-    options.nodes ? resolveFormNodes(toValue(options.nodes)) : undefined,
-  )
+  const resolvedNodes = computed(() => (options.nodes ? resolveFormNodes(toValue(options.nodes)) : undefined))
   const hasActiveUploads = computed(() => uploadingFields.value.size > 0)
 
   const initialDefaults = toValue(options.defaultValues)
@@ -175,9 +168,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
             for (const indices of seen.values()) {
               if (indices.length > 1) {
                 for (const idx of indices) {
-                  nextErrors[`${cfg.name}[${idx}].${cfg.distinct}`] = [
-                    i18n.global.t('form.distinctFieldError'),
-                  ]
+                  nextErrors[`${cfg.name}[${idx}].${cfg.distinct}`] = [i18n.global.t('form.distinctFieldError')]
                 }
               }
             }
@@ -210,8 +201,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   }
 
   function getFieldErrors(fieldName: string, metaErrors: readonly unknown[], isTouched = true) {
-    const showClientErrors =
-      isTouched || submissionAttempts.value > 0 || revealedFields.value.has(fieldName)
+    const showClientErrors = isTouched || submissionAttempts.value > 0 || revealedFields.value.has(fieldName)
     const mergedServer = { ...serverErrors.value, ...structureErrors.value }
     return extractFormFieldErrors(fieldName, showClientErrors ? metaErrors : [], mergedServer)
   }
@@ -253,14 +243,11 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   }
 }
 
-export type FormSchemaContext<TValues extends FormValues = FormValues> = ReturnType<
-  typeof useFormSchema<TValues>
->
+export type FormSchemaContext<TValues extends FormValues = FormValues> = ReturnType<typeof useFormSchema<TValues>>
 
 const FORM_CONTEXT_KEY: InjectionKey<FormSchemaContext<FormValues>> = Symbol('admin-schema-form')
-const FORM_SLOTS_KEY: InjectionKey<
-  (name: string) => ((props: Record<string, unknown>) => VNodeChild) | undefined
-> = Symbol('admin-schema-form-slots')
+const FORM_SLOTS_KEY: InjectionKey<(name: string) => ((props: Record<string, unknown>) => VNodeChild) | undefined> =
+  Symbol('admin-schema-form-slots')
 
 export function provideFormSchemaContext<TValues extends FormValues>(
   context: FormSchemaContext<TValues>,

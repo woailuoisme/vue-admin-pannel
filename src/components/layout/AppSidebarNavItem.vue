@@ -40,9 +40,7 @@ const hasChildren = computed(() => item.children.length > 0)
 const isCollapsedRail = computed(() => state.value === 'collapsed' && !isMobile.value)
 const active = computed(() => isItemActive(item))
 const open = computed(() => isNodeOpen(item))
-const railSubItems = computed(() =>
-  flattenNavLeafItems([{ key: item.id, label: item.title, items: item.children }]),
-)
+const railSubItems = computed(() => flattenNavLeafItems([{ key: item.id, label: item.title, items: item.children }]))
 
 /** 选中态：叶子节点用主色实心，父节点用主色浅底，层级区分更明显 */
 const activeLeafClass =
@@ -93,9 +91,7 @@ const activeParentClass = 'data-active:bg-sidebar-primary/10! data-active:text-s
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" class="min-w-48">
         <DropdownMenuGroup>
-          <DropdownMenuLabel
-            class="flex items-center justify-between gap-2 text-xs text-muted-foreground"
-          >
+          <DropdownMenuLabel class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>{{ item.title }}</span>
             <Badge v-if="item.badge !== undefined" variant="secondary" class="h-4 px-1 text-xs">
               {{ item.badge }}
@@ -122,12 +118,7 @@ const activeParentClass = 'data-active:bg-sidebar-primary/10! data-active:text-s
   </SidebarMenuItem>
 
   <!-- 展开模式下的可折叠树形父节点 -->
-  <Collapsible
-    v-else-if="hasChildren"
-    as-child
-    :open="open"
-    @update:open="setNodeOpen(item.id, Boolean($event))"
-  >
+  <Collapsible v-else-if="hasChildren" as-child :open="open" @update:open="setNodeOpen(item.id, Boolean($event))">
     <component :is="nested ? SidebarMenuSubItem : SidebarMenuItem">
       <CollapsibleTrigger as-child>
         <SidebarMenuButton :is-active="active" :data-nav-node="item.id" :class="activeParentClass">
@@ -141,12 +132,7 @@ const activeParentClass = 'data-active:bg-sidebar-primary/10! data-active:text-s
             {{ item.badge }}
           </Badge>
           <ChevronRight
-            :class="
-              cn(
-                'ml-auto shrink-0 text-muted-foreground transition-transform duration-200',
-                open && 'rotate-90',
-              )
-            "
+            :class="cn('ml-auto shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-90')"
           />
         </SidebarMenuButton>
       </CollapsibleTrigger>

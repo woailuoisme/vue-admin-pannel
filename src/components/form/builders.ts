@@ -112,9 +112,7 @@ export class TextInput<TValues extends FormValues = FormValues> extends BaseForm
   TextInputFieldConfig<TValues>,
   string
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): TextInput<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): TextInput<TValues> {
     return new TextInput<TValues>({ kind: 'text', name, label: name })
   }
 
@@ -210,9 +208,7 @@ export class TextareaInput<TValues extends FormValues = FormValues> extends Base
   TextareaFieldConfig<TValues>,
   string
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): TextareaInput<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): TextareaInput<TValues> {
     return new TextareaInput<TValues>({ kind: 'textarea', name, label: name })
   }
 
@@ -247,9 +243,7 @@ export class NumberInput<TValues extends FormValues = FormValues> extends BaseFo
   NumberFieldConfig<TValues>,
   number
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): NumberInput<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): NumberInput<TValues> {
     return new NumberInput<TValues>({ kind: 'number', name, label: name })
   }
 
@@ -292,10 +286,11 @@ export class NumberInput<TValues extends FormValues = FormValues> extends BaseFo
   }
 }
 
-export class SelectField<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> extends BaseFormFieldBuilder<TValues, SelectFieldConfig<TValues>, TValue> {
+export class SelectField<TValues extends FormValues = FormValues, TValue = unknown> extends BaseFormFieldBuilder<
+  TValues,
+  SelectFieldConfig<TValues>,
+  TValue
+> {
   static make<TValues extends FormValues = FormValues, TValue = unknown>(
     name: DeepKeyOf<TValues>,
   ): SelectField<TValues, TValue> {
@@ -333,10 +328,11 @@ export class SelectField<
   }
 }
 
-export class ComboboxField<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> extends BaseFormFieldBuilder<TValues, ComboboxFieldConfig<TValues>, TValue> {
+export class ComboboxField<TValues extends FormValues = FormValues, TValue = unknown> extends BaseFormFieldBuilder<
+  TValues,
+  ComboboxFieldConfig<TValues>,
+  TValue
+> {
   static make<TValues extends FormValues = FormValues, TValue = unknown>(
     name: DeepKeyOf<TValues>,
   ): ComboboxField<TValues, TValue> {
@@ -384,10 +380,11 @@ export class ComboboxField<
   }
 }
 
-export class RadioField<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> extends BaseFormFieldBuilder<TValues, RadioFieldConfig<TValues>, TValue> {
+export class RadioField<TValues extends FormValues = FormValues, TValue = unknown> extends BaseFormFieldBuilder<
+  TValues,
+  RadioFieldConfig<TValues>,
+  TValue
+> {
   static make<TValues extends FormValues = FormValues, TValue = unknown>(
     name: DeepKeyOf<TValues>,
   ): RadioField<TValues, TValue> {
@@ -440,10 +437,11 @@ export class RadioField<
   }
 }
 
-export class ToggleButtonsField<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> extends BaseFormFieldBuilder<TValues, ToggleButtonsFieldConfig<TValues>, TValue> {
+export class ToggleButtonsField<TValues extends FormValues = FormValues, TValue = unknown> extends BaseFormFieldBuilder<
+  TValues,
+  ToggleButtonsFieldConfig<TValues>,
+  TValue
+> {
   static make<TValues extends FormValues = FormValues, TValue = unknown>(
     name: DeepKeyOf<TValues>,
   ): ToggleButtonsField<TValues, TValue> {
@@ -500,9 +498,7 @@ export class ToggleField<TValues extends FormValues = FormValues> extends BaseFo
   SwitchFieldConfig<TValues>,
   boolean
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): ToggleField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): ToggleField<TValues> {
     return new ToggleField<TValues>({ kind: 'switch', name, label: name })
   }
 
@@ -517,9 +513,7 @@ export class CheckboxField<TValues extends FormValues = FormValues> extends Base
   SwitchFieldConfig<TValues>,
   boolean
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): CheckboxField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): CheckboxField<TValues> {
     return new CheckboxField<TValues>({ kind: 'checkbox', name, label: name })
   }
 
@@ -529,12 +523,12 @@ export class CheckboxField<TValues extends FormValues = FormValues> extends Base
   }
 }
 
-export class CheckboxListField<
-  TValues extends FormValues = FormValues,
-> extends BaseFormFieldBuilder<TValues, CheckboxListFieldConfig<TValues>, string[]> {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): CheckboxListField<TValues> {
+export class CheckboxListField<TValues extends FormValues = FormValues> extends BaseFormFieldBuilder<
+  TValues,
+  CheckboxListFieldConfig<TValues>,
+  string[]
+> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): CheckboxListField<TValues> {
     return new CheckboxListField<TValues>({
       kind: 'checkbox-list',
       name,
@@ -578,9 +572,7 @@ export class SliderField<TValues extends FormValues = FormValues> extends BaseFo
   TValues,
   SliderFieldConfig<TValues>
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): SliderField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): SliderField<TValues> {
     return new SliderField<TValues>({ kind: 'slider', name, label: name })
   }
 
@@ -619,9 +611,7 @@ export class DatePickerField<TValues extends FormValues = FormValues> extends Ba
   TValues,
   DatePickerFieldConfig<TValues>
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): DatePickerField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): DatePickerField<TValues> {
     return new DatePickerField<TValues>({ kind: 'date', name, label: name })
   }
 
@@ -651,9 +641,7 @@ export class ColorPickerField<TValues extends FormValues = FormValues> extends B
   ColorPickerFieldConfig<TValues>,
   string
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): ColorPickerField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): ColorPickerField<TValues> {
     return new ColorPickerField<TValues>({ kind: 'color', name, label: name })
   }
 
@@ -673,9 +661,7 @@ export class TagsField<TValues extends FormValues = FormValues> extends BaseForm
   TagsFieldConfig<TValues>,
   string[]
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): TagsField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): TagsField<TValues> {
     return new TagsField<TValues>({ kind: 'tags', name, label: name })
   }
 
@@ -700,9 +686,7 @@ export class OtpInputField<TValues extends FormValues = FormValues> extends Base
   OtpFieldConfig<TValues>,
   string
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): OtpInputField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): OtpInputField<TValues> {
     return new OtpInputField<TValues>({ kind: 'otp', name, label: name, length: 6 })
   }
 
@@ -722,9 +706,7 @@ export class CodeField<TValues extends FormValues = FormValues> extends BaseForm
   CodeEditorFieldConfig<TValues>,
   string
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): CodeField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): CodeField<TValues> {
     return new CodeField<TValues>({ kind: 'code', name, label: name })
   }
 
@@ -762,9 +744,7 @@ export class RichEditorField<TValues extends FormValues = FormValues> extends Ba
   TValues,
   RichEditorFieldConfig<TValues>
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): RichEditorField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): RichEditorField<TValues> {
     return new RichEditorField<TValues>({ kind: 'rich-editor', name, label: name })
   }
 
@@ -818,9 +798,7 @@ export class MarkdownField<TValues extends FormValues = FormValues> extends Base
   MarkdownEditorFieldConfig<TValues>,
   string
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): MarkdownField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): MarkdownField<TValues> {
     return new MarkdownField<TValues>({ kind: 'markdown', name, label: name })
   }
 
@@ -858,9 +836,7 @@ export class FileUploadField<TValues extends FormValues = FormValues> extends Ba
   TValues,
   FileUploadFieldConfig<TValues>
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): FileUploadField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): FileUploadField<TValues> {
     return new FileUploadField<TValues>({ kind: 'file-upload', name, label: name })
   }
 
@@ -944,9 +920,7 @@ export class KeyValueField<TValues extends FormValues = FormValues> extends Base
   KeyValueFieldConfig<TValues>,
   Record<string, string>
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): KeyValueField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): KeyValueField<TValues> {
     return new KeyValueField<TValues>({ kind: 'key-value', name, label: name })
   }
 
@@ -1155,16 +1129,12 @@ export class BuilderField<TValues extends FormValues = FormValues> extends BaseF
   BuilderFieldConfig<TValues>,
   BuilderFieldValueItem[]
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): BuilderField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): BuilderField<TValues> {
     return new BuilderField<TValues>({ kind: 'builder', name, label: name, blocks: [] })
   }
 
   blocks(items: readonly (BuilderBlock<FormValues> | BuilderBlockConfig)[]): this {
-    this.config.blocks = items.map((item) =>
-      item instanceof BuilderBlock ? item.toConfig() : item,
-    )
+    this.config.blocks = items.map((item) => (item instanceof BuilderBlock ? item.toConfig() : item))
     return this
   }
 
@@ -1213,9 +1183,7 @@ export class HiddenField<TValues extends FormValues = FormValues> extends BaseFo
   TValues,
   HiddenFieldConfig<TValues>
 > {
-  static make<TValues extends FormValues = FormValues>(
-    name: DeepKeyOf<TValues>,
-  ): HiddenField<TValues> {
+  static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): HiddenField<TValues> {
     return new HiddenField<TValues>({ kind: 'hidden', name })
   }
 
@@ -1224,10 +1192,11 @@ export class HiddenField<TValues extends FormValues = FormValues> extends BaseFo
   }
 }
 
-export class CustomField<
-  TValues extends FormValues = FormValues,
-  TValue = unknown,
-> extends BaseFormFieldBuilder<TValues, CustomFieldConfig<TValues, TValue>, TValue> {
+export class CustomField<TValues extends FormValues = FormValues, TValue = unknown> extends BaseFormFieldBuilder<
+  TValues,
+  CustomFieldConfig<TValues, TValue>,
+  TValue
+> {
   static make<TValues extends FormValues = FormValues, TValue = unknown>(
     name: DeepKeyOf<TValues> | (string & {}),
   ): CustomField<TValues, TValue> {

@@ -12,10 +12,7 @@ import {
   type MapLegendItem,
 } from '@/components/map'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  buildDashboardDensityGeoJson,
-  buildDashboardFulfillmentPoints,
-} from '@/features/orders/logistics-geo'
+import { buildDashboardDensityGeoJson, buildDashboardFulfillmentPoints } from '@/features/orders/logistics-geo'
 
 const { t } = useI18n()
 
@@ -76,11 +73,7 @@ function handleToggleMapLayer(id: string, visible: boolean) {
       <CardDescription>{{ t('overview.fulfillmentMapDesc') }}</CardDescription>
     </CardHeader>
     <CardContent>
-      <MapInspectorLayout
-        v-model:selected-id="selectedHubId"
-        :points="fulfillmentPoints"
-        height-class="h-[380px]"
-      >
+      <MapInspectorLayout v-model:selected-id="selectedHubId" :points="fulfillmentPoints" height-class="h-[380px]">
         <template #layers="{ points }">
           <MapGeoJsonLayer
             v-if="showHeatmapLayer"
@@ -96,11 +89,7 @@ function handleToggleMapLayer(id: string, visible: boolean) {
           />
         </template>
         <template #hud-top-right="{ fitTargets }">
-          <MapToolbarHud
-            :layers="mapLayerToggles"
-            :fit-targets="fitTargets"
-            @toggle-layer="handleToggleMapLayer"
-          />
+          <MapToolbarHud :layers="mapLayerToggles" :fit-targets="fitTargets" @toggle-layer="handleToggleMapLayer" />
         </template>
         <template #hud-bottom-left>
           <MapLegendHud :items="mapLegendItems" :interactive="false" />

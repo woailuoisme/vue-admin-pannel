@@ -65,10 +65,7 @@ function rowsToObject(list: readonly KeyValueEntryRow[]): Record<string, string>
   return result
 }
 
-function isSameRecord(
-  currentList: readonly KeyValueEntryRow[],
-  external: Record<string, string>,
-): boolean {
+function isSameRecord(currentList: readonly KeyValueEntryRow[], external: Record<string, string>): boolean {
   const currentObj = rowsToObject(currentList)
   const currentKeys = Object.keys(currentObj)
   const externalKeys = Object.keys(external)
@@ -159,12 +156,7 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
 </script>
 
 <template>
-  <div
-    :id="id"
-    tabindex="-1"
-    :aria-invalid="invalid ? true : undefined"
-    class="flex flex-col gap-2 focus:outline-none"
-  >
+  <div :id="id" tabindex="-1" :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-2 focus:outline-none">
     <div class="overflow-hidden rounded-lg border bg-card">
       <div
         class="hidden items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground sm:flex"
@@ -177,11 +169,7 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
         <span v-if="canDelete || isReorderable" class="w-20 shrink-0" aria-hidden="true" />
       </div>
 
-      <EmptyState
-        v-if="rows.length === 0"
-        :description="t('table.emptyTitle')"
-        class="border-0 py-6"
-      />
+      <EmptyState v-if="rows.length === 0" :description="t('table.emptyTitle')" class="border-0 py-6" />
 
       <SortableListContainer
         v-else

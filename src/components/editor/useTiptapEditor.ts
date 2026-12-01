@@ -134,8 +134,7 @@ const FORMAT_ADAPTERS: Record<EditorOutputFormat, FormatAdapter> = {
     contentType: 'markdown',
     normalize: (raw) => (raw == null ? '' : String(raw)),
     serialize: (editor) => editor.getMarkdown(),
-    equals: (editor, incoming) =>
-      editor.getMarkdown() === (incoming == null ? '' : String(incoming)),
+    equals: (editor, incoming) => editor.getMarkdown() === (incoming == null ? '' : String(incoming)),
   },
   json: {
     contentType: 'json',
@@ -175,11 +174,7 @@ export function useTiptapEditor(options: UseTiptapEditorOptions) {
     return attrs
   }
 
-  async function uploadAndInsertImages(
-    instance: Editor,
-    files: File[],
-    insertAtPos?: number,
-  ): Promise<void> {
+  async function uploadAndInsertImages(instance: Editor, files: File[], insertAtPos?: number): Promise<void> {
     if (instance.isDestroyed || toValue(options.disabled) || !instance.isEditable) return
 
     const imageFiles = files.filter((f) => SAFE_IMAGE_MIME_TYPES.includes(f.type))

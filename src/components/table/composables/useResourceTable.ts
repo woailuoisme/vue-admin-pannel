@@ -11,12 +11,7 @@ import {
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/vue-table'
-import {
-  isFilterAndGroup,
-  type FilterValue,
-  type ListQueryParams,
-  type PaginatedResponse,
-} from '@/lib/api-types'
+import { isFilterAndGroup, type FilterValue, type ListQueryParams, type PaginatedResponse } from '@/lib/api-types'
 import type { DeepKeyOf } from '@/lib/path'
 import { resolveColumns } from '../columns/base-column'
 import { adminTableFeatures, useAppTable, type AdminTableFeatures } from '../features'
@@ -55,9 +50,7 @@ export interface UseResourceTableOptions<TData extends object> {
 
 export function useResourceTable<TData extends object>(options: UseResourceTableOptions<TData>) {
   if (!options.fetcher && options.data === undefined) {
-    throw new Error(
-      'useResourceTable requires either `fetcher` (server mode) or `data` (local mode)',
-    )
+    throw new Error('useResourceTable requires either `fetcher` (server mode) or `data` (local mode)')
   }
 
   const isServerMode = typeof options.fetcher === 'function'
@@ -128,8 +121,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
   const queryClient = isServerMode ? useQueryClient() : null
 
   const buildListQueryKey =
-    options.buildListQueryKey ??
-    ((params: ListQueryParams) => [options.resource, 'list', params] as const)
+    options.buildListQueryKey ?? ((params: ListQueryParams) => [options.resource, 'list', params] as const)
 
   const serverQuery = isServerMode
     ? useQuery({
@@ -185,8 +177,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     expanded: expanded.value,
   }))
 
-  const resolveRowId =
-    options.getRowId ?? ((row: TData) => String((row as { id?: string | number }).id ?? ''))
+  const resolveRowId = options.getRowId ?? ((row: TData) => String((row as { id?: string | number }).id ?? ''))
 
   const table = useAppTable({
     data: items,
@@ -212,26 +203,22 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
       prefs.setColumnVisibility(next)
     },
     onColumnOrderChange: (updater) => {
-      const next: ColumnOrderState =
-        typeof updater === 'function' ? updater(prefs.columnOrder.value) : updater
+      const next: ColumnOrderState = typeof updater === 'function' ? updater(prefs.columnOrder.value) : updater
       prefs.setColumnOrder(next)
     },
     onColumnPinningChange: (updater) => {
-      const next: ColumnPinningState =
-        typeof updater === 'function' ? updater(prefs.columnPinning.value) : updater
+      const next: ColumnPinningState = typeof updater === 'function' ? updater(prefs.columnPinning.value) : updater
       prefs.setColumnPinning(next)
     },
     onColumnSizingChange: (updater) => {
-      const next: ColumnSizingState =
-        typeof updater === 'function' ? updater(prefs.columnSizing.value) : updater
+      const next: ColumnSizingState = typeof updater === 'function' ? updater(prefs.columnSizing.value) : updater
       prefs.setColumnSizing(next)
     },
     onRowSelectionChange: (updater) => {
       rowSelection.value = typeof updater === 'function' ? updater(rowSelection.value) : updater
     },
     onGroupingChange: (updater) => {
-      const next: GroupingState =
-        typeof updater === 'function' ? updater(prefs.grouping.value) : updater
+      const next: GroupingState = typeof updater === 'function' ? updater(prefs.grouping.value) : updater
       prefs.setGrouping(next)
       expanded.value = true
     },
@@ -240,9 +227,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     },
   })
 
-  const selectedIds = computed(() =>
-    Object.keys(rowSelection.value).filter((id) => Boolean(rowSelection.value[id])),
-  )
+  const selectedIds = computed(() => Object.keys(rowSelection.value).filter((id) => Boolean(rowSelection.value[id])))
 
   function setSearch(value: string) {
     search.value = value
@@ -251,12 +236,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
 
   function setFilter(key: string, value: FilterValue) {
     const next = { ...filters.value }
-    if (
-      value === undefined ||
-      value === null ||
-      value === '' ||
-      (Array.isArray(value) && value.length === 0)
-    ) {
+    if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
       delete next[key]
     } else {
       next[key] = value
@@ -268,12 +248,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
   function applyFilters(nextFilters: Record<string, FilterValue>) {
     const cleaned: Record<string, FilterValue> = {}
     for (const [key, val] of Object.entries(nextFilters)) {
-      if (
-        val !== undefined &&
-        val !== null &&
-        val !== '' &&
-        (!Array.isArray(val) || val.length > 0)
-      ) {
+      if (val !== undefined && val !== null && val !== '' && (!Array.isArray(val) || val.length > 0)) {
         cleaned[key] = val
       }
     }
@@ -343,11 +318,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
 
   function prefetchPage(targetPage: number) {
     if (!isServerMode || !queryClient || !options.fetcher) return
-    if (
-      targetPage < 1 ||
-      (totalPages.value > 0 && targetPage > totalPages.value) ||
-      targetPage === page.value
-    ) {
+    if (targetPage < 1 || (totalPages.value > 0 && targetPage > totalPages.value) || targetPage === page.value) {
       return
     }
     const targetParams: ListQueryParams = {

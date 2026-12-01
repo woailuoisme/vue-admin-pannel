@@ -125,8 +125,7 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
   const url = `${normalizedPath}${buildQueryString(query)}`
-  const stableIdempotencyKey =
-    idempotencyKey ?? (MUTATION_METHODS.has(method) ? crypto.randomUUID() : undefined)
+  const stableIdempotencyKey = idempotencyKey ?? (MUTATION_METHODS.has(method) ? crypto.randomUUID() : undefined)
 
   const buildFetchOptions = (): FetchOptions<'json'> => {
     let retryAttempt = 0
@@ -144,10 +143,7 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
     return {
       retry: defaultRetry,
       retryDelay: (context) => {
-        const delay = computeRetryDelay(
-          retryAttempt,
-          context.response?.headers.get('Retry-After') ?? null,
-        )
+        const delay = computeRetryDelay(retryAttempt, context.response?.headers.get('Retry-After') ?? null)
         retryAttempt += 1
         return delay
       },
@@ -192,21 +188,12 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
 export const http = {
   get: <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
     httpRequest<T>(path, { ...options, method: 'GET' }),
-  post: <T>(
-    path: string,
-    body?: RequestOptions['body'],
-    options?: Omit<RequestOptions, 'method' | 'body'>,
-  ) => httpRequest<T>(path, { ...options, method: 'POST', body }),
-  put: <T>(
-    path: string,
-    body?: RequestOptions['body'],
-    options?: Omit<RequestOptions, 'method' | 'body'>,
-  ) => httpRequest<T>(path, { ...options, method: 'PUT', body }),
-  patch: <T>(
-    path: string,
-    body?: RequestOptions['body'],
-    options?: Omit<RequestOptions, 'method' | 'body'>,
-  ) => httpRequest<T>(path, { ...options, method: 'PATCH', body }),
+  post: <T>(path: string, body?: RequestOptions['body'], options?: Omit<RequestOptions, 'method' | 'body'>) =>
+    httpRequest<T>(path, { ...options, method: 'POST', body }),
+  put: <T>(path: string, body?: RequestOptions['body'], options?: Omit<RequestOptions, 'method' | 'body'>) =>
+    httpRequest<T>(path, { ...options, method: 'PUT', body }),
+  patch: <T>(path: string, body?: RequestOptions['body'], options?: Omit<RequestOptions, 'method' | 'body'>) =>
+    httpRequest<T>(path, { ...options, method: 'PATCH', body }),
   delete: <T = void>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
     httpRequest<T>(path, { ...options, method: 'DELETE' }),
 }

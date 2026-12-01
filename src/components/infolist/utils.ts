@@ -25,11 +25,8 @@ export function resolveEntryShellProps(
   return {
     label: resolveLabel(config.label),
     hint: resolveLabel(config.hint),
-    description:
-      typeof config.description === 'function' ? config.description(rec) : config.description,
-    tooltip:
-      tooltipOverride ??
-      (typeof tooltipResolver === 'function' ? tooltipResolver(value, rec) : tooltipResolver),
+    description: typeof config.description === 'function' ? config.description(rec) : config.description,
+    tooltip: tooltipOverride ?? (typeof tooltipResolver === 'function' ? tooltipResolver(value, rec) : tooltipResolver),
     align: config.align,
     hideLabel,
     action: config.action,

@@ -58,19 +58,13 @@ describe('http client (api.md §3 & §5)', () => {
     server.use(
       mswHttp.get('/v1/protected', ({ request }) => {
         if (request.headers.get('Authorization') !== 'Bearer fresh_token') {
-          return HttpResponse.json(
-            { code: 'AUTH_TOKEN_INVALID', message: 'Expired' },
-            { status: 401 },
-          )
+          return HttpResponse.json({ code: 'AUTH_TOKEN_INVALID', message: 'Expired' }, { status: 401 })
         }
         return HttpResponse.json({ ok: true })
       }),
     )
 
-    const [a, b] = await Promise.all([
-      http.get<{ ok: boolean }>('/protected'),
-      http.get<{ ok: boolean }>('/protected'),
-    ])
+    const [a, b] = await Promise.all([http.get<{ ok: boolean }>('/protected'), http.get<{ ok: boolean }>('/protected')])
 
     expect(a.ok).toBe(true)
     expect(b.ok).toBe(true)
@@ -103,13 +97,10 @@ describe('http client (api.md §3 & §5)', () => {
     )
 
     await expect(http.post('/categories', { slug: 'bad' })).rejects.toSatisfy(
-      (err: unknown) =>
-        isApiError(err) && err.isValidationError && err.errors?.slug?.[0] === 'Slug already taken',
+      (err: unknown) => isApiError(err) && err.isValidationError && err.errors?.slug?.[0] === 'Slug already taken',
     )
 
-    await expect(http.delete('/categories/1')).rejects.toSatisfy(
-      (err: unknown) => isApiError(err) && err.isForbidden,
-    )
+    await expect(http.delete('/categories/1')).rejects.toSatisfy((err: unknown) => isApiError(err) && err.isForbidden)
     expect(onForbidden).toHaveBeenCalledTimes(1)
   })
 
@@ -125,10 +116,7 @@ describe('http client (api.md §3 & §5)', () => {
 
     server.use(
       mswHttp.get('/v1/always-unauthorized', () =>
-        HttpResponse.json(
-          { code: 'AUTH_TOKEN_INVALID', message: 'Still invalid' },
-          { status: 401 },
-        ),
+        HttpResponse.json({ code: 'AUTH_TOKEN_INVALID', message: 'Still invalid' }, { status: 401 }),
       ),
     )
 

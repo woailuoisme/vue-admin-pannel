@@ -105,9 +105,7 @@ describe('Profile & Notifications pages', () => {
         newPassword: 'NewViewer123!',
       }),
     ).rejects.toSatisfy((error) => {
-      return (
-        isApiError(error) && error.status === 422 && Boolean(error.errors?.currentPassword?.length)
-      )
+      return isApiError(error) && error.status === 422 && Boolean(error.errors?.currentPassword?.length)
     })
 
     // Identical new password rejected with 422
@@ -285,9 +283,7 @@ describe('Profile & Notifications pages', () => {
     expect(useNotificationCenter().unreadCount.value).toBe(2)
 
     // Switch to Preferences tab & toggle Orders switch
-    const prefsTab = wrapper
-      .findAll('[role="tab"]')
-      .find((el) => el.text().includes('通知偏好设置'))
+    const prefsTab = wrapper.findAll('[role="tab"]').find((el) => el.text().includes('通知偏好设置'))
     expect(prefsTab).toBeTruthy()
     prefsTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     await flushPromises()
@@ -325,16 +321,10 @@ describe('Profile & Notifications pages', () => {
     }
     const navWrapper = mount(NavProbe, {
       global: {
-        plugins: [
-          i18n,
-          router,
-          createResourcePlugin({ dataProvider: dummyDataProvider, resources: [] }),
-        ],
+        plugins: [i18n, router, createResourcePlugin({ dataProvider: dummyDataProvider, resources: [] })],
       },
     })
-    expect(
-      navResult!.navGroups.value.flatMap((g) => g.items).some((i) => i.to === '/profile'),
-    ).toBe(false)
+    expect(navResult!.navGroups.value.flatMap((g) => g.items).some((i) => i.to === '/profile')).toBe(false)
     expect(navResult!.allNavItems.value.some((i) => i.to === '/profile')).toBe(true)
     expect(navResult!.allNavItems.value.some((i) => i.to === '/notifications')).toBe(true)
     expect(navResult!.activeSectionTitle.value).toBe('个人信息')
@@ -393,12 +383,8 @@ describe('Profile & Notifications pages', () => {
     await flushPromises()
 
     const menuItems = Array.from(document.body.querySelectorAll('[role="menuitem"]'))
-    const profileItem = menuItems.find((el) => el.textContent?.includes('个人信息')) as
-      | HTMLElement
-      | undefined
-    const notificationsItem = menuItems.find((el) => el.textContent?.includes('消息通知')) as
-      | HTMLElement
-      | undefined
+    const profileItem = menuItems.find((el) => el.textContent?.includes('个人信息')) as HTMLElement | undefined
+    const notificationsItem = menuItems.find((el) => el.textContent?.includes('消息通知')) as HTMLElement | undefined
     expect(profileItem).toBeTruthy()
     expect(notificationsItem).toBeTruthy()
     expect(notificationsItem!.textContent).toContain('2')
@@ -420,9 +406,7 @@ describe('Profile & Notifications pages', () => {
     try {
       const id = notify.info('静音系统提醒', { category: 'system', inbox: true })
       expect(toastInfoSpy).not.toHaveBeenCalled()
-      expect(
-        center.notifications.value.some((n) => n.id === id && n.title === '静音系统提醒'),
-      ).toBe(true)
+      expect(center.notifications.value.some((n) => n.id === id && n.title === '静音系统提醒')).toBe(true)
     } finally {
       toastInfoSpy.mockRestore()
       prefs.resetPreferences()

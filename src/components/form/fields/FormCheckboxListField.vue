@@ -40,9 +40,7 @@ const { options } = useSelectOptions({
   values: () => values,
 })
 
-const searchPlaceholderText = computed(
-  () => resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions'),
-)
+const searchPlaceholderText = computed(() => resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions'))
 
 const filteredOptions = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -62,9 +60,7 @@ const selectedSet = computed(() => {
 
 const enabledOptions = computed(() => options.value.filter((opt) => !opt.disabled))
 const allSelected = computed(
-  () =>
-    enabledOptions.value.length > 0 &&
-    enabledOptions.value.every((opt) => selectedSet.value.has(opt.value)),
+  () => enabledOptions.value.length > 0 && enabledOptions.value.every((opt) => selectedSet.value.has(opt.value)),
 )
 
 const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? 2))
@@ -90,10 +86,7 @@ function toggleAll() {
 
 <template>
   <div class="@container flex flex-col gap-2.5">
-    <div
-      v-if="config.searchable || config.bulkToggleable"
-      class="flex flex-wrap items-center justify-between gap-2"
-    >
+    <div v-if="config.searchable || config.bulkToggleable" class="flex flex-wrap items-center justify-between gap-2">
       <InputGroup v-if="config.searchable" class="max-w-xs">
         <InputGroupAddon align="inline-start">
           <Search />
@@ -113,11 +106,7 @@ function toggleAll() {
       </Button>
     </div>
 
-    <EmptyState
-      v-if="filteredOptions.length === 0"
-      :description="t('table.noFilterOptions')"
-      class="border py-6"
-    />
+    <EmptyState v-if="filteredOptions.length === 0" :description="t('table.noFilterOptions')" class="border py-6" />
 
     <div
       v-else
@@ -134,9 +123,7 @@ function toggleAll() {
         :class="
           cn(
             'flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 transition-colors',
-            selectedSet.has(opt.value)
-              ? 'border-primary/40 bg-primary/5'
-              : 'border-border hover:bg-muted/40',
+            selectedSet.has(opt.value) ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-muted/40',
             (disabled || opt.disabled) && 'cursor-not-allowed opacity-60',
           )
         "

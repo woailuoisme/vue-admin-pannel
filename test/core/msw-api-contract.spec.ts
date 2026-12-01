@@ -29,12 +29,9 @@ describe('MSW + @msw/data api.md v1 contract', () => {
   it('returns { items, meta } envelope and rejects undeclared filter/sort with 400', async () => {
     const token = await signInAs('admin@example.com', 'Admin123!')
 
-    const listRes = await fetch(
-      '/v1/categories?filter[isActive]=true&sort=sortOrder&page=1&pageSize=2',
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      },
-    )
+    const listRes = await fetch('/v1/categories?filter[isActive]=true&sort=sortOrder&page=1&pageSize=2', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
     expect(listRes.status).toBe(200)
     expect(listRes.headers.get('x-request-id')).toBeTruthy()
     const payload = (await listRes.json()) as {
@@ -342,10 +339,9 @@ describe('MSW + @msw/data api.md v1 contract', () => {
   it('supports repeated AND query-builder filters, isNull operators, and string match operators', async () => {
     const token = await signInAs('admin@example.com', 'Admin123!')
 
-    const andRangeRes = await fetch(
-      '/v1/products?filter[priceCents]=>=10000&filter[priceCents]=<=50000&pageSize=100',
-      { headers: { Authorization: `Bearer ${token}` } },
-    )
+    const andRangeRes = await fetch('/v1/products?filter[priceCents]=>=10000&filter[priceCents]=<=50000&pageSize=100', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
     expect(andRangeRes.status).toBe(200)
     const rangeBody = (await andRangeRes.json()) as {
       items: Array<{ priceCents: number }>
@@ -363,10 +359,9 @@ describe('MSW + @msw/data api.md v1 contract', () => {
     expect(nullParentBody.items.length).toBeGreaterThan(0)
     expect(nullParentBody.items.every((c) => c.parentId === null)).toBe(true)
 
-    const notNullParentRes = await fetch(
-      '/v1/categories?filter[parentId]=isNull:false&pageSize=100',
-      { headers: { Authorization: `Bearer ${token}` } },
-    )
+    const notNullParentRes = await fetch('/v1/categories?filter[parentId]=isNull:false&pageSize=100', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
     expect(notNullParentRes.status).toBe(200)
     const notNullBody = (await notNullParentRes.json()) as {
       items: Array<{ parentId: string | null }>

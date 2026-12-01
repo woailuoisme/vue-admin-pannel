@@ -14,9 +14,7 @@ const { record } = defineProps<{
 const { t } = useI18n()
 
 const logisticsTrace = computed(() => resolveOrderLogisticsTrace(record))
-const routeDistanceKm = computed(() =>
-  computeRouteDistanceKm(logisticsTrace.value.routeCoordinates),
-)
+const routeDistanceKm = computed(() => computeRouteDistanceKm(logisticsTrace.value.routeCoordinates))
 </script>
 
 <template>

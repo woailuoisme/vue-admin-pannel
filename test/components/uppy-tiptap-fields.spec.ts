@@ -5,12 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import {
-  FileUploadField,
-  MarkdownField,
-  RichEditorField,
-  type UploadedFileItem,
-} from '@/components/form'
+import { FileUploadField, MarkdownField, RichEditorField, type UploadedFileItem } from '@/components/form'
 import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
 import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
 import FormRichEditorField from '@/components/form/fields/FormRichEditorField.vue'
@@ -25,10 +20,7 @@ function setInputFiles(input: HTMLInputElement, files: File[]) {
   Object.defineProperty(input, 'files', { value: files, configurable: true })
 }
 
-async function clickTableMenuItem(
-  trigger: ReturnType<ReturnType<typeof mount>['find']>,
-  labelKey: string,
-) {
+async function clickTableMenuItem(trigger: ReturnType<ReturnType<typeof mount>['find']>, labelKey: string) {
   if (trigger.attributes('aria-expanded') !== 'true') {
     await trigger.trigger('click')
     await flushPromises()
@@ -98,9 +90,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     setInputFiles(input.element as HTMLInputElement, [oversizedExe])
     await input.trigger('change')
     await flushPromises()
-    expect(wrapper.text()).toContain(
-      i18n.global.t('form.fileTypeNotAllowed', { accept: 'image/*,.pdf' }),
-    )
+    expect(wrapper.text()).toContain(i18n.global.t('form.fileTypeNotAllowed', { accept: 'image/*,.pdf' }))
 
     // Batch upload 2 valid files simultaneously -> both preserved in emitted array
     const imgOne = new File(['png-1'], 'hero-1.png', { type: 'image/png' })
@@ -119,9 +109,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
     await wrapper.setProps({ modelValue: uploadedItems })
     await flushPromises()
-    expect(
-      wrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`),
-    ).toHaveLength(3)
+    expect(wrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)).toHaveLength(3)
 
     // Dropping extra file when at maxFiles is rejected
     const extraPdf = new File(['pdf'], 'extra.pdf', { type: 'application/pdf' })
@@ -147,9 +135,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       disabled: true,
       modelValue: spy.mock.calls.at(-1)?.[0] as UploadedFileItem[],
     })
-    const lockedHandles = wrapper.findAll(
-      `button[aria-label="${i18n.global.t('form.dragToReorder')}"]`,
-    )
+    const lockedHandles = wrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)
     expect(lockedHandles).toHaveLength(2)
     for (const handleBtn of lockedHandles) {
       expect(handleBtn.attributes('disabled')).toBeDefined()
@@ -171,10 +157,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
         http.post('/v1/uploads', () => {
           if (failCount > 0) {
             failCount -= 1
-            return HttpResponse.json(
-              { code: 'VALIDATION_FAILED', message: 'Rejected by virus scan' },
-              { status: 422 },
-            )
+            return HttpResponse.json({ code: 'VALIDATION_FAILED', message: 'Rejected by virus scan' }, { status: 422 })
           }
           return HttpResponse.json(
             {
@@ -210,9 +193,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
       await vi.waitFor(() => {
         expect(wrapper.text()).toContain('Rejected by virus scan')
-        expect(
-          wrapper.find(`button[aria-label="${i18n.global.t('form.uploadRetry')}"]`).exists(),
-        ).toBe(true)
+        expect(wrapper.find(`button[aria-label="${i18n.global.t('form.uploadRetry')}"]`).exists()).toBe(true)
       })
 
       // Replacing errored single file directly should succeed without blocking & clear prior error
@@ -230,9 +211,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       setInputFiles(input.element as HTMLInputElement, [firstFile])
       await input.trigger('change')
       await vi.waitFor(() => {
-        expect(
-          wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).exists(),
-        ).toBe(true)
+        expect(wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).exists()).toBe(true)
       })
       await wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).trigger('click')
       await nextTick()
@@ -275,9 +254,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     await flushPromises()
 
     expect(spy).not.toHaveBeenCalled()
-    const startBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes(i18n.global.t('form.uploadStart')))
+    const startBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('form.uploadStart')))
     expect(startBtn?.exists()).toBe(true)
 
     await startBtn!.trigger('click')
@@ -300,9 +277,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       type: 'application/octet-stream',
     })
 
-    await expect(uploadFileWithUppy(oversized, { endpoint: '/uploads' })).rejects.toThrow(
-      String(MAX_MOCK_UPLOAD_BYTES),
-    )
+    await expect(uploadFileWithUppy(oversized, { endpoint: '/uploads' })).rejects.toThrow(String(MAX_MOCK_UPLOAD_BYTES))
   })
 
   it('commits URLs returned by a custom onUpload implementation instead of XHR upload', async () => {
@@ -313,11 +288,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       props: {
         id: 'custom-upload-field',
         modelValue: null,
-        config: FileUploadField.make('logo')
-          .label('Logo')
-          .valueMode('url')
-          .onUpload(onUpload)
-          .toConfig(),
+        config: FileUploadField.make('logo').label('Logo').valueMode('url').onUpload(onUpload).toConfig(),
         'onUpdate:modelValue': spy,
       },
       global: { plugins: [i18n] },
@@ -389,9 +360,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     await vi.waitFor(() => {
       expect(wrapper.find('.tiptap img').exists()).toBe(true)
     })
-    expect(wrapper.find('.tiptap img').attributes('src')).toContain(
-      'data:image/svg+xml;charset=utf-8,',
-    )
+    expect(wrapper.find('.tiptap img').attributes('src')).toContain('data:image/svg+xml;charset=utf-8,')
 
     // Re-feeding HTML with safe SVG mock data URL keeps image intact
     const emittedHtml = String(htmlSpy.mock.calls.at(-1)?.[0] ?? '')
@@ -404,9 +373,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     await clickTableMenuItem(tableTrigger, 'form.editorInsertTable')
     expect(wrapper.find('.tiptap table').exists()).toBe(true)
     expect(wrapper.findAll('.tiptap table tr')).toHaveLength(3)
-    expect(
-      wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td'),
-    ).toHaveLength(3)
+    expect(wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td')).toHaveLength(3)
 
     await clickTableMenuItem(tableTrigger, 'form.editorAddRow')
     expect(wrapper.findAll('.tiptap table tr')).toHaveLength(4)
@@ -415,14 +382,10 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     expect(wrapper.findAll('.tiptap table tr')).toHaveLength(3)
 
     await clickTableMenuItem(tableTrigger, 'form.editorAddColumn')
-    expect(
-      wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td'),
-    ).toHaveLength(4)
+    expect(wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td')).toHaveLength(4)
 
     await clickTableMenuItem(tableTrigger, 'form.editorDeleteColumn')
-    expect(
-      wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td'),
-    ).toHaveLength(3)
+    expect(wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td')).toHaveLength(3)
 
     await clickTableMenuItem(tableTrigger, 'form.editorDeleteTable')
     expect(wrapper.find('.tiptap table').exists()).toBe(false)
@@ -503,19 +466,14 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       props: {
         id: 'rich-no-tables',
         modelValue: '<table><tr><th>H</th></tr><tr><td>C</td></tr></table>',
-        config: RichEditorField.make('plainRich')
-          .label('Plain Rich')
-          .enableTables(false)
-          .toConfig(),
+        config: RichEditorField.make('plainRich').label('Plain Rich').enableTables(false).toConfig(),
       },
       global: { plugins: [i18n] },
     })
     await flushPromises()
     await nextTick()
 
-    expect(wrapper.find(`button[aria-label="${i18n.global.t('form.editorTable')}"]`).exists()).toBe(
-      false,
-    )
+    expect(wrapper.find(`button[aria-label="${i18n.global.t('form.editorTable')}"]`).exists()).toBe(false)
     expect(wrapper.find('.tiptap table').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -568,9 +526,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     await wrapper.setProps({ modelValue: longUpdate })
     await flushPromises()
     await nextTick()
-    expect(wrapper.find('.tiptap h2').text()).toBe(
-      'Long External Heading Over Thirty Characters Now',
-    )
+    expect(wrapper.find('.tiptap h2').text()).toBe('Long External Heading Over Thirty Characters Now')
 
     wrapper.unmount()
   })

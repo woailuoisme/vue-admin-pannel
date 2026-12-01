@@ -65,12 +65,7 @@ export function collectFieldNames<TValues extends FormValues = FormValues>(
   const resolved = resolveFormNodes(nodes)
   const names: string[] = []
   for (const node of resolved) {
-    if (
-      node.kind === 'grid' ||
-      node.kind === 'section' ||
-      node.kind === 'fieldset' ||
-      node.kind === 'flex'
-    ) {
+    if (node.kind === 'grid' || node.kind === 'section' || node.kind === 'fieldset' || node.kind === 'flex') {
       names.push(...collectFieldNames(node.children as readonly FormSchemaInput<TValues>[]))
     } else if (node.kind === 'tabs') {
       for (const tab of node.tabs) {
@@ -98,12 +93,7 @@ export function collectExcludedFieldPaths<TValues extends FormValues = FormValue
 
   for (const node of nodes) {
     const nodeVisible = !parentHidden && isFormNodeVisible(node, values, operation)
-    if (
-      node.kind === 'grid' ||
-      node.kind === 'section' ||
-      node.kind === 'fieldset' ||
-      node.kind === 'flex'
-    ) {
+    if (node.kind === 'grid' || node.kind === 'section' || node.kind === 'fieldset' || node.kind === 'flex') {
       for (const p of collectExcludedFieldPaths(
         node.children as readonly FormSchemaNode<TValues>[],
         values,
@@ -130,11 +120,9 @@ export function collectExcludedFieldPaths<TValues extends FormValues = FormValue
         }
       }
     } else if (isFormFieldNode(node)) {
-      const dehydratedOpt =
-        node.dehydrated !== undefined ? resolveReactiveOpt(node.dehydrated, values) : true
+      const dehydratedOpt = node.dehydrated !== undefined ? resolveReactiveOpt(node.dehydrated, values) : true
       const shouldExclude =
-        dehydratedOpt === false ||
-        (!nodeVisible && Boolean(node.clearOnHide || node.dehydrated !== undefined))
+        dehydratedOpt === false || (!nodeVisible && Boolean(node.clearOnHide || node.dehydrated !== undefined))
       if (shouldExclude) {
         excluded.add(node.name)
       }
@@ -178,12 +166,7 @@ export function collectFieldConfigs<TValues extends FormValues = FormValues>(
 ): FormFieldConfig<TValues>[] {
   const list: FormFieldConfig<TValues>[] = []
   for (const node of nodes) {
-    if (
-      node.kind === 'grid' ||
-      node.kind === 'section' ||
-      node.kind === 'fieldset' ||
-      node.kind === 'flex'
-    ) {
+    if (node.kind === 'grid' || node.kind === 'section' || node.kind === 'fieldset' || node.kind === 'flex') {
       list.push(...collectFieldConfigs(node.children as readonly FormSchemaNode<TValues>[]))
     } else if (node.kind === 'tabs') {
       for (const tab of node.tabs) {
@@ -236,10 +219,7 @@ function isZodFieldRequired(fieldSchema: unknown): boolean {
  * 从 Zod v4 对象校验模式自动推导出必填字段集合（含嵌套对象点路径，如 `customer.name`），
  * 减少业务层重复声明 `.required()` 的样板代码。
  */
-export function extractRequiredFieldsFromZod(
-  schema: z.ZodType<unknown> | undefined,
-  prefix = '',
-): Set<string> {
+export function extractRequiredFieldsFromZod(schema: z.ZodType<unknown> | undefined, prefix = ''): Set<string> {
   const required = new Set<string>()
   if (!schema) return required
 

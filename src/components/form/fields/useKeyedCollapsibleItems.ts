@@ -9,9 +9,7 @@ export interface UseKeyedCollapsibleItemsOptions {
 /**
  * 为可重复/可排序的对象数组提供基于 WeakMap 的稳定渲染键与折叠态跟踪。
  */
-export function useKeyedCollapsibleItems<T extends object>(
-  options: UseKeyedCollapsibleItemsOptions,
-) {
+export function useKeyedCollapsibleItems<T extends object>(options: UseKeyedCollapsibleItemsOptions) {
   const keys = new WeakMap<T, string>()
   const toggledSet = shallowRef<Set<string>>(new Set())
   let nextSeq = 0

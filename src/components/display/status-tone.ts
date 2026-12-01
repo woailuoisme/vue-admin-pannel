@@ -33,10 +33,7 @@ export const IMAGE_SHAPE_CLASSES: Record<ImageDisplayShape, string> = {
   square: 'rounded-none',
 }
 
-function toDisplayImageItem(
-  entry: DisplayImageInput | null | undefined,
-  fallbackAlt: string,
-): DisplayImageItem | null {
+function toDisplayImageItem(entry: DisplayImageInput | null | undefined, fallbackAlt: string): DisplayImageItem | null {
   if (!entry) return null
   if (typeof entry === 'string') {
     const src = entry.trim()

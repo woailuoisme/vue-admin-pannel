@@ -37,15 +37,10 @@ function loadPreferences(): NotificationPreferences {
     const parsed = JSON.parse(raw) as Partial<NotificationPreferences>
     return {
       orders: typeof parsed.orders === 'boolean' ? parsed.orders : DEFAULT_PREFERENCES.orders,
-      inventory:
-        typeof parsed.inventory === 'boolean' ? parsed.inventory : DEFAULT_PREFERENCES.inventory,
-      bulkTasks:
-        typeof parsed.bulkTasks === 'boolean' ? parsed.bulkTasks : DEFAULT_PREFERENCES.bulkTasks,
+      inventory: typeof parsed.inventory === 'boolean' ? parsed.inventory : DEFAULT_PREFERENCES.inventory,
+      bulkTasks: typeof parsed.bulkTasks === 'boolean' ? parsed.bulkTasks : DEFAULT_PREFERENCES.bulkTasks,
       system: typeof parsed.system === 'boolean' ? parsed.system : DEFAULT_PREFERENCES.system,
-      toastEnabled:
-        typeof parsed.toastEnabled === 'boolean'
-          ? parsed.toastEnabled
-          : DEFAULT_PREFERENCES.toastEnabled,
+      toastEnabled: typeof parsed.toastEnabled === 'boolean' ? parsed.toastEnabled : DEFAULT_PREFERENCES.toastEnabled,
     }
   } catch {
     return { ...DEFAULT_PREFERENCES }

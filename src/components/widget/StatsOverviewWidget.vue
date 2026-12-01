@@ -63,12 +63,7 @@ const { polling, showSkeleton, activeError, errorMessage, handleRetry } = useWid
 
       <div class="flex flex-wrap items-center gap-2">
         <slot name="actions" />
-        <WidgetPollingControls
-          :polling="polling"
-          :pausable="pausable"
-          :show-refresh="Boolean(onRefresh)"
-          show-labels
-        />
+        <WidgetPollingControls :polling="polling" :pausable="pausable" :show-refresh="Boolean(onRefresh)" show-labels />
       </div>
     </div>
 
@@ -76,11 +71,7 @@ const { polling, showSkeleton, activeError, errorMessage, handleRetry } = useWid
       <Skeleton v-for="i in skeletonCount" :key="i" class="h-32 w-full rounded-xl" />
     </div>
 
-    <ErrorAlert
-      v-else-if="activeError"
-      :description="errorMessage || undefined"
-      @retry="handleRetry"
-    />
+    <ErrorAlert v-else-if="activeError" :description="errorMessage || undefined" @retry="handleRetry" />
 
     <EmptyState
       v-else-if="stats.length === 0"

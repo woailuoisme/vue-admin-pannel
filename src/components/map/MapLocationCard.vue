@@ -62,13 +62,7 @@ function copyCoords() {
       </div>
 
       <div class="flex shrink-0 items-center gap-1">
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          :title="t('map.copyCoords')"
-          @click="copyCoords"
-        >
+        <Button type="button" size="icon-xs" variant="ghost" :title="t('map.copyCoords')" @click="copyCoords">
           <Check v-if="copied" class="text-chart-2" />
           <Copy v-else />
         </Button>

@@ -11,19 +11,7 @@ function parseClientOperator(raw: string): {
   if (raw.startsWith('\\')) {
     return { op: '=', operand: raw.slice(1) }
   }
-  for (const prefix of [
-    'isNull:',
-    '>=',
-    '<=',
-    '<>',
-    '==',
-    '^=',
-    '$=',
-    '!~',
-    '~',
-    '>',
-    '<',
-  ] as const) {
+  for (const prefix of ['isNull:', '>=', '<=', '<>', '==', '^=', '$=', '!~', '~', '>', '<'] as const) {
     if (raw.startsWith(prefix)) {
       return { op: prefix, operand: raw.slice(prefix.length) }
     }
@@ -118,9 +106,7 @@ export function executeClientQuery<TData extends object>(
     const record = row as Record<string, unknown>
 
     if (keyword) {
-      const fields: readonly string[] = options.searchFields?.length
-        ? options.searchFields
-        : Object.keys(record)
+      const fields: readonly string[] = options.searchFields?.length ? options.searchFields : Object.keys(record)
       const hit = fields.some((field) =>
         String(resolvePathValue(record, field) ?? '')
           .toLowerCase()

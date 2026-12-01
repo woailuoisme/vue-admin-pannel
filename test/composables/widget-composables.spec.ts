@@ -153,13 +153,9 @@ describe('Widget Composables & Pure Utilities', () => {
     URL.createObjectURL = vi.fn<() => string>(() => 'blob:mock-csv')
     URL.revokeObjectURL = vi.fn<() => void>()
     try {
-      const ok = exportChartDataToCsv(
-        'sales',
-        [{ month: 'Jan', revenue: 1200 }],
-        'month',
-        ['revenue'],
-        { revenue: { label: 'Revenue', color: '#000' } },
-      )
+      const ok = exportChartDataToCsv('sales', [{ month: 'Jan', revenue: 1200 }], 'month', ['revenue'], {
+        revenue: { label: 'Revenue', color: '#000' },
+      })
       expect(ok).toBe(true)
     } finally {
       URL.createObjectURL = originalCreateObjectUrl

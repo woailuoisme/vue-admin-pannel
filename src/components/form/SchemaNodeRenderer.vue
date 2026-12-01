@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { InfolistNodeRenderer } from '@/components/infolist'
-import {
-  SchemaCallout,
-  SchemaFieldset,
-  SchemaFlex,
-  SchemaGrid,
-  SchemaSection,
-  SchemaTabs,
-} from '@/components/schema'
+import { SchemaCallout, SchemaFieldset, SchemaFlex, SchemaGrid, SchemaSection, SchemaTabs } from '@/components/schema'
 import FormWizard from './layouts/FormWizard.vue'
 import SchemaFieldHost from './SchemaFieldHost.vue'
 import { isFormInfolistEntry, isFormNodeVisible } from './schema-utils'
@@ -38,11 +31,7 @@ watch(isVisible, (visible, wasVisible) => {
     <SchemaCallout v-else-if="node.kind === 'callout'" :config="node" />
     <SchemaTabs v-else-if="node.kind === 'tabs'" :config="node" />
     <FormWizard v-else-if="node.kind === 'wizard'" :config="node" />
-    <InfolistNodeRenderer
-      v-else-if="isFormInfolistEntry(node)"
-      :node="node"
-      :record="ctx.values.value"
-    />
+    <InfolistNodeRenderer v-else-if="isFormInfolistEntry(node)" :node="node" :record="ctx.values.value" />
     <SchemaFieldHost v-else :config="node" />
   </template>
 </template>

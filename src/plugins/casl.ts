@@ -51,10 +51,7 @@ export function subjectWithType<T extends object>(
 }
 
 /** 构造可供 CASL can() 消费的 Subject 参数 */
-export function resolvePermissionTarget(
-  subjectName: PermissionSubjectName,
-  record?: unknown,
-): PermissionSubject {
+export function resolvePermissionTarget(subjectName: PermissionSubjectName, record?: unknown): PermissionSubject {
   if (subjectName !== 'all' && record && typeof record === 'object' && !Array.isArray(record)) {
     return subjectWithType(subjectName, record)
   }
@@ -75,25 +72,15 @@ export function checkAbilityCan(
 }
 
 /** 检查是否满足规则列表中任意一条 */
-export function checkPermissionAny(
-  ability: AppAbility,
-  rules: readonly RoutePermissionRule[],
-): boolean {
+export function checkPermissionAny(ability: AppAbility, rules: readonly RoutePermissionRule[]): boolean {
   void trackAbilityRevision(ability)
-  return rules.some((rule) =>
-    checkAbilityCan(ability, rule.action, rule.subject, undefined, rule.field),
-  )
+  return rules.some((rule) => checkAbilityCan(ability, rule.action, rule.subject, undefined, rule.field))
 }
 
 /** 检查是否同时满足规则列表中全部条目 */
-export function checkPermissionAll(
-  ability: AppAbility,
-  rules: readonly RoutePermissionRule[],
-): boolean {
+export function checkPermissionAll(ability: AppAbility, rules: readonly RoutePermissionRule[]): boolean {
   void trackAbilityRevision(ability)
-  return rules.every((rule) =>
-    checkAbilityCan(ability, rule.action, rule.subject, undefined, rule.field),
-  )
+  return rules.every((rule) => checkAbilityCan(ability, rule.action, rule.subject, undefined, rule.field))
 }
 
 /** 统一校验单条或组合权限规则 */
@@ -104,25 +91,16 @@ export function checkPermissionMeta(ability: AppAbility, permission: RoutePermis
   if ('all' in permission) {
     return checkPermissionAll(ability, permission.all)
   }
-  return checkAbilityCan(
-    ability,
-    permission.action,
-    permission.subject,
-    undefined,
-    permission.field,
-  )
+  return checkAbilityCan(ability, permission.action, permission.subject, undefined, permission.field)
 }
 
 /**
  * 桥接 CASL Ability 到 Resource 引擎 AccessControlProvider，
  * 作为侧边栏、⌘K 命令面板、表格行/批量动作与表单写操作的统一权限源。
  */
-export function createCaslAccessControlProvider(
-  ability: AppAbility = appAbility,
-): AccessControlProvider {
+export function createCaslAccessControlProvider(ability: AppAbility = appAbility): AccessControlProvider {
   return {
-    can: ({ resource, action, record }) =>
-      checkAbilityCan(ability, action, resource as PermissionSubjectName, record),
+    can: ({ resource, action, record }) => checkAbilityCan(ability, action, resource as PermissionSubjectName, record),
   }
 }
 

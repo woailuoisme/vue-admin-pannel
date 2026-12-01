@@ -5,14 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
 import type { ChartConfig } from '@/components/ui/chart'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from 'cn'
 import WidgetCard from './WidgetCard.vue'
 import ChartRadialCanvas from './components/ChartRadialCanvas.vue'
@@ -30,12 +23,7 @@ import type {
   WidgetFilterField,
   WidgetFilterValues,
 } from './types'
-import {
-  exportChartDataToCsv,
-  exportChartSvg,
-  isRadialChartType,
-  resolveChartConfigColor,
-} from './utils'
+import { exportChartDataToCsv, exportChartSvg, isRadialChartType, resolveChartConfigColor } from './utils'
 
 const activeFilter = defineModel<string>('filter', { default: '' })
 const filterValues = defineModel<WidgetFilterValues>('filterValues', { default: () => ({}) })
@@ -112,16 +100,12 @@ const { t } = useI18n()
 const containerEl = useTemplateRef<HTMLElement>('chartHostRef')
 const { shouldShowTick } = useContainerBreakpoints(containerEl)
 
-const allSeriesKeys = computed<readonly string[]>(() =>
-  seriesKeys?.length ? seriesKeys : [valueKey],
-)
+const allSeriesKeys = computed<readonly string[]>(() => (seriesKeys?.length ? seriesKeys : [valueKey]))
 
 const visibility = useSeriesVisibility(allSeriesKeys)
 
 const isRadial = computed(() => isRadialChartType(type))
-const xyType = computed(() =>
-  isRadialChartType(type) ? 'bar' : (type as Exclude<ChartWidgetType, 'donut' | 'pie'>),
-)
+const xyType = computed(() => (isRadialChartType(type) ? 'bar' : (type as Exclude<ChartWidgetType, 'donut' | 'pie'>)))
 
 const legendItems = computed<LegendSeriesEntry[]>(() =>
   allSeriesKeys.value.map((key, idx) => {
@@ -141,9 +125,7 @@ const shouldRenderLegend = computed(() => {
   return allSeriesKeys.value.length > 1
 })
 
-const hasNoVisibleSeries = computed(
-  () => !isRadial.value && visibility.visibleKeys.value.length === 0,
-)
+const hasNoVisibleSeries = computed(() => !isRadial.value && visibility.visibleKeys.value.length === 0)
 
 const skeletonClass = computed(() => cn('w-full rounded-lg', heightClass))
 

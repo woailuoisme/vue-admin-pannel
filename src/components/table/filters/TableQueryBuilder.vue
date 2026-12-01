@@ -5,22 +5,11 @@ import { Plus, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { FilterValue } from '@/lib/api-types'
 import { resolveLabel } from '@/lib/layout-grid'
 import type { QueryBuilderConstraint, QueryBuilderFilterConfig, QueryBuilderRule } from '../types'
-import {
-  applyQueryBuilderRules,
-  extractQueryBuilderRules,
-  getOperatorsForConstraint,
-} from './filter-state'
+import { applyQueryBuilderRules, extractQueryBuilderRules, getOperatorsForConstraint } from './filter-state'
 
 const props = defineProps<{
   filter: QueryBuilderFilterConfig
@@ -38,9 +27,7 @@ const constraintMap = computed(() => new Map(props.filter.constraints.map((c) =>
 
 function buildSignature(rules: readonly QueryBuilderRule[]): string {
   return rules
-    .filter(
-      (r) => r.operator === 'isNull:true' || r.operator === 'isNull:false' || r.value.trim() !== '',
-    )
+    .filter((r) => r.operator === 'isNull:true' || r.operator === 'isNull:false' || r.value.trim() !== '')
     .map((r) => `${r.field}|${r.operator}|${r.value.trim()}`)
     .join(';')
 }
@@ -54,11 +41,7 @@ let lastCommittedSignature = buildSignature(localRules.value)
 
 function emitRules(nextRules: QueryBuilderRule[]) {
   lastCommittedSignature = buildSignature(nextRules)
-  const nextFilters = applyQueryBuilderRules(
-    props.workingFilters,
-    props.filter.constraints,
-    nextRules,
-  )
+  const nextFilters = applyQueryBuilderRules(props.workingFilters, props.filter.constraints, nextRules)
   emit('update:filters', nextFilters)
 }
 
@@ -70,10 +53,7 @@ watch(
   (nextFilters) => {
     const external = extractQueryBuilderRules(nextFilters, props.filter.constraints)
     const externalSig = buildSignature(external)
-    if (
-      externalSig !== lastCommittedSignature &&
-      externalSig !== buildSignature(localRules.value)
-    ) {
+    if (externalSig !== lastCommittedSignature && externalSig !== buildSignature(localRules.value)) {
       commitDebouncer.cancel()
       localRules.value = external
       lastCommittedSignature = externalSig
@@ -174,22 +154,13 @@ function isUnaryOperator(op: string): boolean {
   <div class="flex flex-col gap-2">
     <div class="flex items-center justify-between gap-2">
       <span class="text-xs font-medium text-muted-foreground">{{ filterLabel }}</span>
-      <Button
-        type="button"
-        variant="outline"
-        size="xs"
-        :disabled="filter.constraints.length === 0"
-        @click="addRule"
-      >
+      <Button type="button" variant="outline" size="xs" :disabled="filter.constraints.length === 0" @click="addRule">
         <Plus data-icon="inline-start" />
         {{ t('table.queryBuilder.addRule') }}
       </Button>
     </div>
 
-    <div
-      v-if="localRules.length === 0"
-      class="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground"
-    >
+    <div v-if="localRules.length === 0" class="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
       {{ t('table.queryBuilder.emptyHint') }}
     </div>
 
@@ -239,20 +210,14 @@ function isUnaryOperator(op: string): boolean {
           <Select
             v-if="getConstraint(rule.field)?.type === 'select'"
             :model-value="rule.value"
-            @update:model-value="
-              (val) => typeof val === 'string' && updateRuleValue(index, val, true)
-            "
+            @update:model-value="(val) => typeof val === 'string' && updateRuleValue(index, val, true)"
           >
             <SelectTrigger class="h-8 min-w-28 flex-1 text-xs">
               <SelectValue :placeholder="t('table.queryBuilder.valuePlaceholder')" />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem
-                  v-for="opt in getConstraint(rule.field)?.options ?? []"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
+                <SelectItem v-for="opt in getConstraint(rule.field)?.options ?? []" :key="opt.value" :value="opt.value">
                   {{ resolveLabel(opt.label) }}
                 </SelectItem>
               </SelectGroup>
@@ -262,9 +227,7 @@ function isUnaryOperator(op: string): boolean {
           <Select
             v-else-if="getConstraint(rule.field)?.type === 'boolean'"
             :model-value="rule.value"
-            @update:model-value="
-              (val) => typeof val === 'string' && updateRuleValue(index, val, true)
-            "
+            @update:model-value="(val) => typeof val === 'string' && updateRuleValue(index, val, true)"
           >
             <SelectTrigger class="h-8 min-w-24 flex-1 text-xs">
               <SelectValue />

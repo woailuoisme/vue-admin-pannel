@@ -111,20 +111,12 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
                 :hint="sub.hint"
                 :required="sub.required"
                 :disabled="sub.disabled"
-                :errors="
-                  formCtx.getFieldErrors(
-                    sub.fullPath,
-                    field.state.meta.errors,
-                    field.state.meta.isTouched,
-                  )
-                "
+                :errors="formCtx.getFieldErrors(sub.fullPath, field.state.meta.errors, field.state.meta.isTouched)"
               >
                 <template #default="{ id: subId, invalid: subInvalid }">
                   <FieldControlSwitch
                     :id="subId"
-                    :model-value="
-                      field.state.value !== undefined ? field.state.value : rowValues[sub.name]
-                    "
+                    :model-value="field.state.value !== undefined ? field.state.value : rowValues[sub.name]"
                     :values="rowValues"
                     :config="sub.config"
                     :disabled="sub.disabled"

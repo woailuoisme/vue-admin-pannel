@@ -7,12 +7,7 @@ import { DataTableRoot, useResourceTable, type FiltersLayout } from '@/component
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import {
-  deleteShowcaseService,
-  fetchShowcaseServices,
-  patchShowcaseService,
-  resetShowcaseServices,
-} from '../api'
+import { deleteShowcaseService, fetchShowcaseServices, patchShowcaseService, resetShowcaseServices } from '../api'
 import type { ShowcaseServicePatch, ShowcaseServiceRow } from '../types'
 import {
   buildFullShowcaseColumns,
@@ -140,11 +135,7 @@ async function handleReset() {
       </template>
     </PageHeader>
 
-    <Tabs
-      :model-value="activeTab"
-      class="flex flex-col gap-6"
-      @update:model-value="handleTabChange"
-    >
+    <Tabs :model-value="activeTab" class="flex flex-col gap-6" @update:model-value="handleTabChange">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <TabsList>
           <TabsTrigger value="full">全量功能实战表</TabsTrigger>
@@ -183,11 +174,7 @@ async function handleReset() {
       </TabsContent>
 
       <TabsContent value="variants" class="mt-0">
-        <DataTableRoot
-          v-if="activeTab === 'variants'"
-          :list="variantsTable"
-          search-placeholder="筛选变体矩阵记录..."
-        />
+        <DataTableRoot v-if="activeTab === 'variants'" :list="variantsTable" search-placeholder="筛选变体矩阵记录..." />
       </TabsContent>
     </Tabs>
   </div>

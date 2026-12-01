@@ -28,37 +28,13 @@ function parseFilterBoolean(value: string): boolean | null {
   return null
 }
 
-type FilterOperator =
-  | '>'
-  | '>='
-  | '<'
-  | '<='
-  | '<>'
-  | '=='
-  | '^='
-  | '$='
-  | '!~'
-  | '~'
-  | 'isNull:'
-  | '='
+type FilterOperator = '>' | '>=' | '<' | '<=' | '<>' | '==' | '^=' | '$=' | '!~' | '~' | 'isNull:' | '='
 
 function parseOperator(raw: string): {
   op: FilterOperator
   operand: string
 } {
-  for (const prefix of [
-    'isNull:',
-    '>=',
-    '<=',
-    '<>',
-    '==',
-    '^=',
-    '$=',
-    '!~',
-    '~',
-    '>',
-    '<',
-  ] as const) {
+  for (const prefix of ['isNull:', '>=', '<=', '<>', '==', '^=', '$=', '!~', '~', '>', '<'] as const) {
     if (raw.startsWith(prefix)) {
       return { op: prefix, operand: raw.slice(prefix.length) }
     }
@@ -76,11 +52,7 @@ function compareValues(left: unknown, right: string, fieldType: FilterFieldType)
   return String(left ?? '').localeCompare(right)
 }
 
-function matchesSingleCondition(
-  recordValue: unknown,
-  rawCondition: string,
-  fieldType: FilterFieldType,
-): boolean {
+function matchesSingleCondition(recordValue: unknown, rawCondition: string, fieldType: FilterFieldType): boolean {
   const { op, operand } = parseOperator(rawCondition)
 
   if (op === 'isNull:') {
@@ -178,10 +150,7 @@ function matchesSingleCondition(
   }
 }
 
-function applyFieldProjection<T extends Record<string, unknown>>(
-  record: T,
-  selectedFields: string[] | null,
-): T {
+function applyFieldProjection<T extends Record<string, unknown>>(record: T, selectedFields: string[] | null): T {
   if (!selectedFields) {
     return record
   }
@@ -276,16 +245,14 @@ export function executeQuery<T extends Record<string, unknown>>(
   // 5. Sort records deterministically
   const sortKeys = sortSpecs.map((spec) => ({ key: spec.field, desc: spec.desc }))
   const sorted = filtered.toSorted(
-    (a, b) =>
-      compareBySortKeys(a, b, sortKeys) || String(a.id ?? '').localeCompare(String(b.id ?? '')),
+    (a, b) => compareBySortKeys(a, b, sortKeys) || String(a.id ?? '').localeCompare(String(b.id ?? '')),
   )
 
   // 6. Offset pagination
   const rawPage = Number(searchParams.get('page') ?? 1)
   const rawPageSize = Number(searchParams.get('pageSize') ?? 20)
   const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1
-  const pageSize =
-    Number.isFinite(rawPageSize) && rawPageSize >= 1 ? clamp(Math.floor(rawPageSize), 1, 100) : 20
+  const pageSize = Number.isFinite(rawPageSize) && rawPageSize >= 1 ? clamp(Math.floor(rawPageSize), 1, 100) : 20
 
   const total = sorted.length
   const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize)

@@ -105,8 +105,7 @@ const helpers: ResourceListHelpers<ResourceRecord, object> = {
     bulk.runBatch(actionKey, ids, (id) =>
       dataProvider.update(resource.name, id, typeof patch === 'function' ? patch(id) : patch),
     ),
-  bulkDelete: (ids) =>
-    bulk.runBatch('delete', ids, (id) => dataProvider.deleteOne(resource.name, id)),
+  bulkDelete: (ids) => bulk.runBatch('delete', ids, (id) => dataProvider.deleteOne(resource.name, id)),
   can: checkPermission,
   dataProvider,
 }
@@ -128,9 +127,7 @@ const bulkActions = computed(() => {
 const columns = computed<readonly TableColumnInput<ResourceRecord>[]>(() => {
   const cols = resource.table.columns(runtimeCtx) as readonly TableColumnInput<ResourceRecord>[]
   const wantsSelection = resource.table.enableRowSelection !== false && bulkActions.value.length > 0
-  const hasSelection = cols.some(
-    (col) => col instanceof SelectionColumn || ('id' in col && col.id === 'select'),
-  )
+  const hasSelection = cols.some((col) => col instanceof SelectionColumn || ('id' in col && col.id === 'select'))
   if (!wantsSelection || hasSelection) {
     return cols
   }
@@ -203,12 +200,7 @@ async function handleShowOptimisticPatch(
   <div class="flex min-w-0 flex-col gap-6">
     <PageHeader :title="resource.meta.title()" :description="resource.meta.description?.() ?? ''">
       <template #actions>
-        <slot
-          name="header-actions"
-          :open-create="openCreate"
-          :can-create="canCreate"
-          :helpers="helpers"
-        />
+        <slot name="header-actions" :open-create="openCreate" :can-create="canCreate" :helpers="helpers" />
         <Button v-if="canCreate" @click="openCreate">
           <Plus data-icon="inline-start" />
           {{ resource.meta.createLabel?.() ?? t('actions.create') }}
@@ -232,9 +224,7 @@ async function handleShowOptimisticPatch(
       :export-filename="resource.table.exportFilename ?? resource.name"
       :empty-state="emptyState"
       :record-url="resource.table.recordUrl"
-      :on-row-hover="
-        resource.table.prefetchOnRowHover ? (row) => hoverPrefetch.prefetch(row.id) : undefined
-      "
+      :on-row-hover="resource.table.prefetchOnRowHover ? (row) => hoverPrefetch.prefetch(row.id) : undefined"
       :on-row-leave="resource.table.prefetchOnRowHover ? () => hoverPrefetch.cancel() : undefined"
       :search-placeholder="resource.meta.searchPlaceholder?.() ?? ''"
     >

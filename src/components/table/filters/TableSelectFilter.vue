@@ -75,11 +75,7 @@ function toggleOption(optValue: string) {
       <InputGroupAddon>
         <Search />
       </InputGroupAddon>
-      <InputGroupInput
-        v-model="query"
-        :placeholder="t('table.searchFilterOptions')"
-        class="h-8 text-xs"
-      />
+      <InputGroupInput v-model="query" :placeholder="t('table.searchFilterOptions')" class="h-8 text-xs" />
     </InputGroup>
 
     <div :role="isMulti ? undefined : 'radiogroup'" class="flex flex-col gap-1">
@@ -88,10 +84,7 @@ function toggleOption(optValue: string) {
           v-if="isMulti"
           class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
         >
-          <Checkbox
-            :model-value="isOptionSelected(opt.value)"
-            @update:model-value="() => toggleOption(opt.value)"
-          />
+          <Checkbox :model-value="isOptionSelected(opt.value)" @update:model-value="() => toggleOption(opt.value)" />
           <span class="flex-1 truncate">{{ opt.label }}</span>
         </label>
 

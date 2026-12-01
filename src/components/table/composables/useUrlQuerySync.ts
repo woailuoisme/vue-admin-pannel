@@ -133,20 +133,14 @@ export function parseTableQuery(
 
   return {
     page: Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1,
-    pageSize:
-      Number.isFinite(rawSize) && rawSize >= 1
-        ? Math.min(Math.floor(rawSize), 100)
-        : defaults.defaultPageSize,
+    pageSize: Number.isFinite(rawSize) && rawSize >= 1 ? Math.min(Math.floor(rawSize), 100) : defaults.defaultPageSize,
     search: typeof rawSearch === 'string' ? rawSearch : '',
     sorting: parseSort(typeof rawSort === 'string' ? rawSort : undefined, defaults.defaultSort),
     filters,
   }
 }
 
-function isQueryValueEqual(
-  a: LocationQueryRaw[string],
-  b: LocationQuery[string] | undefined,
-): boolean {
+function isQueryValueEqual(a: LocationQueryRaw[string], b: LocationQuery[string] | undefined): boolean {
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
     return a.every((val, idx) => val === b[idx])
@@ -158,9 +152,7 @@ function areQueriesEqual(next: LocationQueryRaw, current: LocationQuery): boolea
   const nextKeys = Object.keys(next)
   const currentKeys = Object.keys(current)
   if (nextKeys.length !== currentKeys.length) return false
-  return nextKeys.every(
-    (key) => Object.hasOwn(current, key) && isQueryValueEqual(next[key], current[key]),
-  )
+  return nextKeys.every((key) => Object.hasOwn(current, key) && isQueryValueEqual(next[key], current[key]))
 }
 
 export function useUrlQuerySync(options: UrlQuerySyncOptions): void {

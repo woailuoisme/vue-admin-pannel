@@ -38,11 +38,7 @@ const { withMap = true, rows = 3 } = defineProps<{
 
     <!-- 明细行表占位 -->
     <div class="flex flex-col gap-2 rounded-lg border p-3">
-      <div
-        v-for="r in rows"
-        :key="`row-${r}`"
-        class="flex items-center justify-between gap-4 py-1.5"
-      >
+      <div v-for="r in rows" :key="`row-${r}`" class="flex items-center justify-between gap-4 py-1.5">
         <div class="flex flex-col gap-1">
           <Skeleton class="h-4 w-36" />
           <Skeleton class="h-3 w-24" />

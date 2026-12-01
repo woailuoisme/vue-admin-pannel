@@ -19,12 +19,8 @@ export interface EnumCatalogEntry<TValue extends string> {
  * Filament Enum 风格的状态字典构造器：
  * 单一定义同时驱动表格 StatusColumn、SelectColumn、TableTab、SelectFilter、表单选项与跨模块徽章。
  */
-export function defineEnumCatalog<TValue extends string>(
-  entries: readonly EnumCatalogEntry<TValue>[],
-) {
-  const byValue = new Map<TValue, EnumCatalogEntry<TValue>>(
-    entries.map((entry) => [entry.value, entry] as const),
-  )
+export function defineEnumCatalog<TValue extends string>(entries: readonly EnumCatalogEntry<TValue>[]) {
+  const byValue = new Map<TValue, EnumCatalogEntry<TValue>>(entries.map((entry) => [entry.value, entry] as const))
 
   function get(value: TValue): EnumCatalogEntry<TValue> | undefined {
     return byValue.get(value)

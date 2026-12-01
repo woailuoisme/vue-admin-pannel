@@ -44,11 +44,7 @@ const emit = defineEmits<{
       @pointerenter="emit('hover', item.key)"
       @pointerleave="emit('hover', null)"
     >
-      <span
-        class="size-2 shrink-0 rounded-full"
-        :style="{ backgroundColor: item.color }"
-        aria-hidden="true"
-      />
+      <span class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: item.color }" aria-hidden="true" />
       <span>{{ item.label }}</span>
     </Button>
   </div>

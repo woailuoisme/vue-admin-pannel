@@ -74,10 +74,7 @@ const resolvedTabs = computed(() => resolveTabs(tabs ?? []))
 const resolvedFilters = computed(() => resolveFilters(filters ?? []))
 
 const activeFilterCount = computed(() =>
-  resolvedFilters.value.reduce(
-    (sum, filter) => sum + countFilterActiveItems(filter, list.filters.value),
-    0,
-  ),
+  resolvedFilters.value.reduce((sum, filter) => sum + countFilterActiveItems(filter, list.filters.value), 0),
 )
 const inlineFilterOpen = shallowRef(filtersDefaultOpen ?? activeFilterCount.value > 0)
 const inlineFilterPanelId = useId()

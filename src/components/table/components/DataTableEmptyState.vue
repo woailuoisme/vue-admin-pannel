@@ -15,13 +15,9 @@ const hasActiveQuery = computed(() => {
 })
 
 const customEmpty = computed(() => ctx.emptyState?.())
-const emptyIcon = computed(() =>
-  isError.value ? AlertTriangle : (customEmpty.value?.icon ?? Inbox),
-)
+const emptyIcon = computed(() => (isError.value ? AlertTriangle : (customEmpty.value?.icon ?? Inbox)))
 const emptyHeading = computed(() =>
-  isError.value
-    ? t('table.loadErrorTitle')
-    : customEmpty.value?.heading || ctx.emptyTitle?.() || t('table.emptyTitle'),
+  isError.value ? t('table.loadErrorTitle') : customEmpty.value?.heading || ctx.emptyTitle?.() || t('table.emptyTitle'),
 )
 const emptyDesc = computed(() =>
   isError.value
@@ -56,10 +52,5 @@ const resolvedActions = computed<readonly EmptyStateAction[]>(() => {
 </script>
 
 <template>
-  <EmptyState
-    :icon="emptyIcon"
-    :title="emptyHeading"
-    :description="emptyDesc"
-    :actions="resolvedActions"
-  />
+  <EmptyState :icon="emptyIcon" :title="emptyHeading" :description="emptyDesc" :actions="resolvedActions" />
 </template>

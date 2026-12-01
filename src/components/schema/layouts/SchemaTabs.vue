@@ -48,17 +48,8 @@ const resolvedTabs = computed(() =>
       </TabsTrigger>
     </TabsList>
 
-    <TabsContent
-      v-for="tab in resolvedTabs"
-      :key="tab.key"
-      :value="tab.key"
-      :class="cn('grid gap-4', tab.gridClass)"
-    >
-      <RenderSchemaNode
-        v-for="(child, idx) in tab.children"
-        :key="child.key ?? idx"
-        :node="child"
-      />
+    <TabsContent v-for="tab in resolvedTabs" :key="tab.key" :value="tab.key" :class="cn('grid gap-4', tab.gridClass)">
+      <RenderSchemaNode v-for="(child, idx) in tab.children" :key="child.key ?? idx" :node="child" />
     </TabsContent>
   </Tabs>
 </template>

@@ -21,9 +21,7 @@ export function useActionRunner<TContext = void>() {
     Boolean(confirmState.value && pendingKey.value === confirmState.value.action.key),
   )
 
-  const isModalPending = computed(() =>
-    Boolean(modalState.value && pendingKey.value === modalState.value.action.key),
-  )
+  const isModalPending = computed(() => Boolean(modalState.value && pendingKey.value === modalState.value.action.key))
 
   const confirmOpen = computed({
     get: () => confirmState.value !== null,
@@ -43,11 +41,7 @@ export function useActionRunner<TContext = void>() {
     },
   })
 
-  async function executeDirectly(
-    action: ActionConfig<TContext>,
-    ctx: TContext,
-    formValues?: FormValues,
-  ) {
+  async function executeDirectly(action: ActionConfig<TContext>, ctx: TContext, formValues?: FormValues) {
     if (pendingKey.value) return
     pendingKey.value = action.key
     try {
@@ -109,12 +103,8 @@ export function useActionRunner<TContext = void>() {
 
   return {
     pendingKey: shallowReadonly(pendingKey) as Readonly<ShallowRef<string | null>>,
-    confirmState: shallowReadonly(confirmState) as Readonly<
-      ShallowRef<MountedActionState<TContext> | null>
-    >,
-    modalState: shallowReadonly(modalState) as Readonly<
-      ShallowRef<MountedActionState<TContext> | null>
-    >,
+    confirmState: shallowReadonly(confirmState) as Readonly<ShallowRef<MountedActionState<TContext> | null>>,
+    modalState: shallowReadonly(modalState) as Readonly<ShallowRef<MountedActionState<TContext> | null>>,
     modalInstanceKey: shallowReadonly(modalInstanceKey) as Readonly<ShallowRef<number>>,
     confirmOpen,
     modalOpen,

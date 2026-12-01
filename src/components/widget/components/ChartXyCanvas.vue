@@ -19,12 +19,7 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { cn } from 'cn'
-import type {
-  ChartCurveMode,
-  ChartReferenceLineConfig,
-  ChartWidgetSelectPayload,
-  ChartWidgetType,
-} from '../types'
+import type { ChartCurveMode, ChartReferenceLineConfig, ChartWidgetSelectPayload, ChartWidgetType } from '../types'
 import { resolveChartConfigColor, resolveUnovisCurveType } from '../utils'
 import { createChartTooltipTemplate } from '../utils/chart-tooltip'
 
@@ -66,9 +61,7 @@ const emit = defineEmits<{
 
 const mutableData = computed<TDatum[]>(() => [...data])
 const isHorizontal = computed(() => type === 'horizontal-bar')
-const isCrosshairChart = computed(
-  () => type === 'line' || type === 'area' || type === 'stacked-area',
-)
+const isCrosshairChart = computed(() => type === 'line' || type === 'area' || type === 'stacked-area')
 const curve = computed(() => resolveUnovisCurveType(curveType))
 
 const keyIndexMap = computed(() => new Map(allKeys.map((k, idx) => [k, idx] as const)))
@@ -114,8 +107,7 @@ const stackedAreaLayers = computed(() => {
       key: seriesKey,
       color: colorForKey(seriesKey),
       opacity: dimmed ? 0.12 : 0.28,
-      accessor: (d: TDatum) =>
-        sliceKeys.reduce((acc, k) => acc + Number((d as Record<string, unknown>)[k] ?? 0), 0),
+      accessor: (d: TDatum) => sliceKeys.reduce((acc, k) => acc + Number((d as Record<string, unknown>)[k] ?? 0), 0),
     })
   }
   return layers
@@ -207,11 +199,7 @@ function formatYTickValue(v: number): string {
 </script>
 
 <template>
-  <ChartContainer
-    :config="config"
-    :class="cn('w-full', heightClass)"
-    :style="maxHeight ? { maxHeight } : undefined"
-  >
+  <ChartContainer :config="config" :class="cn('w-full', heightClass)" :style="maxHeight ? { maxHeight } : undefined">
     <VisXYContainer :data="mutableData">
       <template v-if="type === 'stacked-area'">
         <template v-for="layer in stackedAreaLayers" :key="layer.key">
@@ -222,12 +210,7 @@ function formatYTickValue(v: number): string {
             :opacity="layer.opacity"
             :curve-type="curve"
           />
-          <VisLine
-            :x="indexAccessor"
-            :y="layer.accessor"
-            :color="layer.color"
-            :curve-type="curve"
-          />
+          <VisLine :x="indexAccessor" :y="layer.accessor" :color="layer.color" :curve-type="curve" />
         </template>
       </template>
 

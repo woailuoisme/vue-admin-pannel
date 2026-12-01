@@ -88,10 +88,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
         RepeatableEntry.make('lines')
           .label('商品明细')
           .layout('table')
-          .schema([
-            TextEntry.make('title').label('商品名'),
-            TextEntry.make('qty').label('数量').numeric(),
-          ]),
+          .schema([TextEntry.make('title').label('商品名'), TextEntry.make('qty').label('数量').numeric()]),
       ]),
       Tabs.make().tabs([
         Tab.make('cards')
@@ -253,9 +250,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await legendButtons[1]!.trigger('click')
     expect(wrapper.text()).toContain(i18n.global.t('widget.noVisibleSeries'))
 
-    const resetSeriesBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes(i18n.global.t('widget.resetSeries')))
+    const resetSeriesBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('widget.resetSeries')))
     expect(resetSeriesBtn).toBeTruthy()
     await resetSeriesBtn!.trigger('click')
 
@@ -293,9 +288,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
 
     // WidgetFilterPopover renders SchemaForm controls cleanly when opened
     await wrapper.setProps({ data: sampleData })
-    const filterTrigger = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes(i18n.global.t('widget.filters')))
+    const filterTrigger = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('widget.filters')))
     expect(filterTrigger).toBeTruthy()
     await filterTrigger!.trigger('click')
     await flushPromises()

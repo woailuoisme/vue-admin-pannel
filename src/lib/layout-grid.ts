@@ -39,10 +39,7 @@ const BASE_GRID_COLS: Record<GridColumnCount, string> = {
   6: 'grid-cols-6',
 }
 
-const CONTAINER_BP_COLS: Record<
-  Exclude<keyof ResponsiveGridColumns, 'default'>,
-  Record<GridColumnCount, string>
-> = {
+const CONTAINER_BP_COLS: Record<Exclude<keyof ResponsiveGridColumns, 'default'>, Record<GridColumnCount, string>> = {
   sm: {
     1: '@sm:grid-cols-1',
     2: '@sm:grid-cols-2',
@@ -77,10 +74,7 @@ const CONTAINER_BP_COLS: Record<
   },
 }
 
-const VIEWPORT_BP_COLS: Record<
-  Exclude<keyof ResponsiveGridColumns, 'default'>,
-  Record<GridColumnCount, string>
-> = {
+const VIEWPORT_BP_COLS: Record<Exclude<keyof ResponsiveGridColumns, 'default'>, Record<GridColumnCount, string>> = {
   sm: {
     1: 'sm:grid-cols-1',
     2: 'sm:grid-cols-2',
@@ -120,10 +114,7 @@ const VIEWPORT_BP_COLS: Record<
  * - `container` 模式（默认）：基于 Tailwind v4 `@container` 容器查询，适配弹窗 / 抽屉等窄容器；
  * - `viewport` 模式：基于标准视口断点，供 Widget 概览条与表格网格视图共享。
  */
-export function resolveGridColumnsClass(
-  columns?: LayoutGridColumns,
-  mode: GridBreakpointMode = 'container',
-): string {
+export function resolveGridColumnsClass(columns?: LayoutGridColumns, mode: GridBreakpointMode = 'container'): string {
   if (!columns) return 'grid-cols-1'
   if (typeof columns === 'number') {
     return mode === 'viewport' ? DEFAULT_VIEWPORT_COLS[columns] : DEFAULT_CONTAINER_COLS[columns]

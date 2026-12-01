@@ -57,20 +57,18 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     await router.push('/demo')
     await router.isReady()
 
-    const fetcherSpy = vi.fn<(params: ListQueryParams) => Promise<PaginatedResponse<DemoRow>>>(
-      async (params) => {
-        const statusFilter = params.filter?.status
-        const filtered = ALL_ROWS.filter((row) => {
-          if (!statusFilter) return true
-          if (Array.isArray(statusFilter)) return statusFilter.includes(row.status)
-          return row.status === statusFilter
-        })
-        return {
-          items: filtered,
-          meta: { page: 1, pageSize: 10, total: filtered.length, totalPages: 1 },
-        }
-      },
-    )
+    const fetcherSpy = vi.fn<(params: ListQueryParams) => Promise<PaginatedResponse<DemoRow>>>(async (params) => {
+      const statusFilter = params.filter?.status
+      const filtered = ALL_ROWS.filter((row) => {
+        if (!statusFilter) return true
+        if (Array.isArray(statusFilter)) return statusFilter.includes(row.status)
+        return row.status === statusFilter
+      })
+      return {
+        items: filtered,
+        meta: { page: 1, pageSize: 10, total: filtered.length, totalPages: 1 },
+      }
+    })
 
     const bulkDeleteSpy = vi.fn<(ids: readonly string[]) => Promise<void>>(async () => {})
 
@@ -137,10 +135,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     const wrapper = mount(Host, {
       global: {
         plugins: [
-          [
-            VueQueryPlugin,
-            { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
-          ],
+          [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
           i18n,
           router,
         ],
@@ -243,10 +238,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     const wrapper = mount(Host, {
       global: {
         plugins: [
-          [
-            VueQueryPlugin,
-            { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
-          ],
+          [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
           i18n,
           router,
         ],
@@ -326,10 +318,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       attachTo: document.body,
       global: {
         plugins: [
-          [
-            VueQueryPlugin,
-            { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
-          ],
+          [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
           i18n,
           router,
         ],
@@ -387,9 +376,9 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
   })
 
   it('mounts a single scoped ActionModalHost for all CellActions rows and supports modal on BulkAction', async () => {
-    const bulkModalSpy = vi.fn<
-      (ids: readonly string[], formValues?: Record<string, unknown>) => Promise<void>
-    >(async () => {})
+    const bulkModalSpy = vi.fn<(ids: readonly string[], formValues?: Record<string, unknown>) => Promise<void>>(
+      async () => {},
+    )
 
     const Host = defineComponent({
       components: { DataTableRoot },
@@ -509,9 +498,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     expect(wrapper.text()).toContain(i18n.global.t('products.status.active'))
 
     // Collapse the above-content filter panel while status='active' chip is active
-    const toggleBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes(i18n.global.t('table.filter')))
+    const toggleBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('table.filter')))
     expect(toggleBtn).toBeTruthy()
     expect(toggleBtn!.attributes('aria-expanded')).toBe('true')
     await toggleBtn!.trigger('click')

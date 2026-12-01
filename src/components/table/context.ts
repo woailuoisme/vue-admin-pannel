@@ -37,8 +37,7 @@ export interface DataTableContext<TData extends object = Record<string, unknown>
   onRowClick?: (row: TData) => void
 }
 
-const DATA_TABLE_KEY: InjectionKey<DataTableContext<Record<string, unknown>>> =
-  Symbol('admin-data-table')
+const DATA_TABLE_KEY: InjectionKey<DataTableContext<Record<string, unknown>>> = Symbol('admin-data-table')
 
 export function provideDataTableContext<TData extends object>(context: DataTableContext<TData>) {
   provide(DATA_TABLE_KEY, context as unknown as DataTableContext<Record<string, unknown>>)

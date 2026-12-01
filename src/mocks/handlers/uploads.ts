@@ -46,10 +46,7 @@ function pickUploadedFileMeta(formData: FormData): UploadedPayloadMeta | null {
       return {
         name: typeof candidate.name === 'string' && candidate.name ? candidate.name : 'upload.bin',
         size: Number.isFinite(size) ? size : 0,
-        type:
-          typeof candidate.type === 'string' && candidate.type
-            ? candidate.type
-            : 'application/octet-stream',
+        type: typeof candidate.type === 'string' && candidate.type ? candidate.type : 'application/octet-stream',
       }
     }
   }

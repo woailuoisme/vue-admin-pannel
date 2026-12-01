@@ -25,14 +25,8 @@ function reconnectRealtime() {
  * 访问全局 Centrifuge 连接状态与控制操作。
  */
 export function useCentrifuge() {
-  const {
-    connectionState,
-    clientError,
-    clientId,
-    lastConnectedAt,
-    recentMessages,
-    configuredEndpoint,
-  } = useRealtimeState()
+  const { connectionState, clientError, clientId, lastConnectedAt, recentMessages, configuredEndpoint } =
+    useRealtimeState()
 
   const isConfigured = computed(() => Boolean(configuredEndpoint.value))
   const isConnected = computed(() => connectionState.value === 'connected')

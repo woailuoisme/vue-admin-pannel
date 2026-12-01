@@ -1,14 +1,5 @@
 <script setup lang="ts" generic="TValues extends FormValues = FormValues">
-import {
-  computed,
-  h,
-  inject,
-  nextTick,
-  onBeforeUnmount,
-  useSlots,
-  useTemplateRef,
-  watch,
-} from 'vue'
+import { computed, h, inject, nextTick, onBeforeUnmount, useSlots, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, routeLocationKey } from 'vue-router'
 import type { z } from 'zod'
 import { useI18n } from 'vue-i18n'
@@ -21,13 +12,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import SchemaNodeRenderer from './SchemaNodeRenderer.vue'
 import { resolveFormNodes, hasWizardNode } from './schema-utils'
-import type {
-  FormOperation,
-  FormSchemaInput,
-  FormSchemaNode,
-  FormValidateMode,
-  FormValues,
-} from './types'
+import type { FormOperation, FormSchemaInput, FormSchemaNode, FormValidateMode, FormValues } from './types'
 import { provideFormSchemaContext, useFormSchema, type FormSchemaContext } from './useFormSchema'
 
 const {
@@ -130,9 +115,7 @@ onBeforeUnmount(() => {
 async function handleFormSubmit() {
   await resolvedContext.handleSubmit()
   await nextTick()
-  const invalidEl = formEl.value?.querySelector<HTMLElement>(
-    '[aria-invalid="true"]:not([disabled])',
-  )
+  const invalidEl = formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]:not([disabled])')
   if (invalidEl) {
     if (typeof invalidEl.scrollIntoView === 'function') {
       invalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -152,11 +135,7 @@ defineExpose({
 </script>
 
 <template>
-  <form
-    ref="schemaFormEl"
-    :class="cn('@container flex flex-col gap-5', className)"
-    @submit.prevent="handleFormSubmit"
-  >
+  <form ref="schemaFormEl" :class="cn('@container flex flex-col gap-5', className)" @submit.prevent="handleFormSubmit">
     <Alert v-if="resolvedContext.submitError.value" variant="destructive">
       <AlertDescription>{{ resolvedContext.submitError.value }}</AlertDescription>
     </Alert>
@@ -175,10 +154,7 @@ defineExpose({
       :submit="resolvedContext.handleSubmit"
       :reset="resolvedContext.reset"
     >
-      <div
-        v-if="!hideSubmitFooter && !hasWizard && !isViewOnly"
-        class="flex items-center justify-end gap-2"
-      >
+      <div v-if="!hideSubmitFooter && !hasWizard && !isViewOnly" class="flex items-center justify-end gap-2">
         <Button type="submit" :disabled="resolvedContext.isSubmitting.value">
           <Spinner v-if="resolvedContext.isSubmitting.value" data-icon="inline-start" />
           {{ submitLabel || t('actions.save') }}

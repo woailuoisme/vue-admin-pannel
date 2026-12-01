@@ -20,12 +20,7 @@ const overflow = computed(() => Math.max(items.length - visible.value.length, 0)
 
     <HoverCard v-if="overflow > 0" :open-delay="180" :close-delay="100">
       <HoverCardTrigger as-child>
-        <button
-          type="button"
-          class="inline-flex rounded-4xl"
-          :aria-label="`+${overflow}`"
-          @click.stop
-        >
+        <button type="button" class="inline-flex rounded-4xl" :aria-label="`+${overflow}`" @click.stop>
           <Badge variant="outline">+{{ overflow }}</Badge>
         </button>
       </HoverCardTrigger>

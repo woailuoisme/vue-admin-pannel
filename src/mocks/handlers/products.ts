@@ -29,10 +29,7 @@ const createProductSchema = z.object({
 
 const patchProductSchema = createProductSchema.partial()
 
-function enrichProduct(
-  product: ReturnType<typeof productsCollection.all>[number],
-  categories?: Map<string, string>,
-) {
+function enrichProduct(product: ReturnType<typeof productsCollection.all>[number], categories?: Map<string, string>) {
   const categoryMap = categories ?? new Map(categoriesCollection.all().map((c) => [c.id, c.name]))
   return Object.assign({}, product, {
     categoryName: categoryMap.get(product.categoryId) ?? '未分类',
@@ -99,9 +96,7 @@ export const productHandlers = [
         }
       }
 
-      const category = categoriesCollection.findFirst((q) =>
-        q.where({ id: parsed.data.categoryId }),
-      )
+      const category = categoriesCollection.findFirst((q) => q.where({ id: parsed.data.categoryId }))
       if (!category) {
         return {
           status: 422,
@@ -158,9 +153,7 @@ export const productHandlers = [
       }
 
       if (parsed.data.categoryId) {
-        const category = categoriesCollection.findFirst((q) =>
-          q.where({ id: parsed.data.categoryId }),
-        )
+        const category = categoriesCollection.findFirst((q) => q.where({ id: parsed.data.categoryId }))
         if (!category) {
           return {
             status: 422,

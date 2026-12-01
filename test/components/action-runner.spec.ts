@@ -3,13 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import {
-  Action,
-  ActionButton,
-  ActionGroup,
-  ActionModalHost,
-  useActionRunner,
-} from '@/components/action'
+import { Action, ActionButton, ActionGroup, ActionModalHost, useActionRunner } from '@/components/action'
 import { TextInput } from '@/components/form'
 import { i18n } from '@/locales'
 
@@ -37,9 +31,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
   it('runs requiresConfirmation AlertDialog before calling handler', async () => {
     const router = createTestRouter()
-    const handler = vi.fn<(ctx: DemoRecord, formValues?: Record<string, unknown>) => Promise<void>>(
-      async () => {},
-    )
+    const handler = vi.fn<(ctx: DemoRecord, formValues?: Record<string, unknown>) => Promise<void>>(async () => {})
 
     const deleteAction = Action.make<DemoRecord>('delete')
       .label('删除')
@@ -70,9 +62,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     expect(document.body.textContent).toContain('确认删除记录')
     expect(document.body.textContent).toContain('确定删除 示例商品？')
 
-    const confirmBtn = document.body.querySelector(
-      '[data-slot="alert-dialog-action"]',
-    ) as HTMLButtonElement | null
+    const confirmBtn = document.body.querySelector('[data-slot="alert-dialog-action"]') as HTMLButtonElement | null
     expect(confirmBtn).toBeTruthy()
     confirmBtn!.click()
     await flushPromises()
@@ -84,9 +74,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
   it('opens Dialog / SlideOver modal with SchemaForm and forwards validated values', async () => {
     const router = createTestRouter()
-    const onSubmit = vi.fn<
-      (ctx: DemoRecord, formValues?: Record<string, unknown>) => Promise<void>
-    >(async () => {})
+    const onSubmit = vi.fn<(ctx: DemoRecord, formValues?: Record<string, unknown>) => Promise<void>>(async () => {})
 
     const editAction = Action.make<DemoRecord>('rename')
       .label('重命名')
@@ -257,9 +245,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     expect(sheetContent.getAttribute('data-side')).toBe('left')
     expect(sheetContent.className).toContain('data-[side=left]:sm:max-w-3xl')
 
-    const fsBtn = document.body.querySelector(
-      '[data-slot="overlay-fullscreen-toggle"]',
-    ) as HTMLButtonElement
+    const fsBtn = document.body.querySelector('[data-slot="overlay-fullscreen-toggle"]') as HTMLButtonElement
     expect(fsBtn).toBeTruthy()
     fsBtn.click()
     await flushPromises()
@@ -271,9 +257,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await flushPromises()
 
-    const cancelBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('取消'),
-    )
+    const cancelBtn = Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent?.includes('取消'))
     cancelBtn!.click()
     await flushPromises()
     expect(document.body.textContent).toContain('放弃未保存的更改')
@@ -325,9 +309,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await wrapper.findAll('button')[1]!.trigger('click')
     await flushPromises()
 
-    const confirmBtn = document.body.querySelector(
-      '[data-slot="alert-dialog-action"]',
-    ) as HTMLButtonElement
+    const confirmBtn = document.body.querySelector('[data-slot="alert-dialog-action"]') as HTMLButtonElement
     expect(confirmBtn).toBeTruthy()
     confirmBtn.click()
     await flushPromises()

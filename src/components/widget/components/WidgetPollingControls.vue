@@ -31,9 +31,7 @@ const { t } = useI18n()
   >
     <Play v-if="polling.isPaused.value" :data-icon="showLabels ? 'inline-start' : undefined" />
     <Pause v-else :data-icon="showLabels ? 'inline-start' : undefined" />
-    <span v-if="showLabels">{{
-      polling.isPaused.value ? t('widget.pollingPaused') : t('widget.pollingLive')
-    }}</span>
+    <span v-if="showLabels">{{ polling.isPaused.value ? t('widget.pollingPaused') : t('widget.pollingLive') }}</span>
   </Button>
 
   <Button

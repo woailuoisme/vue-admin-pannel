@@ -37,11 +37,7 @@ const { t } = useI18n()
   <div class="flex flex-col gap-3">
     <div
       :class="
-        cn(
-          inline
-            ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
-            : 'flex max-h-96 flex-col gap-4 overflow-y-auto pr-1',
-        )
+        cn(inline ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3' : 'flex max-h-96 flex-col gap-4 overflow-y-auto pr-1')
       "
     >
       <template v-for="filter in filters" :key="filter.key">
@@ -68,9 +64,7 @@ const { t } = useI18n()
         />
 
         <div v-else-if="filter.kind === 'custom'" class="flex flex-col gap-2">
-          <span class="text-xs font-medium text-muted-foreground">{{
-            resolveLabel(filter.label)
-          }}</span>
+          <span class="text-xs font-medium text-muted-foreground">{{ resolveLabel(filter.label) }}</span>
           <RenderContent
             :content="
               filter.render({

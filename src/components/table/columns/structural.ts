@@ -11,9 +11,7 @@ import { BaseColumn } from './base-column'
 import { renderCellShell, resolveText, type TextOrFn } from './cell-render'
 import CellActions from './CellActions.vue'
 
-export class SelectionColumn<
-  TData extends object = Record<string, unknown>,
-> implements ColumnBuilderLike<TData> {
+export class SelectionColumn<TData extends object = Record<string, unknown>> implements ColumnBuilderLike<TData> {
   private allLabel: () => string = () => i18n.global.t('table.selectAll')
   private rowLabel: () => string = () => i18n.global.t('table.selectRow')
   private width = 40
@@ -53,11 +51,7 @@ export class SelectionColumn<
       header: ({ table }) => {
         const allSelected = table.getIsAllPageRowsSelected()
         const someSelected = table.getIsSomePageRowsSelected()
-        const modelValue: boolean | 'indeterminate' = allSelected
-          ? true
-          : someSelected
-            ? 'indeterminate'
-            : false
+        const modelValue: boolean | 'indeterminate' = allSelected ? true : someSelected ? 'indeterminate' : false
 
         return h(
           Checkbox,
@@ -91,16 +85,12 @@ export class SelectionColumn<
   }
 }
 
-export class IndexColumn<
-  TData extends object = Record<string, unknown>,
-> implements ColumnBuilderLike<TData> {
+export class IndexColumn<TData extends object = Record<string, unknown>> implements ColumnBuilderLike<TData> {
   private headerText?: TextOrFn
   private cellAlign: 'start' | 'center' | 'end' = 'center'
   private width = 56
 
-  static make<TData extends object = Record<string, unknown>>(
-    header?: TextOrFn,
-  ): IndexColumn<TData> {
+  static make<TData extends object = Record<string, unknown>>(header?: TextOrFn): IndexColumn<TData> {
     const col = new IndexColumn<TData>()
     if (header !== undefined) {
       col.headerText = header
@@ -127,8 +117,7 @@ export class IndexColumn<
     const helper = createColumnHelper<AdminTableFeatures, TData>()
     return helper.display({
       id: '__index__',
-      header: () =>
-        this.headerText ? resolveText(this.headerText) : i18n.global.t('table.indexColumn'),
+      header: () => (this.headerText ? resolveText(this.headerText) : i18n.global.t('table.indexColumn')),
       enableSorting: false,
       enableHiding: false,
       enableResizing: false,
@@ -149,16 +138,12 @@ export class IndexColumn<
   }
 }
 
-export class ActionsColumn<
-  TData extends object = Record<string, unknown>,
-> implements ColumnBuilderLike<TData> {
+export class ActionsColumn<TData extends object = Record<string, unknown>> implements ColumnBuilderLike<TData> {
   private headerText: TextOrFn = ''
   private items: readonly Action<TData>[] = []
   private width = 112
 
-  static make<TData extends object = Record<string, unknown>>(
-    header?: TextOrFn,
-  ): ActionsColumn<TData> {
+  static make<TData extends object = Record<string, unknown>>(header?: TextOrFn): ActionsColumn<TData> {
     const col = new ActionsColumn<TData>()
     if (header !== undefined) {
       col.headerText = header
@@ -206,13 +191,12 @@ export class ActionsColumn<
   }
 }
 
-export class CustomColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseColumn<TData, TValue> {
-  private cellRenderer: (ctx: CellContext<AdminTableFeatures, TData, TValue>) => VNodeChild = ({
-    getValue,
-  }) => String(getValue() ?? '')
+export class CustomColumn<TData extends object = Record<string, unknown>, TValue = unknown> extends BaseColumn<
+  TData,
+  TValue
+> {
+  private cellRenderer: (ctx: CellContext<AdminTableFeatures, TData, TValue>) => VNodeChild = ({ getValue }) =>
+    String(getValue() ?? '')
   private wrapInShell = false
 
   static make<TData extends object = Record<string, unknown>, TValue = unknown>(
@@ -240,11 +224,7 @@ export class CustomColumn<
     return this
   }
 
-  protected renderCell(
-    row: TData,
-    value: TValue,
-    ctx: CellContext<AdminTableFeatures, TData, unknown>,
-  ): VNodeChild {
+  protected renderCell(row: TData, value: TValue, ctx: CellContext<AdminTableFeatures, TData, unknown>): VNodeChild {
     const typedCtx = ctx as unknown as CellContext<AdminTableFeatures, TData, TValue>
     const node = this.cellRenderer(typedCtx)
     if (!this.wrapInShell) {

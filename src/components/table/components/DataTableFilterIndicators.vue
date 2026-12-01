@@ -20,23 +20,14 @@ interface ActiveChip {
 const ctx = useDataTableContext()
 const { t } = useI18n()
 
-function formatTernaryValue(
-  filter: Extract<TableFilterConfig, { kind: 'ternary' }>,
-  val: FilterValue,
-): string {
+function formatTernaryValue(filter: Extract<TableFilterConfig, { kind: 'ternary' }>, val: FilterValue): string {
   const mode = filter.mode ?? 'boolean'
   const choice = parseTernaryChoice(val, mode)
   if (choice === 'true') {
-    return (
-      resolveLabel(filter.trueLabel) ||
-      (mode === 'nullable' ? t('table.ternary.present') : t('table.ternary.yes'))
-    )
+    return resolveLabel(filter.trueLabel) || (mode === 'nullable' ? t('table.ternary.present') : t('table.ternary.yes'))
   }
   if (choice === 'false') {
-    return (
-      resolveLabel(filter.falseLabel) ||
-      (mode === 'nullable' ? t('table.ternary.blank') : t('table.ternary.no'))
-    )
+    return resolveLabel(filter.falseLabel) || (mode === 'nullable' ? t('table.ternary.blank') : t('table.ternary.no'))
   }
   return String(val)
 }
@@ -126,11 +117,7 @@ const chips = computed<ActiveChip[]>(() => {
     }
 
     const values = (
-      isFilterAndGroup(rawValue)
-        ? rawValue.and
-        : Array.isArray(rawValue)
-          ? rawValue.map(String)
-          : [String(rawValue)]
+      isFilterAndGroup(rawValue) ? rawValue.and : Array.isArray(rawValue) ? rawValue.map(String) : [String(rawValue)]
     ).filter((v) => v !== '')
 
     for (const val of values) {
@@ -183,9 +170,7 @@ onScopeDispose(() => clearTimeout(hideTimer))
 
 <template>
   <div v-if="barVisible" class="flex flex-wrap items-center gap-2">
-    <span v-if="chips.length > 0" class="text-xs text-muted-foreground">
-      {{ t('table.activeFilters') }}:
-    </span>
+    <span v-if="chips.length > 0" class="text-xs text-muted-foreground"> {{ t('table.activeFilters') }}: </span>
 
     <TransitionGroup
       tag="div"
@@ -212,12 +197,7 @@ onScopeDispose(() => clearTimeout(hideTimer))
       </Badge>
     </TransitionGroup>
 
-    <Button
-      v-if="chips.length > 0"
-      variant="ghost"
-      size="xs"
-      @click="ctx.list.resetFilters({ keepSorting: true })"
-    >
+    <Button v-if="chips.length > 0" variant="ghost" size="xs" @click="ctx.list.resetFilters({ keepSorting: true })">
       <RotateCcw data-icon="inline-start" />
       {{ t('table.clearAll') }}
     </Button>

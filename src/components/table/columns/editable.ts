@@ -43,10 +43,7 @@ async function runCellMutation(
   try {
     await task()
   } catch (error) {
-    const msg =
-      error instanceof Error && error.message
-        ? error.message
-        : i18n.global.t('table.editable.updateFailed')
+    const msg = error instanceof Error && error.message ? error.message : i18n.global.t('table.editable.updateFailed')
     notify.error(msg)
     if (rethrow) {
       throw error
@@ -56,10 +53,7 @@ async function runCellMutation(
   }
 }
 
-abstract class EditableColumn<TData extends object, TValue, TNext> extends BaseColumn<
-  TData,
-  TValue
-> {
+abstract class EditableColumn<TData extends object, TValue, TNext> extends BaseColumn<TData, TValue> {
   protected updateHandler?: (row: TData, nextValue: TNext) => Promise<void> | void
   protected disabledResolver?: (row: TData) => boolean
 
@@ -95,11 +89,7 @@ abstract class EditableBooleanColumn<TData extends object, TValue = boolean> ext
     return this
   }
 
-  protected renderCell(
-    row: TData,
-    value: TValue,
-    ctx: CellContext<AdminTableFeatures, TData, unknown>,
-  ): VNodeChild {
+  protected renderCell(row: TData, value: TValue, ctx: CellContext<AdminTableFeatures, TData, unknown>): VNodeChild {
     const checked = Boolean(value)
     const rowId = ctx.row.id
     const tracker = this.getTracker(ctx.table)
@@ -165,10 +155,11 @@ export class CheckboxColumn<
   }
 }
 
-export class SelectColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = string,
-> extends EditableColumn<TData, TValue, string> {
+export class SelectColumn<TData extends object = Record<string, unknown>, TValue = string> extends EditableColumn<
+  TData,
+  TValue,
+  string
+> {
   private optionsSource: readonly FilterOption[] | ((row: TData) => readonly FilterOption[]) = []
   private editModeOpt: 'click' | 'always' = 'click'
   private badgeVariantResolver?: (value: TValue, row: TData) => BadgeVariants['variant']
@@ -207,23 +198,17 @@ export class SelectColumn<
     return (row: TData) => {
       const value = this.resolveRawValue(row)
       if (value === null || value === undefined || value === '') return ''
-      const opts =
-        typeof this.optionsSource === 'function' ? this.optionsSource(row) : this.optionsSource
+      const opts = typeof this.optionsSource === 'function' ? this.optionsSource(row) : this.optionsSource
       const match = opts.find((opt) => opt.value === String(value))
       return match ? resolveText(match.label) : String(value)
     }
   }
 
-  protected renderCell(
-    row: TData,
-    value: TValue,
-    ctx: CellContext<AdminTableFeatures, TData, unknown>,
-  ): VNodeChild {
+  protected renderCell(row: TData, value: TValue, ctx: CellContext<AdminTableFeatures, TData, unknown>): VNodeChild {
     const rowId = ctx.row.id
     const tracker = this.getTracker(ctx.table)
     const currentValue = value == null ? '' : String(value)
-    const selectOptions =
-      typeof this.optionsSource === 'function' ? this.optionsSource(row) : this.optionsSource
+    const selectOptions = typeof this.optionsSource === 'function' ? this.optionsSource(row) : this.optionsSource
     const resolvedDot: StatusDotTone | undefined = resolveRowOption(this.statusDotOpt, value, row)
 
     const coreNode = h(EditableSelectCell, {
@@ -235,8 +220,7 @@ export class SelectColumn<
       statusDot: resolvedDot,
       disabled: this.isRowDisabled(rowId, row, ctx.table),
       ariaLabel: resolveText(this.headerText),
-      onCommit: (nextVal: string) =>
-        runCellMutation(tracker, rowId, () => this.updateHandler?.(row, nextVal), true),
+      onCommit: (nextVal: string) => runCellMutation(tracker, rowId, () => this.updateHandler?.(row, nextVal), true),
     })
 
     // Omit statusDot from wrapper when EditableSelectCell already renders it inside the trigger
@@ -311,11 +295,7 @@ export class TextInputColumn<
     return this
   }
 
-  protected renderCell(
-    row: TData,
-    value: TValue,
-    ctx: CellContext<AdminTableFeatures, TData, unknown>,
-  ): VNodeChild {
+  protected renderCell(row: TData, value: TValue, ctx: CellContext<AdminTableFeatures, TData, unknown>): VNodeChild {
     const rowId = ctx.row.id
     const tracker = this.getTracker(ctx.table)
     const currentVal = value == null ? '' : typeof value === 'number' ? value : String(value)

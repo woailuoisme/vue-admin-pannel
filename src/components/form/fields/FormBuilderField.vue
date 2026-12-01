@@ -149,17 +149,8 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
 </script>
 
 <template>
-  <div
-    :id="id"
-    tabindex="-1"
-    :aria-invalid="invalid ? true : undefined"
-    class="flex flex-col gap-3 focus:outline-none"
-  >
-    <SortableListContainer
-      :reorderable="isReorderable"
-      :disabled="disabled"
-      @reorder="reorderItems"
-    >
+  <div :id="id" tabindex="-1" :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-3 focus:outline-none">
+    <SortableListContainer :reorderable="isReorderable" :disabled="disabled" @reorder="reorderItems">
       <SortableItemRow
         v-for="entry in resolvedItems"
         :key="entry.key"
@@ -177,17 +168,11 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
               class="inline-flex items-center gap-1.5 text-xs font-medium hover:text-primary"
               @click="toggleCollapse(entry.item)"
             >
-              <ChevronDown
-                :class="cn('size-3.5 transition-transform', entry.collapsed && '-rotate-90')"
-              />
+              <ChevronDown :class="cn('size-3.5 transition-transform', entry.collapsed && '-rotate-90')" />
               <span>{{ entry.label }}</span>
             </button>
             <template v-else>
-              <component
-                :is="entry.block.icon"
-                v-if="entry.block?.icon"
-                class="size-4 text-muted-foreground"
-              />
+              <component :is="entry.block.icon" v-if="entry.block?.icon" class="size-4 text-muted-foreground" />
               <span class="text-xs font-medium">{{ entry.label }}</span>
             </template>
             <Badge variant="outline">#{{ entry.index + 1 }}</Badge>

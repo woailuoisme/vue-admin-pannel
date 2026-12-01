@@ -80,8 +80,7 @@ export function resolveOverlayOptions(
   const presentation: OverlayPresentation =
     override?.presentation ?? base?.presentation ?? defaults?.presentation ?? 'dialog'
 
-  const size: OverlaySize =
-    override?.size ?? base?.size ?? defaults?.size ?? (presentation === 'sheet' ? 'lg' : 'md')
+  const size: OverlaySize = override?.size ?? base?.size ?? defaults?.size ?? (presentation === 'sheet' ? 'lg' : 'md')
 
   const side: OverlaySide = override?.side ?? base?.side ?? defaults?.side ?? 'right'
 
@@ -93,15 +92,10 @@ export function resolveOverlayOptions(
 
   const responsive = override?.responsive ?? base?.responsive ?? defaults?.responsive ?? 'drawer'
 
-  const stickyHeader =
-    override?.stickyHeader ?? base?.stickyHeader ?? defaults?.stickyHeader ?? true
-  const stickyFooter =
-    override?.stickyFooter ?? base?.stickyFooter ?? defaults?.stickyFooter ?? true
+  const stickyHeader = override?.stickyHeader ?? base?.stickyHeader ?? defaults?.stickyHeader ?? true
+  const stickyFooter = override?.stickyFooter ?? base?.stickyFooter ?? defaults?.stickyFooter ?? true
   const closeOnClickOutside =
-    override?.closeOnClickOutside ??
-    base?.closeOnClickOutside ??
-    defaults?.closeOnClickOutside ??
-    true
+    override?.closeOnClickOutside ?? base?.closeOnClickOutside ?? defaults?.closeOnClickOutside ?? true
 
   const contentClass = cn(defaults?.contentClass, base?.contentClass, override?.contentClass)
 
@@ -119,10 +113,7 @@ export function resolveOverlayOptions(
   }
 }
 
-export function buildDialogContentClass(
-  options: ResolvedOverlayOptions,
-  isFullscreen: boolean,
-): string {
+export function buildDialogContentClass(options: ResolvedOverlayOptions, isFullscreen: boolean): string {
   const isPageScroll = options.scrollMode === 'page' && !isFullscreen
 
   return cn(
@@ -136,10 +127,7 @@ export function buildDialogContentClass(
   )
 }
 
-export function buildSheetContentClass(
-  options: ResolvedOverlayOptions,
-  isFullscreen: boolean,
-): string {
+export function buildSheetContentClass(options: ResolvedOverlayOptions, isFullscreen: boolean): string {
   const isHorizontal = options.side === 'left' || options.side === 'right'
 
   return cn(

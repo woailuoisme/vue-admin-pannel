@@ -1,15 +1,6 @@
 import type { Component } from 'vue'
 import type { Editor } from '@tiptap/core'
-import {
-  CodeXml,
-  Heading1,
-  Heading2,
-  Heading3,
-  List,
-  ListOrdered,
-  ListTodo,
-  Quote,
-} from '@lucide/vue'
+import { CodeXml, Heading1, Heading2, Heading3, List, ListOrdered, ListTodo, Quote } from '@lucide/vue'
 
 export interface EditorActionDescriptor {
   name: string

@@ -21,10 +21,7 @@ export type RelationLink = GraphInputLink & {
 }
 
 /** 图数据集合，同时适用于 Graph / Sankey / Chord */
-export interface RelationGraphData<
-  N extends RelationNode = RelationNode,
-  L extends RelationLink = RelationLink,
-> {
+export interface RelationGraphData<N extends RelationNode = RelationNode, L extends RelationLink = RelationLink> {
   nodes: N[]
   links: L[]
 }

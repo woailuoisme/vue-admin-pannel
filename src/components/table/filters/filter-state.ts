@@ -66,10 +66,7 @@ export function cloneFilterMap(source: Record<string, FilterValue>): Record<stri
   return copy
 }
 
-export function parseTernaryChoice(
-  value: FilterValue,
-  mode: 'boolean' | 'nullable' = 'boolean',
-): TernaryChoice {
+export function parseTernaryChoice(value: FilterValue, mode: 'boolean' | 'nullable' = 'boolean'): TernaryChoice {
   const raw = Array.isArray(value) ? String(value[0] ?? '') : value == null ? '' : String(value)
   if (!raw) return 'all'
   if (mode === 'nullable') {
@@ -82,10 +79,7 @@ export function parseTernaryChoice(
   return 'all'
 }
 
-export function serializeTernaryChoice(
-  choice: TernaryChoice,
-  mode: 'boolean' | 'nullable' = 'boolean',
-): FilterValue {
+export function serializeTernaryChoice(choice: TernaryChoice, mode: 'boolean' | 'nullable' = 'boolean'): FilterValue {
   if (choice === 'all') return undefined
   if (mode === 'nullable') {
     return choice === 'true' ? 'isNull:false' : 'isNull:true'
@@ -93,10 +87,7 @@ export function serializeTernaryChoice(
   return choice === 'true' ? 'true' : 'false'
 }
 
-export function serializeQueryRule(
-  rule: QueryBuilderRule,
-  type: QueryConstraintType,
-): string | undefined {
+export function serializeQueryRule(rule: QueryBuilderRule, type: QueryConstraintType): string | undefined {
   if (rule.operator === 'isNull:true' || rule.operator === 'isNull:false') {
     return rule.operator
   }
@@ -111,12 +102,7 @@ export function serializeQueryRule(
   return `${rule.operator}${trimmed}`
 }
 
-function parseRawConditionToRule(
-  id: string,
-  field: string,
-  raw: string,
-  type: QueryConstraintType,
-): QueryBuilderRule {
+function parseRawConditionToRule(id: string, field: string, raw: string, type: QueryConstraintType): QueryBuilderRule {
   if (raw === 'isNull:true' || raw === 'isNull:false') {
     return { id, field, operator: raw, value: '' }
   }
@@ -145,11 +131,7 @@ export function extractQueryBuilderRules(
     if (rawVal === undefined || rawVal === null || rawVal === '') {
       continue
     }
-    const items = isFilterAndGroup(rawVal)
-      ? rawVal.and
-      : Array.isArray(rawVal)
-        ? rawVal.map(String)
-        : [String(rawVal)]
+    const items = isFilterAndGroup(rawVal) ? rawVal.and : Array.isArray(rawVal) ? rawVal.map(String) : [String(rawVal)]
 
     for (const item of items) {
       if (!item) continue
@@ -195,10 +177,7 @@ export function applyQueryBuilderRules(
   return next
 }
 
-export function countFilterActiveItems(
-  filter: TableFilterConfig,
-  currentFilters: Record<string, FilterValue>,
-): number {
+export function countFilterActiveItems(filter: TableFilterConfig, currentFilters: Record<string, FilterValue>): number {
   if (filter.kind === 'query-builder') {
     let count = 0
     for (const c of filter.constraints) {

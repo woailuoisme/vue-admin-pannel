@@ -5,14 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { resolveLabel } from '@/lib/layout-grid'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
@@ -51,12 +44,8 @@ const { options, loading } = useSelectOptions({
   debounceMs: 200,
 })
 
-const placeholderText = computed(
-  () => resolveLabel(config.placeholder) || t('form.selectPlaceholder'),
-)
-const searchPlaceholderText = computed(
-  () => resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions'),
-)
+const placeholderText = computed(() => resolveLabel(config.placeholder) || t('form.selectPlaceholder'))
+const searchPlaceholderText = computed(() => resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions'))
 const emptyLabelText = computed(() => resolveLabel(config.emptyText) || t('table.noFilterOptions'))
 
 const selectedValues = computed<string[]>(() => {
@@ -68,9 +57,7 @@ const selectedValues = computed<string[]>(() => {
 })
 
 const selectedSet = computed(() => new Set(selectedValues.value))
-const selectedOptions = computed(() =>
-  options.value.filter((opt) => selectedSet.value.has(opt.value)),
-)
+const selectedOptions = computed(() => options.value.filter((opt) => selectedSet.value.has(opt.value)))
 
 function selectOption(nextValue: string) {
   if (config.multiple) {
@@ -162,10 +149,7 @@ function clearAll() {
       </PopoverContent>
     </Popover>
 
-    <div
-      v-if="config.multiple && selectedOptions.length > 0"
-      class="flex flex-wrap items-center gap-1.5"
-    >
+    <div v-if="config.multiple && selectedOptions.length > 0" class="flex flex-wrap items-center gap-1.5">
       <Badge v-for="opt in selectedOptions" :key="opt.value" variant="secondary" class="gap-1">
         <span>{{ opt.label }}</span>
         <button
@@ -178,13 +162,7 @@ function clearAll() {
           <X class="size-3" />
         </button>
       </Badge>
-      <Button
-        v-if="config.clearable && !disabled"
-        type="button"
-        variant="ghost"
-        size="xs"
-        @click="clearAll"
-      >
+      <Button v-if="config.clearable && !disabled" type="button" variant="ghost" size="xs" @click="clearAll">
         {{ t('actions.clear') }}
       </Button>
     </div>

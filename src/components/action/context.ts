@@ -3,9 +3,7 @@ import { useActionRunner, type ActionRunner } from './useActionRunner'
 
 const ACTION_RUNNER_KEY: InjectionKey<ActionRunner<unknown>> = Symbol('admin-action-runner')
 
-export function provideActionRunner<TContext = unknown>(
-  runner: ActionRunner<TContext>,
-): ActionRunner<TContext> {
+export function provideActionRunner<TContext = unknown>(runner: ActionRunner<TContext>): ActionRunner<TContext> {
   provide(ACTION_RUNNER_KEY, runner as ActionRunner<unknown>)
   return runner
 }

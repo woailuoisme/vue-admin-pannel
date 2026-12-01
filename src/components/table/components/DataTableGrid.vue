@@ -61,12 +61,7 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
 
 <template>
   <div class="flex flex-col gap-4">
-    <ErrorAlert
-      v-if="isError"
-      :description="errorMessage"
-      :retrying="fetching"
-      @retry="ctx.list.refetch()"
-    />
+    <ErrorAlert v-if="isError" :description="errorMessage" :retrying="fetching" @retry="ctx.list.refetch()" />
 
     <div v-if="loading" :class="gridClass">
       <div v-for="n in 6" :key="n" class="flex flex-col gap-3 rounded-lg border bg-card p-4">

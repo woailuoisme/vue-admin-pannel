@@ -50,8 +50,7 @@ export function buildQueryString(params?: ListQueryParams): string {
   }
 
   if (params.include) {
-    const includeValue =
-      typeof params.include === 'string' ? params.include : params.include.join(',')
+    const includeValue = typeof params.include === 'string' ? params.include : params.include.join(',')
     if (includeValue) {
       searchParams.set('include', includeValue)
     }

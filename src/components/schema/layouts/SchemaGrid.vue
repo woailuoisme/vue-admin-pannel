@@ -16,11 +16,7 @@ const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 <template>
   <div :class="cn('@container col-span-full', spanClass)">
     <div :class="cn('grid gap-4', gridClass)">
-      <RenderSchemaNode
-        v-for="(child, idx) in config.children"
-        :key="child.key ?? idx"
-        :node="child"
-      />
+      <RenderSchemaNode v-for="(child, idx) in config.children" :key="child.key ?? idx" :node="child" />
     </div>
   </div>
 </template>

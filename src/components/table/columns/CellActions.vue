@@ -3,12 +3,7 @@ import { computed, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 import { MoreHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import {
-  ActionModalHost,
-  resolveActionValue,
-  useScopedActionRunner,
-  type Action,
-} from '@/components/action'
+import { ActionModalHost, resolveActionValue, useScopedActionRunner, type Action } from '@/components/action'
 import { SafeTooltip } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
 import {
@@ -57,21 +52,13 @@ function mapAction(action: Action<ActionRow>): ResolvedAction {
   }
 }
 
-const visibleActions = computed(() =>
-  actions.filter((act) => resolveActionValue(act.toConfig().visible, row) ?? true),
-)
-const inlineActions = computed(() =>
-  visibleActions.value.filter((act) => !act.toConfig().grouped).map(mapAction),
-)
+const visibleActions = computed(() => actions.filter((act) => resolveActionValue(act.toConfig().visible, row) ?? true))
+const inlineActions = computed(() => visibleActions.value.filter((act) => !act.toConfig().grouped).map(mapAction))
 const groupedActions = computed(() =>
   visibleActions.value.filter((act) => Boolean(act.toConfig().grouped)).map(mapAction),
 )
-const regularGrouped = computed(() =>
-  groupedActions.value.filter((act) => act.variant !== 'destructive'),
-)
-const destructiveGrouped = computed(() =>
-  groupedActions.value.filter((act) => act.variant === 'destructive'),
-)
+const regularGrouped = computed(() => groupedActions.value.filter((act) => act.variant !== 'destructive'))
+const destructiveGrouped = computed(() => groupedActions.value.filter((act) => act.variant === 'destructive'))
 
 async function handleActionTrigger(action: Action<ActionRow>) {
   try {
@@ -106,9 +93,7 @@ async function handleActionTrigger(action: Action<ActionRow>) {
         size="icon-sm"
         :disabled="act.disabled"
         :aria-label="act.label"
-        :class="
-          act.variant === 'destructive' ? 'text-destructive hover:text-destructive' : undefined
-        "
+        :class="act.variant === 'destructive' ? 'text-destructive hover:text-destructive' : undefined"
         @click.stop="handleActionTrigger(act.action)"
       >
         <Spinner v-if="act.pending" />
@@ -133,20 +118,14 @@ async function handleActionTrigger(action: Action<ActionRow>) {
                   <span>{{ act.label }}</span>
                 </RouterLink>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                v-else
-                :disabled="act.disabled"
-                @click="handleActionTrigger(act.action)"
-              >
+              <DropdownMenuItem v-else :disabled="act.disabled" @click="handleActionTrigger(act.action)">
                 <component :is="act.icon" v-if="act.icon" />
                 <span>{{ act.label }}</span>
               </DropdownMenuItem>
             </template>
           </DropdownMenuGroup>
 
-          <DropdownMenuSeparator
-            v-if="regularGrouped.length > 0 && destructiveGrouped.length > 0"
-          />
+          <DropdownMenuSeparator v-if="regularGrouped.length > 0 && destructiveGrouped.length > 0" />
 
           <DropdownMenuGroup v-if="destructiveGrouped.length > 0">
             <template v-for="act in destructiveGrouped" :key="act.key">

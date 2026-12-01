@@ -65,11 +65,7 @@ export {
   type TablePreferencesState,
   type UseTablePreferencesOptions,
 } from './composables/useTablePreferences'
-export {
-  parseTableQuery,
-  useUrlQuerySync,
-  type UrlQuerySyncOptions,
-} from './composables/useUrlQuerySync'
+export { parseTableQuery, useUrlQuerySync, type UrlQuerySyncOptions } from './composables/useUrlQuerySync'
 export { provideDataTableContext, useDataTableContext, type DataTableContext } from './context'
 
 export {

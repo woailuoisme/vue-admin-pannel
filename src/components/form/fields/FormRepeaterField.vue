@@ -47,9 +47,7 @@ const {
   defaultCollapsed: () => Boolean(config.collapsed),
 })
 
-const items = computed<FormValues[]>(() =>
-  Array.isArray(modelValue.value) ? (modelValue.value as FormValues[]) : [],
-)
+const items = computed<FormValues[]>(() => (Array.isArray(modelValue.value) ? (modelValue.value as FormValues[]) : []))
 
 const isReorderable = computed(() => Boolean(config.reorderable))
 const isCompact = computed(() => Boolean(config.compact))
@@ -106,17 +104,8 @@ function resolveItemTitle(index: number, item: FormValues): string {
 </script>
 
 <template>
-  <div
-    :id="id"
-    tabindex="-1"
-    :aria-invalid="invalid ? true : undefined"
-    class="flex flex-col gap-3 focus:outline-none"
-  >
-    <SortableListContainer
-      :reorderable="isReorderable"
-      :disabled="disabled"
-      @reorder="reorderItems"
-    >
+  <div :id="id" tabindex="-1" :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-3 focus:outline-none">
+    <SortableListContainer :reorderable="isReorderable" :disabled="disabled" @reorder="reorderItems">
       <SortableItemRow
         v-for="(item, index) in items"
         :key="getItemKey(item)"
@@ -133,9 +122,7 @@ function resolveItemTitle(index: number, item: FormValues): string {
             class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
             @click="toggleCollapse(item)"
           >
-            <ChevronDown
-              :class="cn('size-3.5 transition-transform', isCollapsed(item) && '-rotate-90')"
-            />
+            <ChevronDown :class="cn('size-3.5 transition-transform', isCollapsed(item) && '-rotate-90')" />
             <span>{{ resolveItemTitle(index, item) }}</span>
           </button>
           <span v-else class="text-xs font-medium text-muted-foreground">

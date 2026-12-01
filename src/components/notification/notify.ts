@@ -3,12 +3,7 @@ import { toast } from 'vue-sonner'
 import NotificationToastCard from './components/NotificationToastCard.vue'
 import { getNotificationPreferences } from './preferences'
 import { markNotificationAsRead, pushInboxNotification } from './store'
-import type {
-  NotificationAction,
-  NotificationCategory,
-  NotificationPayload,
-  NotificationStatus,
-} from './types'
+import type { NotificationAction, NotificationCategory, NotificationPayload, NotificationStatus } from './types'
 
 export type NotificationShorthandOptions = Omit<NotificationPayload, 'title' | 'status'>
 
@@ -24,18 +19,13 @@ function dispatchNotification(
     pushInboxNotification({ ...payload, id, status })
   }
 
-  if (
-    opts.showToast === false ||
-    !prefs.toastEnabled ||
-    (payload.category && !prefs[payload.category])
-  ) {
+  if (opts.showToast === false || !prefs.toastEnabled || (payload.category && !prefs[payload.category])) {
     return id
   }
 
   const duration = payload.persistent ? Infinity : payload.duration
   const actions = payload.actions ?? []
-  const needsRichCard =
-    actions.length > 1 || actions.some((action) => Boolean(action.to)) || Boolean(payload.icon)
+  const needsRichCard = actions.length > 1 || actions.some((action) => Boolean(action.to)) || Boolean(payload.icon)
 
   if (needsRichCard) {
     toast.custom(markRaw(NotificationToastCard), {
@@ -55,8 +45,7 @@ function dispatchNotification(
   }
 
   const singleAction = actions[0]
-  const hasSonnerData =
-    Boolean(payload.id) || Boolean(payload.body) || duration !== undefined || Boolean(singleAction)
+  const hasSonnerData = Boolean(payload.id) || Boolean(payload.body) || duration !== undefined || Boolean(singleAction)
 
   const sonnerData = hasSonnerData
     ? {
@@ -207,16 +196,12 @@ interface NotifyCallable {
 }
 
 function createNotify(): NotifyCallable {
-  const callable = ((initial?: Partial<NotificationPayload>) =>
-    new NotificationBuilder(initial)) as NotifyCallable
+  const callable = ((initial?: Partial<NotificationPayload>) => new NotificationBuilder(initial)) as NotifyCallable
 
-  callable.success = (title, options) =>
-    dispatchNotification({ ...options, title, status: 'success' })
+  callable.success = (title, options) => dispatchNotification({ ...options, title, status: 'success' })
   callable.info = (title, options) => dispatchNotification({ ...options, title, status: 'info' })
-  callable.warning = (title, options) =>
-    dispatchNotification({ ...options, title, status: 'warning' })
-  callable.danger = (title, options) =>
-    dispatchNotification({ ...options, title, status: 'danger' })
+  callable.warning = (title, options) => dispatchNotification({ ...options, title, status: 'warning' })
+  callable.danger = (title, options) => dispatchNotification({ ...options, title, status: 'danger' })
   callable.error = (title, options) => dispatchNotification({ ...options, title, status: 'danger' })
   callable.promise = toast.promise
   callable.dismiss = toast.dismiss

@@ -236,9 +236,7 @@ export class QueryBuilder {
       kind: 'query-builder',
       key: this.keyName,
       label: this.labelValue,
-      constraints: this.constraintItems.map((item) =>
-        'toConfig' in item ? item.toConfig() : item,
-      ),
+      constraints: this.constraintItems.map((item) => ('toConfig' in item ? item.toConfig() : item)),
     }
   }
 }

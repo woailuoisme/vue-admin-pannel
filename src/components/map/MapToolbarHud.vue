@@ -4,12 +4,7 @@ import { Layers, LocateFixed, Palette, Ruler, Search, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from '@/components/ui/input-group'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { cn } from 'cn'
@@ -50,13 +45,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const mapContext = tryUseMapContext()
 
-const THEME_PRESETS: readonly MapThemePreset[] = [
-  'auto',
-  'positron',
-  'dark-matter',
-  'voyager',
-  'osm-raster',
-]
+const THEME_PRESETS: readonly MapThemePreset[] = ['auto', 'positron', 'dark-matter', 'voyager', 'osm-raster']
 
 const currentPreset = computed(() => mapContext?.activePreset.value ?? 'auto')
 const isMeasuring = computed(() => mapContext?.measuring.value ?? false)
@@ -99,11 +88,7 @@ function handleFitClick() {
         @update:model-value="(val: string | number) => emit('update:search', String(val))"
       />
       <InputGroupAddon v-if="search" align="inline-end">
-        <InputGroupButton
-          size="icon-xs"
-          :aria-label="t('map.clear')"
-          @click="emit('update:search', '')"
-        >
+        <InputGroupButton size="icon-xs" :aria-label="t('map.clear')" @click="emit('update:search', '')">
           <X />
         </InputGroupButton>
       </InputGroupAddon>
@@ -151,11 +136,7 @@ function handleFitClick() {
       <PopoverContent align="end" class="w-56 p-3">
         <div class="flex flex-col gap-2.5">
           <p class="text-xs font-semibold text-muted-foreground">{{ t('map.layerControl') }}</p>
-          <div
-            v-for="layer in layers"
-            :key="layer.id"
-            class="flex items-center justify-between gap-2"
-          >
+          <div v-for="layer in layers" :key="layer.id" class="flex items-center justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2">
               <span
                 v-if="layer.color"
@@ -163,10 +144,7 @@ function handleFitClick() {
                 :style="{ backgroundColor: layer.color }"
               />
               <span class="truncate text-xs font-medium">{{ layer.label }}</span>
-              <span
-                v-if="layer.count !== undefined"
-                class="text-[11px] text-muted-foreground tabular-nums"
-              >
+              <span v-if="layer.count !== undefined" class="text-[11px] text-muted-foreground tabular-nums">
                 ({{ layer.count }})
               </span>
             </div>

@@ -1,8 +1,4 @@
-import type {
-  GeoJSONSourceSpecification,
-  Map as MaplibreMap,
-  StyleSpecification,
-} from 'maplibre-gl'
+import type { GeoJSONSourceSpecification, Map as MaplibreMap, StyleSpecification } from 'maplibre-gl'
 
 /** 经纬度坐标元组：[longitude, latitude] */
 export type LngLatTuple = [number, number]

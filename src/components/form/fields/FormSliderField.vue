@@ -71,11 +71,7 @@ function onUpdate(val: number[] | undefined) {
         class="flex-1"
         @update:model-value="onUpdate"
       />
-      <Badge
-        v-if="config.showValue !== false"
-        variant="outline"
-        class="min-w-14 shrink-0 justify-center tabular-nums"
-      >
+      <Badge v-if="config.showValue !== false" variant="outline" class="min-w-14 shrink-0 justify-center tabular-nums">
         {{ valueDisplay }}
       </Badge>
     </div>

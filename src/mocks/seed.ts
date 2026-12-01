@@ -123,11 +123,7 @@ function createSeedUsers(baseCreated: string, totalCount = 40): UserRecord[] {
       ]),
       emailVerified: faker.datatype.boolean({ probability: 0.82 }),
       lastLoginAt: hasLoggedIn
-        ? isoDaysAgo(
-            lastLoginDays,
-            faker.number.int({ min: 0, max: 23 }),
-            faker.number.int({ min: 0, max: 59 }),
-          )
+        ? isoDaysAgo(lastLoginDays, faker.number.int({ min: 0, max: 23 }), faker.number.int({ min: 0, max: 59 }))
         : null,
       createdAt: isoDaysAgo(createdDaysAgo),
       updatedAt: isoDaysAgo(updatedDaysAgo),
@@ -330,28 +326,19 @@ const PRODUCT_CATALOG_TEMPLATES: Record<
     prefix: 'KB',
     series: ['Aura', 'KeyForge', 'Tactile', 'Gasket', 'Matrix', 'Orbit'],
     nouns: ['三模机械键盘', '矮轴便携键盘', '铝坨坨客制化套件', '75% 配列键盘', '数字小键盘'],
-    specs: [
-      'Gasket 硅胶垫片结构，支持 QMK/VIA 改键与全键热插拔。',
-      'PBT 双色注塑键帽，低延迟三模连接。',
-    ],
+    specs: ['Gasket 硅胶垫片结构，支持 QMK/VIA 改键与全键热插拔。', 'PBT 双色注塑键帽，低延迟三模连接。'],
   },
   cat_03: {
     prefix: 'AU',
     series: ['Silence', 'Studio', 'Echo', 'Sonic', 'Acousti', 'Vibe'],
     nouns: ['主动降噪耳机', '有源监听音箱', 'USB 电容麦克风', '桌面解码耳放', '真无线耳塞'],
-    specs: [
-      '支持 LDAC 高清音频编解码，提供沉浸式声场体验。',
-      '内置 DSP 声学调校，低失真高解析输出。',
-    ],
+    specs: ['支持 LDAC 高清音频编解码，提供沉浸式声场体验。', '内置 DSP 声学调校，低失真高解析输出。'],
   },
   cat_04: {
     prefix: 'SH',
     series: ['Lumina', 'Matter', 'Sense', 'Breeze', 'Halo', 'SmartNode'],
     nouns: ['屏幕挂灯', '多模智能网关', '温湿度传感器', '人体存在感应器', 'RGB 拾音灯带'],
-    specs: [
-      '支持 Matter 与 Thread 协议，毫秒级本地自动化联动。',
-      'Ra97 高显色指数防眩光光学设计。',
-    ],
+    specs: ['支持 Matter 与 Thread 协议，毫秒级本地自动化联动。', 'Ra97 高显色指数防眩光光学设计。'],
   },
   cat_05: {
     prefix: 'SW',
@@ -369,10 +356,7 @@ const PRODUCT_CATALOG_TEMPLATES: Record<
     prefix: 'MN',
     series: ['Vision', 'ProView', 'ClearDisplay', 'FlexArm'],
     nouns: ['4K 设计显示器', '便携副屏', '气弹簧显示器支架', '双屏联动悬臂'],
-    specs: [
-      '98% DCI-P3 广色域出厂校色，支持 90W Type-C 一线直连。',
-      '高承重铝合金悬臂，多角度顺滑悬停。',
-    ],
+    specs: ['98% DCI-P3 广色域出厂校色，支持 90W Type-C 一线直连。', '高承重铝合金悬臂，多角度顺滑悬停。'],
   },
   cat_09: {
     prefix: 'DK',
@@ -513,10 +497,7 @@ function buildAnchorProducts(): ProductRecord[] {
   ]
 }
 
-function createSeedProducts(
-  categories: readonly CategoryRecord[],
-  totalCount = 100,
-): ProductRecord[] {
+function createSeedProducts(categories: readonly CategoryRecord[], totalCount = 100): ProductRecord[] {
   const products = buildAnchorProducts()
   const activeCategories = categories.filter((c) => c.isActive)
   const editionTags = ['Pro', 'Air', 'Max', 'Lite', 'SE', 'Studio', '2026 款']
@@ -546,8 +527,7 @@ function createSeedProducts(
       name: `${series} ${noun} ${tag} (${color})`,
       categoryId: category.id,
       priceCents:
-        faker.number.int({ min: 8, max: 249 }) * 1000 -
-        (faker.datatype.boolean({ probability: 0.65 }) ? 100 : 0),
+        faker.number.int({ min: 8, max: 249 }) * 1000 - (faker.datatype.boolean({ probability: 0.65 }) ? 100 : 0),
       stock: status === 'archived' ? 0 : faker.number.int({ min: 0, max: 280 }),
       status,
       description: `${faker.helpers.arrayElement(tpl.specs)} 配色：${color}。`,
@@ -796,9 +776,7 @@ function createSeedOrders(
       daysAgo,
       hourOffset,
       address: `${faker.location.state()}${faker.location.city()}${faker.location.streetAddress()}`,
-      notes: faker.datatype.boolean({ probability: 0.28 })
-        ? faker.helpers.arrayElement(notePool)
-        : null,
+      notes: faker.datatype.boolean({ probability: 0.28 }) ? faker.helpers.arrayElement(notePool) : null,
       lines: pickedProducts.map((product) => ({
         product,
         quantity: faker.number.int({ min: 1, max: 3 }),

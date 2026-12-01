@@ -63,9 +63,7 @@ function resolveDropdownItems(list: readonly Action<TContext>[]) {
       label: resolveActionValue(cfg.label, ctx.value) ?? '',
       icon: resolveActionValue(cfg.resolveIcon, ctx.value) ?? cfg.icon,
       to: resolveActionValue(cfg.to, ctx.value),
-      disabled:
-        Boolean(resolveActionValue(cfg.disabled, ctx.value)) ||
-        activeRunner.pendingKey.value === cfg.key,
+      disabled: Boolean(resolveActionValue(cfg.disabled, ctx.value)) || activeRunner.pendingKey.value === cfg.key,
     }
   })
 }
@@ -86,9 +84,7 @@ const groupedDestructive = computed(() =>
     }),
   ),
 )
-const hasDropdown = computed(
-  () => groupedRegular.value.length > 0 || groupedDestructive.value.length > 0,
-)
+const hasDropdown = computed(() => groupedRegular.value.length > 0 || groupedDestructive.value.length > 0)
 
 async function handleDropdownTrigger(action: Action<TContext>) {
   try {
@@ -102,11 +98,7 @@ async function handleDropdownTrigger(action: Action<TContext>) {
 <template>
   <DefineDropdownItems v-slot="{ items, destructive }">
     <template v-for="item in items" :key="item.key">
-      <DropdownMenuItem
-        v-if="item.to && !item.disabled"
-        as-child
-        :variant="destructive ? 'destructive' : undefined"
-      >
+      <DropdownMenuItem v-if="item.to && !item.disabled" as-child :variant="destructive ? 'destructive' : undefined">
         <RouterLink :to="item.to" class="flex w-full items-center gap-2">
           <component :is="item.icon" v-if="item.icon" />
           <span>{{ item.label }}</span>
@@ -135,12 +127,7 @@ async function handleDropdownTrigger(action: Action<TContext>) {
 
     <DropdownMenu v-if="hasDropdown">
       <DropdownMenuTrigger as-child>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          :aria-label="dropdownLabel || t('table.moreActions')"
-        >
+        <Button type="button" variant="outline" size="icon-sm" :aria-label="dropdownLabel || t('table.moreActions')">
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>

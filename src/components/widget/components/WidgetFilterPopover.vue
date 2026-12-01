@@ -103,11 +103,7 @@ function handleReset() {
       <Button type="button" variant="outline" size="xs">
         <SlidersHorizontal data-icon="inline-start" />
         <span>{{ t('widget.filters') }}</span>
-        <Badge
-          v-if="filterState.activeFilterCount.value > 0"
-          variant="secondary"
-          class="tabular-nums"
-        >
+        <Badge v-if="filterState.activeFilterCount.value > 0" variant="secondary" class="tabular-nums">
           {{ filterState.activeFilterCount.value }}
         </Badge>
       </Button>
@@ -138,13 +134,7 @@ function handleReset() {
             <Button type="button" variant="ghost" size="xs" @click="handleReset">
               {{ t('widget.reset') }}
             </Button>
-            <Button
-              v-if="deferred"
-              type="button"
-              size="xs"
-              :disabled="!filterState.isDirty.value"
-              @click="handleApply"
-            >
+            <Button v-if="deferred" type="button" size="xs" :disabled="!filterState.isDirty.value" @click="handleApply">
               {{ t('widget.apply') }}
             </Button>
           </div>

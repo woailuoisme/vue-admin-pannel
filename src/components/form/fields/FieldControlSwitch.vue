@@ -55,8 +55,7 @@ function setOtherFieldValue(name: string, next: unknown) {
 }
 
 const isDisabled = computed(
-  () =>
-    Boolean(disabled) || Boolean(config.disabled && resolveReactiveOpt(config.disabled, values)),
+  () => Boolean(disabled) || Boolean(config.disabled && resolveReactiveOpt(config.disabled, values)),
 )
 
 const FIELD_COMPONENTS: Record<Exclude<FormFieldConfig['kind'], 'hidden' | 'custom'>, unknown> = {

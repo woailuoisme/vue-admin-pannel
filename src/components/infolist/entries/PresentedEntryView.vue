@@ -77,8 +77,7 @@ const dotTone = computed(() => {
 
 const presented = computed<PresentedNodeResult>(() => {
   if (config.kind === 'icon') {
-    const colorClass =
-      typeof config.color === 'function' ? config.color(value, record) : config.color
+    const colorClass = typeof config.color === 'function' ? config.color(value, record) : config.color
     const valueLabel = config.valueLabel?.(value, record)
     if (config.boolean && !config.icon && !config.resolveIcon && !valueLabel && !colorClass) {
       return presentBooleanValue(value, { variant: 'icon' })
@@ -121,10 +120,7 @@ const presented = computed<PresentedNodeResult>(() => {
       max: safeMax,
       lowThreshold: config.lowThreshold,
       showPercent: config.showPercent,
-      customLabel:
-        config.formatLabel && Number.isFinite(num)
-          ? config.formatLabel(num, safeMax, record)
-          : undefined,
+      customLabel: config.formatLabel && Number.isFinite(num) ? config.formatLabel(num, safeMax, record) : undefined,
     })
   }
 
@@ -142,8 +138,7 @@ const presented = computed<PresentedNodeResult>(() => {
     return presentSparklineValue(value, {
       showLatest: config.showLatest,
       showDelta: config.showDelta,
-      formattedLatest:
-        latest !== undefined && config.formatValue ? config.formatValue(latest, record) : undefined,
+      formattedLatest: latest !== undefined && config.formatValue ? config.formatValue(latest, record) : undefined,
       tone: config.tone,
     })
   }
@@ -197,9 +192,7 @@ const presented = computed<PresentedNodeResult>(() => {
     typeof config.badge === 'object'
       ? {
           variant:
-            typeof config.badge.variant === 'function'
-              ? config.badge.variant(value, record)
-              : config.badge.variant,
+            typeof config.badge.variant === 'function' ? config.badge.variant(value, record) : config.badge.variant,
           label: config.badge.label?.(value, record),
         }
       : config.badge
@@ -216,39 +209,23 @@ const presented = computed<PresentedNodeResult>(() => {
   })
 })
 
-type EntryAffixResolver =
-  | string
-  | ((val: unknown, rec: Record<string, unknown>) => string | undefined)
+type EntryAffixResolver = string | ((val: unknown, rec: Record<string, unknown>) => string | undefined)
 
-function resolveAffix(
-  opt: unknown,
-  val: unknown,
-  rec: Record<string, unknown>,
-): string | undefined {
+function resolveAffix(opt: unknown, val: unknown, rec: Record<string, unknown>): string | undefined {
   const resolver = opt as EntryAffixResolver | undefined
   return typeof resolver === 'function' ? resolver(val, rec) : resolver
 }
 
 const prefixText = computed(() =>
-  presented.value.isEmpty || presented.value.suppressAffix
-    ? undefined
-    : resolveAffix(config.prefix, value, record),
+  presented.value.isEmpty || presented.value.suppressAffix ? undefined : resolveAffix(config.prefix, value, record),
 )
 
 const suffixText = computed(() =>
-  presented.value.isEmpty || presented.value.suppressAffix
-    ? undefined
-    : resolveAffix(config.suffix, value, record),
+  presented.value.isEmpty || presented.value.suppressAffix ? undefined : resolveAffix(config.suffix, value, record),
 )
 
 const shellProps = computed(() =>
-  resolveEntryShellProps(
-    config,
-    record,
-    value,
-    hideLabel,
-    config.tooltip ? undefined : presented.value.autoTooltip,
-  ),
+  resolveEntryShellProps(config, record, value, hideLabel, config.tooltip ? undefined : presented.value.autoTooltip),
 )
 </script>
 

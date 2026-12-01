@@ -197,11 +197,7 @@ export function flattenNavLeafItems(
   return result
 }
 
-export function isNavRouteActive(
-  currentPath: string,
-  targetTo?: string,
-  matchPaths?: readonly string[],
-): boolean {
+export function isNavRouteActive(currentPath: string, targetTo?: string, matchPaths?: readonly string[]): boolean {
   if (!targetTo) return false
   if (targetTo === '/') {
     return currentPath === '/'
@@ -209,9 +205,7 @@ export function isNavRouteActive(
   if (currentPath === targetTo || currentPath.startsWith(`${targetTo}/`)) {
     return true
   }
-  return Boolean(
-    matchPaths?.some((prefix) => currentPath === prefix || currentPath.startsWith(`${prefix}/`)),
-  )
+  return Boolean(matchPaths?.some((prefix) => currentPath === prefix || currentPath.startsWith(`${prefix}/`)))
 }
 
 export function hasActiveNavDescendant(item: ResolvedNavItem, currentPath: string): boolean {
@@ -234,10 +228,7 @@ export function findNavBreadcrumbTrail(
 
   const visit = (items: readonly ResolvedNavItem[], trail: NavBreadcrumbItem[]) => {
     for (const item of items) {
-      const nextTrail: NavBreadcrumbItem[] = [
-        ...trail,
-        { id: item.id, title: item.title, to: item.to },
-      ]
+      const nextTrail: NavBreadcrumbItem[] = [...trail, { id: item.id, title: item.title, to: item.to }]
       if (isNavRouteActive(currentPath, item.to, item.matchPaths)) {
         const score = item.to?.length ?? 0
         if (score > bestScore) {
@@ -271,10 +262,7 @@ export function findNavBreadcrumbTrail(
 }
 
 /** 收集当前激活路由所在分支的全部父节点 ID，用于路由切换时自动展开对应分组 */
-export function collectActiveAncestorIds(
-  groups: readonly ResolvedNavGroup[],
-  currentPath: string,
-): string[] {
+export function collectActiveAncestorIds(groups: readonly ResolvedNavGroup[], currentPath: string): string[] {
   const ids: string[] = []
 
   const visit = (items: readonly ResolvedNavItem[]): boolean => {

@@ -6,12 +6,9 @@ import type { FormValues, ToggleButtonColor, ToggleButtonsFieldConfig } from '..
 import { useSelectOptions } from './useSelectOptions'
 
 const COLOR_ACTIVE_CLASSES: Record<ToggleButtonColor, string> = {
-  primary:
-    'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary',
-  success:
-    'data-[state=on]:bg-(--chart-2) data-[state=on]:text-primary-foreground data-[state=on]:border-(--chart-2)',
-  warning:
-    'data-[state=on]:bg-(--chart-4) data-[state=on]:text-foreground data-[state=on]:border-(--chart-4)',
+  primary: 'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary',
+  success: 'data-[state=on]:bg-(--chart-2) data-[state=on]:text-primary-foreground data-[state=on]:border-(--chart-2)',
+  warning: 'data-[state=on]:bg-(--chart-4) data-[state=on]:text-foreground data-[state=on]:border-(--chart-4)',
   danger:
     'data-[state=on]:bg-destructive data-[state=on]:text-destructive-foreground data-[state=on]:border-destructive',
   neutral: 'data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground',

@@ -1,18 +1,6 @@
-import {
-  defineComponent,
-  inject,
-  provide,
-  type InjectionKey,
-  type PropType,
-  type VNodeChild,
-} from 'vue'
+import { defineComponent, inject, provide, type InjectionKey, type PropType, type VNodeChild } from 'vue'
 import { resolveReactiveOpt, type LayoutGridColumns } from '@/lib/layout-grid'
-import type {
-  BaseSchemaNode,
-  SchemaNodeBuilderLike,
-  SchemaNodeInput,
-  SchemaOperation,
-} from './types'
+import type { BaseSchemaNode, SchemaNodeBuilderLike, SchemaNodeInput, SchemaOperation } from './types'
 
 export type SchemaNodeRenderFn = (node: unknown) => VNodeChild
 
@@ -73,17 +61,13 @@ export const RenderSchemaNode = defineComponent({
   setup(props) {
     const renderFn = inject(SCHEMA_RENDERER_KEY, null)
     if (!renderFn) {
-      throw new Error(
-        'RenderSchemaNode must be rendered inside a Schema host providing a node renderer',
-      )
+      throw new Error('RenderSchemaNode must be rendered inside a Schema host providing a node renderer')
     }
     return () => renderFn(props.node)
   },
 })
 
-export function isSchemaBuilder<TNode>(
-  item: SchemaNodeInput<TNode>,
-): item is SchemaNodeBuilderLike<TNode> {
+export function isSchemaBuilder<TNode>(item: SchemaNodeInput<TNode>): item is SchemaNodeBuilderLike<TNode> {
   return typeof (item as SchemaNodeBuilderLike<TNode>).toConfig === 'function'
 }
 

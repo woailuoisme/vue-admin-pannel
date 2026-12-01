@@ -52,10 +52,7 @@ const isDragging = computed(() => Boolean(sortable?.isDragging.value))
       )
     "
   >
-    <div
-      v-if="canDrag"
-      class="flex shrink-0 items-center justify-center border-r bg-muted/30 px-1.5"
-    >
+    <div v-if="canDrag" class="flex shrink-0 items-center justify-center border-r bg-muted/30 px-1.5">
       <SortableDragHandle ref="handleEl" :disabled="dragDisabled" />
     </div>
 

@@ -220,11 +220,7 @@ function handleImageChange(event: Event) {
       class="flex items-center justify-between gap-2 border-t bg-muted/20 px-3 py-1 text-[11px] text-muted-foreground tabular-nums"
     >
       <span>
-        {{
-          maxLength
-            ? `${characterCount} / ${maxLength}`
-            : t('form.editorCharacters', { count: characterCount })
-        }}
+        {{ maxLength ? `${characterCount} / ${maxLength}` : t('form.editorCharacters', { count: characterCount }) }}
       </span>
 
       <ToggleGroup
@@ -238,11 +234,7 @@ function handleImageChange(event: Event) {
         <ToggleGroupItem value="wysiwyg" :aria-label="t('form.editorWysiwyg')">
           <Pencil />
         </ToggleGroupItem>
-        <ToggleGroupItem
-          value="split"
-          :aria-label="t('form.editorSplit')"
-          class="hidden sm:inline-flex"
-        >
+        <ToggleGroupItem value="split" :aria-label="t('form.editorSplit')" class="hidden sm:inline-flex">
           <Columns2 />
         </ToggleGroupItem>
         <ToggleGroupItem value="source" :aria-label="t('form.editorSource')">

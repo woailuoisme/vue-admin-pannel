@@ -20,11 +20,6 @@ export {
   type ResolvedNavGroup,
   type ResolvedNavItem,
 } from './navigation'
-export {
-  provideSidebarNav,
-  SIDEBAR_NAV_KEY,
-  useSidebarNav,
-  type SidebarNavContext,
-} from './nav-context'
+export { provideSidebarNav, SIDEBAR_NAV_KEY, useSidebarNav, type SidebarNavContext } from './nav-context'
 export { useAppNavigation } from './useAppNavigation'
 export { useThemeToggle } from './useThemeToggle'

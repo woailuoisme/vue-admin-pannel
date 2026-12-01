@@ -37,9 +37,7 @@ export function resolveStatsGridClass(columns: StatsOverviewColumns = 4): string
   return resolveGridColumnsClass(columns, 'viewport')
 }
 
-export function parsePollingIntervalMs(
-  interval: number | string | null | undefined,
-): number | null {
+export function parsePollingIntervalMs(interval: number | string | null | undefined): number | null {
   if (interval == null) return null
   if (typeof interval === 'number') {
     return Number.isFinite(interval) && interval > 0 ? interval : null
@@ -59,9 +57,7 @@ export function normalizeSparklinePoints(
   series: readonly number[] | readonly StatSparklinePoint[] | undefined,
 ): StatSparklinePoint[] {
   if (!series || series.length === 0) return []
-  return series.map((item) =>
-    typeof item === 'number' ? { value: Number.isFinite(item) ? item : 0 } : item,
-  )
+  return series.map((item) => (typeof item === 'number' ? { value: Number.isFinite(item) ? item : 0 } : item))
 }
 
 export function resolveChartConfigColor(config: ChartConfig, key: string, idx: number): string {

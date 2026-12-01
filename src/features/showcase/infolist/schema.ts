@@ -47,10 +47,7 @@ export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRe
         TextEntry.make<ShowcaseOrderRecord, 'amountCents'>('amountCents')
           .label('结算总额 (Money)')
           .money({ cents: true, currency: 'CNY' }),
-        TextEntry.make<ShowcaseOrderRecord, 'createdAt'>('createdAt')
-          .label('创建时间 (Since)')
-          .dateTime()
-          .since(),
+        TextEntry.make<ShowcaseOrderRecord, 'createdAt'>('createdAt').label('创建时间 (Since)').dateTime().since(),
         ColorEntry.make<ShowcaseOrderRecord>('brandColor')
           .label('主题识别色 (ColorEntry)')
           .showLabel()
@@ -66,10 +63,7 @@ export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRe
           .circular()
           .limit(3)
           .thumbSize('sm'),
-        TextEntry.make<ShowcaseOrderRecord, 'tags'>('tags')
-          .label('标签列表 (limitList)')
-          .badge()
-          .limitList(2),
+        TextEntry.make<ShowcaseOrderRecord, 'tags'>('tags').label('标签列表 (limitList)').badge().limitList(2),
         TextEntry.make<ShowcaseOrderRecord, 'summary'>('summary')
           .label('文本截断提示 (limit)')
           .limit(24)
@@ -87,10 +81,7 @@ export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRe
       Section.make<ShowcaseOrderRecord>('代码快照与自定义渲染 (CodeEntry + CustomEntry)')
         .columns(1)
         .schema([
-          CodeEntry.make<ShowcaseOrderRecord>('webhookPayload')
-            .label('Webhook 负载')
-            .language('json')
-            .copyable(),
+          CodeEntry.make<ShowcaseOrderRecord>('webhookPayload').label('Webhook 负载').language('json').copyable(),
           CustomEntry.make<ShowcaseOrderRecord, 'healthScore'>('healthScore')
             .label('服务健康评分 (CustomEntry)')
             .render((_record, val) =>

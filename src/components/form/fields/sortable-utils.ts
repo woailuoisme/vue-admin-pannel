@@ -4,18 +4,8 @@ import { isSortable } from '@dnd-kit/vue/sortable'
 export type SortableDragEndEvent = DragDropProviderEmits['dragEnd'][0]
 
 /** 将数组中 fromIndex 的元素移动至 toIndex 位置并返回新数组 */
-export function reorderArrayItem<T>(
-  items: readonly T[],
-  fromIndex: number,
-  toIndex: number,
-): T[] | null {
-  if (
-    fromIndex === toIndex ||
-    fromIndex < 0 ||
-    toIndex < 0 ||
-    fromIndex >= items.length ||
-    toIndex >= items.length
-  ) {
+export function reorderArrayItem<T>(items: readonly T[], fromIndex: number, toIndex: number): T[] | null {
+  if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= items.length || toIndex >= items.length) {
     return null
   }
   const next = [...items]
@@ -31,9 +21,7 @@ export function moveArrayItem<T>(items: readonly T[], index: number, delta: -1 |
 }
 
 /** 从 @dnd-kit/vue 的 dragEnd 事件中读取有效重排起止索引 */
-export function readSortableReorder(
-  event: SortableDragEndEvent,
-): { from: number; to: number } | null {
+export function readSortableReorder(event: SortableDragEndEvent): { from: number; to: number } | null {
   if (event.canceled) return null
   const { source } = event.operation
   if (!source || !isSortable(source)) return null

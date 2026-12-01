@@ -3,14 +3,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge, type BadgeVariants } from '@/components/ui/badge'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import { STATUS_DOT_CLASSES, type StatusDotTone } from '@/components/display'
@@ -60,9 +53,7 @@ const resolvedOptions = computed(() =>
   })),
 )
 
-const currentLabel = computed(
-  () => resolvedOptions.value.find((opt) => opt.value === value)?.label ?? value,
-)
+const currentLabel = computed(() => resolvedOptions.value.find((opt) => opt.value === value)?.label ?? value)
 
 function startEditing() {
   if (disabled || pending.value) return
@@ -103,11 +94,7 @@ async function handleSelect(nextVal: unknown) {
       v-if="editMode === 'click' && !editing"
       type="button"
       :disabled="disabled"
-      :aria-label="
-        ariaLabel
-          ? `${ariaLabel} (${t('table.editable.clickToEdit')})`
-          : t('table.editable.clickToEdit')
-      "
+      :aria-label="ariaLabel ? `${ariaLabel} (${t('table.editable.clickToEdit')})` : t('table.editable.clickToEdit')"
       :class="
         cn(
           'group/edit inline-flex items-center gap-1.5 rounded px-1 py-0.5 transition-colors',

@@ -6,9 +6,7 @@ import type { AnyResourceDefinition, DataProvider, ResourceAction } from '../typ
 export function useResourcePluginContext(): ResourcePluginContext {
   const ctx = inject(RESOURCE_CONTEXT_KEY, null)
   if (!ctx) {
-    throw new Error(
-      'useResourcePluginContext() requires createResourcePlugin() or provideResourceContext()',
-    )
+    throw new Error('useResourcePluginContext() requires createResourcePlugin() or provideResourceContext()')
   }
   return ctx
 }

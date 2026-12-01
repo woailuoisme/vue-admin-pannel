@@ -2,14 +2,7 @@
 import type { Component, HTMLAttributes } from 'vue'
 import { computed } from 'vue'
 import { EmptyState, ErrorAlert } from '@/components/feedback'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
 import WidgetPollingControls from './components/WidgetPollingControls.vue'
@@ -72,10 +65,7 @@ defineExpose({
     <CardHeader v-if="title || description || $slots.actions || hasChromeActions">
       <CardTitle v-if="title" class="truncate">{{ title }}</CardTitle>
       <CardDescription v-if="description">{{ description }}</CardDescription>
-      <CardAction
-        v-if="$slots.actions || hasChromeActions"
-        class="flex flex-wrap items-center gap-2"
-      >
+      <CardAction v-if="$slots.actions || hasChromeActions" class="flex flex-wrap items-center gap-2">
         <slot name="actions" />
         <WidgetPollingControls
           v-if="hasChromeActions"
@@ -89,11 +79,7 @@ defineExpose({
     <CardContent class="flex flex-1 flex-col justify-center">
       <Skeleton v-if="showSkeleton" :class="skeletonClass" />
 
-      <ErrorAlert
-        v-else-if="activeError"
-        :description="errorMessage || undefined"
-        @retry="handleRetry"
-      />
+      <ErrorAlert v-else-if="activeError" :description="errorMessage || undefined" @retry="handleRetry" />
 
       <EmptyState
         v-else-if="empty"

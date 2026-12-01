@@ -45,11 +45,7 @@ function createMemoryTestRouter() {
 }
 
 function wrapDataProvider(spies: {
-  getList?: (
-    resource: string,
-    params: ListQueryParams,
-    signal?: AbortSignal,
-  ) => Promise<PaginatedResponse<unknown>>
+  getList?: (resource: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<unknown>>
   getOne?: (resource: string, id: string, signal?: AbortSignal) => Promise<unknown>
   create?: (resource: string, payload: unknown) => Promise<unknown>
   update?: (resource: string, id: string, data: unknown) => Promise<unknown>
@@ -62,24 +58,15 @@ function wrapDataProvider(spies: {
           items: [],
           meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 },
         })) as Promise<PaginatedResponse<never>>,
-    getOne: (resource, id, signal) =>
-      (spies.getOne?.(resource, id, signal) ?? Promise.resolve({})) as Promise<never>,
-    create: (resource, payload) =>
-      (spies.create?.(resource, payload) ?? Promise.resolve({})) as Promise<never>,
-    update: (resource, id, data) =>
-      (spies.update?.(resource, id, data) ?? Promise.resolve({})) as Promise<never>,
+    getOne: (resource, id, signal) => (spies.getOne?.(resource, id, signal) ?? Promise.resolve({})) as Promise<never>,
+    create: (resource, payload) => (spies.create?.(resource, payload) ?? Promise.resolve({})) as Promise<never>,
+    update: (resource, id, data) => (spies.update?.(resource, id, data) ?? Promise.resolve({})) as Promise<never>,
     deleteOne: (resource, id) => spies.deleteOne?.(resource, id) ?? Promise.resolve(),
   }
 }
 
 function createDemoResource(prefetchOnRowHover = false) {
-  return defineResource<
-    DemoItem,
-    DemoItem,
-    { name: string },
-    { status: 'draft' | 'active' },
-    { name: string }
-  >({
+  return defineResource<DemoItem, DemoItem, { name: string }, { status: 'draft' | 'active' }, { name: string }>({
     name: 'widgets',
     meta: {
       icon: Package,
@@ -96,9 +83,7 @@ function createDemoResource(prefetchOnRowHover = false) {
         Action.make<readonly string[]>('delete')
           .label('批量删除')
           .handler(async (ids) => {
-            await helpers.runBulk('delete', ids, (id) =>
-              helpers.dataProvider.deleteOne('widgets', id),
-            )
+            await helpers.runBulk('delete', ids, (id) => helpers.dataProvider.deleteOne('widgets', id))
           }),
       ],
     },
@@ -282,13 +267,13 @@ describe('Refine + Filament 5 Resource Engine', () => {
     await router.isReady()
 
     const widgetRes = createDemoResource()
-    const createMock = vi.fn<(resource: string, payload: unknown) => Promise<DemoItem>>(
-      async (_res, payload) => ({ id: 'w2', status: 'active', ...(payload as { name: string }) }),
-    )
+    const createMock = vi.fn<(resource: string, payload: unknown) => Promise<DemoItem>>(async (_res, payload) => ({
+      id: 'w2',
+      status: 'active',
+      ...(payload as { name: string }),
+    }))
     const dataProvider = wrapDataProvider({
-      getList: vi.fn<
-        (resource: string, params: ListQueryParams) => Promise<PaginatedResponse<DemoItem>>
-      >(async () => ({
+      getList: vi.fn<(resource: string, params: ListQueryParams) => Promise<PaginatedResponse<DemoItem>>>(async () => ({
         items: [{ id: 'w1', name: '初始组件', status: 'active' }],
         meta: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
       })),
@@ -371,9 +356,11 @@ describe('Refine + Filament 5 Resource Engine', () => {
       .fn<(resource: string, id: string) => Promise<DemoItem>>()
       .mockRejectedValueOnce(new Error('暂时不可用'))
       .mockResolvedValueOnce({ id: 'w1', name: '网关传感器', status: 'draft' })
-    const updateMock = vi.fn<(resource: string, id: string, data: unknown) => Promise<DemoItem>>(
-      async () => ({ id: 'w1', name: '网关传感器', status: 'active' }),
-    )
+    const updateMock = vi.fn<(resource: string, id: string, data: unknown) => Promise<DemoItem>>(async () => ({
+      id: 'w1',
+      name: '网关传感器',
+      status: 'active',
+    }))
 
     const wrapper = mount(ResourceShowPage, {
       props: { resource: widgetRes, id: 'w1' },
@@ -473,9 +460,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
     nameInput!.dispatchEvent(new Event('input', { bubbles: true }))
     await flushPromises()
 
-    const cancelBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('取消'),
-    )
+    const cancelBtn = Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent?.includes('取消'))
     cancelBtn!.click()
     await flushPromises()
     expect(document.body.textContent).toContain('放弃未保存的更改')
@@ -533,16 +518,8 @@ describe('Refine + Filament 5 Resource Engine', () => {
             .label('操作')
             .cell(({ row }) =>
               h('div', [
-                h(
-                  'button',
-                  { 'data-test': 'edit-row', onClick: () => helpers.openEdit(row.original) },
-                  '编辑',
-                ),
-                h(
-                  'button',
-                  { 'data-test': 'view-row', onClick: () => helpers.openPreview(row.original.id) },
-                  '预览',
-                ),
+                h('button', { 'data-test': 'edit-row', onClick: () => helpers.openEdit(row.original) }, '编辑'),
+                h('button', { 'data-test': 'view-row', onClick: () => helpers.openPreview(row.original.id) }, '预览'),
               ]),
             ),
         ],
@@ -608,9 +585,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
     // 3. Preview uses show.previewOverlay -> 4xl page-scroll Dialog
     await wrapper.find('[data-test="view-row"]').trigger('click')
     await vi.waitFor(() => {
-      const previewDialog = document.body.querySelector(
-        '[data-slot="dialog-content"]',
-      ) as HTMLElement
+      const previewDialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
       expect(previewDialog).toBeTruthy()
       expect(previewDialog.className).toContain('sm:max-w-4xl')
     })
@@ -703,9 +678,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
     const editDialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
     expect(editDialog).toBeTruthy()
     expect(editDialog.textContent).toContain('编辑用户 · 林知夏')
-    expect((editDialog.querySelector('input[type="email"]') as HTMLInputElement).value).toBe(
-      'admin@example.com',
-    )
+    expect((editDialog.querySelector('input[type="email"]') as HTMLInputElement).value).toBe('admin@example.com')
 
     wrapper.unmount()
   })

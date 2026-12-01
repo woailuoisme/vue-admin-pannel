@@ -12,11 +12,9 @@ const mapSpy = {
   getZoom: vi.fn<() => number>(() => 5),
   on: vi.fn<(ev: string, fn: () => void) => void>(),
   off: vi.fn<(ev: string, fn: () => void) => void>(),
-  getSource: vi.fn<(id: string) => { getClusterExpansionZoom?: (cid: number) => Promise<number> }>(
-    () => ({
-      getClusterExpansionZoom: () => Promise.resolve(9),
-    }),
-  ),
+  getSource: vi.fn<(id: string) => { getClusterExpansionZoom?: (cid: number) => Promise<number> }>(() => ({
+    getClusterExpansionZoom: () => Promise.resolve(9),
+  })),
 }
 
 vi.mock('@/components/ui/map', () => {
@@ -33,8 +31,7 @@ vi.mock('@/components/ui/map', () => {
           'div',
           {
             'data-testid': 'mock-ui-map',
-            'data-light-style':
-              typeof props.styles?.light === 'string' ? props.styles.light : 'object',
+            'data-light-style': typeof props.styles?.light === 'string' ? props.styles.light : 'object',
             onClick: () =>
               emit('click', {
                 lngLat: { lng: 121.5, lat: 31.2 },
@@ -266,9 +263,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     await flushPromises()
 
     expect(mapSpy.fitBounds).toHaveBeenCalled()
-    expect(wrapper.find('[data-testid="mock-v-geojson"]').attributes('data-layer-type')).toBe(
-      'heatmap',
-    )
+    expect(wrapper.find('[data-testid="mock-v-geojson"]').attributes('data-layer-type')).toBe('heatmap')
 
     const markers = wrapper.findAll('[data-testid="mock-ui-map-marker"]')
     await markers[0]!.trigger('click')
@@ -310,9 +305,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
 
     await wrapper.find('[data-testid="trigger-cluster-click"]').trigger('click')
     await flushPromises()
-    expect(mapSpy.flyTo).toHaveBeenCalledWith(
-      expect.objectContaining({ center: [116.4, 39.9], zoom: 9 }),
-    )
+    expect(mapSpy.flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [116.4, 39.9], zoom: 9 }))
 
     await wrapper.find('[data-testid="trigger-point-click"]').trigger('click')
     expect(onPointClick).toHaveBeenCalledWith(expect.objectContaining({ id: 'hub-shanghai' }))
@@ -358,9 +351,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     expect(inspector.text()).toContain('成都双流冷链枢纽')
     expect(inspector.text()).not.toContain('上海嘉定智慧仓')
 
-    const itemButton = inspector
-      .findAll('button')
-      .find((b) => b.text().includes('成都双流冷链枢纽'))
+    const itemButton = inspector.findAll('button').find((b) => b.text().includes('成都双流冷链枢纽'))
     await itemButton!.trigger('click')
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'hub-chengdu' }))
     inspector.unmount()

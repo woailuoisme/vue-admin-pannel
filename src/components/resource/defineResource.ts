@@ -1,11 +1,6 @@
 import type { FormValues } from '@/components/form'
 import { i18n } from '@/locales'
-import type {
-  ResolvedResourceDefinition,
-  ResourceDefinition,
-  ResourceMetaConfig,
-  ResourceRecord,
-} from './types'
+import type { ResolvedResourceDefinition, ResourceDefinition, ResourceMetaConfig, ResourceRecord } from './types'
 
 /** 声明式定义业务资源，自动补全默认 REST endpoint、标准路由映射与约定式 i18n 键 */
 export function defineResource<
@@ -29,15 +24,10 @@ export function defineResource<
     icon: definition.meta.icon,
     label: definition.meta.label ?? (() => i18n.global.t(`nav.${prefix ?? definition.name}`)),
     title: definition.meta.title ?? (() => i18n.global.t(`${prefix ?? definition.name}.title`)),
-    description:
-      definition.meta.description ??
-      (prefix ? () => i18n.global.t(`${prefix}.description`) : undefined),
+    description: definition.meta.description ?? (prefix ? () => i18n.global.t(`${prefix}.description`) : undefined),
     searchPlaceholder:
-      definition.meta.searchPlaceholder ??
-      (prefix ? () => i18n.global.t(`${prefix}.searchPlaceholder`) : undefined),
-    createLabel:
-      definition.meta.createLabel ??
-      (prefix ? () => i18n.global.t(`${prefix}.createBtn`) : undefined),
+      definition.meta.searchPlaceholder ?? (prefix ? () => i18n.global.t(`${prefix}.searchPlaceholder`) : undefined),
+    createLabel: definition.meta.createLabel ?? (prefix ? () => i18n.global.t(`${prefix}.createBtn`) : undefined),
   }
 
   const messages =

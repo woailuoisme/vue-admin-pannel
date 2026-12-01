@@ -8,14 +8,7 @@ export interface SparklinePoint {
 }
 
 export type SparklineType = 'area' | 'bar'
-export type SparklineTone =
-  | 'auto'
-  | 'primary'
-  | 'success'
-  | 'warning'
-  | 'destructive'
-  | 'danger'
-  | 'neutral'
+export type SparklineTone = 'auto' | 'primary' | 'success' | 'warning' | 'destructive' | 'danger' | 'neutral'
 
 const {
   values = undefined,
@@ -49,9 +42,7 @@ const normalizedPoints = computed<readonly SparklinePoint[]>(() => {
     return points.filter((p) => typeof p.value === 'number' && Number.isFinite(p.value))
   }
   if (!values) return []
-  return values
-    .filter((v) => typeof v === 'number' && Number.isFinite(v))
-    .map((value) => ({ value }))
+  return values.filter((v) => typeof v === 'number' && Number.isFinite(v)).map((value) => ({ value }))
 })
 
 const firstVal = computed(() => normalizedPoints.value[0]?.value ?? 0)
@@ -161,8 +152,7 @@ function onPointerMove(event: PointerEvent) {
   if (rect.width <= 0) return
   const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
   const len = normalizedPoints.value.length
-  hoveredIndex.value =
-    type === 'bar' ? Math.min(len - 1, Math.floor(ratio * len)) : Math.round(ratio * (len - 1))
+  hoveredIndex.value = type === 'bar' ? Math.min(len - 1, Math.floor(ratio * len)) : Math.round(ratio * (len - 1))
 }
 
 function onPointerLeave() {
@@ -210,11 +200,7 @@ function onPointerLeave() {
             <stop offset="100%" :stop-color="strokeColor" stop-opacity="0.02" />
           </linearGradient>
         </defs>
-        <polygon
-          v-if="normalizedPoints.length > 1"
-          :points="areaGeometry.area"
-          :fill="`url(#${gradientId})`"
-        />
+        <polygon v-if="normalizedPoints.length > 1" :points="areaGeometry.area" :fill="`url(#${gradientId})`" />
         <polyline
           v-if="normalizedPoints.length > 1"
           :points="areaGeometry.polyline"
@@ -235,10 +221,7 @@ function onPointerLeave() {
       </template>
     </svg>
 
-    <span
-      v-if="showLatest || (showDelta && deltaPercent !== null)"
-      class="flex items-baseline gap-1"
-    >
+    <span v-if="showLatest || (showDelta && deltaPercent !== null)" class="flex items-baseline gap-1">
       <span v-if="showLatest" class="text-xs font-medium text-foreground tabular-nums">
         {{ formattedLatest ?? latestVal.toLocaleString() }}
       </span>

@@ -22,9 +22,7 @@ import { fetchShowcaseMetrics } from '../api'
 
 const loading = shallowRef(false)
 const pollingEnabled = shallowRef(false)
-const trafficChartType = shallowRef<'area' | 'stacked-area' | 'line' | 'bar' | 'stacked-bar'>(
-  'area',
-)
+const trafficChartType = shallowRef<'area' | 'stacked-area' | 'line' | 'bar' | 'stacked-bar'>('area')
 const trafficFilters = shallowRef<WidgetFilterValues>({
   curveType: 'monotone',
   showAvgLine: true,
@@ -59,9 +57,7 @@ const scatterData = computed(() => data.value?.scatter ?? [])
 const totalRequests = computed(() => trafficData.value.reduce((acc, p) => acc + p.requests, 0))
 const avgLatency = computed(() => {
   if (trafficData.value.length === 0) return 0
-  return Math.round(
-    trafficData.value.reduce((acc, p) => acc + p.latencyMs, 0) / trafficData.value.length,
-  )
+  return Math.round(trafficData.value.reduce((acc, p) => acc + p.latencyMs, 0) / trafficData.value.length)
 })
 
 const statItems = computed<Stat[]>(() => [
@@ -169,9 +165,7 @@ async function refreshMetrics(silent = false) {
   const result = await refetch()
   if (result.error) {
     if (!silent) {
-      notify.error(
-        result.error instanceof Error ? result.error.message : '刷新指标失败，请稍后重试',
-      )
+      notify.error(result.error instanceof Error ? result.error.message : '刷新指标失败，请稍后重试')
     }
     return
   }
@@ -189,13 +183,7 @@ async function handleSilentPollingRefresh() {
 }
 
 function onTrafficTypeChange(val: string) {
-  if (
-    val === 'area' ||
-    val === 'stacked-area' ||
-    val === 'line' ||
-    val === 'bar' ||
-    val === 'stacked-bar'
-  ) {
+  if (val === 'area' || val === 'stacked-area' || val === 'line' || val === 'bar' || val === 'stacked-bar') {
     trafficChartType.value = val
   }
 }
@@ -221,9 +209,7 @@ function onChannelTypeChange(val: string) {
               :model-value="loading"
               @update:model-value="loading = Boolean($event)"
             />
-            <Label for="showcase-widget-loading" class="cursor-pointer text-sm">
-              模拟加载骨架
-            </Label>
+            <Label for="showcase-widget-loading" class="cursor-pointer text-sm"> 模拟加载骨架 </Label>
           </div>
           <div class="flex items-center gap-2">
             <Switch
@@ -231,9 +217,7 @@ function onChannelTypeChange(val: string) {
               :model-value="pollingEnabled"
               @update:model-value="pollingEnabled = Boolean($event)"
             />
-            <Label for="showcase-widget-polling" class="cursor-pointer text-sm">
-              5 秒自动轮询
-            </Label>
+            <Label for="showcase-widget-polling" class="cursor-pointer text-sm"> 5 秒自动轮询 </Label>
           </div>
           <Button
             type="button"

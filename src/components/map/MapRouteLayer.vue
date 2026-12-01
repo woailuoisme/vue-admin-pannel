@@ -58,9 +58,7 @@ const resolvedOpacity = computed(() => (active ? 0.96 : opacity))
 
 const distanceKm = computed(() => computeRouteDistanceKm(coordinates))
 const startCoord = computed(() => coordinates[0] ?? null)
-const endCoord = computed(() =>
-  coordinates.length > 1 ? (coordinates[coordinates.length - 1] ?? null) : null,
-)
+const endCoord = computed(() => (coordinates.length > 1 ? (coordinates[coordinates.length - 1] ?? null) : null))
 const progressCoord = computed(() => {
   if (progress === undefined) return null
   return interpolateRoutePosition(coordinates, progress)

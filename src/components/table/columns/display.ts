@@ -18,13 +18,7 @@ import type { BadgeVariants } from '@/components/ui/badge'
 import type { DeepKeyOf } from '@/lib/path'
 import { cn } from 'cn'
 import { BaseColumn } from './base-column'
-import {
-  renderCellShell,
-  resolveIconComponent,
-  resolveRowOption,
-  resolveText,
-  type TextOrFn,
-} from './cell-render'
+import { renderCellShell, resolveIconComponent, resolveRowOption, resolveText, type TextOrFn } from './cell-render'
 
 export interface TextColumnBadgeOptions<TData, TValue> {
   variant?: BadgeVariants['variant'] | ((value: TValue, row: TData) => BadgeVariants['variant'])
@@ -33,10 +27,10 @@ export interface TextColumnBadgeOptions<TData, TValue> {
 
 export type StatusColumnEntry = StatusBadgeEntry
 
-export class TextColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseColumn<TData, TValue> {
+export class TextColumn<TData extends object = Record<string, unknown>, TValue = unknown> extends BaseColumn<
+  TData,
+  TValue
+> {
   private formatFn?: (value: TValue, row: TData) => string
   private badgeOpt?: boolean | TextColumnBadgeOptions<TData, TValue>
   private iconComp?: Component
@@ -116,12 +110,7 @@ export class TextColumn<
   protected renderCell(row: TData, value: TValue): VNodeChild {
     if (Array.isArray(value)) {
       const presented = presentTextValue(value, { tagLimit: this.tagLimit })
-      return renderCellShell(
-        row,
-        (!presented.isEmpty ? value : null) as TValue,
-        presented.node,
-        this.getShellOptions(),
-      )
+      return renderCellShell(row, (!presented.isEmpty ? value : null) as TValue, presented.node, this.getShellOptions())
     }
 
     const formatted = this.formatFn ? this.formatFn(value, row) : value == null ? '' : String(value)
@@ -149,13 +138,7 @@ export class TextColumn<
       extraClass: cn(!this.badgeOpt && this.shouldTruncate && 'truncate', extraClass) || undefined,
     })
 
-    return renderCellShell(
-      row,
-      value,
-      presented.node,
-      this.getShellOptions(),
-      presented.autoTooltip,
-    )
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip)
   }
 }
 
@@ -183,9 +166,7 @@ export class StatusColumn<
   }
 
   options(
-    map:
-      | Partial<Record<TValue, StatusColumnEntry>>
-      | ((row: TData) => Partial<Record<TValue, StatusColumnEntry>>),
+    map: Partial<Record<TValue, StatusColumnEntry>> | ((row: TData) => Partial<Record<TValue, StatusColumnEntry>>),
   ): this {
     this.statusMap = map
     return this
@@ -225,10 +206,10 @@ export class StatusColumn<
   }
 }
 
-export class BooleanColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = boolean,
-> extends BaseColumn<TData, TValue> {
+export class BooleanColumn<TData extends object = Record<string, unknown>, TValue = boolean> extends BaseColumn<
+  TData,
+  TValue
+> {
   private displayVariant: 'badge' | 'icon' | 'text' = 'badge'
   private trueLabelOpt?: TextOrFn
   private falseLabelOpt?: TextOrFn
@@ -303,20 +284,14 @@ export class BooleanColumn<
       hasExplicitTooltip: Boolean(this.tooltipOpt),
     })
 
-    return renderCellShell(
-      row,
-      value,
-      presented.node,
-      this.getShellOptions(),
-      presented.autoTooltip,
-    )
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip)
   }
 }
 
-export class LinkColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = string | null,
-> extends BaseColumn<TData, TValue> {
+export class LinkColumn<TData extends object = Record<string, unknown>, TValue = string | null> extends BaseColumn<
+  TData,
+  TValue
+> {
   private linkKind: 'url' | 'email' | 'phone' = 'url'
   private hrefResolver?: (value: TValue, row: TData) => string | undefined
   private linkLabelResolver?: (value: TValue, row: TData) => string
@@ -376,10 +351,10 @@ export class LinkColumn<
   }
 }
 
-export class IconColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseColumn<TData, TValue> {
+export class IconColumn<TData extends object = Record<string, unknown>, TValue = unknown> extends BaseColumn<
+  TData,
+  TValue
+> {
   private isBoolean = false
   private iconComp?: Component
   private iconResolver?: (value: TValue, row: TData) => Component | undefined
@@ -532,8 +507,7 @@ export class ImageColumn<
 
   protected renderCell(row: TData, value: TValue): VNodeChild {
     const defaultAlt = typeof this.altOpt === 'function' ? this.altOpt(row) : (this.altOpt ?? '')
-    const fallbackText =
-      typeof this.fallbackOpt === 'function' ? this.fallbackOpt(row) : (this.fallbackOpt ?? '')
+    const fallbackText = typeof this.fallbackOpt === 'function' ? this.fallbackOpt(row) : (this.fallbackOpt ?? '')
     const presented = presentImageValue(value, {
       alt: defaultAlt,
       fallback: fallbackText,
@@ -549,17 +523,15 @@ export class ImageColumn<
       title: resolveText(this.headerText),
     })
 
-    const normalizedRaw = (
-      !presented.isEmpty ? (presented.copyValue ?? fallbackText) : null
-    ) as TValue
+    const normalizedRaw = (!presented.isEmpty ? (presented.copyValue ?? fallbackText) : null) as TValue
     return renderCellShell(row, normalizedRaw, presented.node, this.getShellOptions())
   }
 }
 
-export class ColorColumn<
-  TData extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseColumn<TData, TValue> {
+export class ColorColumn<TData extends object = Record<string, unknown>, TValue = unknown> extends BaseColumn<
+  TData,
+  TValue
+> {
   private showLabelFlag = true
 
   static make<TData extends object = Record<string, unknown>, TValue = unknown>(

@@ -84,8 +84,7 @@ export class Stat {
   }
 
   progress(valueOrCfg: number | StatProgressConfig, max = 100, label?: string): this {
-    this.config.progress =
-      typeof valueOrCfg === 'number' ? { value: valueOrCfg, max, label } : valueOrCfg
+    this.config.progress = typeof valueOrCfg === 'number' ? { value: valueOrCfg, max, label } : valueOrCfg
     return this
   }
 

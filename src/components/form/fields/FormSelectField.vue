@@ -107,12 +107,7 @@ function onUpdate(val: unknown) {
         <SelectItem v-if="gIdx === 0 && nullableText && !config.multiple" :value="NULL_SENTINEL">
           {{ nullableText }}
         </SelectItem>
-        <SelectItem
-          v-for="opt in grp.options"
-          :key="opt.value"
-          :value="opt.value"
-          :disabled="opt.disabled"
-        >
+        <SelectItem v-for="opt in grp.options" :key="opt.value" :value="opt.value" :disabled="opt.disabled">
           {{ opt.label }}
         </SelectItem>
       </SelectGroup>

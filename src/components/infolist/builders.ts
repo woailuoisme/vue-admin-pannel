@@ -1,11 +1,6 @@
 import type { Component, VNodeChild } from 'vue'
 import type { Action } from '@/components/action'
-import type {
-  ImageDisplayAspect,
-  ImageDisplayLayout,
-  ImageDisplayShape,
-  ImageDisplaySize,
-} from '@/components/display'
+import type { ImageDisplayAspect, ImageDisplayLayout, ImageDisplayShape, ImageDisplaySize } from '@/components/display'
 import { BaseSchemaNodeBuilder, resolveSchemaNodes } from '@/components/schema'
 import type { LayoutGridColumns } from '@/lib/layout-grid'
 import type { DeepKeyOf, DeepValue } from '@/lib/path'
@@ -124,10 +119,11 @@ export interface StatusEntryMapItem {
   icon?: Component
 }
 
-export class TextEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryBuilder<TRecord, TextEntryConfig<TRecord, TValue>, TValue> {
+export class TextEntry<TRecord extends object = Record<string, unknown>, TValue = unknown> extends BaseEntryBuilder<
+  TRecord,
+  TextEntryConfig<TRecord, TValue>,
+  TValue
+> {
   static make<
     TRecord extends object = Record<string, unknown>,
     TName extends DeepKeyOf<NoInfer<TRecord>> = DeepKeyOf<NoInfer<TRecord>>,
@@ -144,9 +140,7 @@ export class TextEntry<
     return this
   }
 
-  statusDot(
-    tone: InfoStatusTone | ((value: TValue, record: TRecord) => InfoStatusTone | undefined),
-  ): this {
+  statusDot(tone: InfoStatusTone | ((value: TValue, record: TRecord) => InfoStatusTone | undefined)): this {
     this.config.statusDot = tone
     return this
   }
@@ -218,15 +212,11 @@ export class StatusEntry<
     name: TName,
   ): StatusEntry<
     TRecord,
-    Extract<DeepValue<TRecord, TName>, string> extends never
-      ? string
-      : Extract<DeepValue<TRecord, TName>, string>
+    Extract<DeepValue<TRecord, TName>, string> extends never ? string : Extract<DeepValue<TRecord, TName>, string>
   > {
     return new StatusEntry<
       TRecord,
-      Extract<DeepValue<TRecord, TName>, string> extends never
-        ? string
-        : Extract<DeepValue<TRecord, TName>, string>
+      Extract<DeepValue<TRecord, TName>, string> extends never ? string : Extract<DeepValue<TRecord, TName>, string>
     >({
       kind: 'text',
       name,
@@ -249,10 +239,11 @@ export class StatusEntry<
   }
 }
 
-export class MoneyEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = number,
-> extends BaseEntryBuilder<TRecord, TextEntryConfig<TRecord, TValue>, TValue> {
+export class MoneyEntry<TRecord extends object = Record<string, unknown>, TValue = number> extends BaseEntryBuilder<
+  TRecord,
+  TextEntryConfig<TRecord, TValue>,
+  TValue
+> {
   private moneyCfg: { cents?: boolean; currency?: string; locale?: string } = {
     cents: true,
     currency: 'CNY',
@@ -290,10 +281,11 @@ export class MoneyEntry<
   }
 }
 
-export class NumberEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = number,
-> extends BaseEntryBuilder<TRecord, TextEntryConfig<TRecord, TValue>, TValue> {
+export class NumberEntry<TRecord extends object = Record<string, unknown>, TValue = number> extends BaseEntryBuilder<
+  TRecord,
+  TextEntryConfig<TRecord, TValue>,
+  TValue
+> {
   private numberCfg: { decimals?: number; locale?: string; trend?: boolean } = {}
 
   static make<TRecord extends object = Record<string, unknown>>(
@@ -353,10 +345,11 @@ export class DateTimeEntry<
   }
 }
 
-export class LinkEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = string,
-> extends BaseEntryBuilder<TRecord, TextEntryConfig<TRecord, TValue>, TValue> {
+export class LinkEntry<TRecord extends object = Record<string, unknown>, TValue = string> extends BaseEntryBuilder<
+  TRecord,
+  TextEntryConfig<TRecord, TValue>,
+  TValue
+> {
   private linkCfg: NonNullable<TextEntryConfig<TRecord, TValue>['link']> = {
     kind: 'url',
     external: true,
@@ -419,10 +412,11 @@ export class LinkEntry<
   }
 }
 
-export class IconEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryBuilder<TRecord, IconEntryConfig<TRecord, TValue>, TValue> {
+export class IconEntry<TRecord extends object = Record<string, unknown>, TValue = unknown> extends BaseEntryBuilder<
+  TRecord,
+  IconEntryConfig<TRecord, TValue>,
+  TValue
+> {
   static make<
     TRecord extends object = Record<string, unknown>,
     TName extends DeepKeyOf<NoInfer<TRecord>> = DeepKeyOf<NoInfer<TRecord>>,
@@ -460,10 +454,11 @@ export class IconEntry<
   }
 }
 
-export class ImageEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryBuilder<TRecord, ImageEntryConfig<TRecord, TValue>, TValue> {
+export class ImageEntry<TRecord extends object = Record<string, unknown>, TValue = unknown> extends BaseEntryBuilder<
+  TRecord,
+  ImageEntryConfig<TRecord, TValue>,
+  TValue
+> {
   static make<
     TRecord extends object = Record<string, unknown>,
     TName extends DeepKeyOf<NoInfer<TRecord>> = DeepKeyOf<NoInfer<TRecord>>,
@@ -531,10 +526,11 @@ export class ImageEntry<
   }
 }
 
-export class ColorEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = string,
-> extends BaseEntryBuilder<TRecord, ColorEntryConfig<TRecord, TValue>, TValue> {
+export class ColorEntry<TRecord extends object = Record<string, unknown>, TValue = string> extends BaseEntryBuilder<
+  TRecord,
+  ColorEntryConfig<TRecord, TValue>,
+  TValue
+> {
   static make<TRecord extends object = Record<string, unknown>>(
     name: DeepKeyOf<NoInfer<TRecord>>,
   ): ColorEntry<TRecord, string> {
@@ -551,10 +547,11 @@ export class ColorEntry<
   }
 }
 
-export class CodeEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryBuilder<TRecord, CodeEntryConfig<TRecord, TValue>, TValue> {
+export class CodeEntry<TRecord extends object = Record<string, unknown>, TValue = unknown> extends BaseEntryBuilder<
+  TRecord,
+  CodeEntryConfig<TRecord, TValue>,
+  TValue
+> {
   static make<TRecord extends object = Record<string, unknown>>(
     name: DeepKeyOf<NoInfer<TRecord>>,
   ): CodeEntry<TRecord, unknown> {
@@ -601,9 +598,11 @@ export class KeyValueEntry<
   }
 }
 
-export class ProgressEntry<
-  TRecord extends object = Record<string, unknown>,
-> extends BaseEntryBuilder<TRecord, ProgressEntryConfig<TRecord, number>, number> {
+export class ProgressEntry<TRecord extends object = Record<string, unknown>> extends BaseEntryBuilder<
+  TRecord,
+  ProgressEntryConfig<TRecord, number>,
+  number
+> {
   static make<TRecord extends object = Record<string, unknown>>(
     name: DeepKeyOf<NoInfer<TRecord>>,
   ): ProgressEntry<TRecord> {
@@ -666,9 +665,7 @@ export class RatingEntry<TRecord extends object = Record<string, unknown>> exten
   }
 }
 
-export class SparklineEntry<
-  TRecord extends object = Record<string, unknown>,
-> extends BaseEntryBuilder<
+export class SparklineEntry<TRecord extends object = Record<string, unknown>> extends BaseEntryBuilder<
   TRecord,
   SparklineEntryConfig<TRecord, readonly number[]>,
   readonly number[]
@@ -708,10 +705,9 @@ export class RepeatableEntry<
   TRecord extends object = Record<string, unknown>,
   TItem extends object = Record<string, unknown>,
 > extends BaseEntryBuilder<TRecord, RepeatableEntryConfig<TRecord, TItem>, readonly TItem[]> {
-  static make<
-    TRecord extends object = Record<string, unknown>,
-    TItem extends object = Record<string, unknown>,
-  >(name: DeepKeyOf<NoInfer<TRecord>>): RepeatableEntry<TRecord, TItem> {
+  static make<TRecord extends object = Record<string, unknown>, TItem extends object = Record<string, unknown>>(
+    name: DeepKeyOf<NoInfer<TRecord>>,
+  ): RepeatableEntry<TRecord, TItem> {
     return new RepeatableEntry<TRecord, TItem>({
       kind: 'repeatable',
       name,
@@ -746,10 +742,11 @@ export class RepeatableEntry<
   }
 }
 
-export class CustomEntry<
-  TRecord extends object = Record<string, unknown>,
-  TValue = unknown,
-> extends BaseEntryBuilder<TRecord, CustomEntryConfig<TRecord, TValue>, TValue> {
+export class CustomEntry<TRecord extends object = Record<string, unknown>, TValue = unknown> extends BaseEntryBuilder<
+  TRecord,
+  CustomEntryConfig<TRecord, TValue>,
+  TValue
+> {
   static make<
     TRecord extends object = Record<string, unknown>,
     TName extends DeepKeyOf<NoInfer<TRecord>> = DeepKeyOf<NoInfer<TRecord>>,

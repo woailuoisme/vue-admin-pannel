@@ -12,11 +12,7 @@ import {
   type ResourceRecord,
 } from '@/components/resource'
 import { useUrlQuerySync } from '@/components/table/composables/useUrlQuerySync'
-import {
-  categoriesResource,
-  categoryFormSchema,
-  type CategoryItem,
-} from '@/features/categories/resource'
+import { categoriesResource, categoryFormSchema, type CategoryItem } from '@/features/categories/resource'
 import { createOrderSchema, ORDER_STATUS_CATALOG, ordersResource } from '@/features/orders/resource'
 import { productFormSchema, productsResource } from '@/features/products/resource'
 import { ApiError } from '@/lib/api-error'
@@ -26,11 +22,7 @@ import { i18n } from '@/locales'
 
 function createMockDataProvider(
   overrides: {
-    getList?: (
-      resource: string,
-      params: ListQueryParams,
-      signal?: AbortSignal,
-    ) => Promise<PaginatedResponse<unknown>>
+    getList?: (resource: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<unknown>>
     getOne?: (resource: string, id: string, signal?: AbortSignal) => Promise<unknown>
     create?: (resource: string, payload: unknown) => Promise<unknown>
     update?: (resource: string, id: string, data: unknown) => Promise<unknown>
@@ -46,10 +38,8 @@ function createMockDataProvider(
         })) as Promise<PaginatedResponse<never>>,
     getOne: (resource, id, signal) =>
       (overrides.getOne?.(resource, id, signal) ?? Promise.resolve({})) as Promise<never>,
-    create: (resource, payload) =>
-      (overrides.create?.(resource, payload) ?? Promise.resolve({})) as Promise<never>,
-    update: (resource, id, data) =>
-      (overrides.update?.(resource, id, data) ?? Promise.resolve({})) as Promise<never>,
+    create: (resource, payload) => (overrides.create?.(resource, payload) ?? Promise.resolve({})) as Promise<never>,
+    update: (resource, id, data) => (overrides.update?.(resource, id, data) ?? Promise.resolve({})) as Promise<never>,
     deleteOne: (resource, id) => overrides.deleteOne?.(resource, id) ?? Promise.resolve(),
   }
 }
@@ -182,12 +172,10 @@ describe('Feature Resources & Deepened Engine Seams', () => {
     await vueRouter.push('/categories')
     await vueRouter.isReady()
 
-    const updateSpy = vi.fn<(_res: string, id: string, data: unknown) => Promise<unknown>>(
-      async (_res, id, data) => ({
-        id,
-        ...(data as object),
-      }),
-    )
+    const updateSpy = vi.fn<(_res: string, id: string, data: unknown) => Promise<unknown>>(async (_res, id, data) => ({
+      id,
+      ...(data as object),
+    }))
     const deleteSpy = vi.fn<(_res: string, _id: string) => Promise<void>>(async () => undefined)
     const getListSpy = vi.fn<() => Promise<PaginatedResponse<unknown>>>(async () => ({
       items: [
@@ -280,12 +268,10 @@ describe('Feature Resources & Deepened Engine Seams', () => {
       create: vi.fn<() => Promise<never>>(async () => {
         throw new ApiError(422, { code: 'VALIDATION_FAILED', message: 'Bad payload' })
       }),
-      update: vi.fn<(_res: string, id: string, data: unknown) => Promise<unknown>>(
-        async (_res, id, data) => ({
-          id,
-          ...(data as object),
-        }),
-      ),
+      update: vi.fn<(_res: string, id: string, data: unknown) => Promise<unknown>>(async (_res, id, data) => ({
+        id,
+        ...(data as object),
+      })),
       deleteOne: vi.fn<() => Promise<void>>(async () => undefined),
     })
 
@@ -304,28 +290,19 @@ describe('Feature Resources & Deepened Engine Seams', () => {
         onDelete,
       },
       global: {
-        plugins: [
-          i18n,
-          router,
-          [VueQueryPlugin, { queryClient }],
-          createResourcePlugin({ dataProvider }),
-        ],
+        plugins: [i18n, router, [VueQueryPlugin, { queryClient }], createResourcePlugin({ dataProvider })],
       },
     })
 
     await flushPromises()
-    const editBtn = Array.from(document.body.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === '编辑',
-    )
+    const editBtn = Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent?.trim() === '编辑')
     expect(editBtn).toBeDefined()
     editBtn!.click()
     await flushPromises()
     expect(onEdit).toHaveBeenCalledTimes(1)
     previewWrapper.unmount()
 
-    let muts!: ReturnType<
-      typeof useResourceMutations<ResourceRecord, { name: string }, { name?: string }>
-    >
+    let muts!: ReturnType<typeof useResourceMutations<ResourceRecord, { name: string }, { name?: string }>>
     const MutationHost = defineComponent({
       setup() {
         muts = useResourceMutations({ resource: 'orders' })

@@ -89,11 +89,7 @@ function createShowcaseRouter(initialPath = '/showcase/form') {
   return { router, initialPath }
 }
 
-async function mountShowcaseComponent(
-  component: unknown,
-  path: string,
-  stubs?: Record<string, boolean>,
-) {
+async function mountShowcaseComponent(component: unknown, path: string, stubs?: Record<string, boolean>) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const queryClient = new QueryClient({
@@ -186,10 +182,7 @@ describe('Showcase Pages & Navigation Group', () => {
       '/showcase/realtime',
     ])
     expect(navGroupsResult!.isNodeOpen(showcaseRoot!)).toBe(true)
-    expect(navGroupsResult!.breadcrumbs.value.map((b) => b.title)).toEqual([
-      '组件演示',
-      '数据表格 Table',
-    ])
+    expect(navGroupsResult!.breadcrumbs.value.map((b) => b.title)).toEqual(['组件演示', '数据表格 Table'])
     expect(navGroupsResult!.activeSectionTitle.value).toBe('数据表格 Table')
     probeWrapper.unmount()
   })
@@ -252,9 +245,7 @@ describe('Showcase Pages & Navigation Group', () => {
     expect(wrapper.text()).toContain('4.9')
     expect(wrapper.text()).toContain('(248)')
 
-    const variantTab = wrapper
-      .findAll('[role="tab"]')
-      .find((el) => el.text().includes('图片与列变体矩阵'))
+    const variantTab = wrapper.findAll('[role="tab"]').find((el) => el.text().includes('图片与列变体矩阵'))
     expect(variantTab).toBeDefined()
     await activateTab(variantTab!)
     await vi.waitFor(() => expect(wrapper.text()).toContain('docs.example.com/edge-gateway'))

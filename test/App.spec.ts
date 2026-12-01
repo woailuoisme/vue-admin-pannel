@@ -22,12 +22,7 @@ describe('App', () => {
 
     const wrapper = mount(App, {
       global: {
-        plugins: [
-          createPinia(),
-          [VueQueryPlugin, { queryClient: new QueryClient() }],
-          i18n,
-          router,
-        ],
+        plugins: [createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], i18n, router],
       },
     })
 

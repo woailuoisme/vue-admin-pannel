@@ -77,9 +77,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
     expect(body.className).toContain('overflow-y-auto')
 
     // Click fullscreen toggle -> enters fullscreen
-    const fsBtn = document.body.querySelector(
-      '[data-slot="overlay-fullscreen-toggle"]',
-    ) as HTMLButtonElement
+    const fsBtn = document.body.querySelector('[data-slot="overlay-fullscreen-toggle"]') as HTMLButtonElement
     expect(fsBtn).toBeTruthy()
     expect(fsBtn.getAttribute('aria-label')).toBe('全屏显示')
     fsBtn.click()
@@ -90,17 +88,13 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
     expect(dialogContent.className).toContain('h-dvh')
 
     // First Escape exits fullscreen without closing dialog
-    dialogContent.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-    )
+    dialogContent.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     await flushPromises()
     expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeTruthy()
     expect(fsBtn.getAttribute('aria-label')).toBe('全屏显示')
 
     // Second Escape closes dialog
-    dialogContent.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-    )
+    dialogContent.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     await flushPromises()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
     wrapper.unmount()
@@ -198,9 +192,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
     await flushPromises()
 
     const dialogContent = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
-    dialogContent.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-    )
+    dialogContent.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     await flushPromises()
 
     expect(document.body.textContent).toContain('放弃未保存的更改')

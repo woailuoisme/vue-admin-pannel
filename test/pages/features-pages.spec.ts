@@ -169,9 +169,7 @@ describe('Features: auth & overview modules', () => {
     await router.push('/')
     await router.isReady()
 
-    mockFetchOverview.mockImplementation(async (r) =>
-      createOverviewSample(r as '7d' | '30d' | '90d'),
-    )
+    mockFetchOverview.mockImplementation(async (r) => createOverviewSample(r as '7d' | '30d' | '90d'))
 
     const wrapper = mount(OverviewDashboard, {
       global: {

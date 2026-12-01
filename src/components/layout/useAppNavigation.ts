@@ -34,9 +34,7 @@ export function useAppNavigation(schema: AppNavigationSchema = appNavigation) {
   const navGroups = computed<readonly ResolvedNavGroup[]>(() => resolved.value.groups)
   const extraRoutes = computed<readonly ResolvedNavItem[]>(() => resolved.value.extraRoutes)
 
-  const allNavItems = computed<NavFlatLeafItem[]>(() =>
-    flattenNavLeafItems(navGroups.value, extraRoutes.value),
-  )
+  const allNavItems = computed<NavFlatLeafItem[]>(() => flattenNavLeafItems(navGroups.value, extraRoutes.value))
 
   const detailTitle = computed(() => {
     const rawId = (route.params as Record<string, unknown>).id
@@ -48,9 +46,7 @@ export function useAppNavigation(schema: AppNavigationSchema = appNavigation) {
     findNavBreadcrumbTrail(navGroups.value, extraRoutes.value, route.path, detailTitle.value),
   )
 
-  const activeSectionTitle = computed<string>(
-    () => breadcrumbs.value.at(-1)?.title ?? t('nav.overview'),
-  )
+  const activeSectionTitle = computed<string>(() => breadcrumbs.value.at(-1)?.title ?? t('nav.overview'))
 
   const openMap = useStorage<Record<string, boolean>>(NAV_OPEN_STORAGE_KEY, {})
 

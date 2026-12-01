@@ -138,10 +138,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
             .copyable({ format: (r) => r.sku, mode: 'hover' })
             .description((r) => r.sku),
           TextColumn.make<ShowcaseRow, string[]>('tags').label('Tags').limitList(2),
-          MoneyColumn.make<ShowcaseRow>('priceCents')
-            .label('Price')
-            .headerTooltip('Unit price info')
-            .summary(['sum']),
+          MoneyColumn.make<ShowcaseRow>('priceCents').label('Price').headerTooltip('Unit price info').summary(['sum']),
           ProgressColumn.make<ShowcaseRow>('stock').label('StockLevel').max(100).lowThreshold(10),
           DateTimeColumn.make<ShowcaseRow>('updatedAt').label('Updated').since(),
           IconColumn.make<ShowcaseRow, boolean>('featured')
@@ -153,10 +150,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
             .circular()
             .alt((r) => r.name)
             .fallback('KB'),
-          ImageColumn.make<ShowcaseRow, string[]>('galleryUrls')
-            .id('gallery')
-            .label('Gallery')
-            .limit(2),
+          ImageColumn.make<ShowcaseRow, string[]>('galleryUrls').id('gallery').label('Gallery').limit(2),
           ColorColumn.make<ShowcaseRow, string>('hexColor').label('Color').copyable(),
           SelectColumn.make<ShowcaseRow, ShowcaseRow['status']>('status')
             .label('Status')
@@ -173,10 +167,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
             .inputType('number')
             .validate((v) => (/^\d+$/.test(v) ? null : 'Must be integer'))
             .onUpdate(textInputSpy),
-          CheckboxColumn.make<ShowcaseRow>('featured')
-            .id('featuredCheck')
-            .label('Check')
-            .onUpdate(checkboxSpy),
+          CheckboxColumn.make<ShowcaseRow>('featured').id('featuredCheck').label('Check').onUpdate(checkboxSpy),
           CustomColumn.make<ShowcaseRow, string | null>('note')
             .label('CustomNote')
             .cell(({ getValue }) => h('span', { class: 'italic' }, getValue() ?? 'EmptyNote')),
@@ -500,11 +491,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
           LinkColumn.make<ExtendedRow, string>('website').label('Website').stripProtocol(),
           LinkColumn.make<ExtendedRow, string>('email').label('Email').kind('email'),
           LinkColumn.make<ExtendedRow, string>('phone').label('Phone').kind('phone'),
-          NumberColumn.make<ExtendedRow>('growthRate')
-            .label('Growth')
-            .decimals(1)
-            .suffix('%')
-            .delta(),
+          NumberColumn.make<ExtendedRow>('growthRate').label('Growth').decimals(1).suffix('%').delta(),
           NumberColumn.make<ExtendedRow>('quantity').label('Qty').summary(['sum']),
           RatingColumn.make<ExtendedRow>('score')
             .label('Score')
@@ -596,9 +583,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
         const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
           TextColumn.make<ShowcaseRow, string>('sku').label('SKU').copyable(),
           ToggleColumn.make<ShowcaseRow>('active').label('Active').onUpdate(failingUpdate),
-          TextInputColumn.make<ShowcaseRow, number>('sortOrder')
-            .label('Order')
-            .onUpdate(failingTextUpdate),
+          TextInputColumn.make<ShowcaseRow, number>('sortOrder').label('Order').onUpdate(failingTextUpdate),
         ])
 
         const list = useResourceTable({
@@ -693,10 +678,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
             .layout('strip')
             .shape('rounded')
             .limit(1),
-          ImageColumn.make<MediaRow, string>('staticThumb')
-            .label('StaticThumb')
-            .preview(false)
-            .circular(),
+          ImageColumn.make<MediaRow, string>('staticThumb').label('StaticThumb').preview(false).circular(),
           ImageColumn.make<MediaRow, string>('brokenThumb').label('BrokenThumb').fallback('NF'),
         ])
 
@@ -733,9 +715,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     // Static preview:false does not render a button
     expect(wrapper.find('img[src="https://example.com/static.png"]').exists()).toBe(true)
-    expect(wrapper.findAll('tbody button img[src="https://example.com/static.png"]')).toHaveLength(
-      0,
-    )
+    expect(wrapper.findAll('tbody button img[src="https://example.com/static.png"]')).toHaveLength(0)
 
     // Broken image transitions cleanly to fallback text on error event
     const brokenImg = wrapper.find('img[src="https://example.com/missing.png"]')
@@ -812,10 +792,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     const Host = defineComponent({
       setup() {
         const columns = computed<TableColumnInput<NestedOrderRow>[]>(() => [
-          TextColumn.make<NestedOrderRow>('customer.name')
-            .label('Customer')
-            .placeholder('GuestUser')
-            .prefix('@'),
+          TextColumn.make<NestedOrderRow>('customer.name').label('Customer').placeholder('GuestUser').prefix('@'),
           StatusColumn.make<NestedOrderRow, string>('customer.tier')
             .label('Tier')
             .default('standard')
@@ -827,10 +804,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
             .label('LineTotal')
             .prefix('¥')
             .summary(['sum']),
-          TextColumn.make<NestedOrderRow>('secretNote')
-            .label('SecretNote')
-            .hiddenByDefault()
-            .exportable(false),
+          TextColumn.make<NestedOrderRow>('secretNote').label('SecretNote').hiddenByDefault().exportable(false),
         ])
 
         const list = useResourceTable({

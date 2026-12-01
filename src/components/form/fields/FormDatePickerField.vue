@@ -36,9 +36,7 @@ const open = shallowRef(false)
 
 const mode = computed(() => config.mode ?? 'date')
 const stringValue = computed(() => (typeof modelValue.value === 'string' ? modelValue.value : ''))
-const placeholderText = computed(
-  () => resolveLabel(config.placeholder) || t('form.datePlaceholder'),
-)
+const placeholderText = computed(() => resolveLabel(config.placeholder) || t('form.datePlaceholder'))
 const resolvedPresets = computed(() =>
   (config.presets ?? []).map((preset) => ({
     preset,
@@ -114,9 +112,7 @@ function onUpdateTime(val: string | number) {
   if (mode.value === 'time') {
     modelValue.value = nextTime
   } else {
-    const datePart = stringValue.value
-      ? stringValue.value.slice(0, 10)
-      : new Date().toISOString().slice(0, 10)
+    const datePart = stringValue.value ? stringValue.value.slice(0, 10) : new Date().toISOString().slice(0, 10)
     modelValue.value = `${datePart}T${nextTime}`
   }
   emit('blur')
@@ -192,22 +188,13 @@ function clearValue() {
           </Button>
         </div>
 
-        <RangeCalendar
-          v-if="mode === 'range'"
-          :model-value="rangeCalendarValue"
-          @update:model-value="onSelectRange"
-        />
+        <RangeCalendar v-if="mode === 'range'" :model-value="rangeCalendarValue" @update:model-value="onSelectRange" />
 
         <template v-else>
           <Calendar :model-value="calendarValue" @update:model-value="onSelectDate" />
           <div v-if="mode === 'datetime'" class="flex items-center gap-2 border-t px-3 py-2">
             <Clock class="size-3.5 text-muted-foreground" />
-            <Input
-              type="time"
-              class="h-8 text-xs"
-              :model-value="timePart"
-              @update:model-value="onUpdateTime"
-            />
+            <Input type="time" class="h-8 text-xs" :model-value="timePart" @update:model-value="onUpdateTime" />
           </div>
         </template>
       </PopoverContent>

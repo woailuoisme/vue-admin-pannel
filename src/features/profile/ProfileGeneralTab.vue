@@ -69,10 +69,7 @@ function handleReset() {
             >
               {{ t('profile.resetChanges') }}
             </Button>
-            <Button
-              type="submit"
-              :disabled="!formContext.isDirty.value || formContext.isSubmitting.value"
-            >
+            <Button type="submit" :disabled="!formContext.isDirty.value || formContext.isSubmitting.value">
               <Spinner v-if="formContext.isSubmitting.value" data-icon="inline-start" />
               {{ t('profile.saveProfile') }}
             </Button>

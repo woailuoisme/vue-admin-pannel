@@ -3,11 +3,7 @@ import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ConfirmDialog } from '@/components/feedback'
 import { hasWizardNode, SchemaForm } from '@/components/form'
-import {
-  AdaptiveOverlay,
-  resolveOverlayOptions,
-  type ResolvedOverlayOptions,
-} from '@/components/overlay'
+import { AdaptiveOverlay, resolveOverlayOptions, type ResolvedOverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { resolveActionValue } from './Action'
@@ -62,21 +58,15 @@ const modalDefaultValues = computed(() => {
   return modalConfig.value.defaultValues(modalCtx.value)
 })
 const modalBadgeText = computed(() =>
-  modalMounted.value
-    ? resolveActionValue(modalMounted.value.action.badge, modalCtx.value)
-    : undefined,
+  modalMounted.value ? resolveActionValue(modalMounted.value.action.badge, modalCtx.value) : undefined,
 )
 const modalTitle = computed(() =>
   modalConfig.value ? (resolveActionValue(modalConfig.value.title, modalCtx.value) ?? '') : '',
 )
 const modalDescription = computed(() =>
-  modalConfig.value?.description
-    ? resolveActionValue(modalConfig.value.description, modalCtx.value)
-    : undefined,
+  modalConfig.value?.description ? resolveActionValue(modalConfig.value.description, modalCtx.value) : undefined,
 )
-const hasWizard = computed(() =>
-  Boolean(modalConfig.value && hasWizardNode(modalConfig.value.schema)),
-)
+const hasWizard = computed(() => Boolean(modalConfig.value && hasWizardNode(modalConfig.value.schema)))
 
 // Keep the resolved container options stable while closing animations run after modalState resets
 const cachedOverlayOptions = shallowRef<ResolvedOverlayOptions | undefined>(undefined)
@@ -133,12 +123,7 @@ async function handleConfirmClick() {
     />
 
     <template v-if="modalConfig && !hasWizard" #footer="{ requestClose }">
-      <Button
-        type="button"
-        variant="outline"
-        :disabled="Boolean(formRef?.isSubmitting)"
-        @click="requestClose"
-      >
+      <Button type="button" variant="outline" :disabled="Boolean(formRef?.isSubmitting)" @click="requestClose">
         {{ t('actions.cancel') }}
       </Button>
       <Button type="button" :disabled="Boolean(formRef?.isSubmitting)" @click="formRef?.submit()">

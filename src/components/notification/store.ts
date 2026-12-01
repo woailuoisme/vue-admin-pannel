@@ -1,11 +1,6 @@
 import { computed, shallowRef } from 'vue'
 import { i18n } from '@/locales'
-import type {
-  InboxNotification,
-  NotificationAction,
-  NotificationPayload,
-  NotificationProvider,
-} from './types'
+import type { InboxNotification, NotificationAction, NotificationPayload, NotificationProvider } from './types'
 
 const STORAGE_KEY = 'vue-admin:notifications:v1'
 const MAX_INBOX_ITEMS = 50
@@ -67,9 +62,7 @@ function getStorage(): Storage | null {
   }
 }
 
-function serializeActions(
-  actions?: readonly NotificationAction[],
-): NotificationAction[] | undefined {
+function serializeActions(actions?: readonly NotificationAction[]): NotificationAction[] | undefined {
   if (!actions?.length) return undefined
   return actions.map((action) => ({
     key: action.key,
@@ -292,9 +285,7 @@ if (import.meta.hot) {
 /** 响应式通知中心组合式：返回只读列表、未读计数及全部状态变更操作 */
 export function useNotificationCenter() {
   const notifications = computed<readonly InboxNotification[]>(() => inboxItems.value)
-  const unreadNotifications = computed(() =>
-    inboxItems.value.filter((item) => item.readAt === null),
-  )
+  const unreadNotifications = computed(() => inboxItems.value.filter((item) => item.readAt === null))
   const unreadCount = computed(() => unreadNotifications.value.length)
 
   return {

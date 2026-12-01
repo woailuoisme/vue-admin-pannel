@@ -7,10 +7,7 @@ export { default as MapToolbarHud, type MapToolbarHudProps } from './MapToolbarH
 export { default as MapLegendHud, type MapLegendHudProps } from './MapLegendHud.vue'
 export { default as MapLocationPicker, type MapLocationPickerProps } from './MapLocationPicker.vue'
 export { default as MapLocationCard, type MapLocationCardProps } from './MapLocationCard.vue'
-export {
-  default as MapInspectorLayout,
-  type MapInspectorLayoutProps,
-} from './MapInspectorLayout.vue'
+export { default as MapInspectorLayout, type MapInspectorLayoutProps } from './MapInspectorLayout.vue'
 
 export {
   MAP_CONTEXT_KEY,

@@ -3,12 +3,7 @@ import { computed, type Component } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import {
-  ActionModalHost,
-  resolveActionValue,
-  useScopedActionRunner,
-  type ActionConfig,
-} from '@/components/action'
+import { ActionModalHost, resolveActionValue, useScopedActionRunner, type ActionConfig } from '@/components/action'
 import { Button, type ButtonVariants } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
@@ -73,12 +68,8 @@ const resolvedActions = computed<ResolvedBulkAction[]>(() => {
     })
 })
 
-const regularActions = computed(() =>
-  resolvedActions.value.filter((a) => a.variant !== 'destructive'),
-)
-const destructiveActions = computed(() =>
-  resolvedActions.value.filter((a) => a.variant === 'destructive'),
-)
+const regularActions = computed(() => resolvedActions.value.filter((a) => a.variant !== 'destructive'))
+const destructiveActions = computed(() => resolvedActions.value.filter((a) => a.variant === 'destructive'))
 const visible = computed(() => selectedIds.value.length > 0 && resolvedActions.value.length > 0)
 
 async function triggerAction(action: ResolvedBulkAction) {
@@ -108,10 +99,7 @@ async function triggerAction(action: ResolvedBulkAction) {
         <span class="text-sm font-medium tabular-nums">
           {{ t('table.selectedCount', { count: selectedIds.length }) }}
         </span>
-        <span
-          v-if="isBusy && progress && progress.total > 0"
-          class="text-xs text-muted-foreground tabular-nums"
-        >
+        <span v-if="isBusy && progress && progress.total > 0" class="text-xs text-muted-foreground tabular-nums">
           {{ progress.settled }} / {{ progress.total }}
         </span>
         <Button variant="ghost" size="xs" :disabled="isBusy" @click="ctx.list.clearSelection()">
@@ -134,11 +122,7 @@ async function triggerAction(action: ResolvedBulkAction) {
       </DefineBulkActionButton>
 
       <div class="flex flex-wrap items-center gap-2">
-        <ReuseBulkActionButton
-          v-for="action in regularActions"
-          :key="action.key"
-          :action="action"
-        />
+        <ReuseBulkActionButton v-for="action in regularActions" :key="action.key" :action="action" />
 
         <Separator
           v-if="regularActions.length > 0 && destructiveActions.length > 0"

@@ -27,9 +27,7 @@ export function evaluateRouteAccess(
 }
 
 /** 创建统一的认证与 CASL RBAC 路由前置守卫 */
-export function createPermissionGuard(
-  ability: AppAbility = appAbility,
-): NavigationGuardWithThis<undefined> {
+export function createPermissionGuard(ability: AppAbility = appAbility): NavigationGuardWithThis<undefined> {
   return async (to, from) => {
     const authStore = useAuthStore()
     await authStore.bootstrapSession()
@@ -47,12 +45,7 @@ export function createPermissionGuard(
       return '/'
     }
 
-    if (
-      authStore.isAuthenticated &&
-      !isPublicRoute &&
-      to.path !== '/403' &&
-      !evaluateRouteAccess(to, ability)
-    ) {
+    if (authStore.isAuthenticated && !isPublicRoute && to.path !== '/403' && !evaluateRouteAccess(to, ability)) {
       if (from.matched.length > 0) {
         notify.warning(i18n.global.t('auth.forbidden'))
       }

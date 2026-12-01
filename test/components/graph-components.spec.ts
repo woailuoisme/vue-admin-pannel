@@ -27,8 +27,7 @@ vi.mock('@unovis/vue', () => {
     VisGraph: defineComponent({
       inheritAttrs: false,
       setup(_, { attrs }) {
-        capturedProps.graphEvents =
-          (attrs.events as Record<string, Record<string, (datum: unknown) => void>>) ?? null
+        capturedProps.graphEvents = (attrs.events as Record<string, Record<string, (datum: unknown) => void>>) ?? null
         return () => null
       },
     }),
@@ -105,9 +104,7 @@ describe('graph components (graph/, Unovis props, immutability)', () => {
       },
     })
 
-    expect(capturedProps.sankeyProps?.['label-fit'] ?? capturedProps.sankeyProps?.labelFit).toBe(
-      FitMode.Wrap,
-    )
+    expect(capturedProps.sankeyProps?.['label-fit'] ?? capturedProps.sankeyProps?.labelFit).toBe(FitMode.Wrap)
     wrapper.unmount()
   })
 
@@ -122,8 +119,9 @@ describe('graph components (graph/, Unovis props, immutability)', () => {
       },
     })
 
-    const tileColor = (capturedProps.treemapProps?.['tile-color'] ??
-      capturedProps.treemapProps?.tileColor) as (node: unknown) => string | undefined
+    const tileColor = (capturedProps.treemapProps?.['tile-color'] ?? capturedProps.treemapProps?.tileColor) as (
+      node: unknown,
+    ) => string | undefined
 
     expect(tileColor({ depth: 1, data: { key: '数码' } })).toBe('var(--chart-1)')
     expect(tileColor({ depth: 1, data: { key: '家居' } })).toBe('var(--chart-2)')

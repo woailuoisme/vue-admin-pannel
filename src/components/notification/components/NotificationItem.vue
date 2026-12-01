@@ -92,10 +92,7 @@ async function handleAction(action: NotificationAction) {
         {{ item.body }}
       </p>
 
-      <div
-        v-if="item.actions?.length || relativeTime"
-        class="flex flex-wrap items-center justify-between gap-2 pt-1"
-      >
+      <div v-if="item.actions?.length || relativeTime" class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div v-if="item.actions?.length" class="flex flex-wrap items-center gap-1.5">
           <Button
             v-for="(action, idx) in item.actions"

@@ -75,9 +75,7 @@ function handleColumnsChange(val: unknown) {
               :model-value="loadingToggle"
               @update:model-value="loadingToggle = Boolean($event)"
             />
-            <Label for="showcase-infolist-loading" class="cursor-pointer text-sm">
-              模拟加载骨架
-            </Label>
+            <Label for="showcase-infolist-loading" class="cursor-pointer text-sm"> 模拟加载骨架 </Label>
           </div>
         </div>
       </template>

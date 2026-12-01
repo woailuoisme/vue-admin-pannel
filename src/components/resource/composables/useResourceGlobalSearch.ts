@@ -1,11 +1,4 @@
-import {
-  onScopeDispose,
-  shallowReadonly,
-  shallowRef,
-  watch,
-  type Component,
-  type ShallowRef,
-} from 'vue'
+import { onScopeDispose, shallowReadonly, shallowRef, watch, type Component, type ShallowRef } from 'vue'
 import { useAsyncDebouncer } from '@tanstack/vue-pacer'
 import type { ResourceRecord } from '../types'
 import { useCan, useDataProvider, useResourceRegistry } from './useResourceContext'
@@ -53,9 +46,7 @@ export function useResourceGlobalSearch() {
         return []
       }
 
-      const searchable = resources.filter(
-        (res) => Boolean(res.globalSearch) && can(res.name, 'list'),
-      )
+      const searchable = resources.filter((res) => Boolean(res.globalSearch) && can(res.name, 'list'))
       if (searchable.length === 0) {
         groups.value = []
         return []

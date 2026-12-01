@@ -115,13 +115,7 @@ function formatFileSize(bytes: number): string {
         </Alert>
 
         <div v-if="config.autoProceed === false && hasIdleFiles" class="flex justify-end">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            :disabled="disabled || isUploading"
-            @click="startUpload"
-          >
+          <Button type="button" size="sm" variant="outline" :disabled="disabled || isUploading" @click="startUpload">
             <Upload data-icon="inline-start" />
             <span>{{ t('form.uploadStart') }}</span>
           </Button>
@@ -129,13 +123,7 @@ function formatFileSize(bytes: number): string {
       </div>
 
       <div v-if="queueFiles.length > 0" ref="queueListRef" class="flex flex-col gap-2">
-        <Attachment
-          v-for="queued in queueFiles"
-          :key="queued.id"
-          :state="queued.status"
-          size="sm"
-          class="w-full"
-        >
+        <Attachment v-for="queued in queueFiles" :key="queued.id" :state="queued.status" size="sm" class="w-full">
           <AttachmentMedia :variant="queued.showPreview ? 'image' : 'icon'">
             <img v-if="queued.showPreview" :src="queued.previewUrl" :alt="queued.name" />
             <FileText v-else />
@@ -153,11 +141,7 @@ function formatFileSize(bytes: number): string {
                 {{ formatFileSize(queued.size) }}
               </span>
             </AttachmentDescription>
-            <Progress
-              v-if="queued.status === 'uploading'"
-              :model-value="queued.percentage"
-              class="mt-1"
-            />
+            <Progress v-if="queued.status === 'uploading'" :model-value="queued.percentage" class="mt-1" />
           </AttachmentContent>
 
           <AttachmentActions class="ml-auto">

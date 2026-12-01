@@ -34,11 +34,7 @@ const {
 }>()
 
 const alignClass = computed(() =>
-  align === 'end'
-    ? 'items-end text-right'
-    : align === 'center'
-      ? 'items-center text-center'
-      : 'items-start text-left',
+  align === 'end' ? 'items-end text-right' : align === 'center' ? 'items-center text-center' : 'items-start text-left',
 )
 
 const copyMode = computed(() => (copyable === 'hover' ? 'hover' : 'always'))

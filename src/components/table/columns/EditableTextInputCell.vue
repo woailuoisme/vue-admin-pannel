@@ -126,11 +126,7 @@ function revert() {
       v-if="editMode === 'click' && !editing"
       type="button"
       :disabled="disabled"
-      :aria-label="
-        ariaLabel
-          ? `${ariaLabel} (${t('table.editable.clickToEdit')})`
-          : t('table.editable.clickToEdit')
-      "
+      :aria-label="ariaLabel ? `${ariaLabel} (${t('table.editable.clickToEdit')})` : t('table.editable.clickToEdit')"
       :class="
         cn(
           'group/edit inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-left text-sm tabular-nums transition-colors',
@@ -148,11 +144,7 @@ function revert() {
       />
     </button>
 
-    <Popover
-      v-else
-      :open="Boolean(errorMessage)"
-      @update:open="(open) => !open && (errorMessage = null)"
-    >
+    <Popover v-else :open="Boolean(errorMessage)" @update:open="(open) => !open && (errorMessage = null)">
       <PopoverAnchor as-child>
         <div ref="inputWrapperRef" class="relative flex items-center gap-1.5">
           <Input

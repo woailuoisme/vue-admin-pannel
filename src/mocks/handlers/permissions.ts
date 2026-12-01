@@ -1,11 +1,6 @@
 import { http } from 'msw'
 import type { UserRole } from '@/lib/api-types'
-import type {
-  MeRolesResponse,
-  PermissionSubjectName,
-  PermissionsResponse,
-  RoleSummary,
-} from '@/types/permission'
+import type { MeRolesResponse, PermissionSubjectName, PermissionsResponse, RoleSummary } from '@/types/permission'
 import { jsonResponse, requireAuth } from '../middleware'
 
 const VIEWER_SUBJECTS: readonly Exclude<PermissionSubjectName, 'all'>[] = [

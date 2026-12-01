@@ -48,9 +48,7 @@ export type ShowcaseServiceRow = {
   tierLabel: string
 }
 
-export type ShowcaseServicePatch = Partial<
-  Pick<ShowcaseServiceRow, 'status' | 'enabled' | 'verified' | 'weightOrder'>
->
+export type ShowcaseServicePatch = Partial<Pick<ShowcaseServiceRow, 'status' | 'enabled' | 'verified' | 'weightOrder'>>
 
 export interface ShowcaseOrderLineItem {
   sku: string

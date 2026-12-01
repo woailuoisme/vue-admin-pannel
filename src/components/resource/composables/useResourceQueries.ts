@@ -28,19 +28,12 @@ export function useResourceOne<TDetail extends ResourceRecord>(options: UseResou
 
   const query = useQuery({
     queryKey: computed(
-      () =>
-        resourceDetailQueryOptions<TDetail>(
-          dataProvider,
-          resolvedResource.value,
-          resolvedId.value ?? '',
-        ).queryKey,
+      () => resourceDetailQueryOptions<TDetail>(dataProvider, resolvedResource.value, resolvedId.value ?? '').queryKey,
     ),
     queryFn: ({ signal }) =>
-      resourceDetailQueryOptions<TDetail>(
-        dataProvider,
-        resolvedResource.value,
-        resolvedId.value ?? '',
-      ).queryFn({ signal }),
+      resourceDetailQueryOptions<TDetail>(dataProvider, resolvedResource.value, resolvedId.value ?? '').queryFn({
+        signal,
+      }),
     enabled: isEnabled,
   })
 
@@ -67,9 +60,7 @@ export interface UseResourceSelectOptions {
 }
 
 /** 获取外键/下拉关联选项列表（对标 Refine useSelect） */
-export function useResourceSelect<TRecord extends ResourceRecord>(
-  options: UseResourceSelectOptions,
-) {
+export function useResourceSelect<TRecord extends ResourceRecord>(options: UseResourceSelectOptions) {
   const dataProvider = useDataProvider()
 
   const query = useQuery({
@@ -110,9 +101,7 @@ export function useResourcePrefetch(resource: string, waitMs = 80) {
   const debouncer = useDebouncer(
     (id: string) => {
       if (!id) return
-      void queryClient.prefetchQuery(
-        resourceDetailQueryOptions(dataProvider, resource, id, { staleTime: 15_000 }),
-      )
+      void queryClient.prefetchQuery(resourceDetailQueryOptions(dataProvider, resource, id, { staleTime: 15_000 }))
     },
     { wait: waitMs },
   )

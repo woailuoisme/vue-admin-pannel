@@ -38,10 +38,7 @@ const { t } = useI18n()
 const column = computed(() => header.column)
 const meta = computed(() => column.value.columnDef.meta as TableColumnMeta | undefined)
 const isSystemCol = computed(
-  () =>
-    column.value.id === 'select' ||
-    column.value.id === 'actions' ||
-    column.value.id === '__index__',
+  () => column.value.id === 'select' || column.value.id === 'actions' || column.value.id === '__index__',
 )
 const isActionsCol = computed(() => column.value.id === 'actions')
 
@@ -54,8 +51,7 @@ const sorted = computed(() => column.value.getIsSorted())
 const hasCustomSize = computed(() => ctx.list.columnSizing.value[column.value.id] !== undefined)
 
 const showMenu = computed(
-  () =>
-    !isSystemCol.value && (canSort.value || canPin.value || canHide.value || hasCustomSize.value),
+  () => !isSystemCol.value && (canSort.value || canPin.value || canHide.value || hasCustomSize.value),
 )
 
 function toggleActionsPin() {
@@ -71,13 +67,7 @@ const headerAlignClass = computed(() => {
 
 <template>
   <div :class="cn('flex items-center gap-1', headerAlignClass)">
-    <Button
-      v-if="canSort"
-      variant="ghost"
-      size="sm"
-      class="-ml-2 px-2"
-      @click="column.toggleSorting(sorted === 'asc')"
-    >
+    <Button v-if="canSort" variant="ghost" size="sm" class="-ml-2 px-2" @click="column.toggleSorting(sorted === 'asc')">
       <FlexRender :header="header" />
       <ArrowUp v-if="sorted === 'asc'" data-icon="inline-end" />
       <ArrowDown v-else-if="sorted === 'desc'" data-icon="inline-end" />
@@ -94,9 +84,7 @@ const headerAlignClass = computed(() => {
           type="button"
           variant="ghost"
           size="icon-xs"
-          :aria-label="
-            isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')
-          "
+          :aria-label="isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')"
           :class="
             cn(
               'transition-opacity',

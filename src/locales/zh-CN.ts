@@ -879,16 +879,14 @@ export default {
   },
   realtime: {
     title: 'Centrifuge 实时联机控制台',
-    description:
-      '基于 Centrifuge v5 WSS 长连接与 Docker Centrifugo 联机调试通知推送、频道订阅与缓存同步',
+    description: '基于 Centrifuge v5 WSS 长连接与 Docker Centrifugo 联机调试通知推送、频道订阅与缓存同步',
     connect: '连接服务器',
     reconnect: '重新连接',
     disconnect: '断开连接',
     connectionError: 'WebSocket 连接异常',
     subscriptionError: '频道订阅异常',
     connectionCardTitle: '连接配置与在线状态',
-    connectionCardDesc:
-      '支持 WSS 直连（Traefik）或 Vite WS 开发代理，并自动随 Auth 会话维护连接令牌',
+    connectionCardDesc: '支持 WSS 直连（Traefik）或 Vite WS 开发代理，并自动随 Auth 会话维护连接令牌',
     endpointLabel: 'WebSocket 端点地址',
     applyEndpoint: '应用并连接',
     endpointHintActive: '已检测到有效连接端点，登录后将自动建立长连接。',
@@ -899,8 +897,7 @@ export default {
     subscribeChannelLabel: '切换订阅频道',
     switchChannel: '订阅频道',
     publishCardTitle: '服务端广播调试（Dev Proxy）',
-    publishCardDesc:
-      '通过 Vite 开发服务器 /_centrifuge/api 代理向 Docker Centrifugo 发送真实服务端广播',
+    publishCardDesc: '通过 Vite 开发服务器 /_centrifuge/api 代理向 Docker Centrifugo 发送真实服务端广播',
     targetChannel: '目标频道',
     jsonPayload: 'JSON 事件载荷',
     publishBtn: '发送广播',

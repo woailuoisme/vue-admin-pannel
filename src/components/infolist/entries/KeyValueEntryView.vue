@@ -3,14 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { resolveLabel } from '@/lib/layout-grid'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { KeyValueEntryConfig } from '../types'
 import { resolveEntryShellProps } from '../utils'
 import InfolistEntryShell from './InfolistEntryShell.vue'
@@ -48,11 +41,7 @@ const shellProps = computed(() => resolveEntryShellProps(config, record, value, 
 <template>
   <InfolistEntryShell v-bind="shellProps">
     <div class="w-full overflow-hidden rounded-lg border bg-card">
-      <EmptyState
-        v-if="entries.length === 0"
-        :description="placeholderText"
-        class="border-0 py-6"
-      />
+      <EmptyState v-if="entries.length === 0" :description="placeholderText" class="border-0 py-6" />
       <Table v-else>
         <TableHeader>
           <TableRow>

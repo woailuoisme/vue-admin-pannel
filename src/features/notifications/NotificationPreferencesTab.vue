@@ -2,11 +2,7 @@
 import { computed } from 'vue'
 import { RotateCcw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import {
-  notify,
-  useNotificationPreferences,
-  type NotificationPreferences,
-} from '@/components/notification'
+import { notify, useNotificationPreferences, type NotificationPreferences } from '@/components/notification'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
@@ -16,35 +12,35 @@ import { Switch } from '@/components/ui/switch'
 const { t } = useI18n()
 const { preferences, setPreference, resetPreferences } = useNotificationPreferences()
 
-const preferenceRows = computed<
-  readonly { key: keyof NotificationPreferences; title: string; description: string }[]
->(() => [
-  {
-    key: 'orders',
-    title: t('notificationsPage.prefOrdersTitle'),
-    description: t('notificationsPage.prefOrdersDesc'),
-  },
-  {
-    key: 'inventory',
-    title: t('notificationsPage.prefInventoryTitle'),
-    description: t('notificationsPage.prefInventoryDesc'),
-  },
-  {
-    key: 'bulkTasks',
-    title: t('notificationsPage.prefBulkTitle'),
-    description: t('notificationsPage.prefBulkDesc'),
-  },
-  {
-    key: 'system',
-    title: t('notificationsPage.prefSystemTitle'),
-    description: t('notificationsPage.prefSystemDesc'),
-  },
-  {
-    key: 'toastEnabled',
-    title: t('notificationsPage.prefToastTitle'),
-    description: t('notificationsPage.prefToastDesc'),
-  },
-])
+const preferenceRows = computed<readonly { key: keyof NotificationPreferences; title: string; description: string }[]>(
+  () => [
+    {
+      key: 'orders',
+      title: t('notificationsPage.prefOrdersTitle'),
+      description: t('notificationsPage.prefOrdersDesc'),
+    },
+    {
+      key: 'inventory',
+      title: t('notificationsPage.prefInventoryTitle'),
+      description: t('notificationsPage.prefInventoryDesc'),
+    },
+    {
+      key: 'bulkTasks',
+      title: t('notificationsPage.prefBulkTitle'),
+      description: t('notificationsPage.prefBulkDesc'),
+    },
+    {
+      key: 'system',
+      title: t('notificationsPage.prefSystemTitle'),
+      description: t('notificationsPage.prefSystemDesc'),
+    },
+    {
+      key: 'toastEnabled',
+      title: t('notificationsPage.prefToastTitle'),
+      description: t('notificationsPage.prefToastDesc'),
+    },
+  ],
+)
 
 function handleReset() {
   resetPreferences()

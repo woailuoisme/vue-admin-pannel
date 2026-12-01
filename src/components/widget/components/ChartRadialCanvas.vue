@@ -75,9 +75,7 @@ const activeHoverItem = computed(() => {
 const resolvedCentralLabel = computed(() => {
   if (mode === 'pie') return undefined
   if (activeHoverItem.value) {
-    return yTickFormat
-      ? yTickFormat(activeHoverItem.value.value)
-      : String(activeHoverItem.value.value)
+    return yTickFormat ? yTickFormat(activeHoverItem.value.value) : String(activeHoverItem.value.value)
   }
   if (centralLabel) return centralLabel
   return yTickFormat ? yTickFormat(totalValue.value) : String(totalValue.value)
@@ -192,11 +190,7 @@ const sliceColor = (item: RadialSlice<TDatum>) => item.color
           @pointerleave="hoveredIndex = null"
         >
           <span class="inline-flex min-w-0 items-center gap-2">
-            <span
-              class="size-2.5 shrink-0 rounded-full"
-              :style="{ backgroundColor: item.color }"
-              aria-hidden="true"
-            />
+            <span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: item.color }" aria-hidden="true" />
             <span class="truncate text-muted-foreground">{{ item.label }}</span>
           </span>
           <span class="flex shrink-0 items-center gap-1.5 font-medium tabular-nums">

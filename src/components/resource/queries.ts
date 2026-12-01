@@ -38,8 +38,7 @@ export function resourceDetailQueryOptions<TDetail extends ResourceRecord>(
   extra?: { staleTime?: number },
 ) {
   const queryKey = resourceKeys.detail(resource, id)
-  const queryFn = ({ signal }: { signal?: AbortSignal }) =>
-    dataProvider.getOne<TDetail>(resource, id, signal)
+  const queryFn = ({ signal }: { signal?: AbortSignal }) => dataProvider.getOne<TDetail>(resource, id, signal)
 
   return {
     ...queryOptions({

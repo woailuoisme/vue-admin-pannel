@@ -7,12 +7,7 @@ import { DetailSkeleton, ErrorAlert } from '@/components/feedback'
 import { AdaptiveOverlay, resolveOverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
 import { useResourceDetailController } from '../composables/useResourceDetailController'
-import type {
-  AnyResourceDefinition,
-  ResourceAction,
-  ResourceOptimisticPatchInput,
-  ResourceRecord,
-} from '../types'
+import type { AnyResourceDefinition, ResourceAction, ResourceOptimisticPatchInput, ResourceRecord } from '../types'
 import ResourceShowView from './ResourceShowView.vue'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -31,9 +26,7 @@ const {
   recordId: string | null
   deps?: unknown
   updating?: boolean
-  onOptimisticPatch: (
-    input: ResourceOptimisticPatchInput<ResourceRecord, object>,
-  ) => Promise<unknown>
+  onOptimisticPatch: (input: ResourceOptimisticPatchInput<ResourceRecord, object>) => Promise<unknown>
   can: (action: ResourceAction, record?: ResourceRecord) => boolean
   onEdit?: (record: ResourceRecord) => void
   onDelete?: (record: ResourceRecord) => void

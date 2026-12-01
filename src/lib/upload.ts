@@ -54,10 +54,7 @@ export function parseAllowedFileTypes(accept?: string): string[] | undefined {
 }
 
 /** 按 accept 规则（精确 MIME、`type/*`、`.ext`）校验文件是否被允许 */
-export function isAcceptedFile(
-  file: { name?: string | null; type?: string | null },
-  accept?: string,
-): boolean {
+export function isAcceptedFile(file: { name?: string | null; type?: string | null }, accept?: string): boolean {
   const patterns = parseAllowedFileTypes(accept)
   if (!patterns) return true
   const fileType = (file.type ?? '').toLowerCase()
@@ -91,10 +88,7 @@ function isSafeInlineSvgDataUri(compactUrl: string): boolean {
   }
 }
 
-export function sanitizeUploadedUrl(
-  rawUrl: string,
-  options: { allowBase64?: boolean } = {},
-): string {
+export function sanitizeUploadedUrl(rawUrl: string, options: { allowBase64?: boolean } = {}): string {
   const trimmed = rawUrl.trim()
   const compactUrl = compactUrlString(trimmed)
   const allowBase64 = options.allowBase64 ?? true
@@ -205,28 +199,20 @@ export function toUploadedFileItem(
   file: { id: string; name?: string | null; size?: number | null; type?: string | null },
   rawBody: unknown,
 ): UploadedFileItem {
-  const parsed =
-    rawBody && typeof rawBody === 'object' ? (rawBody as Partial<UploadedFileItem>) : {}
+  const parsed = rawBody && typeof rawBody === 'object' ? (rawBody as Partial<UploadedFileItem>) : {}
   const parsedSize = Number(parsed.size)
   const fallbackSize = Number(file.size ?? 0)
   return {
     id: String(parsed.id || file.id || crypto.randomUUID()),
     name: String(parsed.name || file.name || 'file'),
-    size: Number.isFinite(parsedSize)
-      ? parsedSize
-      : Number.isFinite(fallbackSize)
-        ? fallbackSize
-        : 0,
+    size: Number.isFinite(parsedSize) ? parsedSize : Number.isFinite(fallbackSize) ? fallbackSize : 0,
     type: String(parsed.type || file.type || 'application/octet-stream'),
     url: sanitizeUploadedUrl(String(parsed.url ?? '')),
   }
 }
 
 /** 归一化自定义上传结果（URL 字符串或完整文件描述） */
-export function normalizeUploadResult(
-  file: File,
-  result: UploadedFileItem | string,
-): UploadedFileItem {
+export function normalizeUploadResult(file: File, result: UploadedFileItem | string): UploadedFileItem {
   const body = typeof result === 'string' ? { url: result } : result
   return toUploadedFileItem(
     {
@@ -252,9 +238,7 @@ function resolveUppyCoreConfig(options: SharedFileUploadOptions) {
   }
 }
 
-function resolveXhrPluginConfig<B extends Body>(
-  options: SharedFileUploadOptions,
-): XhrUploadOpts<Meta, B> {
+function resolveXhrPluginConfig<B extends Body>(options: SharedFileUploadOptions): XhrUploadOpts<Meta, B> {
   return {
     endpoint: resolveUploadEndpoint(options.endpoint),
     fieldName: options.fieldName ?? 'file',
@@ -288,10 +272,7 @@ interface SyncUppyOptions extends SharedFileUploadOptions {
 const customUploaders = new WeakMap<object, { uploader: UploaderFn }>()
 
 /** 以 Uppy uploader 处理器实现自定义上传，成功/失败都走标准 Uppy 事件 */
-function attachCustomUploader<B extends Body>(
-  uppy: AppUppyInstance<B>,
-  holder: { uploader: UploaderFn },
-): void {
+function attachCustomUploader<B extends Body>(uppy: AppUppyInstance<B>, holder: { uploader: UploaderFn }): void {
   customUploaders.set(uppy, holder)
 
   uppy.addUploader(async (fileIDs: string[]) => {
@@ -309,10 +290,7 @@ function attachCustomUploader<B extends Body>(
           return
         }
 
-        const payload =
-          data instanceof File
-            ? data
-            : new File([data], file.name ?? 'file', { type: file.type ?? '' })
+        const payload = data instanceof File ? data : new File([data], file.name ?? 'file', { type: file.type ?? '' })
 
         uppy.setFileState(file.id, {
           progress: {
@@ -360,8 +338,7 @@ export function createUppyInstance<B extends Body = Record<string, never>>(
     ...resolveXhrPluginConfig<B>(options),
     method: 'POST',
     formData: true,
-    shouldRetry: (xhr: XMLHttpRequest) =>
-      xhr.status === 0 || xhr.status === 429 || xhr.status >= 500,
+    shouldRetry: (xhr: XMLHttpRequest) => xhr.status === 0 || xhr.status === 429 || xhr.status >= 500,
     onAfterResponse: (xhr: XMLHttpRequest) => {
       if (xhr.status >= 400) {
         throw new Error(parseServerErrorMessage(xhr))

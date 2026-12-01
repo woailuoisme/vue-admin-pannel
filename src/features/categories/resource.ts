@@ -1,14 +1,7 @@
 import { computed } from 'vue'
 import { CheckCircle2, FolderTree, PowerOff } from '@lucide/vue'
 import { z } from 'zod'
-import {
-  Grid,
-  NumberInput,
-  SelectField,
-  TextareaInput,
-  TextInput,
-  ToggleField,
-} from '@/components/form'
+import { Grid, NumberInput, SelectField, TextareaInput, TextInput, ToggleField } from '@/components/form'
 import {
   defineResource,
   resourceBulkDeleteAction,
@@ -48,11 +41,7 @@ export interface CategoryItem {
 }
 
 export const categoryFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, zMsg('validation.categoryNameRequired'))
-    .max(60, zMsg('validation.maxChars60')),
+  name: z.string().trim().min(1, zMsg('validation.categoryNameRequired')).max(60, zMsg('validation.maxChars60')),
   slug: z
     .string()
     .trim()
@@ -116,14 +105,7 @@ export const categoriesResource = defineResource<
   },
   table: {
     initialSort: [{ id: 'sortOrder', desc: false }],
-    defaultColumnOrder: [
-      'name',
-      'parentName',
-      'productCount',
-      'sortOrder',
-      'isActive',
-      'updatedAt',
-    ],
+    defaultColumnOrder: ['name', 'parentName', 'productCount', 'sortOrder', 'isActive', 'updatedAt'],
     filtersLayout: 'above-content',
     columns: ({ t, helpers }) => [
       IndexColumn.make<CategoryItem>(),
@@ -228,9 +210,7 @@ export const categoriesResource = defineResource<
     toCreatePayload: (values) => toCategoryPayload(values),
     toUpdatePayload: (values) => toCategoryPayload(values),
     schema: (editing, { t, deps }) => {
-      const availableParents = computed(() =>
-        deps.parentOptions.items.value.filter((c) => c.id !== editing?.id),
-      )
+      const availableParents = computed(() => deps.parentOptions.items.value.filter((c) => c.id !== editing?.id))
       return [
         Grid.make<CategoryFormValues>(2).schema([
           TextInput.make<CategoryFormValues>('name')

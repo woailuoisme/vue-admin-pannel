@@ -25,19 +25,9 @@ function handleLocationPick(loc: MapPickedLocation | null) {
 
 <template>
   <div class="flex flex-col gap-2">
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      class="self-start"
-      @click="pickerOpen = !pickerOpen"
-    >
+    <Button type="button" variant="outline" size="sm" class="self-start" @click="pickerOpen = !pickerOpen">
       <MapPin data-icon="inline-start" />
-      {{
-        pickerOpen
-          ? t('orders.form.pickLocationToggleHide')
-          : t('orders.form.pickLocationToggleShow')
-      }}
+      {{ pickerOpen ? t('orders.form.pickLocationToggleHide') : t('orders.form.pickLocationToggleShow') }}
     </Button>
 
     <MapLocationPicker

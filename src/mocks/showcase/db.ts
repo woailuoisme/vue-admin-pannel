@@ -126,9 +126,7 @@ const ANCHOR_SERVICES: readonly ShowcaseServiceRow[] = [
     avatarUrl: 'https://picsum.photos/seed/showcase-avatar-3/120/120',
     coverUrl: 'https://picsum.photos/seed/showcase-cover-3/240/240',
     bannerUrl: 'https://picsum.photos/seed/showcase-banner-3/320/180',
-    galleryUrls: [
-      { src: 'https://picsum.photos/seed/showcase-gallery-7/240/240', alt: '监控大屏' },
-    ],
+    galleryUrls: [{ src: 'https://picsum.photos/seed/showcase-gallery-7/240/240', alt: '监控大屏' }],
     tags: ['Metrics', 'OTel', 'Retention'],
     category: '可观测性',
     status: 'maintenance',
@@ -184,8 +182,7 @@ const ACTIVE_ORDER: ShowcaseOrderRecord = {
     { sku: 'DOCK-TB4-SLV', title: 'CalDigit TS4 雷电 4 扩展坞', qty: 1, subtotalCents: 130100 },
   ],
   healthScore: 98,
-  summary:
-    '这是一段用于演示 Infolist textEntry limit 字符自动截断与悬停完整 Tooltip 查看的长文本摘要说明内容。',
+  summary: '这是一段用于演示 Infolist textEntry limit 字符自动截断与悬停完整 Tooltip 查看的长文本摘要说明内容。',
 }
 
 const ARCHIVED_ORDER: ShowcaseOrderRecord = {
@@ -286,17 +283,13 @@ function createGeneratedService(index: number): ShowcaseServiceRow {
     monthlyCostCents: faker.number.int({ min: 60000, max: 520000 }),
     capacityPct: faker.number.int({ min: 18, max: 96 }),
     latencyMs: latency,
-    latencyTrend: Array.from({ length: 5 }, () =>
-      Math.max(8, latency + faker.number.int({ min: -12, max: 12 })),
-    ),
+    latencyTrend: Array.from({ length: 5 }, () => Math.max(8, latency + faker.number.int({ min: -12, max: 12 }))),
     growthDelta: faker.number.float({ min: -12, max: 22, fractionDigits: 1 }),
     weightOrder: faker.number.int({ min: 1, max: 99 }),
     accentHex: faker.color.rgb({ format: 'hex', casing: 'lower' }),
     docsUrl: `https://docs.example.com/service-${index}`,
     supportPhone: faker.phone.number({ style: 'international' }),
-    updatedAt: new Date(
-      Date.now() - faker.number.int({ min: 1, max: 72 }) * 3_600_000,
-    ).toISOString(),
+    updatedAt: new Date(Date.now() - faker.number.int({ min: 1, max: 72 }) * 3_600_000).toISOString(),
     region: faker.datatype.boolean({ probability: 0.85 }) ? region : null,
     tierLabel: faker.helpers.arrayElement(TIER_VALUES),
   }
@@ -324,10 +317,7 @@ export function listShowcaseServices(): ShowcaseServiceRow[] {
   return services
 }
 
-export function patchShowcaseService(
-  id: string,
-  patch: ShowcaseServicePatch,
-): ShowcaseServiceRow | null {
+export function patchShowcaseService(id: string, patch: ShowcaseServicePatch): ShowcaseServiceRow | null {
   ensureSeeded()
   const index = services.findIndex((row) => row.id === id)
   if (index === -1) return null

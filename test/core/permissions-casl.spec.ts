@@ -335,9 +335,7 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
 
     // Failing /v1/permissions records permissionsError and fails closed (empty ability)
     server.use(
-      http.get('/v1/permissions', () =>
-        HttpResponse.json({ message: 'Permissions unavailable' }, { status: 500 }),
-      ),
+      http.get('/v1/permissions', () => HttpResponse.json({ message: 'Permissions unavailable' }, { status: 500 })),
     )
     await authStore.signOut()
     await authStore.signIn({ email: 'admin@example.com', password: 'Admin123!' })

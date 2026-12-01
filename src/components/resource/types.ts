@@ -30,11 +30,7 @@ export type ResourceAction = 'list' | 'show' | 'create' | 'edit' | 'delete' | 'b
 export type ResourceTranslateFn = (key: string, params?: Record<string, unknown>) => string
 
 export interface DataProvider {
-  getList: <T>(
-    resource: string,
-    params: ListQueryParams,
-    signal?: AbortSignal,
-  ) => Promise<PaginatedResponse<T>>
+  getList: <T>(resource: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<T>>
   getOne: <T>(resource: string, id: string, signal?: AbortSignal) => Promise<T>
   create: <T, TPayload = unknown>(resource: string, payload: TPayload) => Promise<T>
   update: <T, TPatch = unknown>(resource: string, id: string, data: TPatch) => Promise<T>
@@ -130,11 +126,7 @@ export interface ResourceListHelpers<TItem extends ResourceRecord, TPatch extend
   dataProvider: DataProvider
 }
 
-export interface ResourceRuntimeContext<
-  TItem extends ResourceRecord,
-  TPatch extends object,
-  TDeps,
-> {
+export interface ResourceRuntimeContext<TItem extends ResourceRecord, TPatch extends object, TDeps> {
   t: ResourceTranslateFn
   locale: Ref<string>
   deps: TDeps
@@ -173,11 +165,7 @@ export interface ResourceFormConfig<
   updateSubmitLabel?: () => string
 }
 
-export interface ResourceShowContext<
-  TDetail extends ResourceRecord,
-  TPatch extends object,
-  TDeps = unknown,
-> {
+export interface ResourceShowContext<TDetail extends ResourceRecord, TPatch extends object, TDeps = unknown> {
   t: ResourceTranslateFn
   locale: Ref<string>
   deps: TDeps
@@ -186,11 +174,7 @@ export interface ResourceShowContext<
   can: (action: ResourceAction, record?: TDetail) => boolean
 }
 
-export interface ResourceShowConfig<
-  TDetail extends ResourceRecord,
-  TPatch extends object,
-  TDeps = unknown,
-> {
+export interface ResourceShowConfig<TDetail extends ResourceRecord, TPatch extends object, TDeps = unknown> {
   pageTitle: (record: TDetail | undefined, id: string) => string
   pageDescription?: () => string
   backToListLabel?: () => string
@@ -212,10 +196,7 @@ export interface ResourceShowConfig<
     label: string
     variant: 'default' | 'secondary' | 'outline' | 'destructive'
   }
-  headerActions?: (
-    record: TDetail,
-    ctx: ResourceShowContext<TDetail, TPatch, TDeps>,
-  ) => Action<TDetail>[]
+  headerActions?: (record: TDetail, ctx: ResourceShowContext<TDetail, TPatch, TDeps>) => Action<TDetail>[]
   infolist: (
     record: TDetail,
     ctx: { t: ResourceTranslateFn; locale: Ref<string>; deps?: TDeps },
