@@ -1,6 +1,6 @@
 import { defineComponent, h, nextTick, onMounted } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/locales'
 
 const mapSpy = {
@@ -201,16 +201,6 @@ import {
   resolveOrderLogisticsTrace,
 } from '@/features/orders/logistics-geo'
 import OrderLogisticsCard from '@/features/orders/OrderLogisticsCard.vue'
-
-beforeAll(() => {
-  if (typeof globalThis.ResizeObserver === 'undefined') {
-    globalThis.ResizeObserver = class ResizeObserverMock {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  }
-})
 
 afterEach(() => {
   i18n.global.locale.value = 'zh-CN'

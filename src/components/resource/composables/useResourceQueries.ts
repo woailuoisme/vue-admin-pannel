@@ -3,12 +3,12 @@ import { useDebouncer } from '@tanstack/vue-pacer'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import type { FilterValue } from '@/lib/api-types'
-import { resourceKeys } from '../keys'
+import { resourceDetailQueryOptions, resourceSelectQueryOptions } from '../queries'
 import type { ResourceRecord } from '../types'
 import { useDataProvider } from './useResourceContext'
 
 export interface UseResourceOneOptions {
-  resource: string
+  resource: MaybeRefOrGetter<string>
   id: MaybeRefOrGetter<string | null | undefined>
   enabled?: MaybeRefOrGetter<boolean>
   delayMs?: number
@@ -19,6 +19,7 @@ export interface UseResourceOneOptions {
 export function useResourceOne<TDetail extends ResourceRecord>(options: UseResourceOneOptions) {
   const dataProvider = useDataProvider()
 
+  const resolvedResource = computed(() => toValue(options.resource))
   const resolvedId = computed(() => toValue(options.id) ?? null)
   const isEnabled = computed(() => {
     if (!resolvedId.value) return false
@@ -26,9 +27,20 @@ export function useResourceOne<TDetail extends ResourceRecord>(options: UseResou
   })
 
   const query = useQuery({
-    queryKey: computed(() => resourceKeys.detail(options.resource, resolvedId.value ?? '')),
+    queryKey: computed(
+      () =>
+        resourceDetailQueryOptions<TDetail>(
+          dataProvider,
+          resolvedResource.value,
+          resolvedId.value ?? '',
+        ).queryKey,
+    ),
     queryFn: ({ signal }) =>
-      dataProvider.getOne<TDetail>(options.resource, resolvedId.value!, signal),
+      resourceDetailQueryOptions<TDetail>(
+        dataProvider,
+        resolvedResource.value,
+        resolvedId.value ?? '',
+      ).queryFn({ signal }),
     enabled: isEnabled,
   })
 
@@ -61,18 +73,23 @@ export function useResourceSelect<TRecord extends ResourceRecord>(
   const dataProvider = useDataProvider()
 
   const query = useQuery({
-    queryKey: computed(() => resourceKeys.options(options.resource, toValue(options.filter))),
+    queryKey: computed(
+      () =>
+        resourceSelectQueryOptions<TRecord>(
+          dataProvider,
+          options.resource,
+          toValue(options.filter),
+          options.pageSize ?? 100,
+        ).queryKey,
+    ),
     queryFn: ({ signal }) =>
-      dataProvider.getList<TRecord>(
+      resourceSelectQueryOptions<TRecord>(
+        dataProvider,
         options.resource,
-        {
-          page: 1,
-          pageSize: options.pageSize ?? 100,
-          filter: toValue(options.filter),
-        },
-        signal,
-      ),
-    enabled: options.enabled,
+        toValue(options.filter),
+        options.pageSize ?? 100,
+      ).queryFn({ signal }),
+    ...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
   })
 
   const items = computed<TRecord[]>(() => query.data.value?.items ?? [])
@@ -85,7 +102,7 @@ export function useResourceSelect<TRecord extends ResourceRecord>(
   }
 }
 
-/** 列表行悬停预取单条详情缓存（基于 Vue Pacer useDebouncer） */
+/** 列表行悬停预取单条详情缓存（基于 Vue Pacer useDebouncer 与共享 queryOptions） */
 export function useResourcePrefetch(resource: string, waitMs = 80) {
   const dataProvider = useDataProvider()
   const queryClient = useQueryClient()
@@ -93,11 +110,9 @@ export function useResourcePrefetch(resource: string, waitMs = 80) {
   const debouncer = useDebouncer(
     (id: string) => {
       if (!id) return
-      void queryClient.prefetchQuery({
-        queryKey: resourceKeys.detail(resource, id),
-        queryFn: ({ signal }) => dataProvider.getOne(resource, id, signal),
-        staleTime: 15_000,
-      })
+      void queryClient.prefetchQuery(
+        resourceDetailQueryOptions(dataProvider, resource, id, { staleTime: 15_000 }),
+      )
     },
     { wait: waitMs },
   )

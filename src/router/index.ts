@@ -12,7 +12,7 @@ const router = createRouter({
 registerAuthFailureRedirect(() => {
   const current = router.currentRoute.value
   if (current.meta.public !== true && current.path !== '/login') {
-    void router.push({
+    void router.replace({
       path: '/login',
       query: current.fullPath !== '/' ? { redirect: current.fullPath } : undefined,
     })

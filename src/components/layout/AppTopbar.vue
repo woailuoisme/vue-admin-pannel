@@ -21,7 +21,7 @@ import AppPreferencesActions from './AppPreferencesActions.vue'
 import RealtimeStatusBadge from './RealtimeStatusBadge.vue'
 import type { NavBreadcrumbItem } from './navigation'
 
-const props = defineProps<{
+const { sectionTitle = undefined, breadcrumbs = undefined } = defineProps<{
   sectionTitle?: string
   breadcrumbs?: readonly NavBreadcrumbItem[]
 }>()
@@ -41,11 +41,11 @@ const isApplePlatform = computed(() => {
 const shortcutLabel = computed(() => (isApplePlatform.value ? '⌘K' : 'Ctrl+K'))
 
 const trail = computed<NavBreadcrumbItem[]>(() => {
-  if (props.breadcrumbs && props.breadcrumbs.length > 0) {
-    return [...props.breadcrumbs]
+  if (breadcrumbs && breadcrumbs.length > 0) {
+    return [...breadcrumbs]
   }
-  if (props.sectionTitle) {
-    return [{ id: 'current', title: props.sectionTitle }]
+  if (sectionTitle) {
+    return [{ id: 'current', title: sectionTitle }]
   }
   return []
 })
@@ -97,7 +97,7 @@ const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to
           @click="emit('openCommand')"
         >
           <span class="flex min-w-0 items-center gap-2 text-muted-foreground">
-            <Search />
+            <Search data-icon="inline-start" />
             <span class="hidden truncate font-normal sm:inline">
               {{ t('actions.searchShortcut') }}
             </span>

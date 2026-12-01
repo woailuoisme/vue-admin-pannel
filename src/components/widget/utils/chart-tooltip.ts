@@ -1,4 +1,4 @@
-import { h, render, useId, type Component } from 'vue'
+import { h, render, type Component } from 'vue'
 import type { ChartConfig } from '@/components/ui/chart'
 
 const MAX_TOOLTIP_CACHE_SIZE = 400
@@ -38,9 +38,12 @@ function extractDatumPayload(raw: unknown): Record<string, unknown> {
 }
 
 export interface ChartTooltipTemplateOptions {
+  instanceId?: string
   labelFormatter?: (x: number | Date, datum?: Record<string, unknown>) => string
   version?: string | number
 }
+
+let fallbackTemplateSeq = 0
 
 /**
  * 创建无内存泄漏的 Unovis Tooltip 渲染模板。
@@ -58,7 +61,7 @@ export function createChartTooltipTemplate(
     return undefined
   }
 
-  const instanceId = useId()
+  const instanceId = options.instanceId ?? `tpl-${++fallbackTemplateSeq}`
   const configFingerprint = buildConfigFingerprint(config)
 
   return (raw: unknown, x: number | Date): string => {

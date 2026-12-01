@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import { resolveSpanClass } from '@/lib/layout-grid'
 import { cn } from 'cn'
-import type { FormFlexConfig } from '../types'
-import SchemaNodeRenderer from '../SchemaNodeRenderer.vue'
+import { RenderSchemaNode } from '../context'
+import type { SchemaFlexConfig } from '../types'
 
 const { config } = defineProps<{
-  config: FormFlexConfig
+  config: SchemaFlexConfig
 }>()
 
 const breakpointClass = computed(() => {
@@ -32,7 +32,7 @@ const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 <template>
   <div :class="cn('@container col-span-full', spanClass)">
     <div :class="cn('flex [&>*]:flex-1', breakpointClass, gapClass)">
-      <SchemaNodeRenderer
+      <RenderSchemaNode
         v-for="(child, idx) in config.children"
         :key="child.key ?? idx"
         :node="child"

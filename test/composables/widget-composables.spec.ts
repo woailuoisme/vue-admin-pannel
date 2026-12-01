@@ -1,4 +1,4 @@
-import { defineComponent, shallowRef } from 'vue'
+import { defineComponent, effectScope, shallowRef } from 'vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -88,29 +88,36 @@ describe('Widget Composables & Pure Utilities', () => {
       },
     ]
 
-    const filterState = useWidgetFilters({
-      fields: () => fields,
-      modelValue: () => modelVal.value,
-      deferred: () => true,
-      onApply: (next) => {
-        modelVal.value = next
-        appliedHistory.push(next)
-      },
-    })
+    const scope = effectScope()
+    try {
+      const filterState = scope.run(() =>
+        useWidgetFilters({
+          fields: () => fields,
+          modelValue: () => modelVal.value,
+          deferred: () => true,
+          onApply: (next) => {
+            modelVal.value = next
+            appliedHistory.push(next)
+          },
+        }),
+      )!
 
-    expect(filterState.activeFilterCount.value).toBe(0)
-    filterState.setFieldValue('region', 'east')
-    expect(appliedHistory).toHaveLength(0)
-    expect(filterState.isDirty.value).toBe(true)
+      expect(filterState.activeFilterCount.value).toBe(0)
+      filterState.setFieldValue('region', 'east')
+      expect(appliedHistory).toHaveLength(0)
+      expect(filterState.isDirty.value).toBe(true)
 
-    filterState.applyDraft()
-    expect(appliedHistory).toHaveLength(1)
-    expect(appliedHistory[0]).toEqual({ region: 'east', compare: false })
-    expect(filterState.activeFilterCount.value).toBe(1)
+      filterState.applyDraft()
+      expect(appliedHistory).toHaveLength(1)
+      expect(appliedHistory[0]).toEqual({ region: 'east', compare: false })
+      expect(filterState.activeFilterCount.value).toBe(1)
 
-    filterState.resetAll()
-    expect(filterState.activeFilterCount.value).toBe(0)
-    expect(modelVal.value).toEqual({ region: 'all', compare: false })
+      filterState.resetAll()
+      expect(filterState.activeFilterCount.value).toBe(0)
+      expect(modelVal.value).toEqual({ region: 'all', compare: false })
+    } finally {
+      scope.stop()
+    }
   })
 
   it('toggles multi-series visibility, tracks adaptive tick density, and exports CSV', () => {

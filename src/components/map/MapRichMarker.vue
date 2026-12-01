@@ -70,10 +70,18 @@ const toneStyle = computed(() => MAP_TONE_CLASSES[tone])
 watch(
   () => selected,
   (isSelected) => {
-    if (isSelected && popupEnabled && mapContext) {
-      mapContext.setActivePopup(markerUid)
+    if (!popupEnabled) return
+    if (isSelected) {
+      if (mapContext) {
+        mapContext.setActivePopup(markerUid)
+      } else {
+        localOpen.value = true
+      }
+    } else if (isPopupOpen.value) {
+      handlePopupClose()
     }
   },
+  { immediate: true },
 )
 
 function handleMarkerClick(event: MouseEvent) {

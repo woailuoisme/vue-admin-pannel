@@ -1,23 +1,20 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { SlidersHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import {
+  CheckboxField,
+  SchemaForm,
+  SelectField,
+  ToggleButtonsField,
+  ToggleField,
+  type FormSchemaInput,
+  type FormValues,
+} from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidgetFilters } from '../composables/useWidgetFilters'
 import type { WidgetFilterField, WidgetFilterValues } from '../types'
 
@@ -37,6 +34,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const open = shallowRef(false)
+const formResetKey = shallowRef(0)
+
+watch(open, (isOpen) => {
+  if (isOpen) {
+    formResetKey.value += 1
+  }
+})
 
 const filterState = useWidgetFilters({
   fields: () => fields,
@@ -47,6 +51,38 @@ const filterState = useWidgetFilters({
   },
 })
 
+const filterSchema = computed<FormSchemaInput<FormValues>[]>(() =>
+  (fields ?? []).map((field) => {
+    if (field.kind === 'switch') {
+      return ToggleField.make<FormValues>(field.key)
+        .label(field.label)
+        .description(field.description ?? '')
+        .inlineLabel()
+        .onValueChange(({ value }) => filterState.setFieldValue(field.key, Boolean(value)))
+    }
+    if (field.kind === 'checkbox') {
+      return CheckboxField.make<FormValues>(field.key)
+        .label(field.label)
+        .description(field.description ?? '')
+        .onValueChange(({ value }) => filterState.setFieldValue(field.key, Boolean(value)))
+    }
+    if (field.kind === 'toggle-group') {
+      return ToggleButtonsField.make<FormValues, string>(field.key)
+        .label(field.label)
+        .options(field.options ?? [])
+        .onValueChange(({ value }) =>
+          value !== undefined ? filterState.setFieldValue(field.key, String(value)) : undefined,
+        )
+    }
+    return SelectField.make<FormValues, string>(field.key)
+      .label(field.label)
+      .options(field.options ?? [])
+      .onValueChange(({ value }) =>
+        value !== undefined ? filterState.setFieldValue(field.key, String(value)) : undefined,
+      )
+  }),
+)
+
 function handleApply() {
   filterState.applyDraft()
   open.value = false
@@ -54,6 +90,7 @@ function handleApply() {
 
 function handleReset() {
   filterState.resetAll()
+  formResetKey.value += 1
   if (deferred) {
     open.value = false
   }
@@ -86,82 +123,13 @@ function handleReset() {
           :reset="handleReset"
           :is-dirty="filterState.isDirty.value"
         >
-          <FieldGroup class="gap-4">
-            <template v-for="field in fields" :key="field.key">
-              <Field
-                v-if="field.kind === 'switch' || field.kind === 'checkbox'"
-                orientation="horizontal"
-                class="justify-between"
-              >
-                <div class="flex flex-col gap-0.5">
-                  <FieldLabel :for="`wf-${field.key}`" class="text-xs font-medium">
-                    {{ field.label }}
-                  </FieldLabel>
-                  <FieldDescription v-if="field.description" class="text-xs">
-                    {{ field.description }}
-                  </FieldDescription>
-                </div>
-
-                <Switch
-                  v-if="field.kind === 'switch'"
-                  :id="`wf-${field.key}`"
-                  :model-value="Boolean(filterState.draft.value[field.key])"
-                  @update:model-value="(val) => filterState.setFieldValue(field.key, Boolean(val))"
-                />
-                <Checkbox
-                  v-else
-                  :id="`wf-${field.key}`"
-                  :model-value="Boolean(filterState.draft.value[field.key])"
-                  @update:model-value="(val) => filterState.setFieldValue(field.key, Boolean(val))"
-                />
-              </Field>
-
-              <Field v-else-if="field.kind === 'toggle-group' && field.options">
-                <FieldLabel :id="`wf-${field.key}-label`" class="text-xs font-medium">
-                  {{ field.label }}
-                </FieldLabel>
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  :aria-labelledby="`wf-${field.key}-label`"
-                  :model-value="String(filterState.draft.value[field.key] ?? '')"
-                  @update:model-value="
-                    (val) => val && filterState.setFieldValue(field.key, String(val))
-                  "
-                >
-                  <ToggleGroupItem
-                    v-for="opt in field.options"
-                    :key="opt.value"
-                    :value="opt.value"
-                    class="flex-1 text-xs"
-                  >
-                    {{ opt.label }}
-                  </ToggleGroupItem>
-                </ToggleGroup>
-              </Field>
-
-              <Field v-else-if="field.options">
-                <FieldLabel :for="`wf-${field.key}`" class="text-xs font-medium">
-                  {{ field.label }}
-                </FieldLabel>
-                <Select
-                  :model-value="String(filterState.draft.value[field.key] ?? '')"
-                  @update:model-value="(val) => filterState.setFieldValue(field.key, String(val))"
-                >
-                  <SelectTrigger :id="`wf-${field.key}`" class="h-8 w-full text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem v-for="opt in field.options" :key="opt.value" :value="opt.value">
-                        {{ opt.label }}
-                      </SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-            </template>
-          </FieldGroup>
+          <SchemaForm
+            :key="formResetKey"
+            :schema="filterSchema"
+            :default-values="filterState.draft.value"
+            hide-submit-footer
+            class="gap-3"
+          />
         </slot>
 
         <template v-if="deferred || filterState.activeFilterCount.value > 0">

@@ -14,6 +14,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import { STATUS_DOT_CLASSES, type StatusDotTone } from '@/components/display'
+import { resolveLabel } from '@/lib/layout-grid'
 import type { FilterOption } from '../types'
 
 const {
@@ -52,7 +53,16 @@ watch(
   },
 )
 
-const currentLabel = computed(() => options.find((opt) => opt.value === value)?.label ?? value)
+const resolvedOptions = computed(() =>
+  options.map((opt) => ({
+    value: opt.value,
+    label: resolveLabel(opt.label),
+  })),
+)
+
+const currentLabel = computed(
+  () => resolvedOptions.value.find((opt) => opt.value === value)?.label ?? value,
+)
 
 function startEditing() {
   if (disabled || pending.value) return
@@ -135,7 +145,7 @@ async function handleSelect(nextVal: unknown) {
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            <SelectItem v-for="opt in options" :key="opt.value" :value="opt.value">
+            <SelectItem v-for="opt in resolvedOptions" :key="opt.value" :value="opt.value">
               {{ opt.label }}
             </SelectItem>
           </SelectGroup>

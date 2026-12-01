@@ -3,15 +3,16 @@ import { computed } from 'vue'
 import { resolveGridColumnsClass, resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { cn } from 'cn'
-import type { FormFieldsetConfig } from '../types'
-import SchemaNodeRenderer from '../SchemaNodeRenderer.vue'
+import { RenderSchemaNode, useSchemaDefaultColumns } from '../context'
+import type { SchemaFieldsetConfig } from '../types'
 
 const { config } = defineProps<{
-  config: FormFieldsetConfig
+  config: SchemaFieldsetConfig
 }>()
 
+const defaultColumns = useSchemaDefaultColumns(1)
 const labelText = computed(() => resolveLabel(config.label))
-const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? 2))
+const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? defaultColumns))
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 </script>
 
@@ -21,7 +22,7 @@ const spanClass = computed(() => resolveSpanClass(config.columnSpan))
       {{ labelText }}
     </FieldLegend>
     <div :class="cn('grid gap-4', gridClass)">
-      <SchemaNodeRenderer
+      <RenderSchemaNode
         v-for="(child, idx) in config.children"
         :key="child.key ?? idx"
         :node="child"

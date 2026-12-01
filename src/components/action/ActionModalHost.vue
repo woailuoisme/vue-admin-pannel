@@ -13,7 +13,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { resolveActionValue } from './Action'
 import type { ActionRunner } from './useActionRunner'
 
-const props = defineProps<{
+const { runner } = defineProps<{
   runner: ActionRunner<TContext>
 }>()
 
@@ -25,8 +25,8 @@ const formRef = useTemplateRef<{
   isSubmitting: boolean
 }>('actionFormRef')
 
-const confirmAction = computed(() => props.runner.confirmState.value?.action ?? null)
-const confirmCtx = computed(() => props.runner.confirmState.value?.context as TContext)
+const confirmAction = computed(() => runner.confirmState.value?.action ?? null)
+const confirmCtx = computed(() => runner.confirmState.value?.context as TContext)
 const isDestructiveConfirm = computed(() => confirmAction.value?.variant === 'destructive')
 
 const confirmTitleText = computed(() => {
@@ -54,7 +54,7 @@ const confirmButtonLabel = computed(() => {
   )
 })
 
-const modalMounted = computed(() => props.runner.modalState.value)
+const modalMounted = computed(() => runner.modalState.value)
 const modalConfig = computed(() => modalMounted.value?.action.modal ?? null)
 const modalCtx = computed(() => modalMounted.value?.context as TContext)
 const modalDefaultValues = computed(() => {
@@ -92,7 +92,7 @@ watch(
 
 async function handleConfirmClick() {
   try {
-    await props.runner.confirmExecute()
+    await runner.confirmExecute()
   } catch {
     // Error presentation belongs to the action handler / mutation error pipeline
   }

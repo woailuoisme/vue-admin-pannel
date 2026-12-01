@@ -1,3 +1,4 @@
+import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, vi } from 'vitest'
 import { i18n } from '@/locales'
 
@@ -97,6 +98,29 @@ if (typeof Range !== 'undefined') {
     Range.prototype.getBoundingClientRect = createEmptyRect
   }
 }
+
+if (typeof SVGElement !== 'undefined') {
+  const svgProto = SVGElement.prototype as SVGElement & {
+    getComputedTextLength?: () => number
+    getBBox?: () => DOMRect
+  }
+  if (typeof svgProto.getComputedTextLength !== 'function') {
+    svgProto.getComputedTextLength = () => 40
+  }
+  if (typeof svgProto.getBBox !== 'function') {
+    svgProto.getBBox = () => createEmptyRect()
+  }
+  if (!('transform' in svgProto)) {
+    Object.defineProperty(svgProto, 'transform', {
+      configurable: true,
+      get() {
+        return { baseVal: { consolidate: () => null } }
+      },
+    })
+  }
+}
+
+enableAutoUnmount(afterEach)
 
 afterEach(() => {
   vi.useRealTimers()

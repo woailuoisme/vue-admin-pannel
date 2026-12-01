@@ -8,22 +8,32 @@ import type {
   ImageDisplaySize,
   StatusDotTone,
 } from '@/components/display'
-import type { LayoutColumnSpan, LayoutGridColumns } from '@/lib/layout-grid'
+import type {
+  BaseSchemaNode,
+  SchemaCalloutConfig,
+  SchemaFieldsetConfig,
+  SchemaFlexConfig,
+  SchemaGridConfig,
+  SchemaLayoutNode,
+  SchemaNodeBuilderLike,
+  SchemaNodeInput,
+  SchemaSectionConfig,
+  SchemaTabItemConfig,
+  SchemaTabsConfig,
+  SchemaTypedNode,
+} from '@/components/schema'
+import type { LayoutGridColumns } from '@/lib/layout-grid'
 import type { BadgeVariants } from '@/components/ui/badge'
 
 export type InfoStatusTone = StatusDotTone
 
-export interface BaseInfolistNode<TRecord = Record<string, unknown>> {
-  key?: string
-  hidden?: boolean | ((record: TRecord) => boolean)
-  visible?: boolean | ((record: TRecord) => boolean)
-  columnSpan?: LayoutColumnSpan
-}
+export type BaseInfolistNode<TRecord = Record<string, unknown>> = BaseSchemaNode<TRecord>
 
 export interface BaseEntryConfig<
   TRecord = Record<string, unknown>,
   TValue = unknown,
 > extends BaseInfolistNode<TRecord> {
+  readonly role?: 'entry'
   name: string
   label: string | (() => string)
   hint?: string | (() => string)
@@ -98,7 +108,7 @@ export interface ImageEntryConfig<
   preview?: boolean
   ring?: boolean
   limit?: number
-  avatarSize?: ImageDisplaySize
+  thumbSize?: ImageDisplaySize
   alt?: string | ((record: TRecord) => string)
   fallback?: string | ((record: TRecord) => string)
 }
@@ -200,56 +210,70 @@ export type InfolistEntryConfig<TRecord = Record<string, unknown>> =
   | RepeatableEntryConfig<TRecord>
   | CustomEntryConfig<TRecord>
 
-export interface InfoSectionConfig<
-  TRecord = Record<string, unknown>,
-> extends BaseInfolistNode<TRecord> {
-  kind: 'section'
-  heading?: string | (() => string)
-  description?: string | (() => string)
-  icon?: Component
-  collapsible?: boolean
-  defaultOpen?: boolean
-  compact?: boolean
-  columns?: LayoutGridColumns
-  children: readonly InfolistNode<TRecord>[]
-}
-
-export interface InfoGridConfig<
-  TRecord = Record<string, unknown>,
-> extends BaseInfolistNode<TRecord> {
-  kind: 'grid'
-  columns?: LayoutGridColumns
-  children: readonly InfolistNode<TRecord>[]
-}
-
-export interface InfoTabConfig<TRecord = Record<string, unknown>> {
-  key: string
-  label: string | (() => string)
-  badge?: string | (() => string)
-  icon?: Component
-  columns?: LayoutGridColumns
-  children: readonly InfolistNode<TRecord>[]
-}
-
-export interface InfoTabsConfig<
-  TRecord = Record<string, unknown>,
-> extends BaseInfolistNode<TRecord> {
-  kind: 'tabs'
-  tabs: readonly InfoTabConfig<TRecord>[]
-}
+export interface InfoSectionConfig<TRecord = Record<string, unknown>> extends SchemaSectionConfig<
+  SchemaTypedNode<TRecord>,
+  TRecord
+> {}
+export interface InfoGridConfig<TRecord = Record<string, unknown>> extends SchemaGridConfig<
+  SchemaTypedNode<TRecord>,
+  TRecord
+> {}
+export interface InfoFieldsetConfig<TRecord = Record<string, unknown>> extends SchemaFieldsetConfig<
+  SchemaTypedNode<TRecord>,
+  TRecord
+> {}
+export interface InfoFlexConfig<TRecord = Record<string, unknown>> extends SchemaFlexConfig<
+  SchemaTypedNode<TRecord>,
+  TRecord
+> {}
+export type InfoTabConfig<TRecord = Record<string, unknown>> = SchemaTabItemConfig<
+  SchemaTypedNode<TRecord>
+>
+export interface InfoTabsConfig<TRecord = Record<string, unknown>> extends SchemaTabsConfig<
+  SchemaTypedNode<TRecord>,
+  TRecord
+> {}
 
 export type InfolistNode<TRecord = Record<string, unknown>> =
   | InfolistEntryConfig<TRecord>
   | InfoSectionConfig<TRecord>
   | InfoGridConfig<TRecord>
+  | InfoFieldsetConfig<TRecord>
+  | InfoFlexConfig<TRecord>
+  | SchemaCalloutConfig<TRecord>
   | InfoTabsConfig<TRecord>
 
-export interface InfolistNodeBuilderLike<TRecord = Record<string, unknown>> {
-  toConfig: () => InfolistNode<TRecord>
+export type {
+  SchemaCalloutConfig,
+  SchemaFieldsetConfig,
+  SchemaFlexConfig,
+  SchemaLayoutNode,
+  SchemaTabItemConfig,
 }
 
-export type InfolistNodeInput<TRecord = Record<string, unknown>> =
-  | InfolistNodeBuilderLike<TRecord>
-  | InfolistNode<TRecord>
+export type InfolistNodeBuilderLike<TRecord = Record<string, unknown>> = SchemaNodeBuilderLike<
+  InfolistNode<TRecord>
+>
+
+export type InfolistNodeInput<TRecord = Record<string, unknown>> = SchemaNodeInput<
+  InfolistNode<TRecord>
+>
 
 export type InfolistImageInput = DisplayImageInput
+
+export function isInfolistLayoutKind(kind: string): boolean {
+  return (
+    kind === 'grid' ||
+    kind === 'section' ||
+    kind === 'fieldset' ||
+    kind === 'flex' ||
+    kind === 'callout' ||
+    kind === 'tabs'
+  )
+}
+
+export function isInfolistEntryNode<TRecord = Record<string, unknown>>(node: {
+  kind: string
+}): node is InfolistEntryConfig<TRecord> {
+  return !isInfolistLayoutKind(node.kind)
+}

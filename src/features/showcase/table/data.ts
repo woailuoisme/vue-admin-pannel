@@ -24,7 +24,6 @@ import {
   SelectionColumn,
   SparklineColumn,
   StatusColumn,
-  TableTab,
   TernaryFilter,
   TextColumn,
   TextConstraint,
@@ -39,27 +38,43 @@ import {
   type TableGroupingOption,
   type TableTabInput,
 } from '@/components/table'
+import { defineEnumCatalog } from '@/lib/enum-catalog'
 import { Input } from '@/components/ui/input'
-import type { ShowcaseServiceRow, ShowcaseServiceStatus } from '../types'
+import type { ShowcaseServicePatch, ShowcaseServiceRow, ShowcaseServiceStatus } from '../types'
 
 export interface ShowcaseColumnHandlers {
-  onPatchRow: (id: string, patch: Partial<ShowcaseServiceRow>) => Promise<void>
+  onPatchRow: (id: string, patch: ShowcaseServicePatch) => Promise<void>
   onDeleteRow: (id: string) => Promise<void>
 }
 
-const STATUS_LABELS: Record<ShowcaseServiceStatus, string> = {
-  online: '在线运行',
-  degraded: '降级告警',
-  maintenance: '计划维护',
-}
+export const SHOWCASE_STATUS_CATALOG = defineEnumCatalog<ShowcaseServiceStatus>([
+  {
+    value: 'online',
+    label: () => '在线运行',
+    tabLabel: () => '健康运行',
+    variant: 'outline',
+    dot: 'success',
+    icon: CheckCircle2,
+  },
+  {
+    value: 'degraded',
+    label: () => '降级告警',
+    tabLabel: () => '负载告警',
+    variant: 'secondary',
+    dot: 'warning',
+    icon: Zap,
+  },
+  {
+    value: 'maintenance',
+    label: () => '计划维护',
+    tabLabel: () => '维护窗口',
+    variant: 'destructive',
+    dot: 'danger',
+  },
+])
 
 export function buildShowcaseTabs(): TableTabInput[] {
-  return [
-    TableTab.make('all').label('全部节点'),
-    TableTab.make('online').label('健康运行').filter('status', 'online'),
-    TableTab.make('degraded').label('负载告警').filter('status', 'degraded'),
-    TableTab.make('maintenance').label('维护窗口').filter('status', 'maintenance'),
-  ]
+  return SHOWCASE_STATUS_CATALOG.toTabs('status', () => '全部节点')
 }
 
 export function buildShowcaseFilters(): TableFilterInput[] {
@@ -153,25 +168,7 @@ export function buildFullShowcaseColumns(
       .limitList(2),
     StatusColumn.make<ShowcaseServiceRow, ShowcaseServiceStatus>('status')
       .label('运行状态')
-      .options({
-        online: {
-          label: STATUS_LABELS.online,
-          variant: 'outline',
-          dot: 'success',
-          icon: CheckCircle2,
-        },
-        degraded: {
-          label: STATUS_LABELS.degraded,
-          variant: 'secondary',
-          dot: 'warning',
-          icon: Zap,
-        },
-        maintenance: {
-          label: STATUS_LABELS.maintenance,
-          variant: 'destructive',
-          dot: 'danger',
-        },
-      }),
+      .options(SHOWCASE_STATUS_CATALOG.toColumnOptions()),
     MoneyColumn.make<ShowcaseServiceRow>('monthlyCostCents')
       .label('月度成本')
       .sortable()
@@ -196,15 +193,13 @@ export function buildFullShowcaseColumns(
     SelectColumn.make<ShowcaseServiceRow, ShowcaseServiceStatus>('status')
       .id('inlineStatus')
       .label('行内调态')
-      .options([
-        { label: STATUS_LABELS.online, value: 'online' },
-        { label: STATUS_LABELS.degraded, value: 'degraded' },
-        { label: STATUS_LABELS.maintenance, value: 'maintenance' },
-      ])
+      .options(SHOWCASE_STATUS_CATALOG.toLazyFilterOptions())
       .onUpdate(async (row, next) => {
         const status = next as ShowcaseServiceStatus
         await handlers.onPatchRow(row.id, { status })
-        notify.success(`已将 ${row.code} 状态更新为 ${STATUS_LABELS[status]}`)
+        notify.success(
+          `已将 ${row.code} 状态更新为 ${SHOWCASE_STATUS_CATALOG.get(status)?.label() ?? status}`,
+        )
       }),
     ToggleColumn.make<ShowcaseServiceRow>('enabled')
       .label('调度启用')
@@ -306,7 +301,7 @@ export function buildVariantShowcaseColumns(): TableColumnInput<ShowcaseServiceR
     IconColumn.make<ShowcaseServiceRow, boolean>('verified')
       .label('IconColumn')
       .boolean()
-      .iconLabel((v) => (v ? '合规' : '待审')),
+      .valueLabel((v) => (v ? '合规' : '待审')),
     ColorColumn.make<ShowcaseServiceRow, string>('accentHex').label('ColorColumn').copyable(),
     NumberColumn.make<ShowcaseServiceRow>('growthDelta')
       .label('Number (Delta %)')
@@ -317,7 +312,7 @@ export function buildVariantShowcaseColumns(): TableColumnInput<ShowcaseServiceR
 }
 
 export function createShowcaseBulkActions(
-  onBulkUpdate: (ids: readonly string[], patch: Partial<ShowcaseServiceRow>) => Promise<void>,
+  onBulkUpdate: (ids: readonly string[], patch: ShowcaseServicePatch) => Promise<void>,
   onBulkDelete: (ids: readonly string[]) => Promise<void>,
 ): BulkAction[] {
   return [

@@ -1,16 +1,11 @@
 import type { ChartConfig } from '@/components/ui/chart'
+import { WIDGET_PALETTE } from '@/components/widget'
 import { escapeHtml, formatNumber } from '@/lib/format'
 import { i18n } from '@/locales'
 import type { RelationGraphData, RelationNode } from './types'
 
-/** 主题调色板回落顺序，与 ChartConfig 未覆盖的分组保持一致 */
-export const RELATION_PALETTE = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-] as const
+/** 主题调色板回落顺序，直接复用 Widget 统一调色板 */
+export const RELATION_PALETTE = WIDGET_PALETTE
 
 const CSS_IDENT_RE = /^[a-zA-Z0-9_-]+$/
 

@@ -21,27 +21,6 @@ import { MAX_MOCK_UPLOAD_BYTES } from '@/mocks/handlers/uploads'
 
 const server = setupServer(...handlers)
 
-function createEmptyRect() {
-  return {
-    x: 0,
-    y: 0,
-    top: 0,
-    left: 0,
-    bottom: 0,
-    right: 0,
-    width: 0,
-    height: 0,
-    toJSON: () => ({}),
-  }
-}
-
-const origRangeGetClientRects =
-  typeof Range !== 'undefined' ? Range.prototype.getClientRects : undefined
-const origRangeGetBoundingClientRect =
-  typeof Range !== 'undefined' ? Range.prototype.getBoundingClientRect : undefined
-const origElementGetClientRects =
-  typeof Element !== 'undefined' ? Element.prototype.getClientRects : undefined
-
 function setInputFiles(input: HTMLInputElement, files: File[]) {
   Object.defineProperty(input, 'files', { value: files, configurable: true })
 }
@@ -65,51 +44,6 @@ async function clickTableMenuItem(
 describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
   beforeAll(() => {
     server.listen({ onUnhandledFrame: 'error' })
-    vi.stubGlobal(
-      'ResizeObserver',
-      class ResizeObserverMock {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    )
-    if (typeof Range !== 'undefined') {
-      Range.prototype.getClientRects = () =>
-        Object.assign([createEmptyRect()], {
-          item: () => createEmptyRect(),
-        }) as unknown as DOMRectList
-      Range.prototype.getBoundingClientRect = createEmptyRect as () => DOMRect
-    }
-    if (typeof Element !== 'undefined') {
-      Element.prototype.getClientRects = () =>
-        Object.assign([createEmptyRect()], {
-          item: () => createEmptyRect(),
-        }) as unknown as DOMRectList
-      if (typeof Element.prototype.getAnimations !== 'function') {
-        Object.defineProperty(Element.prototype, 'getAnimations', {
-          value: () => [],
-          configurable: true,
-        })
-      }
-      if (typeof Element.prototype.animate !== 'function') {
-        Object.defineProperty(Element.prototype, 'animate', {
-          value: () => ({
-            playState: 'finished',
-            cancel: () => {},
-            finish: () => {},
-            addEventListener: () => {},
-            finished: Promise.resolve(),
-          }),
-          configurable: true,
-        })
-      }
-    }
-    if (typeof document !== 'undefined' && typeof document.getAnimations !== 'function') {
-      Object.defineProperty(document, 'getAnimations', {
-        value: () => [],
-        configurable: true,
-      })
-    }
   })
 
   afterEach(() => {
@@ -121,16 +55,6 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
   afterAll(() => {
     server.close()
-    vi.unstubAllGlobals()
-    if (typeof Range !== 'undefined') {
-      if (origRangeGetClientRects) Range.prototype.getClientRects = origRangeGetClientRects
-      if (origRangeGetBoundingClientRect) {
-        Range.prototype.getBoundingClientRect = origRangeGetBoundingClientRect
-      }
-    }
-    if (typeof Element !== 'undefined' && origElementGetClientRects) {
-      Element.prototype.getClientRects = origElementGetClientRects
-    }
   })
 
   it('uploads concurrent multi-file batch without dropping items, enforces batch maxFiles, type-before-size, reorder & delete', async () => {

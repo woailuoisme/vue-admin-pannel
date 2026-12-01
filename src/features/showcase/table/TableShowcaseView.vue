@@ -63,9 +63,9 @@ async function refetchAll() {
   await Promise.all([fullTable.query.refetch(), variantsTable.query.refetch()])
 }
 
-async function patchRow(id: string, patch: Partial<ShowcaseServiceRow>) {
+async function patchRow(id: string, patch: ShowcaseServicePatch) {
   try {
-    await patchShowcaseService(id, patch as ShowcaseServicePatch)
+    await patchShowcaseService(id, patch)
     await refetchAll()
   } catch (error) {
     notify.error(error instanceof Error ? error.message : '更新失败，请稍后重试')
@@ -86,7 +86,7 @@ const bulkActions = computed(() =>
   createShowcaseBulkActions(
     async (ids, patch) => {
       try {
-        await Promise.all(ids.map((id) => patchShowcaseService(id, patch as ShowcaseServicePatch)))
+        await Promise.all(ids.map((id) => patchShowcaseService(id, patch)))
         await refetchAll()
       } catch (error) {
         notify.error(error instanceof Error ? error.message : '批量更新失败，请稍后重试')

@@ -11,8 +11,9 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { cn } from 'cn'
+import WidgetPollingControls from './components/WidgetPollingControls.vue'
+import { useWidgetState } from './composables/useWidgetState'
 
 const {
   title = undefined,
@@ -24,6 +25,9 @@ const {
   emptyTitle = undefined,
   emptyDescription = undefined,
   skeletonClass = 'h-64 w-full rounded-lg',
+  pollingInterval = null,
+  onRefresh = undefined,
+  pausable = true,
   class: className = undefined,
 } = defineProps<{
   title?: string
@@ -35,6 +39,9 @@ const {
   emptyTitle?: string
   emptyDescription?: string
   skeletonClass?: string
+  pollingInterval?: number | string | null
+  onRefresh?: () => Promise<void> | void
+  pausable?: boolean
   class?: HTMLAttributes['class']
 }>()
 
@@ -42,19 +49,40 @@ const emit = defineEmits<{
   retry: []
 }>()
 
-const showSkeleton = useDelayedLoading(() => loading, { delayMs: 150, minDurationMs: 250 })
-const errorMessage = computed(() =>
-  error instanceof Error ? error.message : typeof error === 'string' ? error : '',
-)
+const { polling, showSkeleton, activeError, errorMessage, handleRetry } = useWidgetState({
+  loading: () => loading,
+  error: () => error,
+  pollingInterval: () => pollingInterval,
+  onRefresh,
+  onRetry: () => emit('retry'),
+})
+
+const hasChromeActions = computed(() => Boolean(polling.isEnabled.value || onRefresh))
+
+defineExpose({
+  refresh: polling.triggerRefresh,
+  togglePause: polling.togglePause,
+  isPaused: polling.isPaused,
+  isRefreshing: polling.isRefreshing,
+})
 </script>
 
 <template>
   <Card :class="cn('@container flex flex-col', className)">
-    <CardHeader v-if="title || description || $slots.actions">
+    <CardHeader v-if="title || description || $slots.actions || hasChromeActions">
       <CardTitle v-if="title" class="truncate">{{ title }}</CardTitle>
       <CardDescription v-if="description">{{ description }}</CardDescription>
-      <CardAction v-if="$slots.actions" class="flex flex-wrap items-center gap-2">
+      <CardAction
+        v-if="$slots.actions || hasChromeActions"
+        class="flex flex-wrap items-center gap-2"
+      >
         <slot name="actions" />
+        <WidgetPollingControls
+          v-if="hasChromeActions"
+          :polling="polling"
+          :pausable="pausable"
+          :show-refresh="Boolean(onRefresh)"
+        />
       </CardAction>
     </CardHeader>
 
@@ -62,9 +90,9 @@ const errorMessage = computed(() =>
       <Skeleton v-if="showSkeleton" :class="skeletonClass" />
 
       <ErrorAlert
-        v-else-if="error"
+        v-else-if="activeError"
         :description="errorMessage || undefined"
-        @retry="emit('retry')"
+        @retry="handleRetry"
       />
 
       <EmptyState

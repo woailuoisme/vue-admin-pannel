@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="TDatum extends object">
 import { computed, useTemplateRef } from 'vue'
-import { BarChart3, Download, ImageDown, Pause, Play, RefreshCw } from '@lucide/vue'
+import { BarChart3, Download, ImageDown } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,6 @@ import ChartXyCanvas from './components/ChartXyCanvas.vue'
 import WidgetFilterPopover from './components/WidgetFilterPopover.vue'
 import { useContainerBreakpoints } from './composables/useContainerBreakpoints'
 import { useSeriesVisibility } from './composables/useSeriesVisibility'
-import { useWidgetPolling } from './composables/useWidgetPolling'
 import type {
   ChartCurveMode,
   ChartReferenceLineConfig,
@@ -118,10 +117,6 @@ const allSeriesKeys = computed<readonly string[]>(() =>
 )
 
 const visibility = useSeriesVisibility(allSeriesKeys)
-const polling = useWidgetPolling({
-  interval: () => pollingInterval,
-  onRefresh,
-})
 
 const isRadial = computed(() => isRadialChartType(type))
 const xyType = computed(() =>
@@ -150,7 +145,6 @@ const hasNoVisibleSeries = computed(
   () => !isRadial.value && visibility.visibleKeys.value.length === 0,
 )
 
-const activeError = computed(() => error ?? polling.error.value)
 const skeletonClass = computed(() => cn('w-full rounded-lg', heightClass))
 
 function handleExportCsv() {
@@ -166,13 +160,6 @@ function handleExportCsv() {
 function handleExportSvg() {
   exportChartSvg(exportFilename || title, containerEl.value)
 }
-
-function handleRetry() {
-  if (onRefresh) {
-    void polling.triggerRefresh()
-  }
-  emit('retry')
-}
 </script>
 
 <template>
@@ -181,13 +168,16 @@ function handleRetry() {
       :title="title"
       :description="description"
       :loading="loading"
-      :error="activeError"
+      :error="error"
       :empty="data.length === 0"
       :empty-icon="BarChart3"
       :empty-title="emptyTitle || t('table.emptyTitle')"
       :empty-description="t('widget.noChartData')"
       :skeleton-class="skeletonClass"
-      @retry="handleRetry"
+      :polling-interval="pollingInterval"
+      :on-refresh="onRefresh"
+      :pausable="pausable"
+      @retry="emit('retry')"
     >
       <template #actions>
         <slot name="actions" />
@@ -219,32 +209,6 @@ function handleRetry() {
             </SelectGroup>
           </SelectContent>
         </Select>
-
-        <Button
-          v-if="polling.isEnabled.value && pausable"
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          :aria-label="
-            polling.isPaused.value ? t('widget.resumePolling') : t('widget.pausePolling')
-          "
-          @click="polling.togglePause"
-        >
-          <Play v-if="polling.isPaused.value" />
-          <Pause v-else />
-        </Button>
-
-        <Button
-          v-if="onRefresh"
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          :disabled="polling.isRefreshing.value"
-          :aria-label="t('widget.refresh')"
-          @click="polling.triggerRefresh"
-        >
-          <RefreshCw :class="cn(polling.isRefreshing.value && 'animate-spin')" />
-        </Button>
 
         <Button
           v-if="svgExportable && data.length > 0"

@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Pause, Play, RefreshCw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { EmptyState, ErrorAlert } from '@/components/feedback'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { cn } from 'cn'
 import type { Stat } from './Stat'
 import StatCard from './StatCard.vue'
-import { useWidgetPolling } from './composables/useWidgetPolling'
+import WidgetPollingControls from './components/WidgetPollingControls.vue'
+import { useWidgetState } from './composables/useWidgetState'
 import type { StatsOverviewColumns } from './types'
 import { resolveStatsGridClass } from './utils'
 
@@ -43,25 +41,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const gridClass = computed(() => resolveStatsGridClass(columns))
-const polling = useWidgetPolling({
-  interval: () => pollingInterval,
+const { polling, showSkeleton, activeError, errorMessage, handleRetry } = useWidgetState({
+  loading: () => loading,
+  error: () => error,
+  pollingInterval: () => pollingInterval,
   onRefresh,
+  onRetry: () => emit('retry'),
 })
-const showSkeleton = useDelayedLoading(() => loading, { delayMs: 150, minDurationMs: 250 })
-
-const activeError = computed(() => error ?? polling.error.value)
-const errorMessage = computed(() => {
-  const err = activeError.value
-  if (!err) return undefined
-  return err instanceof Error ? err.message : err
-})
-
-function handleRetry() {
-  if (onRefresh) {
-    void polling.triggerRefresh()
-  }
-  emit('retry')
-}
 </script>
 
 <template>
@@ -77,38 +63,12 @@ function handleRetry() {
 
       <div class="flex flex-wrap items-center gap-2">
         <slot name="actions" />
-        <Button
-          v-if="polling.isEnabled.value && pausable"
-          type="button"
-          variant="ghost"
-          size="xs"
-          :aria-label="
-            polling.isPaused.value ? t('widget.resumePolling') : t('widget.pausePolling')
-          "
-          @click="polling.togglePause"
-        >
-          <Play v-if="polling.isPaused.value" data-icon="inline-start" />
-          <Pause v-else data-icon="inline-start" />
-          <span>{{
-            polling.isPaused.value ? t('widget.pollingPaused') : t('widget.pollingLive')
-          }}</span>
-        </Button>
-
-        <Button
-          v-if="onRefresh"
-          type="button"
-          variant="outline"
-          size="xs"
-          :disabled="polling.isRefreshing.value"
-          :aria-label="t('widget.refresh')"
-          @click="polling.triggerRefresh"
-        >
-          <RefreshCw
-            data-icon="inline-start"
-            :class="cn(polling.isRefreshing.value && 'animate-spin')"
-          />
-          <span>{{ t('widget.refresh') }}</span>
-        </Button>
+        <WidgetPollingControls
+          :polling="polling"
+          :pausable="pausable"
+          :show-refresh="Boolean(onRefresh)"
+          show-labels
+        />
       </div>
     </div>
 
@@ -116,7 +76,11 @@ function handleRetry() {
       <Skeleton v-for="i in skeletonCount" :key="i" class="h-32 w-full rounded-xl" />
     </div>
 
-    <ErrorAlert v-else-if="activeError" :description="errorMessage" @retry="handleRetry" />
+    <ErrorAlert
+      v-else-if="activeError"
+      :description="errorMessage || undefined"
+      @retry="handleRetry"
+    />
 
     <EmptyState
       v-else-if="stats.length === 0"

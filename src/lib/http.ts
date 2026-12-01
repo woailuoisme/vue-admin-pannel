@@ -34,7 +34,11 @@ export interface RequestOptions extends Omit<FetchOptions<'json'>, 'body' | 'met
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/v1'
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-function generateRequestId(): string {
+export function getApiBaseUrl(): string {
+  return API_BASE_URL.replace(/\/+$/, '')
+}
+
+export function generateRequestId(): string {
   return `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
 }
 

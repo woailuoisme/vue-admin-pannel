@@ -25,7 +25,6 @@ import {
   Fieldset,
   FileUploadField,
   Flex,
-  FormTab,
   Grid,
   HiddenField,
   KeyValueField,
@@ -37,6 +36,7 @@ import {
   Section,
   SelectField,
   SliderField,
+  Tab,
   Tabs,
   TagsField,
   TextareaInput,
@@ -54,7 +54,7 @@ import {
 } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from 'cn'
+import { cn } from '@/lib/utils'
 
 export interface FormShowcaseValues extends FormValues {
   title: string
@@ -481,7 +481,7 @@ export function buildLayoutFormSchema(): FormSchemaInput<FormShowcaseValues>[] {
           ]),
       ]),
     Tabs.make<FormShowcaseValues>().tabs([
-      FormTab.make<FormShowcaseValues>('general')
+      Tab.make<FormShowcaseValues>('general')
         .label('基础信息卡')
         .badge('2')
         .columns(2)
@@ -489,7 +489,7 @@ export function buildLayoutFormSchema(): FormSchemaInput<FormShowcaseValues>[] {
           TextInput.make<FormShowcaseValues>('layoutTitle').label('站点显示名'),
           TextInput.make<FormShowcaseValues>('layoutDomain').label('主域名'),
         ]),
-      FormTab.make<FormShowcaseValues>('notes')
+      Tab.make<FormShowcaseValues>('notes')
         .label('附加备注卡')
         .columns(1)
         .schema([TextareaInput.make<FormShowcaseValues>('layoutNotes').label('配置备注').rows(3)]),

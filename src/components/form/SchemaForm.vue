@@ -1,8 +1,19 @@
 <script setup lang="ts" generic="TValues extends FormValues = FormValues">
-import { computed, inject, nextTick, onBeforeUnmount, useSlots, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  h,
+  inject,
+  nextTick,
+  onBeforeUnmount,
+  useSlots,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { onBeforeRouteLeave, routeLocationKey } from 'vue-router'
 import type { z } from 'zod'
 import { useI18n } from 'vue-i18n'
+import { ActionModalHost, useActionScope } from '@/components/action'
+import { provideSchemaActionContext, provideSchemaNodeRenderer } from '@/components/schema'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
@@ -55,8 +66,8 @@ const resolvedSchema = computed(() => resolveFormNodes(schema))
 const resolvedContext: FormSchemaContext<TValues> =
   context ??
   useFormSchema<TValues>({
-    defaultValues: (defaultValues ?? {}) as TValues,
-    schema: validationSchema,
+    defaultValues: () => defaultValues ?? ({} as TValues),
+    schema: () => validationSchema,
     nodes: () => resolvedSchema.value,
     operation: () => operation,
     inlineLabels: () => inlineLabels,
@@ -70,6 +81,12 @@ provideFormSchemaContext(resolvedContext, (name) => {
   const slot = slots[`field-${name}`]
   return slot ? (slotProps) => slot(slotProps) : undefined
 })
+
+provideSchemaNodeRenderer((node) => h(SchemaNodeRenderer, { node: node as FormSchemaNode }), {
+  defaultColumns: 1,
+})
+provideSchemaActionContext(() => resolvedContext.values.value)
+const { runner: formActionRunner, ownsHost: ownsActionHost } = useActionScope()
 
 const formEl = useTemplateRef<HTMLFormElement>('schemaFormEl')
 const hasWizard = computed(() => hasWizardNode(schema))
@@ -168,5 +185,7 @@ defineExpose({
         </Button>
       </div>
     </slot>
+
+    <ActionModalHost v-if="ownsActionHost" :runner="formActionRunner" />
   </form>
 </template>

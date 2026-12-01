@@ -51,16 +51,27 @@ export interface ResourceRouteConfig {
 }
 
 export interface ResourceMetaConfig {
-  groupKey: string
-  group: () => string
-  groupOrder?: number
-  order?: number
   icon: Component
   label: () => string
   title: () => string
   description?: () => string
   searchPlaceholder?: () => string
   createLabel?: () => string
+}
+
+export interface ResourceMetaInputConfig {
+  icon: Component
+  label?: () => string
+  title?: () => string
+  description?: () => string
+  searchPlaceholder?: () => string
+  createLabel?: () => string
+}
+
+export interface ResourceSetupContext {
+  listActive: Ref<boolean>
+  formActive: Ref<boolean>
+  showActive: Ref<boolean>
 }
 
 export interface ResourceMessagesConfig {
@@ -109,6 +120,12 @@ export interface ResourceListHelpers<TItem extends ResourceRecord, TPatch extend
     ids: readonly string[],
     executor: (id: string) => Promise<unknown>,
   ) => Promise<BulkExecutionSummary>
+  bulkUpdate: (
+    actionKey: string,
+    ids: readonly string[],
+    patch: TPatch | ((id: string) => TPatch),
+  ) => Promise<BulkExecutionSummary>
+  bulkDelete: (ids: readonly string[]) => Promise<BulkExecutionSummary>
   can: (action: ResourceAction, record?: TItem) => boolean
   dataProvider: DataProvider
 }
@@ -204,7 +221,7 @@ export interface ResourceShowConfig<
     ctx: { t: ResourceTranslateFn; locale: Ref<string>; deps?: TDeps },
   ) => InfolistNodeInput<TDetail>[]
   infolistColumns?: 1 | 2 | 3
-  extraComponent?: Component
+  extraComponent?: Component<{ record: TDetail }>
   footerSummary?: (
     record: TDetail,
     ctx: { t: ResourceTranslateFn; locale: Ref<string> },
@@ -248,13 +265,15 @@ export interface ResourceDefinition<
   TDeps = undefined,
 > {
   name: string
+  /** 约定式国际化键前缀；配置后自动补齐 `nav.<prefix>` / `<prefix>.title` / `<prefix>.messages.*` 等默认文案 */
+  i18nPrefix?: string
   endpoint?: string
   routes?: ResourceRouteConfig
   invalidateKeys?: readonly (readonly unknown[])[]
-  meta: ResourceMetaConfig
+  meta: ResourceMetaInputConfig
   messages?: ResourceMessagesConfig
   deleteConfirm?: ResourceDeleteConfirmConfig<TItem>
-  setup?: () => TDeps
+  setup?: (ctx?: ResourceSetupContext) => TDeps
   table: ResourceTableConfig<TItem, TPatch, TDeps>
   form?: ResourceFormConfig<TItem, TCreate, TPatch, TForm, TDeps>
   show?: ResourceShowConfig<TDetail, TPatch, TDeps>
@@ -262,7 +281,7 @@ export interface ResourceDefinition<
 }
 
 // eslint-disable-next-line typescript/no-explicit-any
-export type AnyResourceDefinition = ResourceDefinition<any, any, any, any, any, any>
+export type AnyResourceDefinition = ResolvedResourceDefinition<any, any, any, any, any, any>
 
 export interface ResolvedResourceDefinition<
   TItem extends ResourceRecord = ResourceRecord,
@@ -274,4 +293,5 @@ export interface ResolvedResourceDefinition<
 > extends ResourceDefinition<TItem, TDetail, TCreate, TPatch, TForm, TDeps> {
   endpoint: string
   routes: ResourceRouteConfig
+  meta: ResourceMetaConfig
 }

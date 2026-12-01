@@ -3,7 +3,6 @@ import { computed, onScopeDispose, shallowRef, useTemplateRef } from 'vue'
 import { List, Map as MapIcon, MapPin, Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -63,7 +62,7 @@ const filteredPoints = computed(() => {
   )
 })
 
-const fitCoords = computed(() => filteredPoints.value.map((pt) => pt.coordinates))
+const fitCoords = computed(() => points.map((pt) => pt.coordinates))
 
 function selectPoint(point: MapPointFeature) {
   emit('update:selectedId', point.id)
@@ -157,22 +156,21 @@ defineExpose({
 
         <ScrollArea class="min-h-0 flex-1 pr-2">
           <div class="flex flex-col gap-1.5">
-            <Button
+            <button
               v-for="pt in filteredPoints"
               :key="pt.id"
               type="button"
-              variant="ghost"
               :class="
                 cn(
-                  'h-auto w-full flex-col items-stretch justify-start gap-1 border p-2.5 text-left font-normal whitespace-normal hover:bg-accent/50',
+                  'flex w-full cursor-pointer flex-col items-stretch justify-start gap-1 rounded-md border p-2.5 text-left font-normal transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   selectedId === pt.id && 'border-primary bg-primary/5 ring-1 ring-primary/30',
                 )
               "
               @click="selectPoint(pt)"
             >
               <slot name="list-item" :point="pt" :selected="selectedId === pt.id">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex min-w-0 items-center gap-2">
+                <span class="flex items-center justify-between gap-2">
+                  <span class="flex min-w-0 items-center gap-2">
                     <span
                       :class="
                         cn(
@@ -182,17 +180,20 @@ defineExpose({
                       "
                     />
                     <span class="truncate text-sm font-medium">{{ pt.title }}</span>
-                  </div>
+                  </span>
                   <Badge v-if="pt.badge" variant="outline" class="shrink-0 text-[10px]">
                     {{ pt.badge }}
                   </Badge>
-                </div>
+                </span>
 
-                <p v-if="pt.subtitle || pt.address" class="truncate text-xs text-muted-foreground">
+                <span
+                  v-if="pt.subtitle || pt.address"
+                  class="truncate text-xs text-muted-foreground"
+                >
                   {{ pt.subtitle ?? pt.address }}
-                </p>
+                </span>
 
-                <div class="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span class="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span class="font-mono tabular-nums">{{ formatLngLat(pt.coordinates, 2) }}</span>
                   <span
                     v-if="pt.metricValue !== undefined"
@@ -200,9 +201,9 @@ defineExpose({
                   >
                     {{ pt.metricValue }} {{ pt.metricLabel }}
                   </span>
-                </div>
+                </span>
               </slot>
-            </Button>
+            </button>
 
             <Empty v-if="filteredPoints.length === 0" class="border-0 py-10">
               <EmptyHeader>

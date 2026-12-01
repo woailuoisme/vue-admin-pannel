@@ -1,7 +1,7 @@
 import Uppy, { type Body, type Meta, type UppyFile } from '@uppy/core'
 import XHRUpload, { type XhrUploadOpts } from '@uppy/xhr-upload'
 import { compact } from 'es-toolkit/array'
-import { getAuthAccessToken } from './http'
+import { generateRequestId, getApiBaseUrl, getAuthAccessToken } from './http'
 import type { SharedFileUploadOptions, UploadedFileItem } from './upload-types'
 
 export type { SharedFileUploadOptions, UploadedFileItem } from './upload-types'
@@ -25,8 +25,7 @@ const SAFE_HTTP_URL_RE = /^https?:\/\//i
 const SAFE_LINK_SCHEME_RE = /^(https?:|mailto:|tel:)/i
 
 function rawApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL ?? '/v1'
-  return configured.replace(/\/+$/, '')
+  return getApiBaseUrl()
 }
 
 export function resolveUploadEndpoint(endpoint?: string): string {
@@ -161,7 +160,7 @@ export function buildUppyRequestHeaders(
 ): Record<string, string> {
   const defaults: Record<string, string> = {
     Accept: 'application/json',
-    'x-request-id': `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`,
+    'x-request-id': generateRequestId(),
   }
   const token = getAuthAccessToken()
   if (token) {
@@ -275,7 +274,7 @@ export function syncUppyInstanceOptions<B extends Body = Record<string, never>>(
 ): void {
   uppy.setOptions(resolveUppyCoreConfig(options))
   uppy.getPlugin('XHRUpload')?.setOptions(resolveXhrPluginConfig<B>(options))
-  const holder = customUploaders.get(uppy as unknown as AppUppyInstance<Body>)
+  const holder = customUploaders.get(uppy)
   if (holder && options.uploader) {
     holder.uploader = options.uploader
   }
@@ -286,10 +285,13 @@ interface SyncUppyOptions extends SharedFileUploadOptions {
   uploader?: UploaderFn
 }
 
-const customUploaders = new WeakMap<AppUppyInstance<Body>, { uploader: UploaderFn }>()
+const customUploaders = new WeakMap<object, { uploader: UploaderFn }>()
 
 /** 以 Uppy uploader 处理器实现自定义上传，成功/失败都走标准 Uppy 事件 */
-function attachCustomUploader(uppy: AppUppyInstance<Body>, holder: { uploader: UploaderFn }): void {
+function attachCustomUploader<B extends Body>(
+  uppy: AppUppyInstance<B>,
+  holder: { uploader: UploaderFn },
+): void {
   customUploaders.set(uppy, holder)
 
   uppy.addUploader(async (fileIDs: string[]) => {
@@ -324,7 +326,11 @@ function attachCustomUploader(uppy: AppUppyInstance<Body>, holder: { uploader: U
 
         try {
           const item = normalizeUploadResult(payload, await holder.uploader(payload))
-          uppy.emit('upload-success', file, { status: 201, body: item, uploadURL: item.url })
+          uppy.emit('upload-success', file, {
+            status: 201,
+            body: item as unknown as B,
+            uploadURL: item.url,
+          })
         } catch (error) {
           uppy.emit('upload-error', file, {
             name: 'UploadError',
@@ -346,7 +352,7 @@ export function createUppyInstance<B extends Body = Record<string, never>>(
   })
 
   if (options.uploader) {
-    attachCustomUploader(uppy as unknown as AppUppyInstance<Body>, { uploader: options.uploader })
+    attachCustomUploader(uppy, { uploader: options.uploader })
     return uppy
   }
 

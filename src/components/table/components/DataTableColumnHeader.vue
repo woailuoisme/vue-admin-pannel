@@ -28,14 +28,14 @@ import type { AdminTableFeatures } from '../features'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta } from '../types'
 
-const props = defineProps<{
+const { header } = defineProps<{
   header: Header<AdminTableFeatures, Record<string, unknown>, unknown>
 }>()
 
 const ctx = useDataTableContext()
 const { t } = useI18n()
 
-const column = computed(() => props.header.column)
+const column = computed(() => header.column)
 const meta = computed(() => column.value.columnDef.meta as TableColumnMeta | undefined)
 const isSystemCol = computed(
   () =>
@@ -75,7 +75,7 @@ const headerAlignClass = computed(() => {
       v-if="canSort"
       variant="ghost"
       size="sm"
-      class="-ml-2 h-8 px-2"
+      class="-ml-2 px-2"
       @click="column.toggleSorting(sorted === 'asc')"
     >
       <FlexRender :header="header" />

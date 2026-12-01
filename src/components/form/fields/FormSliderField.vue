@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Badge } from '@/components/ui/badge'
 import { Slider } from '@/components/ui/slider'
 import type { SliderFieldConfig } from '../types'
 
@@ -70,12 +71,13 @@ function onUpdate(val: number[] | undefined) {
         class="flex-1"
         @update:model-value="onUpdate"
       />
-      <span
+      <Badge
         v-if="config.showValue !== false"
-        class="min-w-14 shrink-0 rounded-md border bg-muted/40 px-2 py-0.5 text-center text-xs font-medium tabular-nums"
+        variant="outline"
+        class="min-w-14 shrink-0 justify-center tabular-nums"
       >
         {{ valueDisplay }}
-      </span>
+      </Badge>
     </div>
 
     <div class="flex items-center justify-between text-xs text-muted-foreground tabular-nums">

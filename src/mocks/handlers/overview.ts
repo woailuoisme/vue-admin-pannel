@@ -60,11 +60,15 @@ export const overviewHandlers = [
     const revenueDeltaPct =
       prevRevenueCents > 0
         ? Math.round(((revenueCents - prevRevenueCents) / prevRevenueCents) * 1000) / 10
-        : 100
+        : revenueCents > 0
+          ? 100
+          : 0
     const ordersDeltaPct =
       prevOrders.length > 0
         ? Math.round(((currentOrders.length - prevOrders.length) / prevOrders.length) * 1000) / 10
-        : 100
+        : currentOrders.length > 0
+          ? 100
+          : 0
 
     const activeProducts = allProducts.filter((p) => p.status === 'active').length
     const activeUsers = allUsers.filter((u) => u.status === 'active').length
@@ -77,7 +81,9 @@ export const overviewHandlers = [
       const bucketStart = bucketEnd - stepDays * 86_400_000
       const bucketOrders = currentOrders.filter((o) => {
         const ts = new Date(o.createdAt).getTime()
-        return ts > bucketStart && ts <= bucketEnd
+        return idx === 0
+          ? ts >= bucketStart && ts <= bucketEnd
+          : ts > bucketStart && ts <= bucketEnd
       })
       const labelDate = new Date(bucketEnd)
       const label = `${String(labelDate.getUTCMonth() + 1).padStart(2, '0')}/${String(labelDate.getUTCDate()).padStart(2, '0')}`

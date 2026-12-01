@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Map, MapControls, MapMarker } from '@/components/ui/map'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
-import { computeRouteDistanceKm, resolveMapStylePair } from './geo'
+import { computeRouteDistanceKm, MAP_TONE_HEX, resolveMapStylePair } from './geo'
 import type {
   LngLatTuple,
   MapCanvasExpose,
@@ -191,7 +191,6 @@ watch(
       commands.fitPoints(coords, { padding: fitPadding })
     }
   },
-  { deep: true },
 )
 
 function handleMapClick(event: MapMouseEvent) {
@@ -209,6 +208,8 @@ function handleMapClick(event: MapMouseEvent) {
 }
 
 function handleRetry() {
+  detachErrorListener(mapInstance.value)
+  mapInstance.value = null
   hasError.value = false
   isLoaded.value = false
   mapRenderKey.value += 1
@@ -273,7 +274,7 @@ defineExpose<MapCanvasExpose>({
         v-if="measuring && measurePoints.length >= 2"
         id="admin-map-measure-route"
         :coordinates="measurePoints"
-        color="#f59e0b"
+        :color="MAP_TONE_HEX.warning"
         :width="3"
         :dash-array="[4, 3]"
         :opacity="0.95"

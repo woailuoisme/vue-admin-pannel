@@ -149,7 +149,12 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
 </script>
 
 <template>
-  <div :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-3">
+  <div
+    :id="id"
+    tabindex="-1"
+    :aria-invalid="invalid ? true : undefined"
+    class="flex flex-col gap-3 focus:outline-none"
+  >
     <SortableListContainer
       :reorderable="isReorderable"
       :disabled="disabled"

@@ -346,8 +346,6 @@ describe('UX Pacer & Query composables', () => {
     const ordersRes = defineResource<{ id: string; orderNo: string; customerName: string }>({
       name: 'orders',
       meta: {
-        groupKey: 'sales',
-        group: () => 'Sales',
         icon: ShoppingCart,
         label: () => 'Orders',
         title: () => 'Orders',
@@ -363,8 +361,6 @@ describe('UX Pacer & Query composables', () => {
     const productsRes = defineResource<{ id: string; sku: string; name: string }>({
       name: 'products',
       meta: {
-        groupKey: 'catalog',
-        group: () => 'Catalog',
         icon: Package,
         label: () => 'Products',
         title: () => 'Products',
@@ -380,8 +376,6 @@ describe('UX Pacer & Query composables', () => {
     const usersRes = defineResource<{ id: string; name: string; email: string }>({
       name: 'users',
       meta: {
-        groupKey: 'system',
-        group: () => 'System',
         icon: Users,
         label: () => 'Users',
         title: () => 'Users',

@@ -1,3 +1,4 @@
+import type { OrderStatus } from '@/features/orders/status'
 import { http } from '@/lib/http'
 
 export type OverviewRange = '7d' | '30d' | '90d'
@@ -17,7 +18,7 @@ export interface OverviewRecentOrder {
   id: string
   orderNo: string
   customerName: string
-  status: 'pending' | 'paid' | 'shipped' | 'completed' | 'cancelled'
+  status: OrderStatus
   totalCents: number
   createdAt: string
 }

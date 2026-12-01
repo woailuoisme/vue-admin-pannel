@@ -1,4 +1,4 @@
-import { defineComponent, ref } from 'vue'
+import { defineComponent, effectScope, ref } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -90,49 +90,58 @@ describe('DataTable composables, client engine, summaries & export utilities', (
   })
 
   it('persists column order/visibility, density, viewMode, striped, grouping, and deferFilters', () => {
-    const prefs = useTablePreferences({
-      resource: 'test-products',
-      defaultColumnOrder: ['name', 'price', 'stock'],
-    })
+    const scope = effectScope()
+    try {
+      const prefs = scope.run(() =>
+        useTablePreferences({
+          resource: 'test-products',
+          defaultColumnOrder: ['name', 'price', 'stock'],
+        }),
+      )!
 
-    expect(prefs.density.value).toBe('default')
-    expect(prefs.deferFilters.value).toBe(true)
-    expect(prefs.viewMode.value).toBe('table')
-    expect(prefs.striped.value).toBe(false)
+      expect(prefs.density.value).toBe('default')
+      expect(prefs.deferFilters.value).toBe(true)
+      expect(prefs.viewMode.value).toBe('table')
+      expect(prefs.striped.value).toBe(false)
 
-    prefs.moveColumnOrder('stock', 'up', ['name', 'price', 'stock'])
-    expect(prefs.columnOrder.value).toEqual(['name', 'stock', 'price'])
+      prefs.moveColumnOrder('stock', 'up', ['name', 'price', 'stock'])
+      expect(prefs.columnOrder.value).toEqual(['name', 'stock', 'price'])
 
-    prefs.setDensity('compact')
-    prefs.setDeferFilters(false)
-    prefs.setViewMode('grid')
-    prefs.setStriped(true)
-    prefs.setGrouping(['status'])
-    prefs.setGroupsOnly(true)
-    prefs.setColumnVisibility({ stock: false })
-    prefs.setColumnSizing({ name: 280 })
-    prefs.setColumnPinning({ start: ['select', 'name'], end: ['actions'] })
+      prefs.setDensity('compact')
+      prefs.setDeferFilters(false)
+      prefs.setViewMode('grid')
+      prefs.setStriped(true)
+      prefs.setGrouping(['status'])
+      prefs.setGroupsOnly(true)
+      prefs.setColumnVisibility({ stock: false })
+      prefs.setColumnSizing({ name: 280 })
+      prefs.setColumnPinning({ start: ['select', 'name'], end: ['actions'] })
 
-    const reloaded = useTablePreferences({
-      resource: 'test-products',
-      defaultColumnOrder: ['name', 'price', 'stock'],
-    })
-    expect(reloaded.columnOrder.value).toEqual(['name', 'stock', 'price'])
-    expect(reloaded.density.value).toBe('compact')
-    expect(reloaded.deferFilters.value).toBe(false)
-    expect(reloaded.viewMode.value).toBe('grid')
-    expect(reloaded.striped.value).toBe(true)
-    expect(reloaded.grouping.value).toEqual(['status'])
-    expect(reloaded.groupsOnly.value).toBe(true)
-    expect(reloaded.columnVisibility.value).toEqual({ stock: false })
-    expect(reloaded.columnSizing.value).toEqual({ name: 280 })
-    expect(reloaded.columnPinning.value).toEqual({ start: ['select', 'name'], end: ['actions'] })
+      const reloaded = scope.run(() =>
+        useTablePreferences({
+          resource: 'test-products',
+          defaultColumnOrder: ['name', 'price', 'stock'],
+        }),
+      )!
+      expect(reloaded.columnOrder.value).toEqual(['name', 'stock', 'price'])
+      expect(reloaded.density.value).toBe('compact')
+      expect(reloaded.deferFilters.value).toBe(false)
+      expect(reloaded.viewMode.value).toBe('grid')
+      expect(reloaded.striped.value).toBe(true)
+      expect(reloaded.grouping.value).toEqual(['status'])
+      expect(reloaded.groupsOnly.value).toBe(true)
+      expect(reloaded.columnVisibility.value).toEqual({ stock: false })
+      expect(reloaded.columnSizing.value).toEqual({ name: 280 })
+      expect(reloaded.columnPinning.value).toEqual({ start: ['select', 'name'], end: ['actions'] })
 
-    reloaded.resetColumns()
-    expect(reloaded.columnOrder.value).toEqual(['name', 'price', 'stock'])
-    expect(reloaded.columnVisibility.value).toEqual({})
-    expect(reloaded.columnSizing.value).toEqual({})
-    expect(reloaded.columnPinning.value).toEqual({ start: ['select'], end: ['actions'] })
+      reloaded.resetColumns()
+      expect(reloaded.columnOrder.value).toEqual(['name', 'price', 'stock'])
+      expect(reloaded.columnVisibility.value).toEqual({})
+      expect(reloaded.columnSizing.value).toEqual({})
+      expect(reloaded.columnPinning.value).toEqual({ start: ['select'], end: ['actions'] })
+    } finally {
+      scope.stop()
+    }
   })
 
   it('executes client-side queries with search, AND groups, OR filters, sorting, and pagination', () => {

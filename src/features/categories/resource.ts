@@ -1,7 +1,6 @@
 import { computed } from 'vue'
-import { CheckCircle2, FolderTree, Pencil, Plus, PowerOff, Trash2 } from '@lucide/vue'
+import { CheckCircle2, FolderTree, PowerOff } from '@lucide/vue'
 import { z } from 'zod'
-import { Action } from '@/components/action'
 import {
   Grid,
   NumberInput,
@@ -10,19 +9,28 @@ import {
   TextInput,
   ToggleField,
 } from '@/components/form'
-import { defineResource, useResourceSelect } from '@/components/resource'
+import {
+  defineResource,
+  resourceBulkDeleteAction,
+  resourceBulkPatchAction,
+  resourceCreateEmptyState,
+  resourceDeleteAction,
+  resourceEditAction,
+  useResourceSelect,
+} from '@/components/resource'
 import {
   ActionsColumn,
   DateTimeColumn,
   IndexColumn,
   NumberColumn,
-  SelectionColumn,
   TableTab,
   TernaryFilter,
   TextColumn,
   TextInputColumn,
   ToggleColumn,
 } from '@/components/table'
+import { overviewKeys } from '@/features/overview/keys'
+import { zMsg } from '@/lib/validation'
 import { i18n } from '@/locales'
 
 export interface CategoryItem {
@@ -43,20 +51,16 @@ export const categoryFormSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, { error: () => i18n.global.t('validation.categoryNameRequired') })
-    .max(60, { error: () => i18n.global.t('validation.maxChars60') }),
+    .min(1, zMsg('validation.categoryNameRequired'))
+    .max(60, zMsg('validation.maxChars60')),
   slug: z
     .string()
     .trim()
-    .min(1, { error: () => i18n.global.t('validation.slugRequired') })
-    .regex(/^[a-z0-9-]+$/, { error: () => i18n.global.t('validation.slugFormat') }),
+    .min(1, zMsg('validation.slugRequired'))
+    .regex(/^[a-z0-9-]+$/, zMsg('validation.slugFormat')),
   parentId: z.string().nullable(),
-  description: z.string().max(240, { error: () => i18n.global.t('validation.maxChars240') }),
-  sortOrder: z
-    .number()
-    .int()
-    .min(0, { error: () => i18n.global.t('validation.sortNonNegative') })
-    .max(9999),
+  description: z.string().max(240, zMsg('validation.maxChars240')),
+  sortOrder: z.number().int().min(0, zMsg('validation.sortNonNegative')).max(9999),
   isActive: z.boolean(),
 })
 
@@ -93,31 +97,21 @@ export const categoriesResource = defineResource<
   { parentOptions: ReturnType<typeof useResourceSelect<CategoryItem>> }
 >({
   name: 'categories',
-  invalidateKeys: [['products'], ['overview']],
+  i18nPrefix: 'categories',
+  invalidateKeys: [['products'], overviewKeys.all],
   meta: {
-    groupKey: 'catalog',
-    group: () => i18n.global.t('nav.catalog'),
-    groupOrder: 10,
-    order: 10,
     icon: FolderTree,
-    label: () => i18n.global.t('nav.categories'),
-    title: () => i18n.global.t('categories.title'),
-    description: () => i18n.global.t('categories.description'),
-    searchPlaceholder: () => i18n.global.t('categories.searchPlaceholder'),
-    createLabel: () => i18n.global.t('categories.createBtn'),
-  },
-  messages: {
-    created: () => i18n.global.t('categories.messages.created'),
-    updated: () => i18n.global.t('categories.messages.updated'),
-    deleted: () => i18n.global.t('categories.messages.deleted'),
   },
   deleteConfirm: {
     title: () => i18n.global.t('categories.deleteTitle'),
     description: (item) => i18n.global.t('categories.deleteDesc', { name: item.name }),
   },
-  setup() {
+  setup(ctx) {
     return {
-      parentOptions: useResourceSelect<CategoryItem>({ resource: 'categories' }),
+      parentOptions: useResourceSelect<CategoryItem>({
+        resource: 'categories',
+        enabled: ctx?.formActive,
+      }),
     }
   },
   table: {
@@ -132,9 +126,6 @@ export const categoriesResource = defineResource<
     ],
     filtersLayout: 'above-content',
     columns: ({ t, helpers }) => [
-      SelectionColumn.make<CategoryItem>()
-        .selectAllLabel(() => t('table.selectAll'))
-        .selectRowLabel(() => t('table.selectRow')),
       IndexColumn.make<CategoryItem>(),
       TextColumn.make<CategoryItem, string>('name')
         .label(() => t('categories.columns.name'))
@@ -182,18 +173,8 @@ export const categoriesResource = defineResource<
         .sortable()
         .since(),
       ActionsColumn.make<CategoryItem>(() => t('categories.columns.actions')).actions([
-        Action.make<CategoryItem>('edit')
-          .label(() => t('actions.edit'))
-          .icon(Pencil)
-          .visible((row) => helpers.can('edit', row))
-          .handler((item) => helpers.openEdit(item)),
-        Action.make<CategoryItem>('delete')
-          .label(() => t('actions.delete'))
-          .icon(Trash2)
-          .grouped()
-          .variant('destructive')
-          .visible((row) => helpers.can('delete', row))
-          .handler((item) => helpers.confirmDelete(item)),
+        resourceEditAction(helpers),
+        resourceDeleteAction(helpers),
       ]),
     ],
     tabs: ({ t }) => [
@@ -216,52 +197,22 @@ export const categoriesResource = defineResource<
         .trueLabel(() => t('categories.facets.childOnly'))
         .falseLabel(() => t('categories.facets.rootOnly')),
     ],
-    emptyState: ({ t, helpers }) => ({
-      actions: helpers.can('create')
-        ? [
-            {
-              key: 'create',
-              label: t('categories.createBtn'),
-              icon: Plus,
-              onClick: helpers.openCreate,
-            },
-          ]
-        : [],
-    }),
+    emptyState: ({ t, helpers }) => resourceCreateEmptyState(helpers, t('categories.createBtn')),
     bulkActions: ({ t, helpers }) => [
-      Action.make<readonly string[]>('enable')
-        .label(() => t('categories.bulk.enable'))
-        .icon(CheckCircle2)
-        .handler(async (ids) => {
-          await helpers.runBulk('enable', ids, (id) =>
-            helpers.dataProvider.update('categories', id, { isActive: true }),
-          )
-        }),
-      Action.make<readonly string[]>('disable')
-        .label(() => t('categories.bulk.disable'))
-        .icon(PowerOff)
-        .handler(async (ids) => {
-          await helpers.runBulk('disable', ids, (id) =>
-            helpers.dataProvider.update('categories', id, { isActive: false }),
-          )
-        }),
-      Action.make<readonly string[]>('delete')
-        .label(() => t('categories.bulk.delete'))
-        .icon(Trash2)
-        .variant('destructive')
-        .requiresConfirmation()
-        .handler(async (ids) => {
-          await helpers.runBulk('delete', ids, (id) =>
-            helpers.dataProvider.deleteOne('categories', id),
-          )
-        }),
+      resourceBulkPatchAction('enable', helpers, {
+        label: () => t('categories.bulk.enable'),
+        icon: CheckCircle2,
+        patch: { isActive: true },
+      }),
+      resourceBulkPatchAction('disable', helpers, {
+        label: () => t('categories.bulk.disable'),
+        icon: PowerOff,
+        patch: { isActive: false },
+      }),
+      resourceBulkDeleteAction(helpers, () => t('categories.bulk.delete')),
     ],
   },
   form: {
-    presentation: 'dialog',
-    size: 'lg',
-    scrollable: 'body',
-    responsive: 'drawer',
     validationSchema: categoryFormSchema,
     createTitle: () => i18n.global.t('categories.form.createTitle'),
     editTitle: (editing) => i18n.global.t('categories.form.editTitle', { name: editing.name }),

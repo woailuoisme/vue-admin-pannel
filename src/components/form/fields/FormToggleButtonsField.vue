@@ -97,10 +97,11 @@ function onUpdate(val: unknown) {
     :id="id"
     :type="config.multiple ? 'multiple' : 'single'"
     variant="outline"
+    :spacing="2"
     :disabled="disabled"
     :aria-invalid="invalid ? true : undefined"
     :model-value="normalizedModel"
-    class="flex flex-wrap justify-start gap-1.5"
+    class="flex-wrap justify-start"
     @update:model-value="onUpdate"
   >
     <ToggleGroupItem
@@ -109,7 +110,7 @@ function onUpdate(val: unknown) {
       :value="opt.value"
       :disabled="disabled || opt.disabled"
       :aria-label="opt.label"
-      :class="cn('rounded-md border px-3 text-xs font-medium', opt.activeClass)"
+      :class="cn('px-3 text-xs font-medium', opt.activeClass)"
     >
       <component :is="opt.icon" v-if="opt.icon" />
       <span v-if="!config.hiddenButtonLabels">{{ opt.label }}</span>

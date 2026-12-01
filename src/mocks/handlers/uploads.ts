@@ -80,6 +80,7 @@ async function extractUploadMeta(request: Request): Promise<UploadedPayloadMeta 
 }
 
 export const uploadHandlers = [
+  // Demo upload endpoint intentionally stays public so standalone editor/uploader tests can exercise uploads without signing in.
   http.post('/v1/uploads', async ({ request }) => {
     const meta = await extractUploadMeta(request)
     if (!meta) {

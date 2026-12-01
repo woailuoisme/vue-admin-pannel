@@ -6,7 +6,8 @@ import type {
   ImageDisplayShape,
   ImageDisplaySize,
 } from '@/components/display'
-import type { LayoutColumnSpan, LayoutGridColumns } from '@/lib/layout-grid'
+import { BaseSchemaNodeBuilder, resolveSchemaNodes } from '@/components/schema'
+import type { LayoutGridColumns } from '@/lib/layout-grid'
 import type { DeepKeyOf, DeepValue } from '@/lib/path'
 import type { BadgeVariants } from '@/components/ui/badge'
 import type {
@@ -17,13 +18,8 @@ import type {
   CustomEntryConfig,
   IconEntryConfig,
   ImageEntryConfig,
-  InfoGridConfig,
-  InfoSectionConfig,
   InfoStatusTone,
-  InfoTabConfig,
-  InfoTabsConfig,
   InfolistNode,
-  InfolistNodeBuilderLike,
   InfolistNodeInput,
   KeyValueEntryConfig,
   ProgressEntryConfig,
@@ -36,61 +32,26 @@ import type {
 
 type InfoTextOrFn = string | (() => string)
 
-function isInfolistBuilder<TRecord>(
-  item: InfolistNodeInput<TRecord>,
-): item is InfolistNodeBuilderLike<TRecord> {
-  return typeof (item as InfolistNodeBuilderLike<TRecord>).toConfig === 'function'
-}
-
-export function resolveInfolistNodes<TRecord = Record<string, unknown>>(
+export function resolveInfolistNodes<TRecord extends object = Record<string, unknown>>(
   items: readonly InfolistNodeInput<TRecord>[],
 ): InfolistNode<TRecord>[] {
-  return items.map((item) => (isInfolistBuilder(item) ? item.toConfig() : item))
+  return resolveSchemaNodes(items)
 }
 
 abstract class BaseInfolistNodeBuilder<
-  TRecord,
+  TRecord extends object,
   TConfig extends BaseInfolistNode<TRecord>,
-> implements InfolistNodeBuilderLike<TRecord> {
-  protected readonly config: TConfig
-
-  protected constructor(initial: TConfig) {
-    this.config = initial
-  }
-
-  key(value: string): this {
-    this.config.key = value
-    return this
-  }
-
-  hidden(predicate: boolean | ((record: TRecord) => boolean) = true): this {
-    this.config.hidden = predicate
-    return this
-  }
-
-  visible(predicate: boolean | ((record: TRecord) => boolean)): this {
-    this.config.visible = predicate
-    return this
-  }
-
-  columnSpan(span: LayoutColumnSpan): this {
-    this.config.columnSpan = span
-    return this
-  }
-
-  colSpan(span: LayoutColumnSpan): this {
-    this.config.columnSpan = span
-    return this
-  }
-
-  abstract toConfig(): InfolistNode<TRecord>
-}
+> extends BaseSchemaNodeBuilder<TRecord, TConfig, InfolistNode<TRecord>> {}
 
 abstract class BaseEntryBuilder<
-  TRecord,
+  TRecord extends object,
   TConfig extends BaseEntryConfig<TRecord, TValue>,
   TValue = unknown,
 > extends BaseInfolistNodeBuilder<TRecord, TConfig> {
+  protected constructor(initial: TConfig) {
+    super({ ...initial, role: 'entry' })
+  }
+
   label(value: InfoTextOrFn): this {
     this.config.label = value
     return this
@@ -252,7 +213,7 @@ export class StatusEntry<
 > extends BaseEntryBuilder<TRecord, TextEntryConfig<TRecord, TValue>, TValue> {
   static make<
     TRecord extends object = Record<string, unknown>,
-    TName extends DeepKeyOf<TRecord> = DeepKeyOf<TRecord>,
+    TName extends DeepKeyOf<NoInfer<TRecord>> = DeepKeyOf<NoInfer<TRecord>>,
   >(
     name: TName,
   ): StatusEntry<
@@ -298,7 +259,7 @@ export class MoneyEntry<
   }
 
   static make<TRecord extends object = Record<string, unknown>>(
-    name: DeepKeyOf<TRecord>,
+    name: DeepKeyOf<NoInfer<TRecord>>,
   ): MoneyEntry<TRecord, number> {
     const entry = new MoneyEntry<TRecord, number>({
       kind: 'text',
@@ -336,7 +297,7 @@ export class NumberEntry<
   private numberCfg: { decimals?: number; locale?: string; trend?: boolean } = {}
 
   static make<TRecord extends object = Record<string, unknown>>(
-    name: DeepKeyOf<TRecord>,
+    name: DeepKeyOf<NoInfer<TRecord>>,
   ): NumberEntry<TRecord, number> {
     return new NumberEntry<TRecord, number>({
       kind: 'text',
@@ -371,7 +332,7 @@ export class DateTimeEntry<
   TValue = string | null,
 > extends BaseEntryBuilder<TRecord, TextEntryConfig<TRecord, TValue>, TValue> {
   static make<TRecord extends object = Record<string, unknown>>(
-    name: DeepKeyOf<TRecord>,
+    name: DeepKeyOf<NoInfer<TRecord>>,
   ): DateTimeEntry<TRecord, string | null> {
     return new DateTimeEntry<TRecord, string | null>({
       kind: 'text',
@@ -402,7 +363,7 @@ export class LinkEntry<
   }
 
   static make<TRecord extends object = Record<string, unknown>>(
-    name: DeepKeyOf<TRecord>,
+    name: DeepKeyOf<NoInfer<TRecord>>,
   ): LinkEntry<TRecord, string> {
     return new LinkEntry<TRecord, string>({
       kind: 'text',
@@ -464,7 +425,7 @@ export class IconEntry<
 > extends BaseEntryBuilder<TRecord, IconEntryConfig<TRecord, TValue>, TValue> {
   static make<
     TRecord extends object = Record<string, unknown>,
-    TName extends DeepKeyOf<TRecord> = DeepKeyOf<TRecord>,
+    TName extends DeepKeyOf<NoInfer<TRecord>> = DeepKeyOf<NoInfer<TRecord>>,
   >(name: TName): IconEntry<TRecord, DeepValue<TRecord, TName>> {
     return new IconEntry<TRecord, DeepValue<TRecord, TName>>({
       kind: 'icon',
@@ -505,7 +466,7 @@ export class ImageEntry<
 > extends BaseEntryBuilder<TRecord, ImageEntryConfig<TRecord, TValue>, TValue> {
   static make<
     TRecord extends object = Record<string, unknown>,
-    TName extends DeepKeyOf<TRecord> = DeepKeyOf<TRecord>,
+    TName extends DeepKeyOf<NoInfer<TRecord>> = DeepKeyOf<NoInfer<TRecord>>,
   >(name: TName): ImageEntry<TRecord, DeepValue<TRecord, TName>> {
     return new ImageEntry<TRecord, DeepValue<TRecord, TName>>({
       kind: 'image',
@@ -554,8 +515,8 @@ export class ImageEntry<
     return this
   }
 
-  avatarSize(size: ImageDisplaySize): this {
-    this.config.avatarSize = size
+  thumbSize(size: ImageDisplaySize): this {
+    this.config.thumbSize = size
     return this
   }
 
@@ -644,7 +605,7 @@ export class ProgressEntry<
   TRecord extends object = Record<string, unknown>,
 > extends BaseEntryBuilder<TRecord, ProgressEntryConfig<TRecord, number>, number> {
   static make<TRecord extends object = Record<string, unknown>>(
-    name: DeepKeyOf<TRecord>,
+    name: DeepKeyOf<NoInfer<TRecord>>,
   ): ProgressEntry<TRecord> {
     return new ProgressEntry<TRecord>({
       kind: 'progress',
@@ -680,7 +641,7 @@ export class RatingEntry<TRecord extends object = Record<string, unknown>> exten
   number
 > {
   static make<TRecord extends object = Record<string, unknown>>(
-    name: DeepKeyOf<TRecord>,
+    name: DeepKeyOf<NoInfer<TRecord>>,
   ): RatingEntry<TRecord> {
     return new RatingEntry<TRecord>({
       kind: 'rating',
@@ -713,7 +674,7 @@ export class SparklineEntry<
   readonly number[]
 > {
   static make<TRecord extends object = Record<string, unknown>>(
-    name: DeepKeyOf<TRecord>,
+    name: DeepKeyOf<NoInfer<TRecord>>,
   ): SparklineEntry<TRecord> {
     return new SparklineEntry<TRecord>({
       kind: 'sparkline',
@@ -791,7 +752,7 @@ export class CustomEntry<
 > extends BaseEntryBuilder<TRecord, CustomEntryConfig<TRecord, TValue>, TValue> {
   static make<
     TRecord extends object = Record<string, unknown>,
-    TName extends DeepKeyOf<TRecord> = DeepKeyOf<TRecord>,
+    TName extends DeepKeyOf<NoInfer<TRecord>> = DeepKeyOf<NoInfer<TRecord>>,
   >(name: TName): CustomEntry<TRecord, DeepValue<TRecord, TName>> {
     return new CustomEntry<TRecord, DeepValue<TRecord, TName>>({
       kind: 'custom',
@@ -807,143 +768,4 @@ export class CustomEntry<
   }
 }
 
-export class InfoSection<
-  TRecord extends object = Record<string, unknown>,
-> extends BaseInfolistNodeBuilder<TRecord, InfoSectionConfig<TRecord>> {
-  static make<TRecord extends object = Record<string, unknown>>(
-    heading?: InfoTextOrFn,
-  ): InfoSection<TRecord> {
-    return new InfoSection<TRecord>({ kind: 'section', heading, children: [] })
-  }
-
-  heading(text: InfoTextOrFn): this {
-    this.config.heading = text
-    return this
-  }
-
-  description(text: InfoTextOrFn): this {
-    this.config.description = text
-    return this
-  }
-
-  icon(comp: Component): this {
-    this.config.icon = comp
-    return this
-  }
-
-  collapsible(enabled = true): this {
-    this.config.collapsible = enabled
-    return this
-  }
-
-  defaultOpen(open = true): this {
-    this.config.defaultOpen = open
-    return this
-  }
-
-  compact(enabled = true): this {
-    this.config.compact = enabled
-    return this
-  }
-
-  columns(cols: LayoutGridColumns): this {
-    this.config.columns = cols
-    return this
-  }
-
-  schema(children: readonly InfolistNodeInput<TRecord>[]): this {
-    this.config.children = resolveInfolistNodes(children)
-    return this
-  }
-
-  override toConfig(): InfolistNode<TRecord> {
-    return this.config
-  }
-}
-
-export class InfoGrid<
-  TRecord extends object = Record<string, unknown>,
-> extends BaseInfolistNodeBuilder<TRecord, InfoGridConfig<TRecord>> {
-  static make<TRecord extends object = Record<string, unknown>>(
-    columns: LayoutGridColumns = 2,
-  ): InfoGrid<TRecord> {
-    return new InfoGrid<TRecord>({ kind: 'grid', columns, children: [] })
-  }
-
-  columns(cols: LayoutGridColumns): this {
-    this.config.columns = cols
-    return this
-  }
-
-  schema(children: readonly InfolistNodeInput<TRecord>[]): this {
-    this.config.children = resolveInfolistNodes(children)
-    return this
-  }
-
-  override toConfig(): InfolistNode<TRecord> {
-    return this.config
-  }
-}
-
-export class InfoTab<TRecord extends object = Record<string, unknown>> {
-  private readonly config: InfoTabConfig<TRecord>
-
-  private constructor(key: string) {
-    this.config = { key, label: key, children: [] }
-  }
-
-  static make<TRecord extends object = Record<string, unknown>>(key: string): InfoTab<TRecord> {
-    return new InfoTab<TRecord>(key)
-  }
-
-  label(text: InfoTextOrFn): this {
-    this.config.label = text
-    return this
-  }
-
-  badge(text: InfoTextOrFn): this {
-    this.config.badge = text
-    return this
-  }
-
-  icon(comp: Component): this {
-    this.config.icon = comp
-    return this
-  }
-
-  columns(cols: LayoutGridColumns): this {
-    this.config.columns = cols
-    return this
-  }
-
-  schema(children: readonly InfolistNodeInput<TRecord>[]): this {
-    this.config.children = resolveInfolistNodes(children)
-    return this
-  }
-
-  toConfig(): InfoTabConfig<TRecord> {
-    return this.config
-  }
-}
-
-export class InfoTabs<
-  TRecord extends object = Record<string, unknown>,
-> extends BaseInfolistNodeBuilder<TRecord, InfoTabsConfig<TRecord>> {
-  static make<TRecord extends object = Record<string, unknown>>(
-    tabs: readonly (InfoTab<TRecord> | InfoTabConfig<TRecord>)[] = [],
-  ): InfoTabs<TRecord> {
-    return new InfoTabs<TRecord>({
-      kind: 'tabs',
-      tabs: tabs.map((t) => (t instanceof InfoTab ? t.toConfig() : t)),
-    })
-  }
-
-  tabs(items: readonly (InfoTab<TRecord> | InfoTabConfig<TRecord>)[]): this {
-    this.config.tabs = items.map((t) => (t instanceof InfoTab ? t.toConfig() : t))
-    return this
-  }
-
-  override toConfig(): InfolistNode<TRecord> {
-    return this.config
-  }
-}
+export { Callout, Fieldset, Flex, Grid, Section, Tab, Tabs } from '@/components/schema'

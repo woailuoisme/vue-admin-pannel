@@ -1,4 +1,19 @@
 import type { Component, VNodeChild } from 'vue'
+import type { Action } from '@/components/action'
+import type { InfolistEntryConfig } from '@/components/infolist'
+import type {
+  BaseSchemaNode,
+  SchemaCalloutConfig,
+  SchemaFieldsetConfig,
+  SchemaFlexConfig,
+  SchemaGridConfig,
+  SchemaNodeBuilderLike,
+  SchemaNodeInput,
+  SchemaSectionConfig,
+  SchemaTabItemConfig,
+  SchemaTabsConfig,
+  SchemaTypedNode,
+} from '@/components/schema'
 import type {
   GridColumnCount,
   LayoutColumnSpan,
@@ -36,18 +51,27 @@ export type AsyncOptionsFetcher<TValues extends FormValues = FormValues> = (
   signal?: AbortSignal,
 ) => Promise<readonly SelectOption[]>
 
+export interface FieldInlineActionContext<
+  TValues extends FormValues = FormValues,
+  TValue = unknown,
+> {
+  value: TValue
+  setValue: (next: TValue) => void
+  values: TValues
+  setFieldValue: (name: string, next: unknown) => void
+}
+
 export interface FieldInlineAction<TValues extends FormValues = FormValues, TValue = unknown> {
   label?: string | (() => string)
   tooltip?: string | (() => string)
   icon?: Component
   disabled?: ReactiveOpt<boolean, TValues>
-  onClick: (ctx: {
-    value: TValue
-    setValue: (next: TValue) => void
-    values: TValues
-    setFieldValue: (name: string, next: unknown) => void
-  }) => void | Promise<void>
+  onClick: (ctx: FieldInlineActionContext<TValues, TValue>) => void | Promise<void>
 }
+
+export type TextInputInlineAction<TValues extends FormValues = FormValues, TValue = string> =
+  | FieldInlineAction<TValues, TValue>
+  | Action<FieldInlineActionContext<TValues, TValue>>
 
 export interface FieldValueChangeContext<
   TValues extends FormValues = FormValues,
@@ -63,19 +87,7 @@ export type FormColumnCount = GridColumnCount
 export type FormColumnSpan = LayoutColumnSpan
 export type FormGridInput = LayoutGridColumns
 
-export interface BaseFormNode<TValues extends FormValues = FormValues> {
-  key?: string
-  hidden?: ReactiveOpt<boolean, TValues>
-  visible?: ReactiveOpt<boolean, TValues>
-  hiddenOn?: FormOperation | readonly FormOperation[]
-  visibleOn?: FormOperation | readonly FormOperation[]
-  disabled?: ReactiveOpt<boolean, TValues>
-  columnSpan?: LayoutColumnSpan
-  /** 是否在提交载荷中包含该字段（设为 false 时提交前自动剔除） */
-  dehydrated?: ReactiveOpt<boolean, TValues>
-  /** 当节点变为隐藏态时是否重置并在提交时剔除 */
-  clearOnHide?: boolean
-}
+export type BaseFormNode<TValues extends FormValues = FormValues> = BaseSchemaNode<TValues>
 
 export interface BaseFormField<
   TValues extends FormValues = FormValues,
@@ -99,8 +111,8 @@ export interface TextInputFieldConfig<
   placeholder?: string | (() => string)
   prefix?: string | Component
   suffix?: string | Component
-  prefixAction?: FieldInlineAction<TValues, string>
-  suffixAction?: FieldInlineAction<TValues, string>
+  prefixAction?: TextInputInlineAction<TValues, string>
+  suffixAction?: TextInputInlineAction<TValues, string>
   uppercase?: boolean
   autocomplete?: string
   maxLength?: number
@@ -130,7 +142,6 @@ export interface SelectFieldConfig<
   asyncOptions?: AsyncOptionsFetcher<TValues>
   placeholder?: string | (() => string)
   multiple?: boolean
-  searchable?: boolean
   nullableLabel?: string | (() => string)
 }
 
@@ -398,6 +409,7 @@ export interface CustomFieldRenderContext<
 > {
   value: TValue
   setValue: (next: TValue) => void
+  setFieldValue: (name: string, next: unknown) => void
   values: TValues
   invalid: boolean
 }
@@ -435,71 +447,29 @@ export type FormFieldConfig<TValues extends FormValues = FormValues> =
   | HiddenFieldConfig<TValues>
   | CustomFieldConfig<TValues>
 
-export interface FormGridConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormNode<TValues> {
-  kind: 'grid'
-  columns?: LayoutGridColumns
-  children: readonly FormSchemaNode<TValues>[]
-}
-
+export interface FormGridConfig<TValues extends FormValues = FormValues> extends SchemaGridConfig<
+  SchemaTypedNode<TValues>,
+  TValues
+> {}
 export interface FormSectionConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormNode<TValues> {
-  kind: 'section'
-  heading?: string | (() => string)
-  description?: string | (() => string)
-  icon?: Component
-  collapsible?: boolean
-  defaultOpen?: boolean
-  compact?: boolean
-  columns?: LayoutGridColumns
-  children: readonly FormSchemaNode<TValues>[]
-}
-
+> extends SchemaSectionConfig<SchemaTypedNode<TValues>, TValues> {}
 export interface FormFieldsetConfig<
   TValues extends FormValues = FormValues,
-> extends BaseFormNode<TValues> {
-  kind: 'fieldset'
-  label: string | (() => string)
-  columns?: LayoutGridColumns
-  children: readonly FormSchemaNode<TValues>[]
-}
-
-export interface FormFlexConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormNode<TValues> {
-  kind: 'flex'
-  from?: 'sm' | 'md' | 'lg'
-  gap?: 'sm' | 'md' | 'lg'
-  children: readonly FormSchemaNode<TValues>[]
-}
-
-export interface FormCalloutConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormNode<TValues> {
-  kind: 'callout'
-  title: string | (() => string)
-  description?: string | (() => string)
-  variant?: 'default' | 'destructive'
-  icon?: Component
-}
-
-export interface FormTabItemConfig<TValues extends FormValues = FormValues> {
-  key: string
-  label: string | (() => string)
-  badge?: string | (() => string)
-  icon?: Component
-  columns?: LayoutGridColumns
-  children: readonly FormSchemaNode<TValues>[]
-}
-
-export interface FormTabsConfig<
-  TValues extends FormValues = FormValues,
-> extends BaseFormNode<TValues> {
-  kind: 'tabs'
-  tabs: readonly FormTabItemConfig<TValues>[]
-}
+> extends SchemaFieldsetConfig<SchemaTypedNode<TValues>, TValues> {}
+export interface FormFlexConfig<TValues extends FormValues = FormValues> extends SchemaFlexConfig<
+  SchemaTypedNode<TValues>,
+  TValues
+> {}
+export type FormCalloutConfig<TValues extends FormValues = FormValues> =
+  SchemaCalloutConfig<TValues>
+export type FormTabItemConfig<TValues extends FormValues = FormValues> = SchemaTabItemConfig<
+  SchemaTypedNode<TValues>
+>
+export interface FormTabsConfig<TValues extends FormValues = FormValues> extends SchemaTabsConfig<
+  SchemaTypedNode<TValues>,
+  TValues
+> {}
 
 export interface FormWizardStepConfig<TValues extends FormValues = FormValues> {
   key: string
@@ -520,6 +490,7 @@ export interface FormWizardConfig<
 
 export type FormSchemaNode<TValues extends FormValues = FormValues> =
   | FormFieldConfig<TValues>
+  | InfolistEntryConfig<TValues>
   | FormGridConfig<TValues>
   | FormSectionConfig<TValues>
   | FormFieldsetConfig<TValues>
@@ -528,17 +499,17 @@ export type FormSchemaNode<TValues extends FormValues = FormValues> =
   | FormTabsConfig<TValues>
   | FormWizardConfig<TValues>
 
-export interface FormNodeBuilderLike<TValues extends FormValues = FormValues> {
-  toConfig: () => FormSchemaNode<TValues>
-}
+export type FormNodeBuilderLike<TValues extends FormValues = FormValues> = SchemaNodeBuilderLike<
+  FormSchemaNode<TValues>
+>
 
 export interface FormFieldBuilderLike<TValues extends FormValues = FormValues> {
   toConfig: () => FormFieldConfig<TValues>
 }
 
-export type FormSchemaInput<TValues extends FormValues = FormValues> =
-  | FormNodeBuilderLike<TValues>
-  | FormSchemaNode<TValues>
+export type FormSchemaInput<TValues extends FormValues = FormValues> = SchemaNodeInput<
+  FormSchemaNode<TValues>
+>
 
 export type FormFieldInput<TValues extends FormValues = FormValues> =
   | FormFieldBuilderLike<TValues>

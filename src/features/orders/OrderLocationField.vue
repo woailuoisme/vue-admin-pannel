@@ -2,13 +2,15 @@
 import { shallowRef } from 'vue'
 import { MapPin } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { useFormSchemaContext } from '@/components/form'
 import { MapLocationPicker, type MapPickedLocation } from '@/components/map'
 import { Button } from '@/components/ui/button'
 import { getLocationPresets } from './logistics-geo'
 
+const emit = defineEmits<{
+  selectAddress: [address: string]
+}>()
+
 const { t } = useI18n()
-const formContext = useFormSchemaContext()
 const pickerOpen = shallowRef(false)
 const pickedLocation = shallowRef<MapPickedLocation | null>(null)
 const locationPresets = getLocationPresets()
@@ -16,7 +18,7 @@ const locationPresets = getLocationPresets()
 function handleLocationPick(loc: MapPickedLocation | null) {
   pickedLocation.value = loc
   if (loc?.address) {
-    formContext.setFieldValue('shippingAddress', loc.address)
+    emit('selectAddress', loc.address)
   }
 }
 </script>

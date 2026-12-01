@@ -12,7 +12,7 @@ import {
 import { formatCurrencyCents } from '@/lib/format'
 import type { OverviewCategoryItem, OverviewTrendPoint } from './api'
 
-const props = defineProps<{
+const { trendData, categoryData, totalRevenueCents, loading, onRefresh } = defineProps<{
   trendData: readonly OverviewTrendPoint[]
   categoryData: readonly OverviewCategoryItem[]
   totalRevenueCents: number
@@ -64,10 +64,10 @@ const trendFilterFields = computed<WidgetFilterField[]>(() => [
 ])
 
 const avgRevenueLine = computed(() => {
-  if (!trendFilterValues.value.showAvg || props.trendData.length === 0) return undefined
-  const total = props.trendData.reduce((acc, p) => acc + p.revenueYuan, 0)
+  if (!trendFilterValues.value.showAvg || trendData.length === 0) return undefined
+  const total = trendData.reduce((acc, p) => acc + p.revenueYuan, 0)
   return {
-    value: Math.round((total / props.trendData.length) * 100) / 100,
+    value: Math.round((total / trendData.length) * 100) / 100,
     label: t('overview.avgReference'),
   }
 })
@@ -106,7 +106,7 @@ function onCategoryChartFilterChange(next: string) {
       :type="trendChartType as ChartWidgetType"
       :title="t('overview.trendTitle')"
       :description="t('overview.trendDesc')"
-      :data="trendData as unknown as Record<string, unknown>[]"
+      :data="trendData"
       :config="trendConfig"
       label-key="date"
       value-key="revenueYuan"
@@ -130,7 +130,7 @@ function onCategoryChartFilterChange(next: string) {
       :type="categoryChartType as ChartWidgetType"
       :title="t('overview.categoryTitle')"
       :description="t('overview.categoryDesc')"
-      :data="categoryData as unknown as Record<string, unknown>[]"
+      :data="categoryData"
       :config="categoryConfig"
       label-key="category"
       value-key="revenueYuan"

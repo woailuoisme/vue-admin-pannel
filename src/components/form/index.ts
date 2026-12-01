@@ -35,12 +35,14 @@ export { default as FormTextField } from './fields/FormTextField.vue'
 export { default as FormTextareaField } from './fields/FormTextareaField.vue'
 export { default as FormToggleButtonsField } from './fields/FormToggleButtonsField.vue'
 
-export { default as FormCallout } from './layouts/FormCallout.vue'
-export { default as FormFieldset } from './layouts/FormFieldset.vue'
-export { default as FormFlex } from './layouts/FormFlex.vue'
-export { default as FormGrid } from './layouts/FormGrid.vue'
-export { default as FormSection } from './layouts/FormSection.vue'
-export { default as FormTabs } from './layouts/FormTabs.vue'
+export {
+  SchemaCallout as FormCallout,
+  SchemaFieldset as FormFieldset,
+  SchemaFlex as FormFlex,
+  SchemaGrid as FormGrid,
+  SchemaSection as FormSection,
+  SchemaTabs as FormTabs,
+} from '@/components/schema'
 export { default as FormWizard } from './layouts/FormWizard.vue'
 
 export {
@@ -57,7 +59,6 @@ export {
   Fieldset,
   FileUploadField,
   Flex,
-  FormTab,
   Grid,
   HiddenField,
   KeyValueField,
@@ -70,6 +71,7 @@ export {
   Section,
   SelectField,
   SliderField,
+  Tab,
   Tabs,
   TagsField,
   TextareaInput,
@@ -86,6 +88,8 @@ export {
   collectFieldNames,
   extractRequiredFieldsFromZod,
   hasWizardNode,
+  isFormFieldNode,
+  isFormInfolistEntry,
   isFormNodeVisible,
   resolveFormFields,
   resolveFormNodes,
@@ -115,6 +119,7 @@ export type {
   DatePickerPreset,
   DateRangeValue,
   FieldInlineAction,
+  FieldInlineActionContext,
   FieldValueChangeContext,
   FileUploadFieldConfig,
   FormCalloutConfig,
@@ -157,6 +162,7 @@ export type {
   TagsFieldConfig,
   TextareaFieldConfig,
   TextInputFieldConfig,
+  TextInputInlineAction,
   ToggleButtonColor,
   ToggleButtonsFieldConfig,
   UploadedFileItem,

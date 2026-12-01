@@ -118,6 +118,7 @@ function teardownClient(): void {
   activeClientEndpoint = null
   clientId.value = null
   clientError.value = null
+  connectionState.value = resolveCentrifugeEndpoint() ? 'disconnected' : 'idle'
   clientEpoch.value += 1
 }
 
@@ -344,18 +345,20 @@ if (import.meta.hot) {
   })
 }
 
+const readonlyRealtimeState = {
+  connectionState: shallowReadonly(connectionState) as Readonly<
+    ShallowRef<RealtimeConnectionState>
+  >,
+  clientError: shallowReadonly(clientError) as Readonly<ShallowRef<string | null>>,
+  clientId: shallowReadonly(clientId) as Readonly<ShallowRef<string | null>>,
+  lastConnectedAt: shallowReadonly(lastConnectedAt) as Readonly<ShallowRef<string | null>>,
+  recentMessages: shallowReadonly(recentMessages) as Readonly<
+    ShallowRef<readonly RealtimeEnvelope[]>
+  >,
+  configuredEndpoint: shallowReadonly(configuredEndpoint) as Readonly<ShallowRef<string | null>>,
+  clientEpoch: shallowReadonly(clientEpoch) as Readonly<ShallowRef<number>>,
+} as const
+
 export function useRealtimeState() {
-  return {
-    connectionState: shallowReadonly(connectionState) as Readonly<
-      ShallowRef<RealtimeConnectionState>
-    >,
-    clientError: shallowReadonly(clientError) as Readonly<ShallowRef<string | null>>,
-    clientId: shallowReadonly(clientId) as Readonly<ShallowRef<string | null>>,
-    lastConnectedAt: shallowReadonly(lastConnectedAt) as Readonly<ShallowRef<string | null>>,
-    recentMessages: shallowReadonly(recentMessages) as Readonly<
-      ShallowRef<readonly RealtimeEnvelope[]>
-    >,
-    configuredEndpoint: shallowReadonly(configuredEndpoint) as Readonly<ShallowRef<string | null>>,
-    clientEpoch: shallowReadonly(clientEpoch) as Readonly<ShallowRef<number>>,
-  }
+  return readonlyRealtimeState
 }

@@ -1,28 +1,13 @@
 <script setup lang="ts">
-import { computed, defineComponent, type PropType } from 'vue'
+import { computed } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
+import { RenderVNode } from '@/components/schema'
 import { resolveLabel, resolveReactiveOpt, resolveSpanClass } from '@/lib/layout-grid'
 import { cn } from 'cn'
 import FormFieldShell from './FormFieldShell.vue'
 import FieldControlSwitch from './fields/FieldControlSwitch.vue'
 import type { BaseFormField, FieldValueChangeContext, FormFieldConfig } from './types'
 import { useFormFieldSlotResolver, useFormSchemaContext } from './useFormSchema'
-
-const RenderCustomSlot = defineComponent({
-  props: {
-    render: {
-      type: Function as PropType<(slotProps: Record<string, unknown>) => unknown>,
-      required: true,
-    },
-    slotProps: {
-      type: Object as PropType<Record<string, unknown>>,
-      required: true,
-    },
-  },
-  setup(p) {
-    return () => p.render(p.slotProps)
-  },
-})
 
 const { config } = defineProps<{
   config: FormFieldConfig
@@ -106,24 +91,26 @@ function emitValueChange(val: unknown) {
           "
         >
           <template #default="{ id, invalid }">
-            <RenderCustomSlot
+            <RenderVNode
               v-if="customSlot"
-              :render="customSlot"
-              :slot-props="{
-                id,
-                name: config.name,
-                field,
-                value: field.state.value,
-                values,
-                disabled: isDisabled,
-                invalid,
-                setValue: (next: unknown) => {
-                  ctx.clearServerError(config.name)
-                  field.handleChange(next)
-                  emitValueChange(next)
-                },
-                onBlur: field.handleBlur,
-              }"
+              :vnode="
+                () =>
+                  customSlot!({
+                    id,
+                    name: config.name,
+                    field,
+                    value: field.state.value,
+                    values,
+                    disabled: isDisabled,
+                    invalid,
+                    setValue: (next: unknown) => {
+                      ctx.clearServerError(config.name)
+                      field.handleChange(next)
+                      emitValueChange(next)
+                    },
+                    onBlur: field.handleBlur,
+                  })
+              "
             />
             <FieldControlSwitch
               v-else

@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="TDatum extends object">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { GroupedBar, Scatter, StackedBar } from '@unovis/ts'
 import {
   VisArea,
@@ -136,8 +136,11 @@ function resolveAdaptiveCategoryTick(index: number): string {
   return resolveCategoryLabel(rounded)
 }
 
+const tooltipInstanceId = useId()
+
 const tooltipTemplate = computed(() =>
   createChartTooltipTemplate(config, ChartTooltipContent, {
+    instanceId: tooltipInstanceId,
     labelFormatter: (x, datum) => {
       if (datum && labelKey in datum) {
         return String(datum[labelKey] ?? '')

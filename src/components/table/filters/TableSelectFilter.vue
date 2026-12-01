@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import type { FilterValue } from '@/lib/api-types'
+import { resolveLabel } from '@/lib/layout-grid'
 import { cn } from 'cn'
 import type { SelectFilterConfig } from '../types'
 
@@ -20,10 +21,18 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const query = shallowRef('')
 
+const filterLabel = computed(() => resolveLabel(props.filter.label))
+const resolvedOptions = computed(() =>
+  props.filter.options.map((opt) => ({
+    value: opt.value,
+    label: resolveLabel(opt.label),
+  })),
+)
+
 const visibleOptions = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return props.filter.options
-  return props.filter.options.filter(
+  if (!q) return resolvedOptions.value
+  return resolvedOptions.value.filter(
     (opt) => opt.label.toLowerCase().includes(q) || opt.value.toLowerCase().includes(q),
   )
 })
@@ -60,7 +69,7 @@ function toggleOption(optValue: string) {
 
 <template>
   <div class="flex flex-col gap-2">
-    <span class="text-xs font-medium text-muted-foreground">{{ filter.label }}</span>
+    <span class="text-xs font-medium text-muted-foreground">{{ filterLabel }}</span>
 
     <InputGroup v-if="filter.searchable" class="h-8">
       <InputGroupAddon>

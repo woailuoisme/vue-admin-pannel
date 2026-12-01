@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, defineComponent, type PropType } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
+import { RenderVNode } from '@/components/schema'
 import { resolveReactiveOpt } from '@/lib/layout-grid'
-import type { CustomFieldConfig, FormFieldConfig, FormValues } from '../types'
+import type { FormFieldConfig, FormValues } from '../types'
+import { tryUseFormSchemaContext } from '../useFormSchema'
 import FormBuilderField from './FormBuilderField.vue'
 import FormCheckboxListField from './FormCheckboxListField.vue'
 import FormCodeField from './FormCodeField.vue'
@@ -26,40 +28,6 @@ const FormFileUploadField = defineAsyncComponent(() => import('./FormFileUploadF
 const FormMarkdownField = defineAsyncComponent(() => import('./FormMarkdownField.vue'))
 const FormRichEditorField = defineAsyncComponent(() => import('./FormRichEditorField.vue'))
 
-const RenderCustomField = defineComponent({
-  props: {
-    config: {
-      type: Object as PropType<CustomFieldConfig<FormValues>>,
-      required: true,
-    },
-    value: {
-      type: null as unknown as PropType<unknown>,
-      required: true,
-    },
-    values: {
-      type: Object as PropType<FormValues>,
-      required: true,
-    },
-    invalid: {
-      type: Boolean,
-      default: false,
-    },
-    onUpdate: {
-      type: Function as PropType<(val: unknown) => void>,
-      required: true,
-    },
-  },
-  setup(p) {
-    return () =>
-      p.config.render({
-        value: p.value,
-        setValue: p.onUpdate,
-        values: p.values,
-        invalid: p.invalid,
-      })
-  },
-})
-
 const {
   id,
   values,
@@ -79,6 +47,12 @@ const modelValue = defineModel<unknown>()
 const emit = defineEmits<{
   blur: []
 }>()
+
+const formCtx = tryUseFormSchemaContext()
+
+function setOtherFieldValue(name: string, next: unknown) {
+  formCtx?.setFieldValue(name, next)
+}
 
 const isDisabled = computed(
   () =>
@@ -137,13 +111,18 @@ function forwardUpdate(val: unknown) {
 </script>
 
 <template>
-  <RenderCustomField
+  <RenderVNode
     v-if="config.kind === 'custom'"
-    :config="config"
-    :value="modelValue"
-    :values="values"
-    :invalid="Boolean(invalid)"
-    :on-update="forwardUpdate"
+    :vnode="
+      () =>
+        config.render({
+          value: modelValue,
+          setValue: forwardUpdate,
+          setFieldValue: setOtherFieldValue,
+          values,
+          invalid: Boolean(invalid),
+        })
+    "
   />
 
   <component

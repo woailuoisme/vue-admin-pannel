@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { Plus, Trash2 } from '@lucide/vue'
+import { Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { Action, ActionModalHost, useActionRunner } from '@/components/action'
+import { ActionModalHost, provideActionRunner, useActionRunner } from '@/components/action'
 import PageHeader from '@/components/PageHeader.vue'
 import {
   DataTableRoot,
+  SelectionColumn,
   useBulkActions,
   useResourceTable,
   type TableColumnInput,
@@ -14,6 +15,8 @@ import { Button } from '@/components/ui/button'
 import { useCan, useDataProvider } from '../composables/useResourceContext'
 import { useResourceMutations } from '../composables/useResourceMutations'
 import { useResourcePrefetch } from '../composables/useResourceQueries'
+import { resourceKeys } from '../keys'
+import { createResourceDeleteAction } from '../presets'
 import type {
   AnyResourceDefinition,
   ResourceAction,
@@ -25,15 +28,13 @@ import type {
 import ResourceFormModal from './ResourceFormModal.vue'
 import ResourcePreviewSheet from './ResourcePreviewSheet.vue'
 
-const props = defineProps<{
+const { resource } = defineProps<{
   resource: AnyResourceDefinition
 }>()
 
 const { t, locale } = useI18n()
 const dataProvider = useDataProvider()
 const { can } = useCan()
-
-const deps = props.resource.setup?.()
 
 const formOpen = shallowRef(false)
 const editingRecord = shallowRef<ResourceRecord | null>(null)
@@ -49,32 +50,27 @@ const previewOpen = computed({
   },
 })
 
+const deps = resource.setup?.({
+  listActive: computed(() => true),
+  formActive: formOpen,
+  showActive: previewOpen,
+})
+
 const mutations = useResourceMutations<ResourceRecord, unknown, object>({
-  resource: props.resource.name,
-  extraInvalidateKeys: props.resource.invalidateKeys,
+  resource: resource.name,
+  extraInvalidateKeys: resource.invalidateKeys,
   messages: () => ({
-    created: props.resource.messages?.created?.(),
-    updated: props.resource.messages?.updated?.(),
-    deleted: props.resource.messages?.deleted?.(),
+    created: resource.messages?.created?.(),
+    updated: resource.messages?.updated?.(),
+    deleted: resource.messages?.deleted?.(),
   }),
 })
 
-const formMutations = useResourceMutations<ResourceRecord, unknown, object>({
-  resource: props.resource.name,
-  extraInvalidateKeys: props.resource.invalidateKeys,
-  suppressValidationToast: true,
-  messages: () => ({
-    created: props.resource.messages?.created?.(),
-    updated: props.resource.messages?.updated?.(),
-    deleted: props.resource.messages?.deleted?.(),
-  }),
-})
+const hoverPrefetch = useResourcePrefetch(resource.name)
 
-const hoverPrefetch = useResourcePrefetch(props.resource.name)
+const actionRunner = provideActionRunner(useActionRunner<ResourceRecord>())
 
-const actionRunner = useActionRunner<ResourceRecord>()
-
-const canCreate = computed(() => Boolean(props.resource.form) && can(props.resource.name, 'create'))
+const canCreate = computed(() => Boolean(resource.form) && can(resource.name, 'create'))
 
 function openCreate() {
   if (!canCreate.value) return
@@ -83,18 +79,18 @@ function openCreate() {
 }
 
 function openEdit(item: ResourceRecord) {
-  if (!props.resource.form || !can(props.resource.name, 'edit', item)) return
+  if (!resource.form || !can(resource.name, 'edit', item)) return
   editingRecord.value = item
   formOpen.value = true
 }
 
 function openPreview(id: string) {
-  if (!props.resource.show) return
+  if (!resource.show) return
   previewRecordId.value = id
 }
 
 function checkPermission(action: ResourceAction, record?: ResourceRecord) {
-  return can(props.resource.name, action, record)
+  return can(resource.name, action, record)
 }
 
 const helpers: ResourceListHelpers<ResourceRecord, object> = {
@@ -105,6 +101,12 @@ const helpers: ResourceListHelpers<ResourceRecord, object> = {
   optimisticPatch: (input) => mutations.optimisticPatch(input),
   update: (id, data) => mutations.patchMutation.mutateAsync({ id, data }),
   runBulk: (actionKey, ids, executor) => bulk.runBatch(actionKey, ids, executor),
+  bulkUpdate: (actionKey, ids, patch) =>
+    bulk.runBatch(actionKey, ids, (id) =>
+      dataProvider.update(resource.name, id, typeof patch === 'function' ? patch(id) : patch),
+    ),
+  bulkDelete: (ids) =>
+    bulk.runBatch('delete', ids, (id) => dataProvider.deleteOne(resource.name, id)),
   can: checkPermission,
   dataProvider,
 }
@@ -116,45 +118,57 @@ const runtimeCtx: ResourceRuntimeContext<ResourceRecord, object, unknown> = {
   helpers,
 }
 
-const columns = computed<readonly TableColumnInput<ResourceRecord>[]>(
-  () => props.resource.table.columns(runtimeCtx) as readonly TableColumnInput<ResourceRecord>[],
-)
-
-const list = useResourceTable<ResourceRecord>({
-  resource: props.resource.name,
-  columns,
-  fetcher: (params, signal) =>
-    dataProvider.getList<ResourceRecord>(props.resource.name, params, signal),
-  initialPageSize: props.resource.table.initialPageSize,
-  initialSort: props.resource.table.initialSort,
-  initialFilters: props.resource.table.initialFilters,
-  initialPinning: props.resource.table.initialPinning,
-  initialGrouping: props.resource.table.initialGrouping,
-  defaultColumnOrder: props.resource.table.defaultColumnOrder,
-  defaultDensity: props.resource.table.defaultDensity,
-  defaultDeferFilters: props.resource.table.defaultDeferFilters,
-  defaultViewMode: props.resource.table.defaultViewMode,
-  defaultStriped: props.resource.table.defaultStriped,
-  defaultGroupsOnly: props.resource.table.defaultGroupsOnly,
-  enableRowSelection: props.resource.table.enableRowSelection,
-  syncUrl: props.resource.table.syncUrl,
+const bulkActions = computed(() => {
+  if (!can(resource.name, 'bulk') || !resource.table.bulkActions) {
+    return []
+  }
+  return resource.table.bulkActions(runtimeCtx)
 })
 
-const deleteAction = Action.make<ResourceRecord>('delete')
-  .label(() => t('actions.delete'))
-  .icon(Trash2)
-  .variant('destructive')
-  .requiresConfirmation()
-  .confirmTitle(() => props.resource.deleteConfirm?.title() ?? t('actions.delete'))
-  .confirmDescription((item) => props.resource.deleteConfirm?.description(item) ?? item.id)
-  .handler(async (item) => {
+const columns = computed<readonly TableColumnInput<ResourceRecord>[]>(() => {
+  const cols = resource.table.columns(runtimeCtx) as readonly TableColumnInput<ResourceRecord>[]
+  const wantsSelection = resource.table.enableRowSelection !== false && bulkActions.value.length > 0
+  const hasSelection = cols.some(
+    (col) => col instanceof SelectionColumn || ('id' in col && col.id === 'select'),
+  )
+  if (!wantsSelection || hasSelection) {
+    return cols
+  }
+  return [SelectionColumn.make<ResourceRecord>(), ...cols]
+})
+
+const list = useResourceTable<ResourceRecord>({
+  resource: resource.name,
+  columns,
+  buildListQueryKey: (params) => resourceKeys.list(resource.name, params),
+  fetcher: (params, signal) => dataProvider.getList<ResourceRecord>(resource.name, params, signal),
+  initialPageSize: resource.table.initialPageSize,
+  initialSort: resource.table.initialSort,
+  initialFilters: resource.table.initialFilters,
+  initialPinning: resource.table.initialPinning,
+  initialGrouping: resource.table.initialGrouping,
+  defaultColumnOrder: resource.table.defaultColumnOrder,
+  defaultDensity: resource.table.defaultDensity,
+  defaultDeferFilters: resource.table.defaultDeferFilters,
+  defaultViewMode: resource.table.defaultViewMode,
+  defaultStriped: resource.table.defaultStriped,
+  defaultGroupsOnly: resource.table.defaultGroupsOnly,
+  enableRowSelection: resource.table.enableRowSelection,
+  syncUrl: resource.table.syncUrl,
+})
+
+const deleteAction = createResourceDeleteAction<ResourceRecord>({
+  resource,
+  t,
+  onDelete: async (item) => {
     await mutations.deleteMutation.mutateAsync(item.id)
     list.pruneSelection([item.id])
-  })
+  },
+})
 
 const bulk = useBulkActions({
-  resource: props.resource.name,
-  extraInvalidateKeys: props.resource.invalidateKeys,
+  resource: resource.name,
+  invalidate: mutations.invalidateAll,
   onCompleted: (summary) => {
     if (summary.succeededIds.length > 0) {
       list.pruneSelection(summary.succeededIds)
@@ -162,25 +176,15 @@ const bulk = useBulkActions({
   },
 })
 
-const tabs = computed(() => props.resource.table.tabs?.(runtimeCtx) ?? [])
-const filters = computed(() => props.resource.table.filters?.(runtimeCtx) ?? [])
-const groupingOptions = computed(() => props.resource.table.groupingOptions?.(runtimeCtx))
-const gridConfig = computed(() => props.resource.table.gridConfig?.(runtimeCtx))
-const bulkActions = computed(() => {
-  if (!can(props.resource.name, 'bulk') || !props.resource.table.bulkActions) {
-    return []
-  }
-  return props.resource.table.bulkActions(runtimeCtx)
-})
-const exportColumns = computed(() => props.resource.table.exportColumns?.(runtimeCtx))
-const emptyState = computed(() => props.resource.table.emptyState?.(runtimeCtx))
+const tabs = computed(() => resource.table.tabs?.(runtimeCtx) ?? [])
+const filters = computed(() => resource.table.filters?.(runtimeCtx) ?? [])
+const groupingOptions = computed(() => resource.table.groupingOptions?.(runtimeCtx))
+const gridConfig = computed(() => resource.table.gridConfig?.(runtimeCtx))
+const exportColumns = computed(() => resource.table.exportColumns?.(runtimeCtx))
+const emptyState = computed(() => resource.table.emptyState?.(runtimeCtx))
 
 async function handleFormSubmit(payload: unknown, editingId?: string) {
-  if (editingId) {
-    await formMutations.patchMutation.mutateAsync({ id: editingId, data: payload as object })
-  } else {
-    await formMutations.createMutation.mutateAsync(payload)
-  }
+  await mutations.submitRecord(payload as object, editingId)
 }
 
 async function handleShowOptimisticPatch(
@@ -198,13 +202,21 @@ async function handleShowOptimisticPatch(
 <template>
   <div class="flex min-w-0 flex-col gap-6">
     <PageHeader :title="resource.meta.title()" :description="resource.meta.description?.() ?? ''">
-      <template v-if="canCreate" #actions>
-        <Button @click="openCreate">
+      <template #actions>
+        <slot
+          name="header-actions"
+          :open-create="openCreate"
+          :can-create="canCreate"
+          :helpers="helpers"
+        />
+        <Button v-if="canCreate" @click="openCreate">
           <Plus data-icon="inline-start" />
           {{ resource.meta.createLabel?.() ?? t('actions.create') }}
         </Button>
       </template>
     </PageHeader>
+
+    <slot name="above-table" :list="list" :helpers="helpers" />
 
     <DataTableRoot
       :list="list"
@@ -225,7 +237,13 @@ async function handleShowOptimisticPatch(
       "
       :on-row-leave="resource.table.prefetchOnRowHover ? () => hoverPrefetch.cancel() : undefined"
       :search-placeholder="resource.meta.searchPlaceholder?.() ?? ''"
-    />
+    >
+      <template v-if="$slots['toolbar-extra']" #extra-actions>
+        <slot name="toolbar-extra" :list="list" :helpers="helpers" />
+      </template>
+    </DataTableRoot>
+
+    <slot name="below-table" :list="list" :helpers="helpers" />
 
     <ResourceFormModal
       v-if="resource.form"
@@ -245,6 +263,8 @@ async function handleShowOptimisticPatch(
       :updating="transitionUpdating"
       :on-optimistic-patch="handleShowOptimisticPatch"
       :can="checkPermission"
+      :on-edit="openEdit"
+      :on-delete="helpers.confirmDelete"
     />
 
     <ActionModalHost :runner="actionRunner" />

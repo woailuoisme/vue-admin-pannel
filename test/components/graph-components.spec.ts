@@ -49,6 +49,9 @@ vi.mock('@unovis/vue', () => {
         return () => null
       },
     }),
+    VisTooltip: defineComponent({
+      setup: () => () => null,
+    }),
   }
 })
 

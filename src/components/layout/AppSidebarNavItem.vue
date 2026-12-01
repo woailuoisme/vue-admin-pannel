@@ -26,7 +26,7 @@ import { cn } from 'cn'
 import { useSidebarNav } from './nav-context'
 import { flattenNavLeafItems, type ResolvedNavItem } from './navigation'
 
-const props = defineProps<{
+const { item, nested = false } = defineProps<{
   item: ResolvedNavItem
   /** 作为子菜单项渲染时使用 SidebarMenuSubItem，保证 ul/li 层级语义正确 */
   nested?: boolean
@@ -36,14 +36,12 @@ const { isRouteActive, isItemActive, isNodeOpen, setNodeOpen } = useSidebarNav()
 const { state, isMobile } = useSidebar()
 const [DefineLeafLink, ReuseLeafLink] = createReusableTemplate<{ leaf: ResolvedNavItem }>()
 
-const hasChildren = computed(() => props.item.children.length > 0)
+const hasChildren = computed(() => item.children.length > 0)
 const isCollapsedRail = computed(() => state.value === 'collapsed' && !isMobile.value)
-const active = computed(() => isItemActive(props.item))
-const open = computed(() => isNodeOpen(props.item))
+const active = computed(() => isItemActive(item))
+const open = computed(() => isNodeOpen(item))
 const railSubItems = computed(() =>
-  flattenNavLeafItems([
-    { key: props.item.id, label: props.item.title, items: props.item.children },
-  ]),
+  flattenNavLeafItems([{ key: item.id, label: item.title, items: item.children }]),
 )
 
 /** 选中态：叶子节点用主色实心，父节点用主色浅底，层级区分更明显 */

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { Grid, TextInput, type FormSchemaInput } from '@/components/form'
-import { i18n } from '@/locales'
+import { createEmailSchema, createUserNameSchema, zMsg } from '@/lib/validation'
 
 export type ProfileFormValues = {
   name: string
@@ -16,12 +16,8 @@ export type PasswordFormValues = {
 type TranslateFn = (key: string) => string
 
 export const profileValidationSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, { error: () => i18n.global.t('profile.nameMinError') })
-    .max(60, { error: () => i18n.global.t('validation.maxChars60') }),
-  email: z.email({ error: () => i18n.global.t('profile.emailInvalidError') }),
+  name: createUserNameSchema(2, 'profile.nameMinError'),
+  email: createEmailSchema('profile.emailInvalidError'),
 })
 
 export function createProfileFormNodes(t: TranslateFn): FormSchemaInput<ProfileFormValues>[] {
@@ -44,17 +40,13 @@ export function createProfileFormNodes(t: TranslateFn): FormSchemaInput<ProfileF
 
 export const passwordValidationSchema = z
   .object({
-    currentPassword: z
-      .string()
-      .min(1, { error: () => i18n.global.t('profile.currentPasswordRequired') }),
-    newPassword: z.string().min(6, { error: () => i18n.global.t('profile.newPasswordMinError') }),
-    confirmPassword: z
-      .string()
-      .min(1, { error: () => i18n.global.t('profile.confirmPasswordRequired') }),
+    currentPassword: z.string().min(1, zMsg('profile.currentPasswordRequired')),
+    newPassword: z.string().min(6, zMsg('profile.newPasswordMinError')),
+    confirmPassword: z.string().min(1, zMsg('profile.confirmPasswordRequired')),
   })
   .refine((values) => values.newPassword === values.confirmPassword, {
     path: ['confirmPassword'],
-    error: () => i18n.global.t('profile.passwordMismatch'),
+    ...zMsg('profile.passwordMismatch'),
   })
 
 export function createPasswordFormNodes(t: TranslateFn): FormSchemaInput<PasswordFormValues>[] {

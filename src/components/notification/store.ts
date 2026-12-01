@@ -273,6 +273,7 @@ export function registerNotificationProvider(provider: NotificationProvider | nu
     void syncNotificationsFromProvider().catch(() => {})
     if (provider.pollingMs && provider.pollingMs > 0) {
       pollingTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
         void syncNotificationsFromProvider().catch(() => {})
       }, provider.pollingMs)
     }

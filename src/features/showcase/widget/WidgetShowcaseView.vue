@@ -51,6 +51,9 @@ async function handleSimulateTopProgress() {
 
 const trafficData = computed(() => data.value?.traffic ?? [])
 const channelData = computed(() => data.value?.channels ?? [])
+const channelTotalVolume = computed(() =>
+  channelData.value.reduce((acc, item) => acc + item.volume, 0).toLocaleString(),
+)
 const scatterData = computed(() => data.value?.scatter ?? [])
 
 const totalRequests = computed(() => trafficData.value.reduce((acc, p) => acc + p.requests, 0))
@@ -296,7 +299,7 @@ function onChannelTypeChange(val: string) {
           :config="channelConfig"
           label-key="channel"
           value-key="volume"
-          central-label="1,145"
+          :central-label="channelTotalVolume"
           central-sub-label="总采样量"
           :filters="channelTypeOptions"
           :filter="channelChartType"

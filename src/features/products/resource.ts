@@ -1,7 +1,6 @@
-import { h } from 'vue'
-import { Archive, CheckCircle2, FileEdit, Package, Pencil, Sparkles, Trash2 } from '@lucide/vue'
+import { computed, h } from 'vue'
+import { Archive, CheckCircle2, FileEdit, Package, Sparkles } from '@lucide/vue'
 import { z } from 'zod'
-import { Action } from '@/components/action'
 import {
   ComboboxField,
   NumberInput,
@@ -10,7 +9,14 @@ import {
   TextInput,
   ToggleButtonsField,
 } from '@/components/form'
-import { defineResource, useResourceSelect } from '@/components/resource'
+import {
+  defineResource,
+  resourceBulkDeleteAction,
+  resourceBulkPatchAction,
+  resourceDeleteAction,
+  resourceEditAction,
+  useResourceSelect,
+} from '@/components/resource'
 import {
   ActionsColumn,
   DateTimeColumn,
@@ -20,16 +26,16 @@ import {
   QueryBuilder,
   SelectColumn,
   SelectFilter,
-  SelectionColumn,
-  TableTab,
   TextColumn,
   TextConstraint,
   TextInputColumn,
-  type StatusDotTone,
 } from '@/components/table'
 import { Badge } from '@/components/ui/badge'
 import type { CategoryItem } from '@/features/categories/resource'
+import { overviewKeys } from '@/features/overview/keys'
+import { defineEnumCatalog } from '@/lib/enum-catalog'
 import { centsToDecimalString, decimalStringToCents, formatCurrencyCents } from '@/lib/format'
+import { zMsg } from '@/lib/validation'
 import { i18n } from '@/locales'
 
 export type ProductStatus = 'draft' | 'active' | 'archived'
@@ -52,31 +58,21 @@ export const productFormSchema = z.object({
   sku: z
     .string()
     .trim()
-    .min(2, { error: () => i18n.global.t('validation.skuMin') })
+    .min(2, zMsg('validation.skuMin'))
     .max(40)
-    .regex(/^[A-Z0-9-]+$/, { error: () => i18n.global.t('validation.skuFormat') }),
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: () => i18n.global.t('validation.productNameRequired') })
-    .max(100),
-  categoryId: z.string().min(1, { error: () => i18n.global.t('validation.categoryRequired') }),
+    .regex(/^[A-Z0-9-]+$/, zMsg('validation.skuFormat')),
+  name: z.string().trim().min(1, zMsg('validation.productNameRequired')).max(100),
+  categoryId: z.string().min(1, zMsg('validation.categoryRequired')),
   priceYuan: z
     .string()
     .trim()
-    .refine(
-      (val) => {
-        const cents = decimalStringToCents(val)
-        return Number.isFinite(cents) && cents >= 0
-      },
-      { error: () => i18n.global.t('validation.priceInvalid') },
-    ),
-  stock: z
-    .number()
-    .int({ error: () => i18n.global.t('validation.stockInt') })
-    .min(0, { error: () => i18n.global.t('validation.stockNonNegative') }),
+    .refine((val) => {
+      const cents = decimalStringToCents(val)
+      return Number.isFinite(cents) && cents >= 0
+    }, zMsg('validation.priceInvalid')),
+  stock: z.number().int(zMsg('validation.stockInt')).min(0, zMsg('validation.stockNonNegative')),
   status: z.enum(['draft', 'active', 'archived']),
-  description: z.string().max(500, { error: () => i18n.global.t('validation.maxChars500') }),
+  description: z.string().max(500, zMsg('validation.maxChars500')),
 })
 
 export type ProductFormValues = z.infer<typeof productFormSchema>
@@ -91,17 +87,35 @@ export interface ProductPayload {
   description: string | null
 }
 
-const STATUS_VARIANT: Record<ProductStatus, 'default' | 'secondary' | 'outline'> = {
-  active: 'default',
-  draft: 'outline',
-  archived: 'secondary',
-}
-
-const STATUS_DOT: Record<ProductStatus, StatusDotTone> = {
-  active: 'success',
-  draft: 'warning',
-  archived: 'neutral',
-}
+const PRODUCT_STATUS_CATALOG = defineEnumCatalog<ProductStatus>([
+  {
+    value: 'active',
+    label: () => i18n.global.t('products.status.active'),
+    tabLabel: () => i18n.global.t('products.tabs.active'),
+    variant: 'default',
+    dot: 'success',
+    color: 'success',
+    icon: CheckCircle2,
+  },
+  {
+    value: 'draft',
+    label: () => i18n.global.t('products.status.draft'),
+    tabLabel: () => i18n.global.t('products.tabs.draft'),
+    variant: 'outline',
+    dot: 'warning',
+    color: 'warning',
+    icon: FileEdit,
+  },
+  {
+    value: 'archived',
+    label: () => i18n.global.t('products.status.archived'),
+    tabLabel: () => i18n.global.t('products.tabs.archived'),
+    variant: 'secondary',
+    dot: 'neutral',
+    color: 'neutral',
+    icon: Archive,
+  },
+])
 
 function toProductPayload(values: ProductFormValues): ProductPayload {
   return {
@@ -124,23 +138,10 @@ export const productsResource = defineResource<
   { categories: ReturnType<typeof useResourceSelect<CategoryItem>> }
 >({
   name: 'products',
-  invalidateKeys: [['categories'], ['overview']],
+  i18nPrefix: 'products',
+  invalidateKeys: [['categories'], overviewKeys.all],
   meta: {
-    groupKey: 'catalog',
-    group: () => i18n.global.t('nav.catalog'),
-    groupOrder: 10,
-    order: 20,
     icon: Package,
-    label: () => i18n.global.t('nav.products'),
-    title: () => i18n.global.t('products.title'),
-    description: () => i18n.global.t('products.description'),
-    searchPlaceholder: () => i18n.global.t('products.searchPlaceholder'),
-    createLabel: () => i18n.global.t('products.createBtn'),
-  },
-  messages: {
-    created: () => i18n.global.t('products.messages.created'),
-    updated: () => i18n.global.t('products.messages.updated'),
-    deleted: () => i18n.global.t('products.messages.deleted'),
   },
   deleteConfirm: {
     title: () => i18n.global.t('products.deleteTitle'),
@@ -152,9 +153,13 @@ export const productsResource = defineResource<
     getSubtitle: (item) => item.sku,
     getTo: (item) => `/products?search=${encodeURIComponent(item.sku)}`,
   },
-  setup() {
+  setup(ctx) {
+    const active = computed(() => Boolean(ctx?.listActive.value || ctx?.formActive.value))
     return {
-      categories: useResourceSelect<CategoryItem>({ resource: 'categories' }),
+      categories: useResourceSelect<CategoryItem>({
+        resource: 'categories',
+        enabled: ctx ? active : true,
+      }),
     }
   },
   table: {
@@ -169,9 +174,6 @@ export const productsResource = defineResource<
       'createdAt',
     ],
     columns: ({ t, helpers }) => [
-      SelectionColumn.make<ProductItem>()
-        .selectAllLabel(() => t('table.selectAll'))
-        .selectRowLabel(() => t('table.selectRow')),
       TextColumn.make<ProductItem, string>('name')
         .label(() => t('products.columns.name'))
         .sortable()
@@ -223,14 +225,10 @@ export const productsResource = defineResource<
         }),
       SelectColumn.make<ProductItem, ProductStatus>('status')
         .label(() => t('products.columns.status'))
-        .statusDot((val) => STATUS_DOT[val])
-        .badgeVariant((val) => STATUS_VARIANT[val])
+        .statusDot((val) => PRODUCT_STATUS_CATALOG.getDot(val) ?? 'neutral')
+        .badgeVariant((val) => PRODUCT_STATUS_CATALOG.getVariant(val))
         .disabled((row) => !helpers.can('edit', row))
-        .options([
-          { label: t('products.status.active'), value: 'active' },
-          { label: t('products.status.draft'), value: 'draft' },
-          { label: t('products.status.archived'), value: 'archived' },
-        ])
+        .options(() => PRODUCT_STATUS_CATALOG.toOptions())
         .onUpdate(async (item, next) => {
           const nextStatus = next as ProductStatus
           await helpers.optimisticPatch({
@@ -247,32 +245,11 @@ export const productsResource = defineResource<
         .sortable()
         .since(),
       ActionsColumn.make<ProductItem>(() => t('products.columns.actions')).actions([
-        Action.make<ProductItem>('edit')
-          .label(() => t('actions.edit'))
-          .icon(Pencil)
-          .visible((row) => helpers.can('edit', row))
-          .handler((item) => helpers.openEdit(item)),
-        Action.make<ProductItem>('delete')
-          .label(() => t('actions.delete'))
-          .icon(Trash2)
-          .grouped()
-          .variant('destructive')
-          .visible((row) => helpers.can('delete', row))
-          .handler((item) => helpers.confirmDelete(item)),
+        resourceEditAction(helpers),
+        resourceDeleteAction(helpers),
       ]),
     ],
-    tabs: ({ t }) => [
-      TableTab.make('all').label(() => t('products.tabs.all')),
-      TableTab.make('active')
-        .label(() => t('products.tabs.active'))
-        .filter('status', 'active'),
-      TableTab.make('draft')
-        .label(() => t('products.tabs.draft'))
-        .filter('status', 'draft'),
-      TableTab.make('archived')
-        .label(() => t('products.tabs.archived'))
-        .filter('status', 'archived'),
-    ],
+    tabs: ({ t }) => PRODUCT_STATUS_CATALOG.toTabs('status', () => t('products.tabs.all')),
     filters: ({ t, deps }) => [
       SelectFilter.make('categoryId')
         .label(() => t('products.facets.categoryId'))
@@ -280,11 +257,7 @@ export const productsResource = defineResource<
         .options(deps.categories.items.value.map((c) => ({ label: c.name, value: c.id }))),
       SelectFilter.make('status')
         .label(() => t('products.facets.status'))
-        .options([
-          { label: () => t('products.status.active'), value: 'active' },
-          { label: () => t('products.status.draft'), value: 'draft' },
-          { label: () => t('products.status.archived'), value: 'archived' },
-        ]),
+        .options(PRODUCT_STATUS_CATALOG.toLazyFilterOptions()),
       QueryBuilder.make('advanced')
         .label(() => t('table.queryBuilder.label'))
         .constraints([
@@ -298,7 +271,9 @@ export const productsResource = defineResource<
       title: (row) => row.name,
       subtitle: (row) => row.sku,
       badge: (row) =>
-        h(Badge, { variant: STATUS_VARIANT[row.status] }, () => t(`products.status.${row.status}`)),
+        h(Badge, { variant: PRODUCT_STATUS_CATALOG.getVariant(row.status) }, () =>
+          t(`products.status.${row.status}`),
+        ),
       stack: [
         { label: t('products.columns.categoryName'), render: (row) => row.categoryName },
         {
@@ -309,52 +284,17 @@ export const productsResource = defineResource<
       ],
     }),
     bulkActions: ({ t, helpers }) => [
-      Action.make<readonly string[]>('publish')
-        .label(() => t('products.bulk.publish'))
-        .icon(CheckCircle2)
-        .handler(async (ids) => {
-          await helpers.runBulk('publish', ids, (id) =>
-            helpers.dataProvider.update('products', id, { status: 'active' }),
-          )
-        }),
-      Action.make<readonly string[]>('archive')
-        .label(() => t('products.bulk.archive'))
-        .icon(Archive)
-        .handler(async (ids) => {
-          await helpers.runBulk('archive', ids, (id) =>
-            helpers.dataProvider.update('products', id, { status: 'archived' }),
-          )
-        }),
-      Action.make<readonly string[]>('delete')
-        .label(() => t('products.bulk.delete'))
-        .icon(Trash2)
-        .variant('destructive')
-        .requiresConfirmation()
-        .handler(async (ids) => {
-          await helpers.runBulk('delete', ids, (id) =>
-            helpers.dataProvider.deleteOne('products', id),
-          )
-        }),
-    ],
-    exportColumns: ({ t }) => [
-      { key: 'sku', header: 'SKU', accessor: (row) => row.sku },
-      { key: 'name', header: t('products.columns.name'), accessor: (row) => row.name },
-      {
-        key: 'categoryName',
-        header: t('products.columns.categoryName'),
-        accessor: (row) => row.categoryName,
-      },
-      {
-        key: 'priceYuan',
-        header: t('products.columns.priceCents'),
-        accessor: (row) => centsToDecimalString(row.priceCents),
-      },
-      { key: 'stock', header: t('products.columns.stock'), accessor: (row) => row.stock },
-      {
-        key: 'status',
-        header: t('products.columns.status'),
-        accessor: (row) => t(`products.status.${row.status}`),
-      },
+      resourceBulkPatchAction('publish', helpers, {
+        label: () => t('products.bulk.publish'),
+        icon: CheckCircle2,
+        patch: { status: 'active' },
+      }),
+      resourceBulkPatchAction('archive', helpers, {
+        label: () => t('products.bulk.archive'),
+        icon: Archive,
+        patch: { status: 'archived' },
+      }),
+      resourceBulkDeleteAction(helpers, () => t('products.bulk.delete')),
     ],
   },
   form: {
@@ -408,16 +348,8 @@ export const productsResource = defineResource<
           ToggleButtonsField.make<ProductFormValues, ProductStatus>('status')
             .label(() => t('products.form.statusLabel'))
             .required()
-            .options(() => [
-              { label: t('products.status.active'), value: 'active', icon: CheckCircle2 },
-              { label: t('products.status.draft'), value: 'draft', icon: FileEdit },
-              { label: t('products.status.archived'), value: 'archived', icon: Archive },
-            ])
-            .colors({
-              active: 'success',
-              draft: 'warning',
-              archived: 'neutral',
-            }),
+            .options(() => PRODUCT_STATUS_CATALOG.toOptions())
+            .colors(PRODUCT_STATUS_CATALOG.toColors()),
           TextInput.make<ProductFormValues>('name')
             .label(() => t('products.form.nameLabel'))
             .placeholder(() => t('products.form.namePlaceholder'))

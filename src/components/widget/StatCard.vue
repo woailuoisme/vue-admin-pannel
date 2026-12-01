@@ -148,6 +148,7 @@ function handleCardActivate() {
         <SafeTooltip v-if="cfg.tooltip" :content="cfg.tooltip">
           <button
             type="button"
+            :aria-label="cfg.tooltip"
             class="inline-flex shrink-0 text-muted-foreground hover:text-foreground"
             @click.stop
           >

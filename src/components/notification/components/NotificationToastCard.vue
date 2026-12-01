@@ -9,7 +9,15 @@ import { NOTIFICATION_STATUS_META } from '../status'
 import { markNotificationAsRead } from '../store'
 import type { NotificationAction, NotificationStatus } from '../types'
 
-const props = defineProps<{
+const {
+  notificationId,
+  title,
+  body = undefined,
+  status,
+  icon = undefined,
+  actions = undefined,
+  onDismiss,
+} = defineProps<{
   notificationId: string
   title: string
   body?: string
@@ -22,12 +30,12 @@ const props = defineProps<{
 const { t } = useI18n()
 const router = useRouter()
 
-const resolvedIcon = computed(() => props.icon ?? NOTIFICATION_STATUS_META[props.status].icon)
-const iconClass = computed(() => NOTIFICATION_STATUS_META[props.status].iconClass)
+const resolvedIcon = computed(() => icon ?? NOTIFICATION_STATUS_META[status].icon)
+const iconClass = computed(() => NOTIFICATION_STATUS_META[status].iconClass)
 
 async function handleAction(action: NotificationAction) {
   if (action.markAsRead) {
-    markNotificationAsRead(props.notificationId)
+    markNotificationAsRead(notificationId)
   }
   try {
     await action.onClick?.()
@@ -38,7 +46,7 @@ async function handleAction(action: NotificationAction) {
     // 动作回调失败时避免未捕获 rejection 并保留关闭流程
   } finally {
     if (action.close !== false) {
-      props.onDismiss()
+      onDismiss()
     }
   }
 }

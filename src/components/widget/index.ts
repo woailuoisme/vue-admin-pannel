@@ -3,10 +3,12 @@ export { Stat } from './Stat'
 export { default as StatCard } from './StatCard.vue'
 export { default as StatsOverviewWidget } from './StatsOverviewWidget.vue'
 export { default as WidgetCard } from './WidgetCard.vue'
+export { default as WidgetPollingControls } from './components/WidgetPollingControls.vue'
 export { useContainerBreakpoints } from './composables/useContainerBreakpoints'
 export { useSeriesVisibility } from './composables/useSeriesVisibility'
 export { useWidgetFilters } from './composables/useWidgetFilters'
 export { useWidgetPolling } from './composables/useWidgetPolling'
+export { useWidgetState, type UseWidgetStateOptions } from './composables/useWidgetState'
 export type {
   ChartCurveMode,
   ChartReferenceLineConfig,

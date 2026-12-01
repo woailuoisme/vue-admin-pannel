@@ -41,6 +41,9 @@ export const useAuthStore = defineStore('auth', () => {
     if (permissionsLoaded.value) {
       return roleCodes.value.includes(code)
     }
+    if (permissionsError.value !== null) {
+      return false
+    }
     return user.value?.role === code
   }
 
@@ -140,29 +143,34 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function signIn(payload: SignInPayload): Promise<AuthUser> {
-    const epoch = authEpoch
     const session = await http.post<AuthSessionResponse>('/auth/sign-in/email', payload, {
       skipAuth: true,
       skipAuthRefresh: true,
     })
-    if (epoch !== authEpoch) {
-      return session.user
-    }
     applySession(session)
+    const loginEpoch = authEpoch
     await syncAuthorization()
-    bootstrapped.value = true
+    if (loginEpoch === authEpoch) {
+      bootstrapped.value = true
+    }
     return session.user
   }
 
   async function fetchMe(): Promise<AuthUser> {
+    const epoch = authEpoch
     const me = await http.get<AuthUser>('/users/me')
-    user.value = me
+    if (epoch === authEpoch) {
+      user.value = me
+    }
     return me
   }
 
   async function updateProfile(payload: UpdateProfilePayload): Promise<AuthUser> {
+    const epoch = authEpoch
     const updated = await http.patch<AuthUser>('/users/me', payload)
-    user.value = updated
+    if (epoch === authEpoch) {
+      user.value = updated
+    }
     return updated
   }
 

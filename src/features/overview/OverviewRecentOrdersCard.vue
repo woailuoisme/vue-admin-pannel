@@ -1,84 +1,69 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, EmptyTitle } from '@/components/ui/empty'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { ORDER_STATUS_META, type OrderStatus } from '@/features/orders/resource'
-import { formatCurrencyCents, formatUtcDateTime } from '@/lib/format'
+  DataTableRoot,
+  DateTimeColumn,
+  MoneyColumn,
+  StatusColumn,
+  TextColumn,
+  useResourceTable,
+} from '@/components/table'
+import { Button } from '@/components/ui/button'
+import { WidgetCard } from '@/components/widget'
+import { ORDER_STATUS_CATALOG } from '@/features/orders/status'
 import type { OverviewRecentOrder } from './api'
 
-defineProps<{
+const { orders, loading } = defineProps<{
   orders: readonly OverviewRecentOrder[]
   loading: boolean
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
-function getOrderStatusVariant(status: string) {
-  if (status in ORDER_STATUS_META) {
-    return ORDER_STATUS_META[status as OrderStatus].variant
-  }
-  return 'outline' as const
-}
+const orderColumns = [
+  TextColumn.make<OverviewRecentOrder>('orderNo')
+    .label(() => t('orders.columns.orderNo'))
+    .mono()
+    .to((row) => `/orders/${row.id}`),
+  TextColumn.make<OverviewRecentOrder>('customerName').label(() =>
+    t('orders.columns.customerName'),
+  ),
+  StatusColumn.make<OverviewRecentOrder>('status')
+    .label(() => t('orders.columns.status'))
+    .options(ORDER_STATUS_CATALOG.toColumnOptions()),
+  MoneyColumn.make<OverviewRecentOrder>('totalCents').label(() => t('orders.columns.totalCents')),
+  DateTimeColumn.make<OverviewRecentOrder>('createdAt')
+    .label(() => t('orders.columns.createdAt'))
+    .align('end'),
+]
+
+const recentOrdersList = useResourceTable<OverviewRecentOrder>({
+  resource: 'overview-recent-orders',
+  data: computed(() => orders),
+  columns: orderColumns,
+  syncUrl: false,
+  enableRowSelection: false,
+  initialPageSize: 50,
+  defaultDensity: 'compact',
+})
 </script>
 
 <template>
-  <Card>
-    <CardHeader class="flex flex-row items-center justify-between">
-      <div class="flex flex-col gap-1">
-        <CardTitle>{{ t('overview.recentOrders') }}</CardTitle>
-        <CardDescription>{{ t('overview.recentOrdersDesc') }}</CardDescription>
-      </div>
+  <WidgetCard
+    :title="t('overview.recentOrders')"
+    :description="t('overview.recentOrdersDesc')"
+    :loading="loading && orders.length === 0"
+    :empty="!loading && orders.length === 0"
+    :empty-title="t('overview.emptyRecent')"
+  >
+    <template #actions>
       <Button variant="outline" size="sm" as-child>
         <RouterLink to="/orders">{{ t('overview.viewAllOrders') }}</RouterLink>
       </Button>
-    </CardHeader>
-    <CardContent>
-      <Empty v-if="!loading && orders.length === 0" class="py-10">
-        <EmptyTitle>{{ t('overview.emptyRecent') }}</EmptyTitle>
-      </Empty>
-      <Table v-else>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{{ t('orders.columns.orderNo') }}</TableHead>
-            <TableHead>{{ t('orders.columns.customerName') }}</TableHead>
-            <TableHead>{{ t('orders.columns.status') }}</TableHead>
-            <TableHead class="text-right">{{ t('orders.columns.totalCents') }}</TableHead>
-            <TableHead class="text-right">{{ t('orders.columns.createdAt') }}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-for="order in orders" :key="order.id">
-            <TableCell class="font-medium">
-              <RouterLink :to="`/orders/${order.id}`" class="font-mono hover:underline">
-                {{ order.orderNo }}
-              </RouterLink>
-            </TableCell>
-            <TableCell>{{ order.customerName }}</TableCell>
-            <TableCell>
-              <Badge :variant="getOrderStatusVariant(order.status)">
-                {{ t(`orders.status.${order.status}`) }}
-              </Badge>
-            </TableCell>
-            <TableCell class="text-right tabular-nums">
-              {{ formatCurrencyCents(order.totalCents, locale) }}
-            </TableCell>
-            <TableCell class="text-right text-muted-foreground">
-              {{ formatUtcDateTime(order.createdAt, locale) }}
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </CardContent>
-  </Card>
+    </template>
+
+    <DataTableRoot :list="recentOrdersList" embedded />
+  </WidgetCard>
 </template>

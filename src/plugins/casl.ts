@@ -1,6 +1,6 @@
+import { shallowRef, type Plugin, type ShallowRef } from 'vue'
 import { createMongoAbility, subject } from '@casl/ability'
 import { abilitiesPlugin } from '@casl/vue'
-import type { Plugin } from 'vue'
 import type { AccessControlProvider } from '@/components/resource/types'
 import type {
   AppAbilities,
@@ -15,6 +15,20 @@ import type {
 
 /** 全局共享 CASL 能力实例（未登录或清空会话时默认空规则，严格 fail-closed） */
 export const appAbility: AppAbility = createMongoAbility<AppAbilities>([])
+
+const abilityRevisions = new WeakMap<AppAbility, ShallowRef<number>>()
+
+function trackAbilityRevision(ability: AppAbility): number {
+  let rev = abilityRevisions.get(ability)
+  if (!rev) {
+    rev = shallowRef(0)
+    ability.on('update', () => {
+      rev!.value += 1
+    })
+    abilityRevisions.set(ability, rev)
+  }
+  return rev.value
+}
 
 /** 全量替换当前 CASL 能力规则 */
 export function updateAbilityRules(rules: readonly PermissionRule[]): void {
@@ -47,7 +61,7 @@ export function resolvePermissionTarget(
   return subjectName
 }
 
-/** 判断指定能力实例是否允许执行目标动作 */
+/** 判断指定能力实例是否允许执行目标动作（读取响应式版本以触发 Vue computed 重算） */
 export function checkAbilityCan(
   ability: AppAbility,
   action: PermissionAction,
@@ -55,6 +69,7 @@ export function checkAbilityCan(
   record?: unknown,
   field?: string,
 ): boolean {
+  void trackAbilityRevision(ability)
   const target = resolvePermissionTarget(subjectName, record)
   return field !== undefined ? ability.can(action, target, field) : ability.can(action, target)
 }
@@ -64,6 +79,7 @@ export function checkPermissionAny(
   ability: AppAbility,
   rules: readonly RoutePermissionRule[],
 ): boolean {
+  void trackAbilityRevision(ability)
   return rules.some((rule) =>
     checkAbilityCan(ability, rule.action, rule.subject, undefined, rule.field),
   )
@@ -74,6 +90,7 @@ export function checkPermissionAll(
   ability: AppAbility,
   rules: readonly RoutePermissionRule[],
 ): boolean {
+  void trackAbilityRevision(ability)
   return rules.every((rule) =>
     checkAbilityCan(ability, rule.action, rule.subject, undefined, rule.field),
   )

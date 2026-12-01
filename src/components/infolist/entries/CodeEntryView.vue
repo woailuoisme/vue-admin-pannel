@@ -9,6 +9,7 @@ import {
   CodeBlockTitle,
 } from '@/components/ui/code-block'
 import type { CodeEntryConfig } from '../types'
+import { resolveEntryShellProps } from '../utils'
 import InfolistEntryShell from './InfolistEntryShell.vue'
 
 const {
@@ -23,12 +24,8 @@ const {
   hideLabel?: boolean
 }>()
 
-const labelText = computed(() => resolveLabel(config.label))
-const hintText = computed(() => resolveLabel(config.hint))
 const placeholderText = computed(() => resolveLabel(config.placeholder) || '—')
-const descriptionText = computed(() =>
-  typeof config.description === 'function' ? config.description(record) : config.description,
-)
+const shellProps = computed(() => resolveEntryShellProps(config, record, value, hideLabel))
 
 const codeText = computed(() => {
   if (value == null) return ''
@@ -40,16 +37,7 @@ const codeText = computed(() => {
 </script>
 
 <template>
-  <InfolistEntryShell
-    :label="labelText"
-    :hint="hintText"
-    :description="descriptionText"
-    :tooltip="typeof config.tooltip === 'function' ? config.tooltip(value, record) : config.tooltip"
-    :align="config.align"
-    :hide-label="hideLabel"
-    :action="config.action"
-    :record="record"
-  >
+  <InfolistEntryShell v-bind="shellProps">
     <span v-if="!codeText" class="text-sm text-muted-foreground">
       {{ placeholderText }}
     </span>

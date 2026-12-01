@@ -10,7 +10,7 @@ import { formatRelativeTime } from '@/lib/format'
 import { NOTIFICATION_STATUS_META } from '../status'
 import type { InboxNotification, NotificationAction } from '../types'
 
-const props = defineProps<{
+const { item } = defineProps<{
   item: InboxNotification
 }>()
 
@@ -24,13 +24,13 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const router = useRouter()
 
-const isUnread = computed(() => props.item.readAt === null)
-const statusMeta = computed(() => NOTIFICATION_STATUS_META[props.item.status])
-const relativeTime = computed(() => formatRelativeTime(props.item.createdAt, locale.value))
+const isUnread = computed(() => item.readAt === null)
+const statusMeta = computed(() => NOTIFICATION_STATUS_META[item.status])
+const relativeTime = computed(() => formatRelativeTime(item.createdAt, locale.value))
 
 async function handleAction(action: NotificationAction) {
   if (action.markAsRead !== false && isUnread.value) {
-    emit('read', props.item.id)
+    emit('read', item.id)
   }
   try {
     await action.onClick?.()

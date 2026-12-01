@@ -10,7 +10,7 @@ export function handleTableRowActivation(
   event: MouseEvent,
   original: Record<string, unknown>,
   ctx: Pick<DataTableContext<Record<string, unknown>>, 'onRowClick' | 'recordUrl'>,
-  router: Router,
+  router: Router | null,
 ) {
   const target = event.target as HTMLElement | null
   if (target?.closest(INTERACTIVE_SELECTOR)) {
@@ -21,7 +21,7 @@ export function handleTableRowActivation(
     return
   }
   const url = ctx.recordUrl?.(original)
-  if (url) {
+  if (url && router) {
     void router.push(url)
   }
 }

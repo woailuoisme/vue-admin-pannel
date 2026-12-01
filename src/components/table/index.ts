@@ -41,7 +41,14 @@ export {
   type TextOrFn,
 } from './columns'
 
-export { adminTableFeatures, type AdminTableFeatures } from './features'
+export {
+  adminTableFeatures,
+  adminTableHook,
+  createAppColumnHelper,
+  useAppTable,
+  useAppTableContext,
+  type AdminTableFeatures,
+} from './features'
 export {
   useBulkActions,
   type BulkExecutionSummary,

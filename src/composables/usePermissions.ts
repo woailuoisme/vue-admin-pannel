@@ -1,4 +1,5 @@
-import { computed, getCurrentInstance, inject } from 'vue'
+import { getCurrentInstance, inject } from 'vue'
+import { storeToRefs } from 'pinia'
 import { ABILITY_TOKEN } from '@casl/vue'
 import { appAbility, checkAbilityCan, checkPermissionAll, checkPermissionAny } from '@/plugins/casl'
 import { useAuthStore } from '@/stores/auth'
@@ -58,6 +59,8 @@ export function usePermissions() {
     return roleCodes.some((code) => authStore.hasRole(code))
   }
 
+  const { roles, roleCodes, permissionCodes, permissionsLoaded } = storeToRefs(authStore)
+
   return {
     can,
     cannot,
@@ -66,10 +69,10 @@ export function usePermissions() {
     canAll,
     hasRole,
     hasAnyRole,
-    roles: computed(() => authStore.roles),
-    roleCodes: computed(() => authStore.roleCodes),
-    permissionCodes: computed(() => authStore.permissionCodes),
-    permissionsLoaded: computed(() => authStore.permissionsLoaded),
+    roles,
+    roleCodes,
+    permissionCodes,
+    permissionsLoaded,
     refreshPermissions: () => authStore.syncAuthorization(),
   }
 }

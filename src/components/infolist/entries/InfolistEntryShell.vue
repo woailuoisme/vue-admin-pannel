@@ -1,15 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  ActionModalHost,
-  resolveActionValue,
-  useActionRunner,
-  type Action,
-} from '@/components/action'
+import { ActionButton, type Action } from '@/components/action'
 import { CopyButton } from '@/components/display'
 import { SafeTooltip } from '@/components/feedback'
-import { Button } from '@/components/ui/button'
-import { RouterLink } from 'vue-router'
 import { cn } from 'cn'
 
 const {
@@ -40,8 +33,6 @@ const {
   record?: Record<string, unknown>
 }>()
 
-const actionRunner = useActionRunner<Record<string, unknown>>()
-
 const alignClass = computed(() =>
   align === 'end'
     ? 'items-end text-right'
@@ -52,32 +43,6 @@ const alignClass = computed(() =>
 
 const copyMode = computed(() => (copyable === 'hover' ? 'hover' : 'always'))
 const showCopyButton = computed(() => Boolean(copyable && copyValue))
-
-const resolvedAction = computed(() => {
-  if (!action || !record) return null
-  const cfg = action.toConfig()
-  const visible = resolveActionValue(cfg.visible, record) ?? true
-  if (!visible) return null
-  return {
-    raw: action,
-    label: resolveActionValue(cfg.label, record) ?? '',
-    icon: resolveActionValue(cfg.resolveIcon, record) ?? cfg.icon,
-    to: resolveActionValue(cfg.to, record),
-    disabled:
-      Boolean(resolveActionValue(cfg.disabled, record)) ||
-      actionRunner.pendingKey.value === cfg.key,
-    variant: cfg.variant ?? 'ghost',
-  }
-})
-
-async function triggerEntryAction() {
-  if (!resolvedAction.value || !record) return
-  try {
-    await actionRunner.trigger(resolvedAction.value.raw, record)
-  } catch {
-    // Error presentation belongs to the action handler / mutation pipeline
-  }
-}
 </script>
 
 <template>
@@ -98,42 +63,15 @@ async function triggerEntryAction() {
 
       <CopyButton v-if="showCopyButton && copyValue" :text="copyValue" :mode="copyMode" />
 
-      <template v-if="resolvedAction">
-        <Button
-          v-if="resolvedAction.to && !resolvedAction.disabled"
-          :variant="resolvedAction.variant"
-          size="xs"
-          as-child
-        >
-          <RouterLink :to="resolvedAction.to">
-            <component
-              :is="resolvedAction.icon"
-              v-if="resolvedAction.icon"
-              data-icon="inline-start"
-            />
-            <span>{{ resolvedAction.label }}</span>
-          </RouterLink>
-        </Button>
-        <Button
-          v-else
-          type="button"
-          :variant="resolvedAction.variant"
-          size="xs"
-          :disabled="resolvedAction.disabled"
-          @click="triggerEntryAction"
-        >
-          <component
-            :is="resolvedAction.icon"
-            v-if="resolvedAction.icon"
-            data-icon="inline-start"
-          />
-          <span>{{ resolvedAction.label }}</span>
-        </Button>
-      </template>
+      <ActionButton
+        v-if="action && record"
+        :action="action"
+        :context="record"
+        default-variant="ghost"
+        default-size="xs"
+      />
     </div>
 
     <span v-if="description" class="text-xs text-muted-foreground">{{ description }}</span>
-
-    <ActionModalHost v-if="resolvedAction" :runner="actionRunner" />
   </div>
 </template>

@@ -50,7 +50,7 @@ function sendTestNotification() {
         <TabsTrigger value="inbox">
           <Bell data-icon="inline-start" />
           {{ t('notificationsPage.tabInbox') }}
-          <Badge v-if="unreadCount > 0" variant="secondary" class="ml-1.5">
+          <Badge v-if="unreadCount > 0" variant="secondary">
             {{ unreadCount > 99 ? '99+' : unreadCount }}
           </Badge>
         </TabsTrigger>

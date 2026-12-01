@@ -39,11 +39,13 @@ export type TableColumnInput<TData extends object = Record<string, unknown>> =
   | ColumnBuilderLike<TData>
   | ColumnDef<AdminTableFeatures, TData>
 
+export type TableTextOrFn = string | (() => string)
+
 export interface TableTabConfig {
   key: string
-  label: string
+  label: TableTextOrFn
   icon?: Component
-  badge?: string | number
+  badge?: string | number | (() => string | number)
   filterKey?: string
   value?: FilterValue
 }
@@ -55,14 +57,14 @@ export interface TableTabBuilderLike {
 export type TableTabInput = TableTabConfig | TableTabBuilderLike
 
 export interface FilterOption {
-  label: string
+  label: TableTextOrFn
   value: string
 }
 
 export interface SelectFilterConfig {
   kind?: 'select'
   key: string
-  label: string
+  label: TableTextOrFn
   multiple?: boolean
   searchable?: boolean
   options: readonly FilterOption[]
@@ -71,19 +73,19 @@ export interface SelectFilterConfig {
 export interface TernaryFilterConfig {
   kind: 'ternary'
   key: string
-  label: string
+  label: TableTextOrFn
   /** 'boolean' emits true/false; 'nullable' emits isNull:false / isNull:true */
   mode?: 'boolean' | 'nullable'
-  placeholder?: string
-  trueLabel?: string
-  falseLabel?: string
+  placeholder?: TableTextOrFn
+  trueLabel?: TableTextOrFn
+  falseLabel?: TableTextOrFn
 }
 
 export type QueryConstraintType = 'text' | 'number' | 'select' | 'boolean' | 'date'
 
 export interface QueryBuilderConstraint {
   field: string
-  label: string
+  label: TableTextOrFn
   type: QueryConstraintType
   options?: readonly FilterOption[]
 }
@@ -104,7 +106,7 @@ export interface QueryBuilderRule {
 export interface QueryBuilderFilterConfig {
   kind: 'query-builder'
   key: string
-  label: string
+  label: TableTextOrFn
   constraints: readonly QueryBuilderConstraint[]
 }
 
@@ -116,7 +118,7 @@ export interface CustomFilterRenderContext {
 export interface CustomFilterConfig {
   kind: 'custom'
   key: string
-  label: string
+  label: TableTextOrFn
   render: (ctx: CustomFilterRenderContext) => VNodeChild
   formatChipValue?: (value: FilterValue) => string
 }

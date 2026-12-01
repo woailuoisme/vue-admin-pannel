@@ -7,7 +7,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import RealtimeStatusBadge from '@/components/layout/RealtimeStatusBadge.vue'
-import { useNotificationCenter } from '@/components/notification'
+import { resetInboxNotifications, useNotificationCenter } from '@/components/notification'
 import { resourceKeys } from '@/components/resource'
 import { useCentrifuge, useChannelSubscription } from '@/composables/useCentrifuge'
 import { useRealtimeBridge } from '@/composables/useRealtimeBridge'
@@ -176,12 +176,14 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
   resetRealtimeClient()
+  resetInboxNotifications(true)
   fakeEnv.reset()
 })
 beforeEach(async () => {
   setActivePinia(createPinia())
   resetAuthAndIdempotencyState()
   resetRealtimeClient()
+  resetInboxNotifications(true)
   fakeEnv.reset()
   await resetMockDatabase()
 })

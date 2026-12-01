@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SchemaForm, useFormSchema } from '@/components/form'
 import { notify } from '@/components/notification'
@@ -16,7 +15,7 @@ import {
 const { t } = useI18n()
 const authStore = useAuthStore()
 
-const schema = computed(() => createPasswordFormNodes(t))
+const schema = createPasswordFormNodes(t)
 
 const emptyValues: PasswordFormValues = {
   currentPassword: '',
@@ -41,8 +40,6 @@ const formContext = useFormSchema<PasswordFormValues>({
       .send({ inbox: true })
   },
 })
-
-const isSubmitting = computed(() => formContext.isSubmitting.value)
 </script>
 
 <template>
@@ -53,11 +50,11 @@ const isSubmitting = computed(() => formContext.isSubmitting.value)
     </CardHeader>
 
     <CardContent>
-      <SchemaForm :schema="schema" :context="formContext" operation="edit">
+      <SchemaForm :schema="schema" :context="formContext">
         <template #footer>
           <div class="flex items-center justify-end gap-2">
-            <Button type="submit" :disabled="isSubmitting">
-              <Spinner v-if="isSubmitting" data-icon="inline-start" />
+            <Button type="submit" :disabled="formContext.isSubmitting.value">
+              <Spinner v-if="formContext.isSubmitting.value" data-icon="inline-start" />
               {{ t('profile.updatePassword') }}
             </Button>
           </div>

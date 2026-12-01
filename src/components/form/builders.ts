@@ -1,4 +1,5 @@
 import type { Component, VNodeChild } from 'vue'
+import { BaseSchemaNodeBuilder } from '@/components/schema'
 import type { DeepKeyOf } from '@/lib/path'
 import type { UploadedFileItem } from '@/lib/upload-types'
 import { resolveFormFields, resolveFormNodes } from './schema-utils'
@@ -17,25 +18,14 @@ import type {
   CustomFieldRenderContext,
   DatePickerFieldConfig,
   DatePickerPreset,
-  FieldInlineAction,
   FieldValueChangeContext,
   FileUploadFieldConfig,
-  FormCalloutConfig,
-  FormColumnSpan,
   FormFieldBuilderLike,
   FormFieldConfig,
   FormFieldInput,
-  FormFieldsetConfig,
-  FormFlexConfig,
-  FormGridConfig,
   FormGridInput,
-  FormNodeBuilderLike,
-  FormOperation,
   FormSchemaInput,
   FormSchemaNode,
-  FormSectionConfig,
-  FormTabItemConfig,
-  FormTabsConfig,
   FormValues,
   FormWizardConfig,
   FormWizardStepConfig,
@@ -57,6 +47,7 @@ import type {
   TagsFieldConfig,
   TextareaFieldConfig,
   TextInputFieldConfig,
+  TextInputInlineAction,
   ToggleButtonColor,
   ToggleButtonsFieldConfig,
 } from './types'
@@ -66,65 +57,7 @@ type LabelLike = string | (() => string)
 abstract class BaseFormNodeBuilder<
   TValues extends FormValues,
   TConfig extends BaseFormNode<TValues>,
-> implements FormNodeBuilderLike<TValues> {
-  protected readonly config: TConfig
-
-  protected constructor(initial: TConfig) {
-    this.config = initial
-  }
-
-  key(value: string): this {
-    this.config.key = value
-    return this
-  }
-
-  hidden(predicate: ReactiveOpt<boolean, TValues>): this {
-    this.config.hidden = predicate
-    return this
-  }
-
-  visible(predicate: ReactiveOpt<boolean, TValues>): this {
-    this.config.visible = predicate
-    return this
-  }
-
-  hiddenOn(operation: FormOperation | readonly FormOperation[]): this {
-    this.config.hiddenOn = operation
-    return this
-  }
-
-  visibleOn(operation: FormOperation | readonly FormOperation[]): this {
-    this.config.visibleOn = operation
-    return this
-  }
-
-  disabled(predicate: ReactiveOpt<boolean, TValues> = true): this {
-    this.config.disabled = predicate
-    return this
-  }
-
-  columnSpan(span: FormColumnSpan): this {
-    this.config.columnSpan = span
-    return this
-  }
-
-  colSpan(span: FormColumnSpan): this {
-    this.config.columnSpan = span
-    return this
-  }
-
-  dehydrated(enabled: ReactiveOpt<boolean, TValues> = true): this {
-    this.config.dehydrated = enabled
-    return this
-  }
-
-  clearOnHide(enabled = true): this {
-    this.config.clearOnHide = enabled
-    return this
-  }
-
-  abstract toConfig(): FormSchemaNode<TValues>
-}
+> extends BaseSchemaNodeBuilder<TValues, TConfig, FormSchemaNode<TValues>> {}
 
 abstract class BaseFormFieldBuilder<
   TValues extends FormValues,
@@ -226,12 +159,12 @@ export class TextInput<TValues extends FormValues = FormValues> extends BaseForm
     return this
   }
 
-  prefixAction(action?: FieldInlineAction<TValues, string>): this {
+  prefixAction(action?: TextInputInlineAction<TValues, string>): this {
     this.config.prefixAction = action
     return this
   }
 
-  suffixAction(action?: FieldInlineAction<TValues, string>): this {
+  suffixAction(action?: TextInputInlineAction<TValues, string>): this {
     this.config.suffixAction = action
     return this
   }
@@ -391,11 +324,6 @@ export class SelectField<
 
   multiple(enabled = true): this {
     this.config.multiple = enabled
-    return this
-  }
-
-  searchable(enabled = true): this {
-    this.config.searchable = enabled
     return this
   }
 
@@ -1317,237 +1245,7 @@ export class CustomField<
   }
 }
 
-export class Grid<TValues extends FormValues = FormValues> extends BaseFormNodeBuilder<
-  TValues,
-  FormGridConfig<TValues>
-> {
-  static make<TValues extends FormValues = FormValues>(columns?: FormGridInput): Grid<TValues> {
-    return new Grid<TValues>({ kind: 'grid', columns: columns ?? 2, children: [] })
-  }
-
-  columns(cols: FormGridInput): this {
-    this.config.columns = cols
-    return this
-  }
-
-  schema(children: readonly FormSchemaInput<TValues>[]): this {
-    this.config.children = resolveFormNodes(children)
-    return this
-  }
-
-  override toConfig(): FormSchemaNode<TValues> {
-    return this.config
-  }
-}
-
-export class Section<TValues extends FormValues = FormValues> extends BaseFormNodeBuilder<
-  TValues,
-  FormSectionConfig<TValues>
-> {
-  static make<TValues extends FormValues = FormValues>(heading?: LabelLike): Section<TValues> {
-    return new Section<TValues>({ kind: 'section', heading, children: [] })
-  }
-
-  heading(text: LabelLike): this {
-    this.config.heading = text
-    return this
-  }
-
-  description(text: LabelLike): this {
-    this.config.description = text
-    return this
-  }
-
-  icon(comp: Component): this {
-    this.config.icon = comp
-    return this
-  }
-
-  collapsible(enabled = true): this {
-    this.config.collapsible = enabled
-    return this
-  }
-
-  defaultOpen(open = true): this {
-    this.config.defaultOpen = open
-    return this
-  }
-
-  compact(enabled = true): this {
-    this.config.compact = enabled
-    return this
-  }
-
-  columns(cols: FormGridInput): this {
-    this.config.columns = cols
-    return this
-  }
-
-  schema(children: readonly FormSchemaInput<TValues>[]): this {
-    this.config.children = resolveFormNodes(children)
-    return this
-  }
-
-  override toConfig(): FormSchemaNode<TValues> {
-    return this.config
-  }
-}
-
-export class Fieldset<TValues extends FormValues = FormValues> extends BaseFormNodeBuilder<
-  TValues,
-  FormFieldsetConfig<TValues>
-> {
-  static make<TValues extends FormValues = FormValues>(label: LabelLike): Fieldset<TValues> {
-    return new Fieldset<TValues>({ kind: 'fieldset', label, children: [] })
-  }
-
-  columns(cols: FormGridInput): this {
-    this.config.columns = cols
-    return this
-  }
-
-  schema(children: readonly FormSchemaInput<TValues>[]): this {
-    this.config.children = resolveFormNodes(children)
-    return this
-  }
-
-  override toConfig(): FormSchemaNode<TValues> {
-    return this.config
-  }
-}
-
-export class Flex<TValues extends FormValues = FormValues> extends BaseFormNodeBuilder<
-  TValues,
-  FormFlexConfig<TValues>
-> {
-  static make<TValues extends FormValues = FormValues>(options?: {
-    from?: 'sm' | 'md' | 'lg'
-    gap?: 'sm' | 'md' | 'lg'
-  }): Flex<TValues> {
-    return new Flex<TValues>({
-      kind: 'flex',
-      from: options?.from,
-      gap: options?.gap,
-      children: [],
-    })
-  }
-
-  from(breakpoint: 'sm' | 'md' | 'lg'): this {
-    this.config.from = breakpoint
-    return this
-  }
-
-  gap(size: 'sm' | 'md' | 'lg'): this {
-    this.config.gap = size
-    return this
-  }
-
-  schema(children: readonly FormSchemaInput<TValues>[]): this {
-    this.config.children = resolveFormNodes(children)
-    return this
-  }
-
-  override toConfig(): FormSchemaNode<TValues> {
-    return this.config
-  }
-}
-
-export class Callout<TValues extends FormValues = FormValues> extends BaseFormNodeBuilder<
-  TValues,
-  FormCalloutConfig<TValues>
-> {
-  static make<TValues extends FormValues = FormValues>(title: LabelLike): Callout<TValues> {
-    return new Callout<TValues>({ kind: 'callout', title })
-  }
-
-  description(text: LabelLike): this {
-    this.config.description = text
-    return this
-  }
-
-  variant(v: 'default' | 'destructive'): this {
-    this.config.variant = v
-    return this
-  }
-
-  danger(): this {
-    this.config.variant = 'destructive'
-    return this
-  }
-
-  icon(comp: Component): this {
-    this.config.icon = comp
-    return this
-  }
-
-  override toConfig(): FormSchemaNode<TValues> {
-    return this.config
-  }
-}
-
-export class FormTab<TValues extends FormValues = FormValues> {
-  private readonly config: FormTabItemConfig<TValues>
-
-  private constructor(key: string) {
-    this.config = { key, label: key, children: [] }
-  }
-
-  static make<TValues extends FormValues = FormValues>(key: string): FormTab<TValues> {
-    return new FormTab<TValues>(key)
-  }
-
-  label(text: LabelLike): this {
-    this.config.label = text
-    return this
-  }
-
-  badge(text: LabelLike): this {
-    this.config.badge = text
-    return this
-  }
-
-  icon(comp: Component): this {
-    this.config.icon = comp
-    return this
-  }
-
-  columns(cols: FormGridInput): this {
-    this.config.columns = cols
-    return this
-  }
-
-  schema(children: readonly FormSchemaInput<TValues>[]): this {
-    this.config.children = resolveFormNodes(children)
-    return this
-  }
-
-  toConfig(): FormTabItemConfig<TValues> {
-    return this.config
-  }
-}
-
-export class Tabs<TValues extends FormValues = FormValues> extends BaseFormNodeBuilder<
-  TValues,
-  FormTabsConfig<TValues>
-> {
-  static make<TValues extends FormValues = FormValues>(
-    tabs: readonly (FormTab<TValues> | FormTabItemConfig<TValues>)[] = [],
-  ): Tabs<TValues> {
-    return new Tabs<TValues>({
-      kind: 'tabs',
-      tabs: tabs.map((t) => (t instanceof FormTab ? t.toConfig() : t)),
-    })
-  }
-
-  tabs(items: readonly (FormTab<TValues> | FormTabItemConfig<TValues>)[]): this {
-    this.config.tabs = items.map((t) => (t instanceof FormTab ? t.toConfig() : t))
-    return this
-  }
-
-  override toConfig(): FormSchemaNode<TValues> {
-    return this.config
-  }
-}
+export { Callout, Fieldset, Flex, Grid, Section, Tab, Tabs } from '@/components/schema'
 
 export class WizardStep<TValues extends FormValues = FormValues> {
   private readonly config: FormWizardStepConfig<TValues>

@@ -262,6 +262,12 @@ export abstract class BaseColumn<
     }
   }
 
+  protected getExportFormatter():
+    | ((row: TData) => string | number | boolean | null | undefined)
+    | undefined {
+    return this.exportValueFn
+  }
+
   protected buildMeta(accessor?: (row: TData) => unknown): TableColumnMeta<TData> {
     return {
       align: this.cellAlign,
@@ -272,7 +278,7 @@ export abstract class BaseColumn<
       accessor,
       summarizers: this.resolveSummarizers(),
       exportable: this.isExportable,
-      exportValue: this.exportValueFn,
+      exportValue: this.getExportFormatter(),
     }
   }
 

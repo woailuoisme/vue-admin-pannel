@@ -41,7 +41,12 @@ export function useRealtimeBridge() {
   const centrifuge = useCentrifuge()
 
   watch(
-    () => [authStore.isAuthenticated, centrifuge.isConfigured.value] as const,
+    () =>
+      [
+        authStore.isAuthenticated,
+        centrifuge.isConfigured.value,
+        centrifuge.endpoint.value,
+      ] as const,
     ([authenticated, configured], previous) => {
       if (authenticated && configured) {
         centrifuge.connect()

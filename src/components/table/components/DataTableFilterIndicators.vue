@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
+import { resolveLabel } from '@/lib/layout-grid'
 import { useDataTableContext } from '../context'
 import { isSelectFilter, isTernaryFilter, parseTernaryChoice } from '../filters/filter-state'
 import type { QueryBuilderConstraint, TableFilterConfig } from '../types'
@@ -27,13 +28,14 @@ function formatTernaryValue(
   const choice = parseTernaryChoice(val, mode)
   if (choice === 'true') {
     return (
-      filter.trueLabel ||
+      resolveLabel(filter.trueLabel) ||
       (mode === 'nullable' ? t('table.ternary.present') : t('table.ternary.yes'))
     )
   }
   if (choice === 'false') {
     return (
-      filter.falseLabel || (mode === 'nullable' ? t('table.ternary.blank') : t('table.ternary.no'))
+      resolveLabel(filter.falseLabel) ||
+      (mode === 'nullable' ? t('table.ternary.blank') : t('table.ternary.no'))
     )
   }
   return String(val)
@@ -53,7 +55,8 @@ function formatQueryValue(raw: string, constraint?: QueryBuilderConstraint): str
   if (raw.startsWith('<')) return `< ${raw.slice(1)}`
   if (raw.startsWith('~')) return raw.slice(1)
   if (constraint?.type === 'select') {
-    return constraint.options?.find((opt) => opt.value === raw)?.label ?? raw
+    const matched = constraint.options?.find((opt) => opt.value === raw)
+    return matched ? resolveLabel(matched.label) : raw
   }
   if (constraint?.type === 'boolean') {
     return raw === 'true' ? t('table.ternary.yes') : t('table.ternary.no')
@@ -100,7 +103,7 @@ const chips = computed<ActiveChip[]>(() => {
 
     const filter = directFilterMap.get(key)
     const constraint = constraintMap.get(key)
-    const label = filter?.label ?? constraint?.label ?? key
+    const label = resolveLabel(filter?.label ?? constraint?.label) || key
 
     if (filter?.kind === 'custom') {
       result.push({
@@ -133,13 +136,14 @@ const chips = computed<ActiveChip[]>(() => {
     for (const val of values) {
       let valueLabel = val
       if (filter && isSelectFilter(filter)) {
-        valueLabel = filter.options.find((opt) => opt.value === val)?.label ?? val
+        const matchedOpt = filter.options.find((opt) => opt.value === val)
+        valueLabel = matchedOpt ? resolveLabel(matchedOpt.label) : val
       } else if (constraint) {
         valueLabel = formatQueryValue(val, constraint)
       } else {
         const matchedTab = tabList.find((tab) => tab.filterKey === key && String(tab.value) === val)
         if (matchedTab) {
-          valueLabel = matchedTab.label
+          valueLabel = resolveLabel(matchedTab.label)
         }
       }
 

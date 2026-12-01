@@ -2,6 +2,12 @@
 import { computed, shallowRef } from 'vue'
 import { Check, Copy, Eye, EyeOff, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import {
+  ActionModalHost,
+  resolveActionValue,
+  useScopedActionRunner,
+  type Action,
+} from '@/components/action'
 import { SafeTooltip } from '@/components/feedback'
 import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
@@ -13,7 +19,12 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@/components/ui/input-group'
-import type { FieldInlineAction, FormValues, TextInputFieldConfig } from '../types'
+import type {
+  FieldInlineActionContext,
+  FormValues,
+  TextInputFieldConfig,
+  TextInputInlineAction,
+} from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
 
 const {
@@ -40,6 +51,8 @@ const { t } = useI18n()
 const formCtx = tryUseFormSchemaContext()
 const revealed = shallowRef(false)
 const { copyText, copied } = useCopyWithToast()
+const { runner: inlineRunner, ownsHost: ownsActionHost } =
+  useScopedActionRunner<FieldInlineActionContext<FormValues, string>>()
 
 const stringValue = computed(() => (modelValue.value == null ? '' : String(modelValue.value)))
 const placeholderText = computed(() => resolveLabel(config.placeholder))
@@ -58,47 +71,16 @@ const showClearBtn = computed(
 )
 const showCopyBtn = computed(() => Boolean(config.copyable) && stringValue.value.length > 0)
 
-const prefixActionResolved = computed(() => {
-  const act = config.prefixAction
-  if (!act) return null
-  return {
-    raw: act,
-    label: resolveLabel(act.label),
-    tooltip: resolveLabel(act.tooltip || act.label),
-    disabled: disabled || Boolean(act.disabled && resolveReactiveOpt(act.disabled, values)),
-  }
-})
-
-const suffixActionResolved = computed(() => {
-  const act = config.suffixAction
-  if (!act) return null
-  return {
-    raw: act,
-    label: resolveLabel(act.label),
-    tooltip: resolveLabel(act.tooltip || act.label),
-    disabled: disabled || Boolean(act.disabled && resolveReactiveOpt(act.disabled, values)),
-  }
-})
-
-const hasPrefix = computed(() => Boolean(config.prefix || config.prefixAction))
-const hasSuffix = computed(
-  () =>
-    Boolean(config.suffix || config.suffixAction) ||
-    showPasswordToggle.value ||
-    showClearBtn.value ||
-    showCopyBtn.value,
-)
-const hasAddons = computed(() => hasPrefix.value || hasSuffix.value)
-
-function handleUpdate(val: string | number) {
-  const str = String(val)
-  modelValue.value = config.uppercase ? str.toUpperCase() : str
+function isUnifiedAction(
+  act: TextInputInlineAction<FormValues, string>,
+): act is Action<FieldInlineActionContext<FormValues, string>> {
+  return (
+    typeof (act as Action<FieldInlineActionContext<FormValues, string>>).toConfig === 'function'
+  )
 }
 
-async function handleInlineAction(action: FieldInlineAction<FormValues, string>) {
-  if (disabled) return
-  if (action.disabled && resolveReactiveOpt(action.disabled, values)) return
-  await action.onClick({
+function buildInlineContext(): FieldInlineActionContext<FormValues, string> {
+  return {
     value: stringValue.value,
     setValue: (next) => {
       const str = next == null ? '' : String(next)
@@ -108,7 +90,67 @@ async function handleInlineAction(action: FieldInlineAction<FormValues, string>)
     setFieldValue: (name, next) => {
       formCtx?.setFieldValue(name, next)
     },
-  })
+  }
+}
+
+function resolveInlineAction(act?: TextInputInlineAction<FormValues, string>) {
+  if (!act) return null
+  if (isUnifiedAction(act)) {
+    const cfg = act.toConfig()
+    const ctx = buildInlineContext()
+    if (resolveActionValue(cfg.visible, ctx) === false) return null
+    const label = resolveActionValue(cfg.label, ctx) ?? ''
+    const tooltip = resolveActionValue(cfg.tooltip, ctx) ?? label
+    return {
+      isUnified: true as const,
+      icon: resolveActionValue(cfg.resolveIcon, ctx) ?? cfg.icon,
+      label,
+      tooltip,
+      disabled:
+        disabled ||
+        Boolean(resolveActionValue(cfg.disabled, ctx)) ||
+        inlineRunner.pendingKey.value === cfg.key,
+      trigger: async () => {
+        if (disabled || resolveActionValue(cfg.disabled, ctx)) return
+        await inlineRunner.trigger(act, buildInlineContext())
+      },
+    }
+  }
+  const label = resolveLabel(act.label)
+  const tooltip = resolveLabel(act.tooltip || act.label)
+  return {
+    isUnified: false as const,
+    icon: act.icon,
+    label,
+    tooltip,
+    disabled: disabled || Boolean(act.disabled && resolveReactiveOpt(act.disabled, values)),
+    trigger: async () => {
+      if (disabled) return
+      if (act.disabled && resolveReactiveOpt(act.disabled, values)) return
+      await act.onClick(buildInlineContext())
+    },
+  }
+}
+
+const prefixActionResolved = computed(() => resolveInlineAction(config.prefixAction))
+const suffixActionResolved = computed(() => resolveInlineAction(config.suffixAction))
+const hasUnifiedInlineAction = computed(() =>
+  Boolean(prefixActionResolved.value?.isUnified || suffixActionResolved.value?.isUnified),
+)
+
+const hasPrefix = computed(() => Boolean(config.prefix || prefixActionResolved.value))
+const hasSuffix = computed(
+  () =>
+    Boolean(config.suffix || suffixActionResolved.value) ||
+    showPasswordToggle.value ||
+    showClearBtn.value ||
+    showCopyBtn.value,
+)
+const hasAddons = computed(() => hasPrefix.value || hasSuffix.value)
+
+function handleUpdate(val: string | number) {
+  const str = String(val)
+  modelValue.value = config.uppercase ? str.toUpperCase() : str
 }
 
 function handleCopy() {
@@ -132,9 +174,9 @@ function handleClear() {
           <InputGroupButton
             :disabled="prefixActionResolved.disabled"
             :aria-label="prefixActionResolved.tooltip || undefined"
-            @click="handleInlineAction(prefixActionResolved.raw)"
+            @click="prefixActionResolved.trigger"
           >
-            <component :is="prefixActionResolved.raw.icon" v-if="prefixActionResolved.raw.icon" />
+            <component :is="prefixActionResolved.icon" v-if="prefixActionResolved.icon" />
             <span v-if="prefixActionResolved.label">{{ prefixActionResolved.label }}</span>
           </InputGroupButton>
         </SafeTooltip>
@@ -185,9 +227,9 @@ function handleClear() {
           <InputGroupButton
             :disabled="suffixActionResolved.disabled"
             :aria-label="suffixActionResolved.tooltip || undefined"
-            @click="handleInlineAction(suffixActionResolved.raw)"
+            @click="suffixActionResolved.trigger"
           >
-            <component :is="suffixActionResolved.raw.icon" v-if="suffixActionResolved.raw.icon" />
+            <component :is="suffixActionResolved.icon" v-if="suffixActionResolved.icon" />
             <span v-if="suffixActionResolved.label">{{ suffixActionResolved.label }}</span>
           </InputGroupButton>
         </SafeTooltip>
@@ -216,5 +258,7 @@ function handleClear() {
     <datalist v-if="datalistId && config.datalist" :id="datalistId">
       <option v-for="item in config.datalist" :key="item" :value="item" />
     </datalist>
+
+    <ActionModalHost v-if="ownsActionHost && hasUnifiedInlineAction" :runner="inlineRunner" />
   </div>
 </template>

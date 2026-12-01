@@ -60,28 +60,7 @@ function onUpdate(val: number | string | undefined) {
 </script>
 
 <template>
-  <NumberField
-    v-if="showStepper"
-    :id="id"
-    :model-value="numericValue"
-    :min="config.min"
-    :max="config.max"
-    :step="config.step ?? 1"
-    :disabled="disabled"
-    @update:model-value="onUpdate"
-  >
-    <NumberFieldContent>
-      <NumberFieldDecrement />
-      <NumberFieldInput
-        :placeholder="placeholderText"
-        :aria-invalid="invalid ? true : undefined"
-        @blur="emit('blur')"
-      />
-      <NumberFieldIncrement />
-    </NumberFieldContent>
-  </NumberField>
-
-  <InputGroup v-else-if="config.unit">
+  <InputGroup v-if="config.unit">
     <InputGroupInput
       :id="id"
       type="number"
@@ -111,11 +90,13 @@ function onUpdate(val: number | string | undefined) {
     @update:model-value="onUpdate"
   >
     <NumberFieldContent>
+      <NumberFieldDecrement v-if="showStepper" />
       <NumberFieldInput
         :placeholder="placeholderText"
         :aria-invalid="invalid ? true : undefined"
         @blur="emit('blur')"
       />
+      <NumberFieldIncrement v-if="showStepper" />
     </NumberFieldContent>
   </NumberField>
 </template>

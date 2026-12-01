@@ -1,7 +1,7 @@
 import { nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Sparkles, Type } from '@lucide/vue'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   readSortableReorder,
   reorderArrayItem,
@@ -40,47 +40,6 @@ import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
 import { i18n } from '@/locales'
 
 describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
-  beforeAll(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class ResizeObserverMock {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    )
-    if (typeof document !== 'undefined' && typeof document.getAnimations !== 'function') {
-      Object.defineProperty(document, 'getAnimations', {
-        value: () => [],
-        configurable: true,
-      })
-    }
-    if (typeof Element !== 'undefined') {
-      if (typeof Element.prototype.getAnimations !== 'function') {
-        Object.defineProperty(Element.prototype, 'getAnimations', {
-          value: () => [],
-          configurable: true,
-        })
-      }
-      if (typeof Element.prototype.animate !== 'function') {
-        Object.defineProperty(Element.prototype, 'animate', {
-          value: () => ({
-            playState: 'finished',
-            cancel: () => {},
-            finish: () => {},
-            addEventListener: () => {},
-            finished: Promise.resolve(),
-          }),
-          configurable: true,
-        })
-      }
-    }
-  })
-
-  afterAll(() => {
-    vi.unstubAllGlobals()
-  })
-
   afterEach(() => {
     i18n.global.locale.value = 'zh-CN'
     document.body.innerHTML = ''

@@ -16,7 +16,8 @@ import {
 import { resolveActionValue, type Action } from './Action'
 import ActionButton from './ActionButton.vue'
 import ActionModalHost from './ActionModalHost.vue'
-import { useActionRunner, type ActionRunner } from './useActionRunner'
+import { useScopedActionRunner } from './context'
+import type { ActionRunner } from './useActionRunner'
 
 interface ResolvedDropdownAction<T> {
   action: Action<T>
@@ -45,8 +46,7 @@ const [DefineDropdownItems, ReuseDropdownItems] = createReusableTemplate<{
   destructive?: boolean
 }>()
 
-const internalRunner = runner ? null : useActionRunner<TContext>()
-const activeRunner = runner ?? internalRunner!
+const { runner: activeRunner, ownsHost } = useScopedActionRunner<TContext>(runner)
 
 const ctx = computed(() => context as TContext)
 const visibleActions = computed(() =>
@@ -158,5 +158,5 @@ async function handleDropdownTrigger(action: Action<TContext>) {
     </DropdownMenu>
   </div>
 
-  <ActionModalHost v-if="internalRunner" :runner="internalRunner" />
+  <ActionModalHost v-if="ownsHost" :runner="activeRunner" />
 </template>

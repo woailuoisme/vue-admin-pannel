@@ -4,7 +4,7 @@ import { VLayerMaplibreRoute } from '@geoql/v-maplibre'
 import { Navigation, Truck } from '@lucide/vue'
 import { MapMarker } from '@/components/ui/map'
 import { cn } from 'cn'
-import { computeRouteDistanceKm, interpolateRoutePosition } from './geo'
+import { computeRouteDistanceKm, interpolateRoutePosition, MAP_TONE_HEX } from './geo'
 import type { LngLatTuple } from './types'
 
 export interface MapRouteLayerProps {
@@ -29,7 +29,7 @@ export interface MapRouteLayerProps {
 const {
   id = undefined,
   coordinates,
-  color = '#0ea5e9',
+  color = MAP_TONE_HEX.primary,
   activeColor = '#0284c7',
   width = 3.5,
   activeWidth = 5,

@@ -286,4 +286,52 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     expect(document.body.querySelector('form')).toBeNull()
     wrapper.unmount()
   })
+
+  it('mounts only one ActionModalHost across multiple buttons inside provideActionRunner', async () => {
+    const { provideActionRunner } = await import('@/components/action')
+    const router = createTestRouter()
+    const clicked: string[] = []
+
+    const a1 = Action.make<DemoRecord>('a1')
+      .label('动作一')
+      .requiresConfirmation()
+      .handler((r) => {
+        clicked.push(`a1:${r.id}`)
+      })
+    const a2 = Action.make<DemoRecord>('a2')
+      .label('动作二')
+      .requiresConfirmation()
+      .handler((r) => {
+        clicked.push(`a2:${r.id}`)
+      })
+
+    const Host = defineComponent({
+      components: { ActionButton, ActionModalHost },
+      setup() {
+        const runner = provideActionRunner(useActionRunner<DemoRecord>())
+        const record: DemoRecord = { id: '7', name: 'Test', locked: false }
+        return { runner, a1, a2, record }
+      },
+      template:
+        '<div><ActionButton :action="a1" :context="record" /><ActionButton :action="a2" :context="record" /><ActionModalHost :runner="runner" /></div>',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n, router] },
+    })
+
+    expect(wrapper.findAllComponents(ActionModalHost)).toHaveLength(1)
+    await wrapper.findAll('button')[1]!.trigger('click')
+    await flushPromises()
+
+    const confirmBtn = document.body.querySelector(
+      '[data-slot="alert-dialog-action"]',
+    ) as HTMLButtonElement
+    expect(confirmBtn).toBeTruthy()
+    confirmBtn.click()
+    await flushPromises()
+    expect(clicked).toEqual(['a2:7'])
+    wrapper.unmount()
+  })
 })

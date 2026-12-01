@@ -1,5 +1,6 @@
-import { nextTick, watch, type Ref } from 'vue'
-import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
+import { inject, nextTick, watch, type Ref } from 'vue'
+import { watchPausable } from '@vueuse/core'
+import { routeLocationKey, routerKey, type LocationQuery, type LocationQueryRaw } from 'vue-router'
 import type { SortingState } from '@tanstack/vue-table'
 import { compact } from 'es-toolkit/array'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
@@ -167,8 +168,8 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
     return
   }
 
-  const route = useRoute() as ReturnType<typeof useRoute> | undefined
-  const router = useRouter() as ReturnType<typeof useRouter> | undefined
+  const route = inject(routeLocationKey, null)
+  const router = inject(routerKey, null)
   if (!route || !router) {
     return
   }
@@ -185,14 +186,10 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
   options.filters.value = initial.filters
 
   const defaultSortStr = stringifySort(options.defaultSort)
-  let syncingFromRoute = false
 
-  watch(
+  const { pause: pauseStateSync, resume: resumeStateSync } = watchPausable(
     [options.page, options.pageSize, options.search, options.sorting, options.filters],
     () => {
-      if (syncingFromRoute) {
-        return
-      }
       const nextQuery: LocationQueryRaw = {}
 
       for (const [key, val] of Object.entries(route.query)) {
@@ -232,17 +229,17 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
         void router.replace({ query: nextQuery })
       }
     },
-    { deep: true },
   )
 
   watch(
     () => route.query,
     (nextRouteQuery) => {
-      syncingFromRoute = true
+      pauseStateSync()
       try {
         const parsed = parseTableQuery(nextRouteQuery, {
           defaultPageSize: options.defaultPageSize,
           defaultSort: options.defaultSort,
+          defaultFilters: options.defaultFilters,
         })
         options.page.value = parsed.page
         options.pageSize.value = parsed.pageSize
@@ -251,7 +248,7 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
         options.filters.value = parsed.filters
       } finally {
         void nextTick(() => {
-          syncingFromRoute = false
+          resumeStateSync()
         })
       }
     },

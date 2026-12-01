@@ -121,9 +121,11 @@ function toggleAll() {
 
     <div
       v-else
+      :id="id"
       role="group"
+      tabindex="-1"
       :aria-invalid="invalid ? true : undefined"
-      :class="cn('grid gap-2.5', gridClass)"
+      :class="cn('grid gap-2.5 focus:outline-none', gridClass)"
     >
       <label
         v-for="opt in filteredOptions"
@@ -143,6 +145,7 @@ function toggleAll() {
           :id="`${id}-${opt.value}`"
           :model-value="selectedSet.has(opt.value)"
           :disabled="disabled || opt.disabled"
+          :aria-invalid="invalid ? true : undefined"
           class="mt-0.5"
           @update:model-value="(val) => toggleOption(opt.value, val)"
         />

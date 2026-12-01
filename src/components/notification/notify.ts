@@ -20,15 +20,15 @@ function dispatchNotification(
   const status: NotificationStatus = payload.status ?? 'info'
   const prefs = getNotificationPreferences()
 
-  if (payload.category && !prefs[payload.category]) {
-    return id
-  }
-
   if (opts.inbox || payload.inbox) {
     pushInboxNotification({ ...payload, id, status })
   }
 
-  if (opts.showToast === false || !prefs.toastEnabled) {
+  if (
+    opts.showToast === false ||
+    !prefs.toastEnabled ||
+    (payload.category && !prefs[payload.category])
+  ) {
     return id
   }
 

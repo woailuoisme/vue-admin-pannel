@@ -11,6 +11,7 @@ import {
   columnVisibilityFeature,
   createExpandedRowModel,
   createGroupedRowModel,
+  createTableHook,
   rowAggregationFeature,
   rowExpandingFeature,
   rowPaginationFeature,
@@ -42,3 +43,15 @@ export const adminTableFeatures = tableFeatures({
 })
 
 export type AdminTableFeatures = typeof adminTableFeatures
+
+export const adminTableHook = createTableHook({
+  features: adminTableFeatures,
+  columnResizeMode: 'onChange',
+  groupedColumnMode: false,
+})
+
+export const {
+  useAppTable,
+  createAppColumnHelper,
+  useTableContext: useAppTableContext,
+} = adminTableHook

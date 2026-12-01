@@ -1,33 +1,47 @@
 import type { z } from 'zod'
+import type { InfolistEntryConfig } from '@/components/infolist'
+import { isSchemaBuilder, isSchemaNodeVisible, resolveSchemaNodes } from '@/components/schema'
 import { resolveReactiveOpt } from '@/lib/layout-grid'
 import type {
   BaseFormNode,
   FormFieldConfig,
   FormFieldInput,
-  FormNodeBuilderLike,
   FormOperation,
   FormSchemaInput,
   FormSchemaNode,
   FormValues,
 } from './types'
 
-function isNodeBuilder<TValues extends FormValues>(
-  item: FormSchemaInput<TValues> | FormFieldInput<TValues>,
-): item is FormNodeBuilderLike<TValues> {
-  return typeof (item as FormNodeBuilderLike<TValues>).toConfig === 'function'
-}
-
 export function resolveFormNodes<TValues extends FormValues = FormValues>(
   items: readonly FormSchemaInput<TValues>[],
 ): FormSchemaNode<TValues>[] {
-  return items.map((item) => (isNodeBuilder(item) ? item.toConfig() : item))
+  return resolveSchemaNodes(items)
 }
 
 export function resolveFormFields<TValues extends FormValues = FormValues>(
   items: readonly FormFieldInput<TValues>[],
 ): FormFieldConfig<TValues>[] {
-  return items.map((item) =>
-    isNodeBuilder(item) ? (item.toConfig() as FormFieldConfig<TValues>) : item,
+  return items.map((item) => (isSchemaBuilder(item) ? item.toConfig() : item))
+}
+
+export function isFormInfolistEntry<TValues extends FormValues = FormValues>(
+  node: FormSchemaNode<TValues>,
+): node is InfolistEntryConfig<TValues> {
+  return 'role' in node && node.role === 'entry'
+}
+
+export function isFormFieldNode<TValues extends FormValues = FormValues>(
+  node: FormSchemaNode<TValues>,
+): node is FormFieldConfig<TValues> {
+  return (
+    node.kind !== 'grid' &&
+    node.kind !== 'section' &&
+    node.kind !== 'fieldset' &&
+    node.kind !== 'flex' &&
+    node.kind !== 'callout' &&
+    node.kind !== 'tabs' &&
+    node.kind !== 'wizard' &&
+    !isFormInfolistEntry(node)
   )
 }
 
@@ -37,24 +51,12 @@ export function hasWizardNode<TValues extends FormValues = FormValues>(
   return resolveFormNodes(items).some((node) => node.kind === 'wizard')
 }
 
-function matchesOperation(
-  rule: FormOperation | readonly FormOperation[] | undefined,
-  operation: FormOperation,
-): boolean {
-  if (!rule) return false
-  return Array.isArray(rule) ? rule.includes(operation) : rule === operation
-}
-
 export function isFormNodeVisible<TValues extends FormValues = FormValues>(
   node: BaseFormNode<TValues>,
   values: TValues,
   operation: FormOperation = 'create',
 ): boolean {
-  if (node.hiddenOn && matchesOperation(node.hiddenOn, operation)) return false
-  if (node.visibleOn && !matchesOperation(node.visibleOn, operation)) return false
-  if (node.hidden !== undefined && resolveReactiveOpt(node.hidden, values)) return false
-  if (node.visible !== undefined && !resolveReactiveOpt(node.visible, values)) return false
-  return true
+  return isSchemaNodeVisible(node, values, operation)
 }
 
 export function collectFieldNames<TValues extends FormValues = FormValues>(
@@ -69,16 +71,16 @@ export function collectFieldNames<TValues extends FormValues = FormValues>(
       node.kind === 'fieldset' ||
       node.kind === 'flex'
     ) {
-      names.push(...collectFieldNames(node.children))
+      names.push(...collectFieldNames(node.children as readonly FormSchemaInput<TValues>[]))
     } else if (node.kind === 'tabs') {
       for (const tab of node.tabs) {
-        names.push(...collectFieldNames(tab.children))
+        names.push(...collectFieldNames(tab.children as readonly FormSchemaInput<TValues>[]))
       }
     } else if (node.kind === 'wizard') {
       for (const step of node.steps) {
         names.push(...collectFieldNames(step.children))
       }
-    } else if (node.kind !== 'callout') {
+    } else if (isFormFieldNode(node)) {
       names.push(node.name)
     }
   }
@@ -102,12 +104,22 @@ export function collectExcludedFieldPaths<TValues extends FormValues = FormValue
       node.kind === 'fieldset' ||
       node.kind === 'flex'
     ) {
-      for (const p of collectExcludedFieldPaths(node.children, values, operation, !nodeVisible)) {
+      for (const p of collectExcludedFieldPaths(
+        node.children as readonly FormSchemaNode<TValues>[],
+        values,
+        operation,
+        !nodeVisible,
+      )) {
         excluded.add(p)
       }
     } else if (node.kind === 'tabs') {
       for (const tab of node.tabs) {
-        for (const p of collectExcludedFieldPaths(tab.children, values, operation, !nodeVisible)) {
+        for (const p of collectExcludedFieldPaths(
+          tab.children as readonly FormSchemaNode<TValues>[],
+          values,
+          operation,
+          !nodeVisible,
+        )) {
           excluded.add(p)
         }
       }
@@ -117,7 +129,7 @@ export function collectExcludedFieldPaths<TValues extends FormValues = FormValue
           excluded.add(p)
         }
       }
-    } else if (node.kind !== 'callout') {
+    } else if (isFormFieldNode(node)) {
       const dehydratedOpt =
         node.dehydrated !== undefined ? resolveReactiveOpt(node.dehydrated, values) : true
       const shouldExclude =
@@ -172,12 +184,14 @@ export function collectFieldConfigs<TValues extends FormValues = FormValues>(
       node.kind === 'fieldset' ||
       node.kind === 'flex'
     ) {
-      list.push(...collectFieldConfigs(node.children))
+      list.push(...collectFieldConfigs(node.children as readonly FormSchemaNode<TValues>[]))
     } else if (node.kind === 'tabs') {
-      for (const tab of node.tabs) list.push(...collectFieldConfigs(tab.children))
+      for (const tab of node.tabs) {
+        list.push(...collectFieldConfigs(tab.children as readonly FormSchemaNode<TValues>[]))
+      }
     } else if (node.kind === 'wizard') {
       for (const step of node.steps) list.push(...collectFieldConfigs(step.children))
-    } else if (node.kind !== 'callout') {
+    } else if (isFormFieldNode(node)) {
       list.push(node)
     }
   }

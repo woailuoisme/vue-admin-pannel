@@ -121,36 +121,36 @@ export const userHandlers = [
     const parsed = await parseBodyWithZod(request, patchUserSchema)
     if (!parsed.ok) return parsed.response
 
-    if (id === auth.user.id && parsed.data.status === 'banned') {
-      return errorResponse(409, 'CONFLICT', '无法封禁当前已登录账号', request)
-    }
-
-    if (parsed.data.email && parsed.data.email !== existing.email) {
-      const duplicate = usersCollection.findFirst((q) => q.where({ email: parsed.data.email }))
-      if (duplicate) {
-        return errorResponse(
-          409,
-          'CONFLICT',
-          `邮箱 "${parsed.data.email}" 已被其他用户使用`,
-          request,
-        )
+    return withIdempotency(request, auth.user.id, async () => {
+      if (id === auth.user.id && parsed.data.status === 'banned') {
+        return { status: 409, body: { code: 'CONFLICT', message: '无法封禁当前已登录账号' } }
       }
-    }
 
-    const updated = await usersCollection.update((q) => q.where({ id }), {
-      data(draft) {
-        if (parsed.data.name !== undefined) draft.name = parsed.data.name
-        if (parsed.data.email !== undefined) draft.email = parsed.data.email
-        if (parsed.data.role !== undefined) draft.role = parsed.data.role
-        if (parsed.data.status !== undefined) draft.status = parsed.data.status
-        if (parsed.data.emailVerified !== undefined) {
-          draft.emailVerified = parsed.data.emailVerified
+      if (parsed.data.email && parsed.data.email !== existing.email) {
+        const duplicate = usersCollection.findFirst((q) => q.where({ email: parsed.data.email }))
+        if (duplicate) {
+          return {
+            status: 409,
+            body: { code: 'CONFLICT', message: `邮箱 "${parsed.data.email}" 已被其他用户使用` },
+          }
         }
-        draft.updatedAt = new Date().toISOString()
-      },
-    })
+      }
 
-    return jsonResponse(sanitizeUser(updated!), 200, request)
+      const updated = await usersCollection.update((q) => q.where({ id }), {
+        data(draft) {
+          if (parsed.data.name !== undefined) draft.name = parsed.data.name
+          if (parsed.data.email !== undefined) draft.email = parsed.data.email
+          if (parsed.data.role !== undefined) draft.role = parsed.data.role
+          if (parsed.data.status !== undefined) draft.status = parsed.data.status
+          if (parsed.data.emailVerified !== undefined) {
+            draft.emailVerified = parsed.data.emailVerified
+          }
+          draft.updatedAt = new Date().toISOString()
+        },
+      })
+
+      return { status: 200, body: sanitizeUser(updated!) }
+    })
   }),
 
   http.delete('/v1/users/:id', async ({ request, params }) => {

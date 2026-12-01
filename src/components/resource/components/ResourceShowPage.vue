@@ -3,14 +3,15 @@ import { computed, shallowRef, watch } from 'vue'
 import { ArrowLeft, Pencil, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
-import { Action, ActionModalHost, useActionRunner } from '@/components/action'
+import { ActionModalHost, provideActionRunner, useActionRunner } from '@/components/action'
 import { DetailSkeleton, ErrorAlert } from '@/components/feedback'
 import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useCan } from '../composables/useResourceContext'
+import { useResourceDetailController } from '../composables/useResourceDetailController'
 import { useResourceMutations } from '../composables/useResourceMutations'
-import { useResourceOne } from '../composables/useResourceQueries'
+import { createResourceDeleteAction } from '../presets'
 import type {
   AnyResourceDefinition,
   ResourceAction,
@@ -20,7 +21,7 @@ import type {
 import ResourceFormModal from './ResourceFormModal.vue'
 import ResourceShowView from './ResourceShowView.vue'
 
-const props = defineProps<{
+const { resource, id } = defineProps<{
   resource: AnyResourceDefinition
   id: string
 }>()
@@ -28,79 +29,60 @@ const props = defineProps<{
 const { t } = useI18n()
 const router = useRouter()
 const { can } = useCan()
-const deps = props.resource.setup?.()
-
-const showConfig = computed(() => props.resource.show!)
-const listPath = computed(() => props.resource.routes?.list ?? `/${props.resource.name}`)
-
-const detailState = useResourceOne<ResourceRecord>({
-  resource: props.resource.name,
-  id: () => props.id,
-})
-
-const mutations = useResourceMutations<ResourceRecord, Record<string, unknown>, object>({
-  resource: props.resource.name,
-  extraInvalidateKeys: props.resource.invalidateKeys,
-  messages: () => ({
-    created: props.resource.messages?.created?.(),
-    updated: props.resource.messages?.updated?.(),
-    deleted: props.resource.messages?.deleted?.(),
-  }),
-})
-
-const formMutations = useResourceMutations<ResourceRecord, Record<string, unknown>, object>({
-  resource: props.resource.name,
-  extraInvalidateKeys: props.resource.invalidateKeys,
-  suppressValidationToast: true,
-  messages: () => ({
-    created: props.resource.messages?.created?.(),
-    updated: props.resource.messages?.updated?.(),
-    deleted: props.resource.messages?.deleted?.(),
-  }),
-})
 
 const editOpen = shallowRef(false)
 const updating = shallowRef(false)
-const actionRunner = useActionRunner<ResourceRecord>()
+const deps = resource.setup?.({
+  listActive: computed(() => false),
+  formActive: editOpen,
+  showActive: computed(() => true),
+})
+
+function checkPermission(action: ResourceAction, record?: ResourceRecord) {
+  return can(resource.name, action, record)
+}
+
+const { showConfig, detailState, canEdit, canDelete } = useResourceDetailController({
+  resource: () => resource,
+  id: () => id,
+  can: checkPermission,
+})
+
+const listPath = computed(() => resource.routes?.list ?? `/${resource.name}`)
+
+const mutations = useResourceMutations<ResourceRecord, Record<string, unknown>, object>({
+  resource: resource.name,
+  extraInvalidateKeys: resource.invalidateKeys,
+  messages: () => ({
+    created: resource.messages?.created?.(),
+    updated: resource.messages?.updated?.(),
+    deleted: resource.messages?.deleted?.(),
+  }),
+})
+
+const actionRunner = provideActionRunner(useActionRunner<ResourceRecord>())
 
 watch(
-  () => props.id,
+  () => id,
   () => {
     editOpen.value = false
     updating.value = false
+    actionRunner.reset()
   },
 )
 
-const canEdit = computed(
-  () =>
-    Boolean(
-      props.resource.form && props.resource.form.allowEdit !== false && detailState.data.value,
-    ) && can(props.resource.name, 'edit', detailState.data.value),
-)
-
-const canDelete = computed(
-  () =>
-    Boolean(detailState.data.value) && can(props.resource.name, 'delete', detailState.data.value),
-)
-
-const deleteAction = Action.make<ResourceRecord>('delete')
-  .label(() => t('actions.delete'))
-  .icon(Trash2)
-  .variant('destructive')
-  .requiresConfirmation()
-  .confirmTitle(() => props.resource.deleteConfirm?.title() ?? t('actions.delete'))
-  .confirmDescription((item) => props.resource.deleteConfirm?.description(item) ?? item.id)
-  .handler(async (item) => {
+const deleteAction = createResourceDeleteAction<ResourceRecord>({
+  resource,
+  t,
+  onDelete: async (item) => {
     await mutations.deleteMutation.mutateAsync(item.id)
     await router.push(listPath.value)
-  })
+  },
+})
 
 async function handleEditSubmit(payload: unknown, editingId?: string) {
   if (!editingId) return
-  await formMutations.patchMutation.mutateAsync({
-    id: editingId,
-    data: payload as object,
-  })
+  await mutations.submitRecord(payload as object, editingId)
 }
 
 async function handleOptimisticPatch(
@@ -112,10 +94,6 @@ async function handleOptimisticPatch(
   } finally {
     updating.value = false
   }
-}
-
-function checkPermission(action: ResourceAction, record?: ResourceRecord) {
-  return can(props.resource.name, action, record)
 }
 </script>
 

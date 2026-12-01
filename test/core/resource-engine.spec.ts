@@ -15,6 +15,7 @@ import {
   ResourceListPage,
   ResourceShowPage,
   useCan,
+  useDataProvider,
   useResource,
   useResourceRegistry,
   type DataProvider,
@@ -81,10 +82,6 @@ function createDemoResource(prefetchOnRowHover = false) {
   >({
     name: 'widgets',
     meta: {
-      groupKey: 'catalog',
-      group: () => '目录',
-      groupOrder: 10,
-      order: 10,
       icon: Package,
       label: () => '组件',
       title: () => '组件管理',
@@ -146,7 +143,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
     localStorage.clear()
   })
 
-  it('maps REST endpoints and custom overrides in createRestDataProvider', async () => {
+  it('maps REST endpoints and custom resource endpoint overrides through ResourcePlugin', async () => {
     const getSpy = vi.fn<(path: string, opts?: unknown) => Promise<unknown>>(async () => ({
       items: [],
       meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 },
@@ -166,7 +163,37 @@ describe('Refine + Filament 5 Resource Engine', () => {
       delete: (path) => deleteSpy(path) as Promise<never>,
     }
 
-    const dp = createRestDataProvider(mockHttp, { members: 'users' })
+    const membersResource = defineResource<DemoItem>({
+      name: 'members',
+      endpoint: 'users',
+      meta: {
+        icon: Package,
+        label: () => 'Members',
+        title: () => 'Members',
+      },
+      table: { columns: () => [] },
+    })
+
+    let dp!: ReturnType<typeof createRestDataProvider>
+    const Host = defineComponent({
+      setup() {
+        dp = useDataProvider()
+        return {}
+      },
+      template: '<div />',
+    })
+
+    const wrapper = mount(Host, {
+      global: {
+        plugins: [
+          createResourcePlugin({
+            dataProvider: createRestDataProvider(mockHttp),
+            resources: [membersResource],
+          }),
+        ],
+      },
+    })
+
     const abort = new AbortController()
 
     await dp.getList('products', { page: 2, pageSize: 10 }, abort.signal)
@@ -186,6 +213,7 @@ describe('Refine + Filament 5 Resource Engine', () => {
 
     await dp.deleteOne('members', 'u1')
     expect(deleteSpy).toHaveBeenCalledWith('/users/u1')
+    wrapper.unmount()
   })
 
   it('resolves resource registry entries and enforces AccessControlProvider permissions', async () => {
@@ -197,9 +225,6 @@ describe('Refine + Filament 5 Resource Engine', () => {
     const secretRes = defineResource<DemoItem>({
       name: 'secret',
       meta: {
-        groupKey: 'admin',
-        group: () => '管理',
-        groupOrder: 5,
         icon: FolderTree,
         label: () => '机密模块',
         title: () => '机密模块',

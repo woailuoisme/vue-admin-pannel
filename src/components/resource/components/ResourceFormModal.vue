@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { hasWizardNode, SchemaForm, type FormSchemaInput, type FormValues } from '@/components/form'
 import { AdaptiveOverlay, resolveOverlayOptions } from '@/components/overlay'
@@ -9,7 +9,7 @@ import type { ResourceFormConfig, ResourceFormContext, ResourceRecord } from '..
 
 const open = defineModel<boolean>('open', { default: false })
 
-const props = defineProps<{
+const { config, editing, deps, onSubmitPayload } = defineProps<{
   // eslint-disable-next-line typescript/no-explicit-any
   config: ResourceFormConfig<any, any, any, any, any>
   editing: ResourceRecord | null
@@ -29,55 +29,41 @@ const formRef = useTemplateRef<{
 const formCtx = computed<ResourceFormContext<unknown>>(() => ({
   t,
   locale,
-  deps: props.deps,
+  deps,
 }))
 
-const schema = computed<FormSchemaInput<FormValues>[]>(() =>
-  props.config.schema(props.editing, formCtx.value),
-)
+const schema = computed<FormSchemaInput<FormValues>[]>(() => config.schema(editing, formCtx.value))
 
 const hasWizard = computed(() => hasWizardNode(schema.value))
 
-const defaultValues = computed<FormValues>(() =>
-  props.config.toFormValues(props.editing, formCtx.value),
-)
-
-watch(
-  [open, defaultValues],
-  ([isOpen, next]) => {
-    if (!isOpen || props.editing || !formRef.value || formRef.value.isDirty) return
-    formRef.value.reset(next)
-  },
-  { deep: true },
-)
+const defaultValues = computed<FormValues>(() => config.toFormValues(editing, formCtx.value))
 
 const modalTitle = computed(() =>
-  props.editing
-    ? (props.config.editTitle?.(props.editing) ?? props.config.createTitle())
-    : props.config.createTitle(),
+  editing ? (config.editTitle?.(editing) ?? config.createTitle()) : config.createTitle(),
 )
 
 const submitLabel = computed(() =>
-  props.editing
-    ? (props.config.updateSubmitLabel?.() ?? t('actions.save'))
-    : (props.config.createSubmitLabel?.() ?? t('actions.save')),
+  editing
+    ? (config.updateSubmitLabel?.() ?? t('actions.save'))
+    : (config.createSubmitLabel?.() ?? t('actions.save')),
 )
 
 const overlayOptions = computed(() =>
-  resolveOverlayOptions(
-    props.config,
-    props.editing ? props.config.editOverlay : props.config.createOverlay,
-    { presentation: 'dialog', size: 'lg', scrollable: 'body', responsive: 'drawer' },
-  ),
+  resolveOverlayOptions(config, editing ? config.editOverlay : config.createOverlay, {
+    presentation: 'dialog',
+    size: 'lg',
+    scrollable: 'body',
+    responsive: 'drawer',
+  }),
 )
 
 async function handleSubmit(values: FormValues) {
   const payload =
-    props.editing && props.config.toUpdatePayload
-      ? props.config.toUpdatePayload(values, props.editing, formCtx.value)
-      : props.config.toCreatePayload(values, formCtx.value)
+    editing && config.toUpdatePayload
+      ? config.toUpdatePayload(values, editing, formCtx.value)
+      : config.toCreatePayload(values, formCtx.value)
 
-  await props.onSubmitPayload(payload, props.editing?.id)
+  await onSubmitPayload(payload, editing?.id)
   open.value = false
 }
 </script>

@@ -1,7 +1,7 @@
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import LoginCard from '@/features/auth/LoginCard.vue'
 import type { OverviewResponse } from '@/features/overview/api'
@@ -72,21 +72,15 @@ function createOverviewSample(range: '7d' | '30d' | '90d'): OverviewResponse {
   }
 }
 
-beforeAll(() => {
-  if (typeof globalThis.ResizeObserver === 'undefined') {
-    globalThis.ResizeObserver = class ResizeObserverMock {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  }
-})
-
 describe('Features: auth & overview modules', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     mockFetchOverview.mockReset()
     mockToastSuccess.mockReset()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('fills demo credentials, validates input, signs in, and redirects in LoginCard', async () => {
@@ -201,6 +195,7 @@ describe('Features: auth & overview modules', () => {
     await vi.waitFor(() => {
       expect(mockFetchOverview).toHaveBeenCalledWith('7d', expect.any(AbortSignal))
     })
+    await flushPromises()
     wrapper.unmount()
   })
 })

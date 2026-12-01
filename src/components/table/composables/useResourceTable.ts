@@ -1,7 +1,6 @@
 import { computed, readonly, shallowRef, unref, type MaybeRef, type Ref } from 'vue'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
-  useTable,
   type ColumnOrderState,
   type ColumnPinningState,
   type ColumnSizingState,
@@ -12,7 +11,6 @@ import {
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/vue-table'
-import { resourceKeys } from '@/components/resource/keys'
 import {
   isFilterAndGroup,
   type FilterValue,
@@ -21,7 +19,7 @@ import {
 } from '@/lib/api-types'
 import type { DeepKeyOf } from '@/lib/path'
 import { resolveColumns } from '../columns/base-column'
-import { adminTableFeatures, type AdminTableFeatures } from '../features'
+import { adminTableFeatures, useAppTable, type AdminTableFeatures } from '../features'
 import type { TableColumnInput, TableColumnMeta, TableDensity, TableViewMode } from '../types'
 import { executeClientQuery } from '../utils/client-engine'
 import { useTablePreferences } from './useTablePreferences'
@@ -38,6 +36,7 @@ export interface UseResourceTableOptions<TData extends object> {
   data?: MaybeRef<readonly TData[]>
   /** Searchable object keys used in local `data` mode. */
   searchFields?: readonly DeepKeyOf<TData>[]
+  buildListQueryKey?: (params: ListQueryParams) => readonly unknown[]
   getRowId?: (row: TData) => string
   syncUrl?: boolean
   initialPageSize?: number
@@ -128,9 +127,13 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
 
   const queryClient = isServerMode ? useQueryClient() : null
 
+  const buildListQueryKey =
+    options.buildListQueryKey ??
+    ((params: ListQueryParams) => [options.resource, 'list', params] as const)
+
   const serverQuery = isServerMode
     ? useQuery({
-        queryKey: computed(() => resourceKeys.list(options.resource, queryParams.value)),
+        queryKey: computed(() => buildListQueryKey(queryParams.value)),
         queryFn: ({ signal }) => options.fetcher!(queryParams.value, signal),
         placeholderData: keepPreviousData,
       })
@@ -185,16 +188,13 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
   const resolveRowId =
     options.getRowId ?? ((row: TData) => String((row as { id?: string | number }).id ?? ''))
 
-  const table = useTable({
-    features: adminTableFeatures,
+  const table = useAppTable({
     data: items,
     columns: resolvedColumns,
     getRowId: resolveRowId,
     enableRowSelection: options.enableRowSelection ?? true,
-    columnResizeMode: 'onChange',
     manualPagination: true,
     manualSorting: true,
-    groupedColumnMode: false,
     rowCount: total,
     state: tableState,
     onPaginationChange: (updater) => {
@@ -355,7 +355,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
       page: targetPage,
     }
     void queryClient.prefetchQuery({
-      queryKey: resourceKeys.list(options.resource, targetParams),
+      queryKey: buildListQueryKey(targetParams),
       queryFn: ({ signal }) => options.fetcher!(targetParams, signal),
       staleTime: 15_000,
     })

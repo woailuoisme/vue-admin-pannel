@@ -12,6 +12,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { KeyValueEntryConfig } from '../types'
+import { resolveEntryShellProps } from '../utils'
 import InfolistEntryShell from './InfolistEntryShell.vue'
 
 const {
@@ -38,27 +39,14 @@ const entries = computed<Array<{ key: string; value: string }>>(() => {
   }))
 })
 
-const labelText = computed(() => resolveLabel(config.label))
-const hintText = computed(() => resolveLabel(config.hint))
 const placeholderText = computed(() => resolveLabel(config.placeholder) || t('table.emptyTitle'))
 const keyHeader = computed(() => resolveLabel(config.keyLabel) || t('infolist.keyHeader'))
 const valueHeader = computed(() => resolveLabel(config.valueLabel) || t('infolist.valueHeader'))
-const descriptionText = computed(() =>
-  typeof config.description === 'function' ? config.description(record) : config.description,
-)
+const shellProps = computed(() => resolveEntryShellProps(config, record, value, hideLabel))
 </script>
 
 <template>
-  <InfolistEntryShell
-    :label="labelText"
-    :hint="hintText"
-    :description="descriptionText"
-    :tooltip="typeof config.tooltip === 'function' ? config.tooltip(value, record) : config.tooltip"
-    :align="config.align"
-    :hide-label="hideLabel"
-    :action="config.action"
-    :record="record"
-  >
+  <InfolistEntryShell v-bind="shellProps">
     <div class="w-full overflow-hidden rounded-lg border bg-card">
       <EmptyState
         v-if="entries.length === 0"

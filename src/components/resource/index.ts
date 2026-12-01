@@ -9,8 +9,11 @@ export {
   useResource,
   useResourcePluginContext,
   useResourceRegistry,
-  type ResourceTypeRegistry,
 } from './composables/useResourceContext'
+export {
+  useResourceDetailController,
+  type UseResourceDetailControllerOptions,
+} from './composables/useResourceDetailController'
 export {
   useResourceGlobalSearch,
   type GlobalSearchGroupResult,
@@ -30,6 +33,24 @@ export {
 } from './composables/useResourceQueries'
 export { defineResource } from './defineResource'
 export { resourceKeys } from './keys'
+export {
+  resourceDetailQueryOptions,
+  resourceListQueryOptions,
+  resourceSelectQueryOptions,
+  tryUseQueryClient,
+} from './queries'
+export {
+  createResourceDeleteAction,
+  resourceBulkDeleteAction,
+  resourceBulkPatchAction,
+  resourceCreateEmptyState,
+  resourceDeleteAction,
+  resourceEditAction,
+  resourcePreviewAction,
+  resourceViewAction,
+  type ResourceBulkPatchActionOptions,
+  type ResourceDeleteActionOptions,
+} from './presets'
 export {
   createResourcePlugin,
   provideResourceContext,
@@ -58,10 +79,12 @@ export type {
   ResourceListHelpers,
   ResourceMessagesConfig,
   ResourceMetaConfig,
+  ResourceMetaInputConfig,
   ResourceOptimisticPatchInput,
   ResourceRecord,
   ResourceRouteConfig,
   ResourceRuntimeContext,
+  ResourceSetupContext,
   ResourceShowConfig,
   ResourceShowContext,
   ResourceTableConfig,

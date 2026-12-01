@@ -1,5 +1,6 @@
 import type { Component, VNodeChild } from 'vue'
 import type { FilterValue } from '@/lib/api-types'
+import { resolveLabel } from '@/lib/layout-grid'
 import type {
   CustomFilterConfig,
   CustomFilterRenderContext,
@@ -13,25 +14,15 @@ import type {
   TableFilterInput,
   TableTabConfig,
   TableTabInput,
+  TableTextOrFn,
   TernaryFilterConfig,
 } from '../types'
 
-export type FilterTextOrFn = string | (() => string)
+export type FilterTextOrFn = TableTextOrFn
+export type FilterOptionInput = FilterOption
 
-export interface FilterOptionInput {
-  label: FilterTextOrFn
-  value: string
-}
-
-function resolveFilterText(value: FilterTextOrFn): string {
-  return typeof value === 'function' ? value() : value
-}
-
-function resolveFilterOptions(options: readonly FilterOptionInput[]): readonly FilterOption[] {
-  return options.map((opt) => ({
-    label: resolveFilterText(opt.label),
-    value: opt.value,
-  }))
+export function resolveFilterText(value: TableTextOrFn | undefined): string {
+  return resolveLabel(value)
 }
 
 export class SelectFilter {
@@ -79,10 +70,10 @@ export class SelectFilter {
     return {
       kind: 'select',
       key: this.keyName,
-      label: resolveFilterText(this.labelValue),
+      label: this.labelValue,
       multiple: this.multipleValue,
       searchable: this.searchableValue,
-      options: resolveFilterOptions(this.optionItems),
+      options: this.optionItems,
     }
   }
 }
@@ -138,11 +129,11 @@ export class TernaryFilter {
     return {
       kind: 'ternary',
       key: this.keyName,
-      label: resolveFilterText(this.labelValue),
+      label: this.labelValue,
       mode: this.modeValue,
-      placeholder: this.placeholderValue ? resolveFilterText(this.placeholderValue) : undefined,
-      trueLabel: this.trueLabelValue ? resolveFilterText(this.trueLabelValue) : undefined,
-      falseLabel: this.falseLabelValue ? resolveFilterText(this.falseLabelValue) : undefined,
+      placeholder: this.placeholderValue,
+      trueLabel: this.trueLabelValue,
+      falseLabel: this.falseLabelValue,
     }
   }
 }
@@ -166,7 +157,7 @@ abstract class BaseConstraint {
   toConfig(): QueryBuilderConstraint {
     return {
       field: this.fieldName,
-      label: resolveFilterText(this.labelValue),
+      label: this.labelValue,
       type: this.constraintType,
     }
   }
@@ -211,7 +202,7 @@ export class SelectConstraint extends BaseConstraint {
   override toConfig(): QueryBuilderConstraint {
     return {
       ...super.toConfig(),
-      options: resolveFilterOptions(this.optionItems),
+      options: this.optionItems,
     }
   }
 }
@@ -244,7 +235,7 @@ export class QueryBuilder {
     return {
       kind: 'query-builder',
       key: this.keyName,
-      label: resolveFilterText(this.labelValue),
+      label: this.labelValue,
       constraints: this.constraintItems.map((item) =>
         'toConfig' in item ? item.toConfig() : item,
       ),
@@ -286,7 +277,7 @@ export class CustomFilter {
     return {
       kind: 'custom',
       key: this.keyName,
-      label: resolveFilterText(this.labelValue),
+      label: this.labelValue,
       render: this.renderFn ?? (() => null),
       formatChipValue: this.formatChipFn,
     }
@@ -332,13 +323,11 @@ export class TableTab {
   }
 
   toConfig(): TableTabConfig {
-    const resolvedBadge =
-      typeof this.badgeValue === 'function' ? this.badgeValue() : this.badgeValue
     return {
       key: this.keyName,
-      label: resolveFilterText(this.labelValue),
+      label: this.labelValue,
       icon: this.iconComp,
-      badge: resolvedBadge,
+      badge: this.badgeValue,
       filterKey: this.filterKeyName,
       value: this.filterVal,
     }

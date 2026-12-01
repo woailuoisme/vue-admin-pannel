@@ -98,3 +98,5 @@ export function useWidgetPolling(options: UseWidgetPollingOptions) {
     triggerRefresh,
   }
 }
+
+export type WidgetPollingHandle = ReturnType<typeof useWidgetPolling>

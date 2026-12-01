@@ -4,10 +4,10 @@ import { AlertCircle, Info } from '@lucide/vue'
 import { resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { cn } from 'cn'
-import type { FormCalloutConfig } from '../types'
+import type { SchemaCalloutConfig } from '../types'
 
 const { config } = defineProps<{
-  config: FormCalloutConfig
+  config: SchemaCalloutConfig
 }>()
 
 const titleText = computed(() => resolveLabel(config.title))

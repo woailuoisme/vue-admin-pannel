@@ -1,18 +1,19 @@
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
   CheckboxField,
   ComboboxField,
+  CustomField,
   DatePickerField,
-  FormTab,
   Grid,
   NumberInput,
   RepeaterField,
   SchemaForm,
   Section,
   SelectField,
+  Tab,
   Tabs,
   TagsField,
   TextareaInput,
@@ -24,6 +25,8 @@ import {
   type FormSchemaInput,
   type FormValues,
 } from '@/components/form'
+import { Action } from '@/components/action'
+import { TextEntry } from '@/components/infolist'
 import { i18n } from '@/locales'
 import { ApiError } from '@/lib/api-error'
 
@@ -63,7 +66,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         TagsField.make('tags').label('标签'),
       ]),
       Tabs.make().tabs([
-        FormTab.make('extra')
+        Tab.make('extra')
           .label('扩展属性')
           .schema([
             TextInput.make('alias')
@@ -279,6 +282,107 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
 
     formCtx.clearServerError('sku')
     expect(formCtx.getFieldErrors('sku', [])).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('provides setFieldValue in CustomFieldRenderContext and syncs reactive defaultValues when untouched', async () => {
+    const submitted: FormValues[] = []
+    const defaultValues = shallowRef({ target: 'init', trigger: '' })
+
+    const schema: FormSchemaInput<FormValues>[] = [
+      TextInput.make('target').label('目标字段'),
+      CustomField.make('trigger')
+        .label('联动触发器')
+        .render(({ setFieldValue }) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              'data-test': 'fill-target',
+              onClick: () => setFieldValue('target', 'from-custom'),
+            },
+            '回填',
+          ),
+        ),
+    ]
+
+    const Host = defineComponent({
+      setup() {
+        return () =>
+          h(SchemaForm, {
+            schema,
+            defaultValues: defaultValues.value,
+            onSubmit: (vals: FormValues) => {
+              submitted.push(vals)
+            },
+          })
+      },
+    })
+
+    const wrapper = mount(Host, { global: { plugins: [i18n] } })
+    await flushPromises()
+
+    // 未脏状态下外部 defaultValues 异步就绪应自动同步
+    defaultValues.value = { target: 'async-loaded', trigger: '' }
+    await flushPromises()
+    expect((wrapper.find('input[id$="target"]').element as HTMLInputElement).value).toBe(
+      'async-loaded',
+    )
+
+    // CustomField 直接调用 setFieldValue 回填其他字段
+    await wrapper.get('[data-test="fill-target"]').trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(submitted).toHaveLength(1)
+    expect(submitted[0]?.target).toBe('from-custom')
+    wrapper.unmount()
+  })
+
+  it('supports Section.headerActions and mixed Infolist TextEntry inside SchemaForm', async () => {
+    const submitted: FormValues[] = []
+    let capturedActionName = ''
+    const fillPresetAction = Action.make<FormValues>('preset')
+      .label('填充示例')
+      .handler((vals) => {
+        capturedActionName = String(vals.name ?? '')
+      })
+
+    const schema: FormSchemaInput<FormValues>[] = [
+      Section.make('混合表单')
+        .headerActions([fillPresetAction])
+        .columns(2)
+        .schema([
+          TextInput.make('name').label('名称'),
+          TextEntry.make('previewCode').label('只读编号').mono(),
+        ]),
+    ]
+
+    const wrapper = mount(SchemaForm, {
+      props: {
+        schema,
+        defaultValues: { name: 'Alpha', previewCode: 'ORD-99' },
+        onSubmit: (vals: FormValues) => {
+          submitted.push(vals)
+        },
+      },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('只读编号')
+    expect(wrapper.text()).toContain('ORD-99')
+
+    const headerBtn = wrapper.findAll('button').find((b) => b.text().includes('填充示例'))
+    expect(headerBtn).toBeTruthy()
+    await headerBtn!.trigger('click')
+    await flushPromises()
+    expect(capturedActionName).toBe('Alpha')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(submitted).toHaveLength(1)
+    expect(submitted[0]).toEqual({ name: 'Alpha', previewCode: 'ORD-99' })
     wrapper.unmount()
   })
 })

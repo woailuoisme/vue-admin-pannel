@@ -1,45 +1,39 @@
 <script setup lang="ts">
-import { computed, shallowRef, type Component } from 'vue'
+import { computed, type Component } from 'vue'
+import { createReusableTemplate } from '@vueuse/core'
 import { X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { resolveActionValue } from '@/components/action'
-import { ConfirmDialog } from '@/components/feedback'
+import {
+  ActionModalHost,
+  resolveActionValue,
+  useScopedActionRunner,
+  type ActionConfig,
+} from '@/components/action'
 import { Button, type ButtonVariants } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { useDataTableContext } from '../context'
-import type { BulkAction } from '../types'
 
 interface ResolvedBulkAction {
-  raw: BulkAction
+  config: ActionConfig<readonly string[]>
   key: string
   label: string
   icon?: Component
   variant: ButtonVariants['variant']
   disabled: boolean
-  requiresConfirm: boolean
-  confirmTitle?: string
-  confirmDescription?: string
-  confirmLabel?: string
 }
 
 const ctx = useDataTableContext()
 const { t } = useI18n()
-
-const pendingAction = shallowRef<ResolvedBulkAction | null>(null)
-const activeActionKey = shallowRef<string | null>(null)
-
-const confirmOpen = computed({
-  get: () => pendingAction.value !== null,
-  set: (val: boolean) => {
-    if (!val && !isBusy.value) {
-      pendingAction.value = null
-    }
-  },
-})
+const { runner: bulkRunner, ownsHost: ownsActionHost } = useScopedActionRunner<readonly string[]>()
+const [DefineBulkActionButton, ReuseBulkActionButton] = createReusableTemplate<{
+  action: ResolvedBulkAction
+  variantOverride?: ButtonVariants['variant']
+}>()
 
 const selectedIds = computed(() => ctx.list.selectedIds.value)
-const isBusy = computed(() => Boolean(ctx.bulkPending?.() || activeActionKey.value))
+const activeKey = computed(() => bulkRunner.pendingKey.value)
+const isBusy = computed(() => Boolean(ctx.bulkPending?.() || activeKey.value))
 const progress = computed(() => ctx.bulkProgress?.())
 
 const resolvedActions = computed<ResolvedBulkAction[]>(() => {
@@ -49,18 +43,32 @@ const resolvedActions = computed<ResolvedBulkAction[]>(() => {
     .map((act) => {
       const cfg = act.toConfig()
       const variant = cfg.variant ?? 'outline'
-      const needsConfirm = resolveActionValue(cfg.requiresConfirmation, ids)
+      const label = resolveActionValue(cfg.label, ids) ?? cfg.key
+      const needsConfirm =
+        cfg.requiresConfirmation !== undefined
+          ? resolveActionValue(cfg.requiresConfirmation, ids)
+          : variant === 'destructive' && !cfg.modal
       return {
-        raw: act,
+        config: {
+          ...cfg,
+          requiresConfirmation: needsConfirm,
+          confirmTitle: cfg.confirmTitle ?? (() => t('table.bulk.confirmTitle')),
+          confirmDescription:
+            cfg.confirmDescription ??
+            (() =>
+              variant === 'destructive'
+                ? t('table.bulk.confirmDestructive', { count: ids.length })
+                : t('table.bulk.confirmDescription', {
+                    count: ids.length,
+                    action: label,
+                  })),
+          confirmLabel: cfg.confirmLabel ?? label,
+        },
         key: cfg.key,
-        label: resolveActionValue(cfg.label, ids) ?? cfg.key,
+        label,
         icon: resolveActionValue(cfg.resolveIcon, ids) ?? cfg.icon,
         variant,
         disabled: Boolean(resolveActionValue(cfg.disabled, ids)),
-        requiresConfirm: needsConfirm ?? variant === 'destructive',
-        confirmTitle: resolveActionValue(cfg.confirmTitle, ids),
-        confirmDescription: resolveActionValue(cfg.confirmDescription, ids),
-        confirmLabel: resolveActionValue(cfg.confirmLabel, ids),
       }
     })
 })
@@ -73,47 +81,14 @@ const destructiveActions = computed(() =>
 )
 const visible = computed(() => selectedIds.value.length > 0 && resolvedActions.value.length > 0)
 
-async function executeAction(action: ResolvedBulkAction) {
-  const handler = action.raw.toConfig().handler
-  if (!handler || activeActionKey.value) return
-  activeActionKey.value = action.key
-  try {
-    await handler(selectedIds.value)
-  } finally {
-    activeActionKey.value = null
-  }
-}
-
 async function triggerAction(action: ResolvedBulkAction) {
   if (action.disabled || isBusy.value) return
-  if (action.requiresConfirm) {
-    pendingAction.value = action
-    return
-  }
-  await executeAction(action)
-}
-
-async function confirmAndRun() {
-  if (!pendingAction.value || isBusy.value) return
-  const action = pendingAction.value
   try {
-    await executeAction(action)
-  } finally {
-    pendingAction.value = null
+    await bulkRunner.trigger(action.config, selectedIds.value)
+  } catch {
+    // Error presentation belongs to the bulk handler / mutation pipeline
   }
 }
-
-const confirmDescriptionText = computed(() => {
-  const act = pendingAction.value
-  if (!act) return undefined
-  if (act.confirmDescription) return act.confirmDescription
-  return act.variant === 'destructive'
-    ? t('table.bulk.confirmDestructive', { count: selectedIds.value.length })
-    : t('table.bulk.confirmDescription', {
-        count: selectedIds.value.length,
-        action: act.label,
-      })
-})
 </script>
 
 <template>
@@ -145,19 +120,25 @@ const confirmDescriptionText = computed(() => {
         </Button>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <DefineBulkActionButton v-slot="{ action, variantOverride }">
         <Button
-          v-for="action in regularActions"
-          :key="action.key"
-          :variant="action.variant"
+          :variant="variantOverride ?? action.variant"
           size="sm"
           :disabled="isBusy || action.disabled"
           @click="triggerAction(action)"
         >
-          <Spinner v-if="activeActionKey === action.key" data-icon="inline-start" />
+          <Spinner v-if="activeKey === action.key" data-icon="inline-start" />
           <component :is="action.icon" v-else-if="action.icon" data-icon="inline-start" />
           {{ action.label }}
         </Button>
+      </DefineBulkActionButton>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <ReuseBulkActionButton
+          v-for="action in regularActions"
+          :key="action.key"
+          :action="action"
+        />
 
         <Separator
           v-if="regularActions.length > 0 && destructiveActions.length > 0"
@@ -165,29 +146,15 @@ const confirmDescriptionText = computed(() => {
           class="h-5"
         />
 
-        <Button
+        <ReuseBulkActionButton
           v-for="action in destructiveActions"
           :key="action.key"
-          variant="destructive"
-          size="sm"
-          :disabled="isBusy || action.disabled"
-          @click="triggerAction(action)"
-        >
-          <Spinner v-if="activeActionKey === action.key" data-icon="inline-start" />
-          <component :is="action.icon" v-else-if="action.icon" data-icon="inline-start" />
-          {{ action.label }}
-        </Button>
+          :action="action"
+          variant-override="destructive"
+        />
       </div>
     </div>
   </Transition>
 
-  <ConfirmDialog
-    v-model:open="confirmOpen"
-    :title="pendingAction?.confirmTitle || t('table.bulk.confirmTitle')"
-    :description="confirmDescriptionText"
-    :confirm-label="pendingAction?.confirmLabel || pendingAction?.label || t('actions.confirm')"
-    :variant="pendingAction?.variant === 'destructive' ? 'destructive' : 'default'"
-    :pending="isBusy"
-    @confirm="confirmAndRun"
-  />
+  <ActionModalHost v-if="ownsActionHost" :runner="bulkRunner" />
 </template>

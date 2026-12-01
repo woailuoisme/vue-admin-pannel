@@ -4,6 +4,7 @@ import { useColorMode } from '@vueuse/core'
 import { Check, Languages, Monitor, Moon, Sun } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { setAppLocale, type AppLocale } from '@/locales'
@@ -47,11 +48,9 @@ function onLocaleChange(next: unknown) {
     </CardHeader>
 
     <CardContent class="flex flex-col gap-6">
-      <div class="flex flex-col gap-3">
-        <div class="flex flex-col gap-1">
-          <h3 class="text-sm font-medium">{{ t('profile.themeLabel') }}</h3>
-          <p class="text-xs text-muted-foreground">{{ t('profile.themeDescription') }}</p>
-        </div>
+      <FieldSet>
+        <FieldLegend variant="label">{{ t('profile.themeLabel') }}</FieldLegend>
+        <FieldDescription>{{ t('profile.themeDescription') }}</FieldDescription>
 
         <ToggleGroup
           type="single"
@@ -74,15 +73,13 @@ function onLocaleChange(next: unknown) {
             <Check v-if="colorMode === item.value" class="text-primary" />
           </ToggleGroupItem>
         </ToggleGroup>
-      </div>
+      </FieldSet>
 
       <Separator />
 
-      <div class="flex flex-col gap-3">
-        <div class="flex flex-col gap-1">
-          <h3 class="text-sm font-medium">{{ t('profile.languageLabel') }}</h3>
-          <p class="text-xs text-muted-foreground">{{ t('profile.languageDescription') }}</p>
-        </div>
+      <FieldSet>
+        <FieldLegend variant="label">{{ t('profile.languageLabel') }}</FieldLegend>
+        <FieldDescription>{{ t('profile.languageDescription') }}</FieldDescription>
 
         <ToggleGroup
           type="single"
@@ -105,7 +102,7 @@ function onLocaleChange(next: unknown) {
             <Check v-if="locale === item.value" class="text-primary" />
           </ToggleGroupItem>
         </ToggleGroup>
-      </div>
+      </FieldSet>
     </CardContent>
   </Card>
 </template>

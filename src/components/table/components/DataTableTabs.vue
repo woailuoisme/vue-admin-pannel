@@ -2,11 +2,21 @@
 import { computed } from 'vue'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { resolveLabel } from '@/lib/layout-grid'
 import type { FilterValue } from '@/lib/api-types'
 import { useDataTableContext } from '../context'
 
 const ctx = useDataTableContext()
-const tabItems = computed(() => ctx.tabs?.() ?? [])
+const tabItems = computed(() =>
+  (ctx.tabs?.() ?? []).map((tab) => ({
+    key: tab.key,
+    icon: tab.icon,
+    filterKey: tab.filterKey,
+    value: tab.value,
+    resolvedLabel: resolveLabel(tab.label),
+    resolvedBadge: typeof tab.badge === 'function' ? tab.badge() : tab.badge,
+  })),
+)
 
 const activeTabKey = computed(() => {
   const currentFilters = ctx.list.filters.value
@@ -45,9 +55,13 @@ function onTabSelect(nextKey: string | number) {
     <TabsList>
       <TabsTrigger v-for="tab in tabItems" :key="tab.key" :value="tab.key">
         <component :is="tab.icon" v-if="tab.icon" data-icon="inline-start" />
-        <span>{{ tab.label }}</span>
-        <Badge v-if="tab.badge !== undefined" variant="secondary" class="h-4 px-1.5 text-xs">
-          {{ tab.badge }}
+        <span>{{ tab.resolvedLabel }}</span>
+        <Badge
+          v-if="tab.resolvedBadge !== undefined"
+          variant="secondary"
+          class="h-4 px-1.5 text-xs"
+        >
+          {{ tab.resolvedBadge }}
         </Badge>
       </TabsTrigger>
     </TabsList>

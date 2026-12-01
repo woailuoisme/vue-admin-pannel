@@ -1,9 +1,7 @@
 import { onScopeDispose, readonly, shallowRef } from 'vue'
 import { useAsyncQueuer } from '@tanstack/vue-pacer'
-import { useQueryClient } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
 import { notify } from '@/components/notification'
-import { resourceKeys } from '@/components/resource/keys'
 import { isApiError } from '@/lib/api-error'
 
 export interface BulkExecutionSummary {
@@ -22,8 +20,8 @@ export interface BulkProgressState {
 }
 
 export interface UseBulkActionsOptions {
-  resource: string
-  extraInvalidateKeys?: readonly (readonly unknown[])[]
+  resource?: string
+  invalidate?: () => Promise<void>
   concurrency?: number
   onCompleted?: (summary: BulkExecutionSummary) => void
 }
@@ -34,7 +32,6 @@ interface QueuedBulkTask {
 }
 
 export function useBulkActions(options: UseBulkActionsOptions) {
-  const queryClient = useQueryClient()
   const { t } = useI18n()
   const isRunning = shallowRef(false)
   const activeActionKey = shallowRef<string | null>(null)
@@ -143,13 +140,7 @@ export function useBulkActions(options: UseBulkActionsOptions) {
       }
 
       if (succeeded > 0) {
-        const targets: (readonly unknown[])[] = [
-          resourceKeys.all(options.resource),
-          ...(options.extraInvalidateKeys ?? []),
-        ]
-        await Promise.all(
-          targets.map((key) => queryClient.invalidateQueries({ queryKey: [...key] })),
-        )
+        await options.invalidate?.()
       }
 
       const summary: BulkExecutionSummary = {

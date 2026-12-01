@@ -7,13 +7,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { resolveOrderLogisticsTrace } from './logistics-geo'
 import type { OrderDetail } from './resource'
 
-const props = defineProps<{
+const { record } = defineProps<{
   record: OrderDetail
 }>()
 
 const { t } = useI18n()
 
-const logisticsTrace = computed(() => resolveOrderLogisticsTrace(props.record))
+const logisticsTrace = computed(() => resolveOrderLogisticsTrace(record))
 const routeDistanceKm = computed(() =>
   computeRouteDistanceKm(logisticsTrace.value.routeCoordinates),
 )

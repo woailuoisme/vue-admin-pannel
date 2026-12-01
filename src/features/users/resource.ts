@@ -1,31 +1,55 @@
-import { Ban, Pencil, ShieldAlert, ShieldCheck, Trash2, Users } from '@lucide/vue'
+import { Ban, ShieldAlert, ShieldCheck, Users } from '@lucide/vue'
 import { z } from 'zod'
 import { Action } from '@/components/action'
 import { Grid, SelectField, TextInput, ToggleField } from '@/components/form'
-import { defineResource } from '@/components/resource'
+import {
+  defineResource,
+  resourceBulkDeleteAction,
+  resourceBulkPatchAction,
+  resourceDeleteAction,
+  resourceEditAction,
+} from '@/components/resource'
 import {
   ActionsColumn,
   CheckboxColumn,
   DateTimeColumn,
   SelectFilter,
-  SelectionColumn,
   StatusColumn,
   TableTab,
   TernaryFilter,
   TextColumn,
 } from '@/components/table'
+import { overviewKeys } from '@/features/overview/keys'
 import type { AuthUser, UserRole, UserStatus } from '@/lib/api-types'
+import { defineEnumCatalog } from '@/lib/enum-catalog'
+import { createEmailSchema, createUserNameSchema } from '@/lib/validation'
 import { i18n } from '@/locales'
 
 export type UserItem = AuthUser
 
+const USER_ROLE_CATALOG = defineEnumCatalog<UserRole>([
+  { value: 'admin', label: () => i18n.global.t('users.role.admin'), variant: 'default' },
+  { value: 'viewer', label: () => i18n.global.t('users.role.viewer'), variant: 'secondary' },
+])
+
+const USER_STATUS_CATALOG = defineEnumCatalog<UserStatus>([
+  {
+    value: 'active',
+    label: () => i18n.global.t('users.status.active'),
+    variant: 'outline',
+    dot: 'success',
+  },
+  {
+    value: 'banned',
+    label: () => i18n.global.t('users.status.banned'),
+    variant: 'destructive',
+    dot: 'danger',
+  },
+])
+
 export const userFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: () => i18n.global.t('validation.userNameRequired') })
-    .max(60),
-  email: z.email({ error: () => i18n.global.t('validation.emailInvalid') }),
+  name: createUserNameSchema(1, 'validation.userNameRequired'),
+  email: createEmailSchema(),
   role: z.enum(['admin', 'viewer']),
   status: z.enum(['active', 'banned']),
   emailVerified: z.boolean(),
@@ -59,23 +83,10 @@ export const usersResource = defineResource<
   UserFormValues
 >({
   name: 'users',
-  invalidateKeys: [['overview']],
+  i18nPrefix: 'users',
+  invalidateKeys: [overviewKeys.all],
   meta: {
-    groupKey: 'system',
-    group: () => i18n.global.t('nav.system'),
-    groupOrder: 30,
-    order: 10,
     icon: Users,
-    label: () => i18n.global.t('nav.users'),
-    title: () => i18n.global.t('users.title'),
-    description: () => i18n.global.t('users.description'),
-    searchPlaceholder: () => i18n.global.t('users.searchPlaceholder'),
-    createLabel: () => i18n.global.t('users.createBtn'),
-  },
-  messages: {
-    created: () => i18n.global.t('users.messages.created'),
-    updated: () => i18n.global.t('users.messages.updated'),
-    deleted: () => i18n.global.t('users.messages.deleted'),
   },
   deleteConfirm: {
     title: () => i18n.global.t('users.deleteTitle'),
@@ -92,9 +103,6 @@ export const usersResource = defineResource<
     defaultStriped: true,
     defaultColumnOrder: ['name', 'role', 'status', 'emailVerified', 'lastLoginAt'],
     columns: ({ t, helpers }) => [
-      SelectionColumn.make<UserItem>()
-        .selectAllLabel(() => t('table.selectAll'))
-        .selectRowLabel(() => t('table.selectRow')),
       TextColumn.make<UserItem, string>('name')
         .label(() => t('users.columns.name'))
         .minSize(200)
@@ -109,16 +117,10 @@ export const usersResource = defineResource<
         .description((row) => row.email),
       StatusColumn.make<UserItem, UserItem['role']>('role')
         .label(() => t('users.columns.role'))
-        .options({
-          admin: { label: () => t('users.role.admin'), variant: 'default' },
-          viewer: { label: () => t('users.role.viewer'), variant: 'secondary' },
-        }),
+        .options(USER_ROLE_CATALOG.toColumnOptions()),
       StatusColumn.make<UserItem, UserItem['status']>('status')
         .label(() => t('users.columns.status'))
-        .options({
-          active: { label: () => t('users.status.active'), variant: 'outline', dot: 'success' },
-          banned: { label: () => t('users.status.banned'), variant: 'destructive', dot: 'danger' },
-        }),
+        .options(USER_STATUS_CATALOG.toColumnOptions()),
       CheckboxColumn.make<UserItem>('emailVerified')
         .label(() => t('users.columns.emailVerified'))
         .disabled((row) => !helpers.can('edit', row))
@@ -138,11 +140,7 @@ export const usersResource = defineResource<
         .since()
         .placeholder(t('table.ternary.blank')),
       ActionsColumn.make<UserItem>(() => t('users.columns.actions')).actions([
-        Action.make<UserItem>('edit')
-          .label(() => t('actions.edit'))
-          .icon(Pencil)
-          .visible((row) => helpers.can('edit', row))
-          .handler((item) => helpers.openEdit(item)),
+        resourceEditAction(helpers),
         Action.make<UserItem>('toggleBan')
           .label((item) =>
             item.status === 'active' ? t('users.banAction') : t('users.unbanAction'),
@@ -162,13 +160,7 @@ export const usersResource = defineResource<
               })
               .catch(() => {})
           }),
-        Action.make<UserItem>('delete')
-          .label(() => t('actions.delete'))
-          .icon(Trash2)
-          .grouped()
-          .variant('destructive')
-          .visible((row) => helpers.can('delete', row))
-          .handler((item) => helpers.confirmDelete(item)),
+        resourceDeleteAction(helpers),
       ]),
     ],
     tabs: ({ t }) => [
@@ -186,16 +178,10 @@ export const usersResource = defineResource<
     filters: ({ t }) => [
       SelectFilter.make('role')
         .label(() => t('users.facets.role'))
-        .options([
-          { label: () => t('users.role.admin'), value: 'admin' },
-          { label: () => t('users.role.viewer'), value: 'viewer' },
-        ]),
+        .options(USER_ROLE_CATALOG.toLazyFilterOptions()),
       SelectFilter.make('status')
         .label(() => t('users.facets.status'))
-        .options([
-          { label: () => t('users.status.active'), value: 'active' },
-          { label: () => t('users.status.banned'), value: 'banned' },
-        ]),
+        .options(USER_STATUS_CATALOG.toLazyFilterOptions()),
       TernaryFilter.make('emailVerified')
         .label(() => t('users.facets.emailVerified'))
         .trueLabel(() => t('users.verified.true'))
@@ -205,38 +191,21 @@ export const usersResource = defineResource<
         .nullable(),
     ],
     bulkActions: ({ t, helpers }) => [
-      Action.make<readonly string[]>('activate')
-        .label(() => t('users.bulk.activate'))
-        .icon(ShieldCheck)
-        .handler(async (ids) => {
-          await helpers.runBulk('activate', ids, (id) =>
-            helpers.dataProvider.update('users', id, { status: 'active' }),
-          )
-        }),
-      Action.make<readonly string[]>('ban')
-        .label(() => t('users.bulk.ban'))
-        .icon(ShieldAlert)
-        .requiresConfirmation()
-        .handler(async (ids) => {
-          await helpers.runBulk('ban', ids, (id) =>
-            helpers.dataProvider.update('users', id, { status: 'banned' }),
-          )
-        }),
-      Action.make<readonly string[]>('delete')
-        .label(() => t('users.bulk.delete'))
-        .icon(Trash2)
-        .variant('destructive')
-        .requiresConfirmation()
-        .handler(async (ids) => {
-          await helpers.runBulk('delete', ids, (id) => helpers.dataProvider.deleteOne('users', id))
-        }),
+      resourceBulkPatchAction('activate', helpers, {
+        label: () => t('users.bulk.activate'),
+        icon: ShieldCheck,
+        patch: { status: 'active' },
+      }),
+      resourceBulkPatchAction('ban', helpers, {
+        label: () => t('users.bulk.ban'),
+        icon: ShieldAlert,
+        patch: { status: 'banned' },
+        requiresConfirmation: true,
+      }),
+      resourceBulkDeleteAction(helpers, () => t('users.bulk.delete')),
     ],
   },
   form: {
-    presentation: 'dialog',
-    size: 'lg',
-    scrollable: 'body',
-    responsive: 'drawer',
     validationSchema: userFormSchema,
     createTitle: () => i18n.global.t('users.form.createTitle'),
     editTitle: (editing) => i18n.global.t('users.form.editTitle', { name: editing.name }),
@@ -265,16 +234,10 @@ export const usersResource = defineResource<
           .required(),
         SelectField.make<UserFormValues, UserRole>('role')
           .label(() => t('users.form.roleLabel'))
-          .options(() => [
-            { label: t('users.role.admin'), value: 'admin' },
-            { label: t('users.role.viewer'), value: 'viewer' },
-          ]),
+          .options(() => USER_ROLE_CATALOG.toOptions()),
         SelectField.make<UserFormValues, UserStatus>('status')
           .label(() => t('users.form.statusLabel'))
-          .options(() => [
-            { label: t('users.status.active'), value: 'active' },
-            { label: t('users.status.banned'), value: 'banned' },
-          ]),
+          .options(() => USER_STATUS_CATALOG.toOptions()),
         ToggleField.make<UserFormValues>('emailVerified')
           .label(() => t('users.form.emailVerifiedLabel'))
           .description(() => t('users.form.emailVerifiedHint'))

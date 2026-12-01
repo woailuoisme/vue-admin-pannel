@@ -1,16 +1,15 @@
-import { h, type VNodeChild } from 'vue'
-import { Star, TrendingDown, TrendingUp } from '@lucide/vue'
-import { SparklineChart } from '@/components/display'
-import { Progress } from '@/components/ui/progress'
+import type { VNodeChild } from 'vue'
 import {
-  formatCurrencyCents,
-  formatNumber,
-  formatRelativeTime,
-  formatUtcDateTime,
-} from '@/lib/format'
+  presentDateTimeValue,
+  presentMoneyValue,
+  presentNumberValue,
+  presentProgressValue,
+  presentRatingValue,
+  presentSparklineValue,
+} from '@/components/display'
+import { centsToDecimalString, formatCurrencyCents, formatNumber } from '@/lib/format'
 import type { DeepKeyOf } from '@/lib/path'
 import { i18n } from '@/locales'
-import { cn } from 'cn'
 import type { SummaryType, TableSummarizerConfig } from '../types'
 import { BaseColumn } from './base-column'
 import {
@@ -65,35 +64,19 @@ export class DateTimeColumn<
 
   protected renderCell(row: TData, value: TValue): VNodeChild {
     const iso = value == null ? '' : String(value)
-    const activeLocale = this.targetLocale ?? i18n.global.locale.value
-    const exactFormatted = iso ? formatUtcDateTime(iso, activeLocale) : ''
-
-    let displayText = ''
-    if (iso) {
-      if (this.formatFn) {
-        displayText = this.formatFn(iso, row)
-      } else if (this.useRelative) {
-        displayText = formatRelativeTime(iso, activeLocale) ?? exactFormatted
-      } else {
-        displayText = exactFormatted
-      }
-    }
-
-    const coreNode = h(
-      'time',
-      {
-        ...(iso ? { datetime: iso } : {}),
-        class: 'whitespace-nowrap text-muted-foreground tabular-nums',
-      },
-      displayText,
-    )
+    const presented = presentDateTimeValue(value, {
+      since: this.useRelative,
+      locale: this.targetLocale,
+      customText: iso && this.formatFn ? this.formatFn(iso, row) : undefined,
+      variant: 'table',
+    })
 
     return renderCellShell(
       row,
       value,
-      coreNode,
+      presented.node,
       this.getShellOptions(),
-      this.useRelative && exactFormatted && exactFormatted !== '—' ? exactFormatted : undefined,
+      presented.autoTooltip,
     )
   }
 }
@@ -171,45 +154,21 @@ export class NumberColumn<
   protected renderCell(row: TData, value: TValue): VNodeChild {
     const num = typeof value === 'number' ? value : Number(value)
     const hasValue = value !== null && value !== undefined && Number.isFinite(num)
-    const activeLocale = this.targetLocale ?? i18n.global.locale.value
 
-    let formatted = ''
-    let customPrefixed = false
-    if (hasValue) {
-      if (this.formatFn) {
-        formatted = this.formatFn(num, row)
-      } else {
-        const coreNum = formatNumber(num, activeLocale, this.decimalPlaces)
-        const signPrefix = this.showDelta && num > 0 ? '+' : ''
-        const prefixText = resolveRowOption(this.prefixOpt, value, row) ?? ''
-        const suffixText = resolveRowOption(this.suffixOpt, value, row) ?? ''
-        formatted = `${prefixText}${signPrefix}${coreNum}${suffixText}`
-        customPrefixed = true
-      }
-    }
+    const presented = presentNumberValue(value, {
+      decimals: this.decimalPlaces,
+      locale: this.targetLocale,
+      delta: this.showDelta,
+      customText: hasValue && this.formatFn ? this.formatFn(num, row) : undefined,
+      prefix: resolveRowOption(this.prefixOpt, value, row) ?? '',
+      suffix: resolveRowOption(this.suffixOpt, value, row) ?? '',
+    })
 
-    const isPositive = Boolean(this.showDelta && hasValue && num > 0)
-    const isNegative = Boolean(this.showDelta && hasValue && num < 0)
-    const TrendIcon = isPositive ? TrendingUp : isNegative ? TrendingDown : null
-
-    const coreNode = h(
-      'span',
-      {
-        class: cn(
-          'inline-flex items-center gap-1 font-medium tabular-nums',
-          isPositive && 'text-primary',
-          isNegative && 'text-destructive',
-        ),
-      },
-      [TrendIcon ? h(TrendIcon, { class: 'size-3.5 shrink-0' }) : null, formatted],
-    )
-
-    // 当已经把静态 prefix/suffix 紧凑拼接进数字本体时，避免外层再重复渲染一份前后缀
-    const shellOpts = customPrefixed
+    const shellOpts = presented.suppressAffix
       ? this.getShellOptions({ prefix: undefined, suffix: undefined })
       : this.getShellOptions()
 
-    return renderCellShell(row, value, coreNode, shellOpts)
+    return renderCellShell(row, value, presented.node, shellOpts)
   }
 }
 
@@ -276,15 +235,26 @@ export class MoneyColumn<
     })
   }
 
-  protected renderCell(row: TData, value: TValue): VNodeChild {
-    const num = typeof value === 'number' ? value : Number(value)
-    const activeLocale = this.targetLocale ?? i18n.global.locale.value
-    const hasValue = value !== null && value !== undefined && Number.isFinite(num)
-    const centsVal = this.isCents ? num : Math.round(num * 100)
-    const formatted = hasValue ? formatCurrencyCents(centsVal, activeLocale, this.currencyCode) : ''
+  protected override getExportFormatter() {
+    if (this.exportValueFn) return this.exportValueFn
+    return (row: TData) => {
+      const value = this.resolveRawValue(row)
+      const num = typeof value === 'number' ? value : Number(value)
+      if (value === null || value === undefined || value === '' || !Number.isFinite(num)) {
+        return ''
+      }
+      const minorCents = this.isCents ? num : Math.round(num * 100)
+      return centsToDecimalString(minorCents)
+    }
+  }
 
-    const coreNode = h('span', { class: 'font-medium tabular-nums' }, formatted)
-    return renderCellShell(row, value, coreNode, this.getShellOptions())
+  protected renderCell(row: TData, value: TValue): VNodeChild {
+    const presented = presentMoneyValue(value, {
+      cents: this.isCents,
+      currency: this.currencyCode,
+      locale: this.targetLocale,
+    })
+    return renderCellShell(row, value, presented.node, this.getShellOptions())
   }
 }
 
@@ -335,30 +305,15 @@ export class ProgressColumn<
     const val = typeof value === 'number' ? value : Number(value ?? 0)
     const resolvedMax = typeof this.maxOpt === 'function' ? this.maxOpt(row) : this.maxOpt
     const safeMax = resolvedMax > 0 ? resolvedMax : 100
-    const pct = Math.max(0, Math.min(100, Math.round((val / safeMax) * 100)))
-    const isLow = typeof this.lowThresholdVal === 'number' && val <= this.lowThresholdVal
+    const presented = presentProgressValue(val, {
+      max: safeMax,
+      lowThreshold: this.lowThresholdVal,
+      showPercent: this.showPercentFlag,
+      customLabel: this.labelFormatter?.(val, safeMax, row),
+      compact: true,
+    })
 
-    const labelText = this.labelFormatter
-      ? this.labelFormatter(val, safeMax, row)
-      : this.showPercentFlag
-        ? `${pct}%`
-        : `${val} / ${safeMax}`
-
-    const coreNode = h('div', { class: 'flex min-w-28 items-center gap-2' }, [
-      h(Progress, { modelValue: pct, class: 'h-1.5 w-16 shrink-0' }),
-      h(
-        'span',
-        {
-          class: cn(
-            'text-xs whitespace-nowrap tabular-nums',
-            isLow ? 'font-medium text-destructive' : 'text-muted-foreground',
-          ),
-        },
-        labelText,
-      ),
-    ])
-
-    return renderCellShell(row, value, coreNode, this.getShellOptions())
+    return renderCellShell(row, value, presented.node, this.getShellOptions())
   }
 }
 
@@ -400,35 +355,13 @@ export class RatingColumn<
   }
 
   protected renderCell(row: TData, value: TValue): VNodeChild {
-    const num = typeof value === 'number' ? value : Number(value)
-    const hasValue = value !== null && value !== undefined && Number.isFinite(num)
-    const clamped = hasValue ? Math.max(0, Math.min(this.maxStars, num)) : 0
-    const filledCount = Math.round(clamped)
-    const count = this.reviewCountResolver?.(row)
+    const presented = presentRatingValue(value, {
+      max: this.maxStars,
+      showValue: this.showValueFlag,
+      reviewCount: this.reviewCountResolver?.(row),
+    })
 
-    const stars = Array.from({ length: this.maxStars }, (_, idx) =>
-      h(Star, {
-        class: cn(
-          'size-3.5 shrink-0',
-          idx < filledCount ? 'fill-primary text-primary' : 'text-muted-foreground/30',
-        ),
-        'aria-hidden': 'true',
-      }),
-    )
-
-    const coreNode = hasValue
-      ? h('span', { class: 'inline-flex items-center gap-1.5' }, [
-          h('span', { class: 'inline-flex items-center gap-0.5' }, stars),
-          this.showValueFlag
-            ? h('span', { class: 'text-xs font-medium tabular-nums' }, clamped.toFixed(1))
-            : null,
-          typeof count === 'number'
-            ? h('span', { class: 'text-xs text-muted-foreground tabular-nums' }, `(${count})`)
-            : null,
-        ])
-      : null
-
-    return renderCellShell(row, value, coreNode, this.getShellOptions())
+    return renderCellShell(row, value, presented.node, this.getShellOptions())
   }
 }
 
@@ -483,14 +416,13 @@ export class SparklineColumn<
         ? this.formatValueFn(latest, row)
         : undefined
 
-    const coreNode = h(SparklineChart, {
-      values,
+    const presented = presentSparklineValue(value, {
       showLatest: this.showLatestFlag,
       showDelta: this.showDeltaFlag,
       formattedLatest,
       tone: this.toneOpt,
     })
 
-    return renderCellShell(row, value, coreNode, this.getShellOptions())
+    return renderCellShell(row, value, presented.node, this.getShellOptions())
   }
 }

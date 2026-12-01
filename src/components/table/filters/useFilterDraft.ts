@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import type { FilterValue } from '@/lib/api-types'
 import { useDataTableContext } from '../context'
 import type { TableFilterConfig } from '../types'
@@ -26,7 +26,9 @@ export function useFilterDraft() {
 
   const open = shallowRef(false)
   const inlineOpen = ctx.inlineFilterOpen ?? shallowRef(false)
-  const draftFilters = ref<Record<string, FilterValue>>(cloneFilterMap(ctx.list.filters.value))
+  const draftFilters = shallowRef<Record<string, FilterValue>>(
+    cloneFilterMap(ctx.list.filters.value),
+  )
 
   watch([open, inlineOpen], ([isOpen, isInlineOpen]) => {
     if (isOpen || isInlineOpen) {
@@ -41,7 +43,6 @@ export function useFilterDraft() {
         draftFilters.value = cloneFilterMap(next)
       }
     },
-    { deep: true },
   )
 
   const allFilters = computed<readonly TableFilterConfig[]>(() => ctx.filters?.() ?? [])

@@ -1,5 +1,5 @@
-import { onScopeDispose, shallowRef } from 'vue'
-import { useClipboard } from '@vueuse/core'
+import { shallowRef } from 'vue'
+import { useClipboard, useTimeoutFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { notify } from '@/components/notification'
 
@@ -12,14 +12,13 @@ export function useCopyWithToast(copiedDuring = 1500) {
   const { t } = useI18n()
   const { copy, copied: legacyCopied } = useClipboard({ copiedDuring, legacy: true })
   const copied = shallowRef(false)
-  let timerId: ReturnType<typeof setTimeout> | null = null
-
-  onScopeDispose(() => {
-    if (timerId !== null) {
-      clearTimeout(timerId)
-      timerId = null
-    }
-  })
+  const { start: scheduleReset } = useTimeoutFn(
+    () => {
+      copied.value = false
+    },
+    copiedDuring,
+    { immediate: false },
+  )
 
   async function copyText(
     value: string | null | undefined,
@@ -36,13 +35,7 @@ export function useCopyWithToast(copiedDuring = 1500) {
         }
       }
       copied.value = true
-      if (timerId !== null) {
-        clearTimeout(timerId)
-      }
-      timerId = setTimeout(() => {
-        copied.value = false
-        timerId = null
-      }, copiedDuring)
+      scheduleReset()
       notify.success(customSuccess ?? t('table.copyable.copied'))
       return true
     } catch {

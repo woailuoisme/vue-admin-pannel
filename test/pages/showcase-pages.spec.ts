@@ -8,6 +8,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAppNavigation } from '@/components/layout/useAppNavigation'
 import { createResourcePlugin, createRestDataProvider } from '@/components/resource'
 import FormShowcaseView from '@/features/showcase/form/FormShowcaseView.vue'
+import GraphShowcaseView from '@/features/showcase/graph/GraphShowcaseView.vue'
 import InfolistShowcaseView from '@/features/showcase/infolist/InfolistShowcaseView.vue'
 import MapShowcaseView from '@/features/showcase/map/MapShowcaseView.vue'
 import TableShowcaseView from '@/features/showcase/table/TableShowcaseView.vue'
@@ -78,6 +79,7 @@ function createShowcaseRouter(initialPath = '/showcase/form') {
       { path: '/orders/:id', component: { template: '<div />' } },
       { path: '/orders', component: { template: '<div />' } },
       { path: '/showcase/form', component: { template: '<div />' } },
+      { path: '/showcase/graph', component: { template: '<div />' } },
       { path: '/showcase/infolist', component: { template: '<div />' } },
       { path: '/showcase/map', component: { template: '<div />' } },
       { path: '/showcase/table', component: { template: '<div />' } },
@@ -87,7 +89,11 @@ function createShowcaseRouter(initialPath = '/showcase/form') {
   return { router, initialPath }
 }
 
-async function mountShowcaseComponent(component: unknown, path: string) {
+async function mountShowcaseComponent(
+  component: unknown,
+  path: string,
+  stubs?: Record<string, boolean>,
+) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const queryClient = new QueryClient({
@@ -97,32 +103,32 @@ async function mountShowcaseComponent(component: unknown, path: string) {
   await router.push(path)
   await router.isReady()
 
-  return mount(component as never, {
-    attachTo: document.body,
-    global: {
-      plugins: [pinia, [VueQueryPlugin, { queryClient }], router, i18n],
-    },
-  })
+  return trackWrapper(
+    mount(component as never, {
+      attachTo: document.body,
+      global: {
+        plugins: [pinia, [VueQueryPlugin, { queryClient }], router, i18n],
+        ...(stubs ? { stubs } : {}),
+      },
+    }),
+  )
 }
 
 const server = setupServer(...showcaseHandlers)
-const originalResizeObserver = globalThis.ResizeObserver
+const activeWrappers: Array<{ unmount: () => void }> = []
+
+function trackWrapper<T extends { unmount: () => void }>(wrapper: T): T {
+  activeWrappers.push(wrapper)
+  return wrapper
+}
 
 describe('Showcase Pages & Navigation Group', () => {
   beforeAll(() => {
     server.listen({ onUnhandledFrame: 'error' })
-    if (typeof globalThis.ResizeObserver === 'undefined') {
-      globalThis.ResizeObserver = class ResizeObserverMock {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      }
-    }
   })
 
   afterAll(() => {
     server.close()
-    globalThis.ResizeObserver = originalResizeObserver
   })
 
   beforeEach(() => {
@@ -132,6 +138,9 @@ describe('Showcase Pages & Navigation Group', () => {
   })
 
   afterEach(() => {
+    while (activeWrappers.length > 0) {
+      activeWrappers.pop()?.unmount()
+    }
     localStorage.clear()
     vi.restoreAllMocks()
   })
@@ -261,6 +270,23 @@ describe('Showcase Pages & Navigation Group', () => {
     expect(wrapper.text()).toContain('等待遥测接入')
     expect(wrapper.text()).toContain('多序列 XY 交互图表')
     expect(wrapper.text()).toContain('吞吐与算力散点分布图')
+    wrapper.unmount()
+  })
+
+  it('mounts GraphShowcaseView and switches across relation visualization tabs', async () => {
+    const wrapper = await mountShowcaseComponent(GraphShowcaseView, '/showcase/graph', {
+      VisGraph: true,
+      VisSankey: true,
+      VisChordDiagram: true,
+      VisTreemap: true,
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂无选中节点')
+    const tabTriggers = wrapper.findAll('[role="tab"]')
+    expect(tabTriggers.length).toBeGreaterThanOrEqual(2)
+    await activateTab(tabTriggers[1]!)
+    expect(wrapper.find('[role="tabpanel"]').exists()).toBe(true)
     wrapper.unmount()
   })
 })

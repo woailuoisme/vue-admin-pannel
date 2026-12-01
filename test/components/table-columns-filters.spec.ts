@@ -363,10 +363,16 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     expect(wrapper.vm.list.filters.value.sortOrder).toBe('<=20')
 
     // Removing the last chip keeps the bar mounted for the leave transition, then unmounts
-    wrapper.vm.list.resetFilters({ keepSorting: true })
-    await flushPromises()
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(wrapper.text()).not.toContain('Hierarchy: 未设置')
+    vi.useFakeTimers()
+    try {
+      wrapper.vm.list.resetFilters({ keepSorting: true })
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(200)
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('Hierarchy: 未设置')
+    } finally {
+      vi.useRealTimers()
+    }
 
     // Collapse panel, then verify activating a filter auto-expands it
     const expandedToggle = wrapper.find('button[aria-expanded="true"]')
@@ -864,13 +870,55 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     await flushPromises()
     expect(wrapper.text()).not.toContain('INTERNAL-1')
 
-    // 4. Auto CSV derivation respects hidden/visible columns & exportable(false)
+    // 4. Auto CSV derivation respects hidden/visible columns, exportable(false), and column export formatters
     const csvCols = deriveCsvColumnsFromTable(wrapper.vm.list.table)
     expect(csvCols.map((c) => c.key)).toEqual(['customer.name', 'customer.tier', 'lineTotal'])
     const csvOutput = serializeRowsToCsv(csvCols, nestedRows)
-    expect(csvOutput).toContain('Alice,standard,60')
-    expect(csvOutput).toContain(',vip,30')
+    expect(csvOutput).toContain('Alice,Standard,60')
+    expect(csvOutput).toContain(',VIP,30')
 
+    wrapper.unmount()
+  })
+
+  it('auto-derives formatted CSV cells from MoneyColumn and StatusColumn without duplicate exportColumns', async () => {
+    interface ExportRow {
+      id: string
+      amountCents: number
+      status: 'paid' | 'pending'
+    }
+
+    const exportRows: ExportRow[] = [
+      { id: '1', amountCents: 12850, status: 'paid' },
+      { id: '2', amountCents: 500, status: 'pending' },
+    ]
+
+    const Host = defineComponent({
+      setup() {
+        const list = useResourceTable<ExportRow>({
+          resource: 'export-defaults',
+          columns: [
+            MoneyColumn.make<ExportRow>('amountCents').label('金额'),
+            StatusColumn.make<ExportRow, ExportRow['status']>('status')
+              .label('状态')
+              .options({
+                paid: { label: '已支付', variant: 'default' },
+                pending: { label: '待处理', variant: 'secondary' },
+              }),
+          ],
+          data: exportRows,
+        })
+        return { list }
+      },
+      template: '<div />',
+    })
+
+    const wrapper = mount(Host, { global: { plugins: [i18n] } })
+    await flushPromises()
+
+    const csvCols = deriveCsvColumnsFromTable(wrapper.vm.list.table)
+    const csvOutput = serializeRowsToCsv(csvCols, exportRows)
+    expect(csvOutput).toContain('128.50,已支付')
+    expect(csvOutput).toContain('5.00,待处理')
     wrapper.unmount()
   })
 })

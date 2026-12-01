@@ -17,10 +17,19 @@ interface EditablePendingState {
   pendingKeys: Set<string>
 }
 
-function createPendingTracker(): EditablePendingState {
-  return reactive({
+const tableTrackers = new WeakMap<object, EditablePendingState>()
+
+function getPendingTracker(table?: object): EditablePendingState {
+  if (!table) {
+    return reactive({ pendingKeys: new Set<string>() })
+  }
+  const existing = tableTrackers.get(table)
+  if (existing) return existing
+  const created = reactive({
     pendingKeys: new Set<string>(),
   })
+  tableTrackers.set(table, created)
+  return created
 }
 
 async function runCellMutation(
@@ -51,7 +60,6 @@ abstract class EditableColumn<TData extends object, TValue, TNext> extends BaseC
   TData,
   TValue
 > {
-  protected readonly tracker = createPendingTracker()
   protected updateHandler?: (row: TData, nextValue: TNext) => Promise<void> | void
   protected disabledResolver?: (row: TData) => boolean
 
@@ -65,8 +73,12 @@ abstract class EditableColumn<TData extends object, TValue, TNext> extends BaseC
     return this
   }
 
-  protected isRowDisabled(rowId: string, row: TData): boolean {
-    return this.tracker.pendingKeys.has(rowId) || Boolean(this.disabledResolver?.(row))
+  protected getTracker(table?: object): EditablePendingState {
+    return getPendingTracker(table)
+  }
+
+  protected isRowDisabled(rowId: string, row: TData, table?: object): boolean {
+    return getPendingTracker(table).pendingKeys.has(rowId) || Boolean(this.disabledResolver?.(row))
   }
 }
 
@@ -90,14 +102,15 @@ abstract class EditableBooleanColumn<TData extends object, TValue = boolean> ext
   ): VNodeChild {
     const checked = Boolean(value)
     const rowId = ctx.row.id
+    const tracker = this.getTracker(ctx.table)
     const coreNode = h(EditableBooleanCell, {
       control: this.controlKind,
       modelValue: checked,
-      disabled: this.isRowDisabled(rowId, row),
+      disabled: this.isRowDisabled(rowId, row, ctx.table),
       ariaLabel: this.ariaLabelResolver?.(row) ?? resolveText(this.headerText),
       onToggle: (nextVal: boolean) => {
         if (!this.updateHandler) return
-        void runCellMutation(this.tracker, rowId, () => this.updateHandler!(row, nextVal))
+        void runCellMutation(tracker, rowId, () => this.updateHandler!(row, nextVal))
       },
     })
 
@@ -189,12 +202,25 @@ export class SelectColumn<
     return this
   }
 
+  protected override getExportFormatter() {
+    if (this.exportValueFn) return this.exportValueFn
+    return (row: TData) => {
+      const value = this.resolveRawValue(row)
+      if (value === null || value === undefined || value === '') return ''
+      const opts =
+        typeof this.optionsSource === 'function' ? this.optionsSource(row) : this.optionsSource
+      const match = opts.find((opt) => opt.value === String(value))
+      return match ? resolveText(match.label) : String(value)
+    }
+  }
+
   protected renderCell(
     row: TData,
     value: TValue,
     ctx: CellContext<AdminTableFeatures, TData, unknown>,
   ): VNodeChild {
     const rowId = ctx.row.id
+    const tracker = this.getTracker(ctx.table)
     const currentValue = value == null ? '' : String(value)
     const selectOptions =
       typeof this.optionsSource === 'function' ? this.optionsSource(row) : this.optionsSource
@@ -207,10 +233,10 @@ export class SelectColumn<
       editMode: this.editModeOpt,
       badgeVariant: this.badgeVariantResolver?.(value, row),
       statusDot: resolvedDot,
-      disabled: this.isRowDisabled(rowId, row),
+      disabled: this.isRowDisabled(rowId, row, ctx.table),
       ariaLabel: resolveText(this.headerText),
       onCommit: (nextVal: string) =>
-        runCellMutation(this.tracker, rowId, () => this.updateHandler?.(row, nextVal), true),
+        runCellMutation(tracker, rowId, () => this.updateHandler?.(row, nextVal), true),
     })
 
     // Omit statusDot from wrapper when EditableSelectCell already renders it inside the trigger
@@ -291,6 +317,7 @@ export class TextInputColumn<
     ctx: CellContext<AdminTableFeatures, TData, unknown>,
   ): VNodeChild {
     const rowId = ctx.row.id
+    const tracker = this.getTracker(ctx.table)
     const currentVal = value == null ? '' : typeof value === 'number' ? value : String(value)
     const displayText = this.displayFormatFn ? this.displayFormatFn(value, row) : undefined
 
@@ -304,11 +331,11 @@ export class TextInputColumn<
       max: this.maxVal,
       step: this.stepVal,
       placeholder: this.inputPlaceholderText,
-      disabled: this.isRowDisabled(rowId, row),
+      disabled: this.isRowDisabled(rowId, row, ctx.table),
       ariaLabel: resolveText(this.headerText),
       validate: this.validateFn ? (val: string) => this.validateFn!(val, row) : undefined,
       onCommit: (nextValue: string) =>
-        runCellMutation(this.tracker, rowId, () => this.updateHandler?.(row, nextValue), true),
+        runCellMutation(tracker, rowId, () => this.updateHandler?.(row, nextValue), true),
     })
 
     return renderCellShell(row, value, coreNode, this.getShellOptions())

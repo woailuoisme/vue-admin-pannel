@@ -1,6 +1,6 @@
 import { http } from 'msw'
 import { z } from 'zod'
-import { categoriesCollection, productsCollection } from '../db'
+import { categoriesCollection, orderItemsCollection, productsCollection } from '../db'
 import {
   errorResponse,
   handleQueryError,
@@ -29,6 +29,16 @@ const createProductSchema = z.object({
 
 const patchProductSchema = createProductSchema.partial()
 
+function enrichProduct(
+  product: ReturnType<typeof productsCollection.all>[number],
+  categories?: Map<string, string>,
+) {
+  const categoryMap = categories ?? new Map(categoriesCollection.all().map((c) => [c.id, c.name]))
+  return Object.assign({}, product, {
+    categoryName: categoryMap.get(product.categoryId) ?? '未分类',
+  })
+}
+
 export const productHandlers = [
   http.get('/v1/products', async ({ request }) => {
     const auth = await requireAuth(request)
@@ -36,11 +46,7 @@ export const productHandlers = [
 
     try {
       const categories = new Map(categoriesCollection.all().map((c) => [c.id, c.name]))
-      const enriched = productsCollection.all().map((p) =>
-        Object.assign({}, p, {
-          categoryName: categories.get(p.categoryId) ?? '未分类',
-        }),
-      )
+      const enriched = productsCollection.all().map((p) => enrichProduct(p, categories))
 
       const result = executeQuery(enriched, new URL(request.url), {
         resourceName: 'products',
@@ -72,8 +78,7 @@ export const productHandlers = [
     if (!product) {
       return errorResponse(404, 'NOT_FOUND', '产品不存在', request)
     }
-    const category = categoriesCollection.findFirst((q) => q.where({ id: product.categoryId }))
-    return jsonResponse({ ...product, categoryName: category?.name ?? '未分类' }, 200, request)
+    return jsonResponse(enrichProduct(product), 200, request)
   }),
 
   http.post('/v1/products', async ({ request }) => {
@@ -122,7 +127,7 @@ export const productHandlers = [
         updatedAt: now,
       })
 
-      return { status: 201, body: created }
+      return { status: 201, body: enrichProduct(created) }
     })
   }),
 
@@ -141,38 +146,48 @@ export const productHandlers = [
     const parsed = await parseBodyWithZod(request, patchProductSchema)
     if (!parsed.ok) return parsed.response
 
-    if (parsed.data.sku && parsed.data.sku !== existing.sku) {
-      const duplicate = productsCollection.findFirst((q) => q.where({ sku: parsed.data.sku }))
-      if (duplicate) {
-        return errorResponse(409, 'CONFLICT', `SKU "${parsed.data.sku}" 已被其他产品使用`, request)
+    return withIdempotency(request, auth.user.id, async () => {
+      if (parsed.data.sku && parsed.data.sku !== existing.sku) {
+        const duplicate = productsCollection.findFirst((q) => q.where({ sku: parsed.data.sku }))
+        if (duplicate) {
+          return {
+            status: 409,
+            body: { code: 'CONFLICT', message: `SKU "${parsed.data.sku}" 已被其他产品使用` },
+          }
+        }
       }
-    }
 
-    if (parsed.data.categoryId) {
-      const category = categoriesCollection.findFirst((q) =>
-        q.where({ id: parsed.data.categoryId }),
-      )
-      if (!category) {
-        return errorResponse(422, 'VALIDATION_FAILED', 'Validation failed', request, {
-          categoryId: ['关联的产品分类不存在'],
-        })
+      if (parsed.data.categoryId) {
+        const category = categoriesCollection.findFirst((q) =>
+          q.where({ id: parsed.data.categoryId }),
+        )
+        if (!category) {
+          return {
+            status: 422,
+            body: {
+              code: 'VALIDATION_FAILED',
+              message: 'Validation failed',
+              errors: { categoryId: ['关联的产品分类不存在'] },
+            },
+          }
+        }
       }
-    }
 
-    const updated = await productsCollection.update((q) => q.where({ id }), {
-      data(draft) {
-        if (parsed.data.sku !== undefined) draft.sku = parsed.data.sku
-        if (parsed.data.name !== undefined) draft.name = parsed.data.name
-        if (parsed.data.categoryId !== undefined) draft.categoryId = parsed.data.categoryId
-        if (parsed.data.priceCents !== undefined) draft.priceCents = parsed.data.priceCents
-        if (parsed.data.stock !== undefined) draft.stock = parsed.data.stock
-        if (parsed.data.status !== undefined) draft.status = parsed.data.status
-        if ('description' in parsed.data) draft.description = parsed.data.description ?? null
-        draft.updatedAt = new Date().toISOString()
-      },
+      const updated = await productsCollection.update((q) => q.where({ id }), {
+        data(draft) {
+          if (parsed.data.sku !== undefined) draft.sku = parsed.data.sku
+          if (parsed.data.name !== undefined) draft.name = parsed.data.name
+          if (parsed.data.categoryId !== undefined) draft.categoryId = parsed.data.categoryId
+          if (parsed.data.priceCents !== undefined) draft.priceCents = parsed.data.priceCents
+          if (parsed.data.stock !== undefined) draft.stock = parsed.data.stock
+          if (parsed.data.status !== undefined) draft.status = parsed.data.status
+          if ('description' in parsed.data) draft.description = parsed.data.description ?? null
+          draft.updatedAt = new Date().toISOString()
+        },
+      })
+
+      return { status: 200, body: enrichProduct(updated!) }
     })
-
-    return jsonResponse(updated, 200, request)
   }),
 
   http.delete('/v1/products/:id', async ({ request, params }) => {
@@ -188,6 +203,17 @@ export const productHandlers = [
         return {
           status: 404,
           body: { code: 'NOT_FOUND', message: '产品不存在' },
+        }
+      }
+
+      const hasOrderItems = orderItemsCollection.findFirst((q) => q.where({ productId: id }))
+      if (hasOrderItems) {
+        return {
+          status: 409,
+          body: {
+            code: 'CONFLICT',
+            message: '该产品已关联历史订单，请改为归档下架状态',
+          },
         }
       }
 

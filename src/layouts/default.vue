@@ -2,6 +2,7 @@
 import { onUnmounted, shallowRef, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterView } from 'vue-router'
+import { ErrorAlert } from '@/components/feedback'
 import TopProgressBar from '@/components/feedback/TopProgressBar.vue'
 import {
   AppCommandPalette,
@@ -70,7 +71,12 @@ onUnmounted(() => {
       />
 
       <main class="flex min-w-0 flex-1 flex-col gap-6 p-6">
-        <Alert v-if="authStore.user && !authStore.isAdmin">
+        <ErrorAlert
+          v-if="authStore.permissionsError"
+          :description="authStore.permissionsError"
+          @retry="authStore.syncAuthorization()"
+        />
+        <Alert v-else-if="authStore.user && !authStore.isAdmin">
           <AlertTitle>{{ t('auth.viewerTitle') }}</AlertTitle>
           <AlertDescription>{{ t('auth.viewerBanner') }}</AlertDescription>
         </Alert>

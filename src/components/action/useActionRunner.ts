@@ -1,5 +1,5 @@
-import { computed, shallowReadonly, shallowRef, type ShallowRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, inject, shallowReadonly, shallowRef, type ShallowRef } from 'vue'
+import { routerKey } from 'vue-router'
 import type { FormValues } from '@/components/form'
 import { resolveActionValue, type Action } from './Action'
 import type { ActionConfig } from './types'
@@ -10,7 +10,7 @@ export interface MountedActionState<TContext = unknown> {
 }
 
 export function useActionRunner<TContext = void>() {
-  const router = useRouter()
+  const router = inject(routerKey, null)
 
   const confirmState = shallowRef<MountedActionState<TContext> | null>(null)
   const modalState = shallowRef<MountedActionState<TContext> | null>(null)
@@ -57,8 +57,11 @@ export function useActionRunner<TContext = void>() {
     }
   }
 
-  async function trigger(actionOrConfig: Action<TContext>, ctx: TContext) {
-    const action = actionOrConfig.toConfig()
+  async function trigger(actionOrConfig: Action<TContext> | ActionConfig<TContext>, ctx: TContext) {
+    const action =
+      typeof (actionOrConfig as Action<TContext>).toConfig === 'function'
+        ? (actionOrConfig as Action<TContext>).toConfig()
+        : (actionOrConfig as ActionConfig<TContext>)
     if (resolveActionValue(action.disabled, ctx)) return
 
     const url = resolveActionValue(action.to, ctx)
@@ -98,6 +101,12 @@ export function useActionRunner<TContext = void>() {
     modalState.value = null
   }
 
+  function reset() {
+    confirmState.value = null
+    modalState.value = null
+    pendingKey.value = null
+  }
+
   return {
     pendingKey: shallowReadonly(pendingKey) as Readonly<ShallowRef<string | null>>,
     confirmState: shallowReadonly(confirmState) as Readonly<
@@ -114,6 +123,7 @@ export function useActionRunner<TContext = void>() {
     trigger,
     confirmExecute,
     submitModal,
+    reset,
   }
 }
 

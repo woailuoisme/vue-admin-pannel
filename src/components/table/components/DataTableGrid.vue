@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, inject } from 'vue'
+import { routerKey } from 'vue-router'
 import { FlexRender } from '@tanstack/vue-table'
 import { ErrorAlert } from '@/components/feedback'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import { cn } from 'cn'
 import { useDataTableContext } from '../context'
 import { handleTableRowActivation } from '../utils/row-click'
@@ -14,7 +15,7 @@ import DataTablePagination from './DataTablePagination.vue'
 import { RenderContent } from './RenderContent'
 
 const ctx = useDataTableContext()
-const router = useRouter()
+const router = inject(routerKey, null)
 
 const loading = computed(() => ctx.list.query.isPending.value)
 const fetching = computed(() => ctx.list.query.isFetching.value)
@@ -37,12 +38,18 @@ const leafRowCards = computed(() =>
 
 const gridClass = computed(() => {
   const cols = gridConfig.value?.columns
-  const smClass = cols?.sm === 2 ? 'sm:grid-cols-2' : 'grid-cols-1'
-  const mdClass =
-    cols?.md === 1 ? 'md:grid-cols-1' : cols?.md === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
-  const xlClass =
-    cols?.xl === 2 ? 'xl:grid-cols-2' : cols?.xl === 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'
-  return cn('grid gap-4', smClass, mdClass, xlClass)
+  return cn(
+    'grid gap-4',
+    resolveGridColumnsClass(
+      {
+        default: 1,
+        ...(cols?.sm ? { sm: cols.sm } : {}),
+        md: cols?.md ?? 2,
+        xl: cols?.xl ?? 3,
+      },
+      'viewport',
+    ),
+  )
 })
 
 function handleCardClick(event: MouseEvent, original: Record<string, unknown>) {

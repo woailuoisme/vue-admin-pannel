@@ -14,7 +14,13 @@ import {
 } from '@/components/ui/table'
 import { cn } from 'cn'
 import InfolistNodeRenderer from '../InfolistNodeRenderer.vue'
-import type { InfolistEntryConfig, RepeatableEntryConfig, RepeatableTableColumn } from '../types'
+import {
+  isInfolistEntryNode,
+  type InfolistEntryConfig,
+  type RepeatableEntryConfig,
+  type RepeatableTableColumn,
+} from '../types'
+import { resolveEntryShellProps } from '../utils'
 import InfolistEntryShell from './InfolistEntryShell.vue'
 
 interface ResolvedTableCol {
@@ -41,19 +47,12 @@ const items = computed<Record<string, unknown>[]>(() =>
   Array.isArray(value) ? (value as Record<string, unknown>[]) : [],
 )
 
-const labelText = computed(() => resolveLabel(config.label))
-const hintText = computed(() => resolveLabel(config.hint))
 const emptyText = computed(() => resolveLabel(config.emptyText) || t('table.emptyTitle'))
-const descriptionText = computed(() =>
-  typeof config.description === 'function' ? config.description(record) : config.description,
-)
+const shellProps = computed(() => resolveEntryShellProps(config, record, value, hideLabel))
 const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? 2))
 
 const tableEntries = computed<InfolistEntryConfig[]>(() =>
-  config.schema.filter(
-    (node): node is InfolistEntryConfig =>
-      node.kind !== 'grid' && node.kind !== 'section' && node.kind !== 'tabs',
-  ),
+  config.schema.filter((node): node is InfolistEntryConfig => isInfolistEntryNode(node)),
 )
 
 const tableEntryMap = computed(
@@ -93,18 +92,7 @@ function formatFallbackCell(item: Record<string, unknown>, key: string): string 
 </script>
 
 <template>
-  <InfolistEntryShell
-    :label="labelText"
-    :hint="hintText"
-    :description="descriptionText"
-    :tooltip="
-      typeof config.tooltip === 'function' ? config.tooltip(value as never, record) : config.tooltip
-    "
-    :align="config.align"
-    :hide-label="hideLabel"
-    :action="config.action"
-    :record="record"
-  >
+  <InfolistEntryShell v-bind="shellProps">
     <div class="w-full min-w-0">
       <EmptyState v-if="items.length === 0" :description="emptyText" class="border py-6" />
 

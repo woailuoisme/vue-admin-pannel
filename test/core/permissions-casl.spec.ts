@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { computed, defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -191,15 +191,20 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
     })
 
     const authStore = useAuthStore()
+    const reactiveCanCreate = computed(() => canApi.can('categories', 'create'))
+    expect(reactiveCanCreate.value).toBe(false)
+
     await authStore.signIn({ email: 'viewer@example.com', password: 'Viewer123!' })
     expect(canApi.can('categories', 'list')).toBe(true)
     expect(canApi.can('categories', 'show')).toBe(true)
     expect(canApi.can('categories', 'create')).toBe(false)
     expect(canApi.can('categories', 'delete')).toBe(false)
+    expect(reactiveCanCreate.value).toBe(false)
 
     await authStore.signIn({ email: 'admin@example.com', password: 'Admin123!' })
     expect(canApi.can('categories', 'create')).toBe(true)
     expect(canApi.can('categories', 'delete')).toBe(true)
+    expect(reactiveCanCreate.value).toBe(true)
 
     wrapper.unmount()
   })

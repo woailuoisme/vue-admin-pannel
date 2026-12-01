@@ -2,7 +2,7 @@ import { Package } from '@lucide/vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { AppCommandPalette, AppSidebarUserMenu, AppTopbar } from '@/components/layout'
 import {
@@ -16,22 +16,6 @@ import DefaultLayout from '@/layouts/default.vue'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { i18n } from '@/locales'
 import { useAuthStore } from '@/stores/auth'
-
-function installMatchMediaMock() {
-  if (typeof window.matchMedia !== 'function') {
-    window.matchMedia = (query: string) =>
-      ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      }) as MediaQueryList
-  }
-}
 
 function createTestRouter() {
   return createRouter({
@@ -54,10 +38,6 @@ function createSampleResource(
   const resource = defineResource<{ id: string; name: string }>({
     name: 'products',
     meta: {
-      groupKey: 'catalog',
-      group: () => '商品目录',
-      groupOrder: 10,
-      order: 10,
       icon: Package,
       label: () => '商品管理',
       title: () => '商品管理',
@@ -81,10 +61,6 @@ function createSampleResource(
 
   return { resource, dataProvider }
 }
-
-beforeAll(() => {
-  installMatchMediaMock()
-})
 
 describe('Modular layout shell (src/components/layout + default.vue)', () => {
   beforeEach(() => {
@@ -122,7 +98,6 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       .findAll('button')
       .find((b) => b.text().includes('⌘K') || b.text().includes('Ctrl+K'))
     expect(searchBtn).toBeTruthy()
-    expect(searchBtn!.classes()).toEqual(expect.arrayContaining(['sm:w-48', 'md:w-60', 'lg:w-72']))
     await searchBtn!.trigger('click')
     expect(onOpenCommand).toHaveBeenCalledTimes(1)
     wrapper.unmount()

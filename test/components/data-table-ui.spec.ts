@@ -4,7 +4,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useI18n } from 'vue-i18n'
-import { Action } from '@/components/action'
+import { Action, ActionModalHost } from '@/components/action'
+import { TextInput } from '@/components/form'
 import {
   ActionsColumn,
   DataTableRoot,
@@ -382,6 +383,149 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     expect(paginationNav.text()).toContain('Previous')
     expect(paginationNav.text()).toContain('Next')
 
+    wrapper.unmount()
+  })
+
+  it('mounts a single scoped ActionModalHost for all CellActions rows and supports modal on BulkAction', async () => {
+    const bulkModalSpy = vi.fn<
+      (ids: readonly string[], formValues?: Record<string, unknown>) => Promise<void>
+    >(async () => {})
+
+    const Host = defineComponent({
+      components: { DataTableRoot },
+      setup() {
+        const list = useResourceTable<DemoRow>({
+          resource: 'demo-scoped-actions',
+          columns: [
+            SelectionColumn.make<DemoRow>(),
+            TextColumn.make<DemoRow, string>('name').label('Name'),
+            ActionsColumn.make<DemoRow>().actions([
+              Action.make<DemoRow>('ping')
+                .label('Ping')
+                .requiresConfirmation()
+                .handler(() => {}),
+            ]),
+          ],
+          fetcher: async () => ({
+            items: ALL_ROWS,
+            meta: { page: 1, pageSize: 10, total: ALL_ROWS.length, totalPages: 1 },
+          }),
+        })
+
+        const bulkActions: BulkAction[] = [
+          Action.make<readonly string[]>('batchNote')
+            .label('批量备注')
+            .modal({
+              title: (ids) => `为 ${ids.length} 条记录添加备注`,
+              submitLabel: '确认备注',
+              schema: [TextInput.make('note').label('备注').required()],
+            })
+            .handler(bulkModalSpy),
+        ]
+
+        return { list, bulkActions }
+      },
+      template: '<DataTableRoot :list="list" :bulk-actions="bulkActions" />',
+    })
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n, [VueQueryPlugin, { queryClient }]] },
+    })
+
+    await flushPromises()
+
+    // 3 rows render 3 CellActions triggers, yet DataTableRoot mounts only ONE ActionModalHost
+    expect(wrapper.findAllComponents(ActionModalHost)).toHaveLength(1)
+
+    // Select first row and trigger modal BulkAction
+    const checkboxes = wrapper.findAll('[role="checkbox"]')
+    expect(checkboxes.length).toBeGreaterThan(1)
+    await checkboxes[1]!.trigger('click')
+    await flushPromises()
+
+    const bulkBtn = wrapper.findAll('button').find((b) => b.text().includes('批量备注'))
+    expect(bulkBtn).toBeTruthy()
+    await bulkBtn!.trigger('click')
+    await flushPromises()
+
+    const input = document.body.querySelector('form input') as HTMLInputElement
+    expect(input).toBeTruthy()
+    input.value = '统一处理'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('blur', { bubbles: true }))
+    await flushPromises()
+
+    const submitBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('确认备注'),
+    ) as HTMLButtonElement
+    expect(submitBtn).toBeTruthy()
+    submitBtn.click()
+    await flushPromises()
+
+    expect(bulkModalSpy).toHaveBeenCalledWith(['r1'], { note: '统一处理' })
+    wrapper.unmount()
+  })
+
+  it('evaluates static filter/tab getters lazily on locale switch and keeps above-content panel user-toggleable', async () => {
+    const staticTabs: TableTabInput[] = [
+      TableTab.make('all').label(() => i18n.global.t('products.tabs.all')),
+      TableTab.make('active')
+        .label(() => i18n.global.t('products.status.active'))
+        .filter('status', 'active'),
+    ]
+    const staticFilters: TableFilterInput[] = [
+      SelectFilter.make('status')
+        .label(() => i18n.global.t('products.facets.status'))
+        .options([
+          { label: () => i18n.global.t('products.status.active'), value: 'active' },
+          { label: () => i18n.global.t('products.status.draft'), value: 'draft' },
+        ]),
+    ]
+
+    const Host = defineComponent({
+      components: { DataTableRoot },
+      setup() {
+        const list = useResourceTable<DemoRow>({
+          resource: 'demo-lazy-filters',
+          initialFilters: { status: 'active' },
+          columns: [TextColumn.make<DemoRow, string>('name').label('Name')],
+          data: ALL_ROWS,
+        })
+        return { list, staticTabs, staticFilters }
+      },
+      template:
+        '<DataTableRoot :list="list" :tabs="staticTabs" :filters="staticFilters" filters-layout="above-content" />',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain(i18n.global.t('products.facets.status'))
+    expect(wrapper.text()).toContain(i18n.global.t('products.status.active'))
+
+    // Collapse the above-content filter panel while status='active' chip is active
+    const toggleBtn = wrapper
+      .findAll('button')
+      .find((b) => b.text().includes(i18n.global.t('table.filter')))
+    expect(toggleBtn).toBeTruthy()
+    expect(toggleBtn!.attributes('aria-expanded')).toBe('true')
+    await toggleBtn!.trigger('click')
+    await flushPromises()
+    expect(toggleBtn!.attributes('aria-expanded')).toBe('false')
+
+    // Expand again and switch locale on static (non-computed) filter/tab definitions
+    await toggleBtn!.trigger('click')
+    i18n.global.locale.value = 'en-US'
+    await flushPromises()
+
+    expect(wrapper.text()).toContain(i18n.global.t('products.tabs.all'))
+    expect(wrapper.text()).toContain(i18n.global.t('products.facets.status'))
+    expect(wrapper.text()).toContain(i18n.global.t('products.status.draft'))
     wrapper.unmount()
   })
 })

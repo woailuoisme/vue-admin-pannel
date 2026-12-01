@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { EmptyState } from '@/components/feedback'
+import { Infolist, TextEntry } from '@/components/infolist'
 import {
   ChordCanvas,
   GraphCanvas,
@@ -37,6 +39,13 @@ const graphLegend = computed(() =>
     color: item.color ?? 'var(--chart-1)',
   })),
 )
+
+const selectedNodeSchema = [
+  TextEntry.make<RelationNode>('id').label('ID').mono(),
+  TextEntry.make<RelationNode>('label').label('名称'),
+  TextEntry.make<RelationNode>('group').label('分组'),
+  TextEntry.make<RelationNode>('value').label('指标值').numeric(),
+]
 
 function handleLayoutChange(value: unknown) {
   if (typeof value !== 'string') return
@@ -119,25 +128,13 @@ function handleNodeClick(node: RelationNode) {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <dl v-if="selectedNode" class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                <div class="flex flex-col gap-1">
-                  <dt class="text-xs text-muted-foreground">ID</dt>
-                  <dd class="font-mono text-xs">{{ selectedNode.id }}</dd>
-                </div>
-                <div class="flex flex-col gap-1">
-                  <dt class="text-xs text-muted-foreground">名称</dt>
-                  <dd>{{ selectedNode.label }}</dd>
-                </div>
-                <div class="flex flex-col gap-1">
-                  <dt class="text-xs text-muted-foreground">分组</dt>
-                  <dd>{{ selectedNode.group }}</dd>
-                </div>
-                <div class="flex flex-col gap-1">
-                  <dt class="text-xs text-muted-foreground">指标值</dt>
-                  <dd class="tabular-nums">{{ selectedNode.value }}</dd>
-                </div>
-              </dl>
-              <p v-else class="text-sm text-muted-foreground">暂无选中节点</p>
+              <Infolist
+                v-if="selectedNode"
+                :record="selectedNode"
+                :schema="selectedNodeSchema"
+                :columns="4"
+              />
+              <EmptyState v-else description="暂无选中节点" class="border-0 py-4" />
             </CardContent>
           </Card>
         </div>

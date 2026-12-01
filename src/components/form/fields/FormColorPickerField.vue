@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Separator } from '@/components/ui/separator'
 import type { ColorPickerFieldConfig } from '../types'
 
 const DEFAULT_SWATCHES = [
@@ -89,9 +90,8 @@ function selectColor(color: string) {
               />
             </button>
           </div>
-          <label
-            class="flex cursor-pointer items-center justify-between gap-2 border-t pt-2 text-xs"
-          >
+          <Separator />
+          <label class="flex cursor-pointer items-center justify-between gap-2 text-xs">
             <span class="text-muted-foreground">{{ t('form.customColor') }}</span>
             <input
               type="color"

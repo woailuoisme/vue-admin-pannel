@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { VLayerMaplibreGeojson } from '@geoql/v-maplibre'
 import type { GeoJSONSourceSpecification, LayerSpecification } from 'maplibre-gl'
+import { MAP_TONE_HEX } from './geo'
 import type { LngLatTuple, MapGeoJsonRenderMode } from './types'
 
 export interface MapGeoJsonLayerProps {
@@ -27,7 +28,7 @@ const {
   data,
   mode = 'fill',
   visible = true,
-  color = '#0ea5e9',
+  color = MAP_TONE_HEX.primary,
   opacity = 0.32,
   lineWidth = 1.5,
   circleRadius = 6,

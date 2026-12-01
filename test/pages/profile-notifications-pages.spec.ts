@@ -3,10 +3,12 @@ import { setupServer } from 'msw/node'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'vue-sonner'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { AppSidebarUserMenu, useAppNavigation } from '@/components/layout'
 import {
   NotificationDrawer,
+  notify,
   resetInboxNotifications,
   useNotificationCenter,
   useNotificationPreferences,
@@ -23,22 +25,6 @@ import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
 import { useAuthStore } from '@/stores/auth'
 
 const server = setupServer(...handlers)
-
-function installMatchMediaMock() {
-  if (typeof window.matchMedia !== 'function') {
-    window.matchMedia = (query: string) =>
-      ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      }) as MediaQueryList
-  }
-}
 
 function createTestRouter() {
   return createRouter({
@@ -63,7 +49,6 @@ const dummyDataProvider: DataProvider = {
 }
 
 beforeAll(() => {
-  installMatchMediaMock()
   server.listen({ onUnhandledFrame: 'error' })
 })
 
@@ -424,5 +409,23 @@ describe('Profile & Notifications pages', () => {
     })
 
     userMenuWrapper.unmount()
+  })
+
+  it('suppresses Toast popups for muted categories while still persisting { inbox: true } notifications', () => {
+    const prefs = useNotificationPreferences()
+    const center = useNotificationCenter()
+    prefs.setPreference('system', false)
+
+    const toastInfoSpy = vi.spyOn(toast, 'info').mockImplementation(() => '')
+    try {
+      const id = notify.info('静音系统提醒', { category: 'system', inbox: true })
+      expect(toastInfoSpy).not.toHaveBeenCalled()
+      expect(
+        center.notifications.value.some((n) => n.id === id && n.title === '静音系统提醒'),
+      ).toBe(true)
+    } finally {
+      toastInfoSpy.mockRestore()
+      prefs.resetPreferences()
+    }
   })
 })

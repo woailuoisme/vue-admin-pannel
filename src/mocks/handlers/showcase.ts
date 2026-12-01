@@ -1,6 +1,6 @@
 import { http } from 'msw'
 import { z } from 'zod'
-import { errorResponse, jsonResponse, parseBodyWithZod } from '../middleware'
+import { errorResponse, handleQueryError, jsonResponse, parseBodyWithZod } from '../middleware'
 import { executeQuery } from '../query-engine'
 import {
   buildShowcaseMetrics,
@@ -27,34 +27,38 @@ const submitProductSchema = z.object({
 /** showcase 演练接口：数据全部由 src/mocks/showcase/db.ts 的 faker 种子提供 */
 export const showcaseHandlers = [
   http.get('/v1/showcase/services', ({ request }) => {
-    const result = executeQuery(listShowcaseServices(), new URL(request.url), {
-      resourceName: 'showcase-services',
-      filterableFields: {
-        category: 'exact',
-        status: 'exact',
-        enabled: 'boolean',
-        region: 'exact',
-        code: 'text',
-        name: 'text',
-        latencyMs: 'number',
-        capacityPct: 'number',
-      },
-      sortableFields: [
-        'code',
-        'name',
-        'category',
-        'status',
-        'rating',
-        'monthlyCostCents',
-        'latencyMs',
-        'capacityPct',
-        'weightOrder',
-        'updatedAt',
-      ],
-      searchableFields: ['code', 'name', 'category', 'ownerEmail'],
-      defaultSort: 'code',
-    })
-    return jsonResponse(result, 200, request)
+    try {
+      const result = executeQuery(listShowcaseServices(), new URL(request.url), {
+        resourceName: 'showcase-services',
+        filterableFields: {
+          category: 'exact',
+          status: 'exact',
+          enabled: 'boolean',
+          region: 'exact',
+          code: 'text',
+          name: 'text',
+          latencyMs: 'number',
+          capacityPct: 'number',
+        },
+        sortableFields: [
+          'code',
+          'name',
+          'category',
+          'status',
+          'rating',
+          'monthlyCostCents',
+          'latencyMs',
+          'capacityPct',
+          'weightOrder',
+          'updatedAt',
+        ],
+        searchableFields: ['code', 'name', 'category', 'ownerEmail'],
+        defaultSort: 'code',
+      })
+      return jsonResponse(result, 200, request)
+    } catch (error) {
+      return handleQueryError(error, request)
+    }
   }),
 
   http.post('/v1/showcase/services/reset', ({ request }) => {

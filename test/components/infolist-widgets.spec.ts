@@ -2,20 +2,20 @@ import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Activity, DollarSign, TrendingUp } from '@lucide/vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CodeEntry,
   ColorEntry,
   CustomEntry,
+  Grid,
   IconEntry,
   ImageEntry,
-  InfoGrid,
-  InfoSection,
-  InfoTab,
-  InfoTabs,
   Infolist,
   KeyValueEntry,
   RepeatableEntry,
+  Section,
+  Tab,
+  Tabs,
   TextEntry,
   type InfolistNodeInput,
 } from '@/components/infolist'
@@ -23,20 +23,11 @@ import {
   ChartWidget,
   Stat,
   StatsOverviewWidget,
+  WidgetCard,
   type ChartWidgetType,
   type WidgetFilterField,
 } from '@/components/widget'
 import { i18n } from '@/locales'
-
-beforeAll(() => {
-  if (typeof globalThis.ResizeObserver === 'undefined') {
-    globalThis.ResizeObserver = class ResizeObserver {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  }
-})
 
 function createTestRouter() {
   return createRouter({
@@ -74,7 +65,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     }
 
     const schema: InfolistNodeInput[] = [
-      InfoSection.make('订单概况')
+      Section.make('订单概况')
         .columns(2)
         .schema([
           TextEntry.make('orderNo').label('订单号').mono().copyable(),
@@ -91,7 +82,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
             .label('自定义标记')
             .render(() => h('span', { class: 'custom-chip' }, 'VIP-ONLY')),
         ]),
-      InfoGrid.make(1).schema([
+      Grid.make(1).schema([
         KeyValueEntry.make('metadata').label('扩展键值'),
         CodeEntry.make('payload').label('回调报文').language('json'),
         RepeatableEntry.make('lines')
@@ -102,8 +93,8 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
             TextEntry.make('qty').label('数量').numeric(),
           ]),
       ]),
-      InfoTabs.make().tabs([
-        InfoTab.make('cards')
+      Tabs.make().tabs([
+        Tab.make('cards')
           .label('卡片模式')
           .schema([
             RepeatableEntry.make('lines')
@@ -299,6 +290,52 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
 
     await wrapper.setProps({ data: [] })
     expect(wrapper.text()).toContain(i18n.global.t('widget.noChartData'))
+
+    // WidgetFilterPopover renders SchemaForm controls cleanly when opened
+    await wrapper.setProps({ data: sampleData })
+    const filterTrigger = wrapper
+      .findAll('button')
+      .find((b) => b.text().includes(i18n.global.t('widget.filters')))
+    expect(filterTrigger).toBeTruthy()
+    await filterTrigger!.trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('form')).toBeTruthy()
+
+    wrapper.unmount()
+  })
+
+  it('provides unified polling pause/refresh controls on WidgetCard', async () => {
+    const onRefresh = vi.fn<() => Promise<void>>().mockResolvedValue()
+    const wrapper = mount(WidgetCard, {
+      props: {
+        title: '监控卡片',
+        pollingInterval: 30000,
+        onRefresh,
+      },
+      slots: {
+        default: '<div class="text-sm">Widget Body</div>',
+      },
+      global: { plugins: [i18n] },
+    })
+
+    const refreshBtn = wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-label') === i18n.global.t('widget.refresh'))
+    const pauseBtn = wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-label') === i18n.global.t('widget.pausePolling'))
+
+    expect(refreshBtn).toBeTruthy()
+    expect(pauseBtn).toBeTruthy()
+
+    await refreshBtn!.trigger('click')
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+
+    await pauseBtn!.trigger('click')
+    const resumeBtn = wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-label') === i18n.global.t('widget.resumePolling'))
+    expect(resumeBtn).toBeTruthy()
     wrapper.unmount()
   })
 })

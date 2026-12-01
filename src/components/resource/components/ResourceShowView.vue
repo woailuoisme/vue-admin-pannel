@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { type Action, ActionGroup, ActionModalHost, useActionRunner } from '@/components/action'
+import {
+  type Action,
+  ActionGroup,
+  ActionModalHost,
+  useScopedActionRunner,
+} from '@/components/action'
 import { Infolist, type InfolistNodeInput } from '@/components/infolist'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
@@ -13,7 +18,14 @@ import type {
   ResourceShowConfig,
 } from '../types'
 
-const props = defineProps<{
+const {
+  record,
+  config,
+  deps,
+  updating = false,
+  onOptimisticPatch,
+  can,
+} = defineProps<{
   record: ResourceRecord
   // eslint-disable-next-line typescript/no-explicit-any
   config: ResourceShowConfig<any, any, any>
@@ -26,34 +38,30 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-const actionRunner = useActionRunner<ResourceRecord>()
-const updatingRef = toRef(props, 'updating')
+const { runner: actionRunner, ownsHost: ownsActionHost } = useScopedActionRunner<ResourceRecord>()
+const updatingRef = toRef(() => updating)
 
-const statusBadge = computed(() => props.config.statusBadge?.(props.record) ?? null)
+const statusBadge = computed(() => config.statusBadge?.(record) ?? null)
 
-const subtitleText = computed(
-  () => props.config.headerSubtitle?.(props.record, { t, locale }) ?? '',
-)
+const subtitleText = computed(() => config.headerSubtitle?.(record, { t, locale }) ?? '')
 
 const headerActions = computed<Action<ResourceRecord>[]>(() => {
-  if (!props.config.headerActions) return []
-  return props.config.headerActions(props.record, {
+  if (!config.headerActions) return []
+  return config.headerActions(record, {
     t,
     locale,
-    deps: props.deps,
-    optimisticPatch: props.onOptimisticPatch,
+    deps,
+    optimisticPatch: onOptimisticPatch,
     updating: updatingRef,
-    can: props.can,
+    can,
   })
 })
 
 const infolistSchema = computed<InfolistNodeInput<Record<string, unknown>>[]>(() =>
-  props.config.infolist(props.record, { t, locale, deps: props.deps }),
+  config.infolist(record, { t, locale, deps }),
 )
 
-const footerSummary = computed(
-  () => props.config.footerSummary?.(props.record, { t, locale }) ?? null,
-)
+const footerSummary = computed(() => config.footerSummary?.(record, { t, locale }) ?? null)
 </script>
 
 <template>
@@ -83,11 +91,7 @@ const footerSummary = computed(
 
     <Separator />
 
-    <Infolist
-      :record="record as unknown as Record<string, unknown>"
-      :schema="infolistSchema"
-      :columns="config.infolistColumns ?? 2"
-    />
+    <Infolist :record="record" :schema="infolistSchema" :columns="config.infolistColumns ?? 2" />
 
     <component :is="config.extraComponent" v-if="config.extraComponent" :record="record" />
 
@@ -96,6 +100,6 @@ const footerSummary = computed(
       <span class="text-lg font-bold tabular-nums">{{ footerSummary.value }}</span>
     </div>
 
-    <ActionModalHost :runner="actionRunner" />
+    <ActionModalHost v-if="ownsActionHost" :runner="actionRunner" />
   </div>
 </template>

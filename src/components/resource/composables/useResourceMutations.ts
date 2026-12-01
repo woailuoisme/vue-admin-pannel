@@ -21,9 +21,11 @@ export interface UseResourceMutationsOptions {
   messages?: MaybeRefOrGetter<ResourceMutationMessages>
   /** 当变更仅在 SchemaForm 内部执行时，422 校验错误将映射至字段内联，避免重复弹出 Toast */
   suppressValidationToast?: boolean
+  onSuccessMessage?: (message: string) => void
+  onError?: (error: unknown, suppressValidationToast: boolean) => void
 }
 
-function handleMutationError(error: unknown, suppressValidationToast = false) {
+function defaultHandleMutationError(error: unknown, suppressValidationToast = false) {
   if (!isApiError(error)) {
     notify.error(error instanceof Error ? error.message : i18n.global.t('actions.operationFailed'))
     return
@@ -49,6 +51,9 @@ export function useResourceMutations<
   const optimisticVersions = new Map<string, number>()
   const optimisticQueues = new Map<string, Promise<unknown>>()
 
+  const emitSuccess = options.onSuccessMessage ?? ((msg: string) => notify.success(msg))
+  const emitError = options.onError ?? defaultHandleMutationError
+
   async function invalidateAll() {
     const targets: (readonly unknown[])[] = [
       resourceKeys.all(options.resource),
@@ -56,6 +61,8 @@ export function useResourceMutations<
     ]
     await Promise.all(targets.map((key) => queryClient.invalidateQueries({ queryKey: [...key] })))
   }
+
+  let formValidationSuppressDepth = 0
 
   function createResourceMutation<TVariables, TResult>(
     executor: (variables: TVariables) => Promise<TResult>,
@@ -67,10 +74,13 @@ export function useResourceMutations<
         await invalidateAll()
         const msg = toValue(options.messages)?.[messageKey]
         if (msg) {
-          notify.success(msg)
+          emitSuccess(msg)
         }
       },
-      onError: (err) => handleMutationError(err, options.suppressValidationToast),
+      onError: (err) => {
+        const suppress = Boolean(options.suppressValidationToast || formValidationSuppressDepth > 0)
+        emitError(err, suppress)
+      },
     })
   }
 
@@ -88,6 +98,18 @@ export function useResourceMutations<
     (id) => dataProvider.deleteOne(options.resource, id),
     'deleted',
   )
+
+  async function submitRecord(payload: TCreatePayload | TPatchPayload, editingId?: string) {
+    formValidationSuppressDepth += 1
+    try {
+      if (editingId) {
+        return await patchMutation.mutateAsync({ id: editingId, data: payload as TPatchPayload })
+      }
+      return await createMutation.mutateAsync(payload as TCreatePayload)
+    } finally {
+      formValidationSuppressDepth -= 1
+    }
+  }
 
   function applyCachePatch(id: string, patch: Partial<TItem>) {
     queryClient.setQueriesData<PaginatedResponse<TItem>>(
@@ -156,10 +178,10 @@ export function useResourceMutations<
             })
             .send()
         } else {
-          notify.success(input.successMessage)
+          emitSuccess(input.successMessage)
         }
       } else if (isUndo && input.successMessage) {
-        notify.success(input.successMessage)
+        emitSuccess(input.successMessage)
       }
 
       return updated
@@ -170,7 +192,7 @@ export function useResourceMutations<
           queryClient.setQueryData(key, data)
         }
       }
-      handleMutationError(error, options.suppressValidationToast)
+      emitError(error, Boolean(options.suppressValidationToast))
       throw error
     }
   }
@@ -196,6 +218,7 @@ export function useResourceMutations<
     createMutation,
     patchMutation,
     deleteMutation,
+    submitRecord,
     optimisticPatch: (input: ResourceOptimisticPatchInput<TItem, TPatchPayload>) =>
       scheduleOptimisticPatch(input, false),
     invalidateAll,

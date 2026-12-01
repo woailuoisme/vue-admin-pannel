@@ -32,6 +32,7 @@ export interface UseTiptapEditorOptions {
   minHeightClass?: MaybeRefOrGetter<string>
   maxLength?: MaybeRefOrGetter<number | undefined>
   uploadEndpoint?: MaybeRefOrGetter<string | undefined>
+  pauseModelSync?: MaybeRefOrGetter<boolean>
   enableTables?: boolean
   onUpdate: (value: string | JSONContent) => void
   onBlur?: () => void
@@ -329,27 +330,35 @@ export function useTiptapEditor(options: UseTiptapEditorOptions) {
     },
   )
 
-  watch(
-    () => toValue(options.modelValue),
-    (incoming) => {
-      const current = editor.value
-      const adapter = FORMAT_ADAPTERS[toValue(options.outputFormat)]
-      if (!current || adapter.equals(current, incoming)) return
+  function syncIncomingToEditor(incoming: unknown) {
+    const current = editor.value
+    const adapter = FORMAT_ADAPTERS[toValue(options.outputFormat)]
+    if (!current || adapter.equals(current, incoming)) return
 
-      const charExt = getCharacterCountExtension(current)
-      const previousLimit = charExt ? charExt.options.limit : undefined
+    const charExt = getCharacterCountExtension(current)
+    const previousLimit = charExt ? charExt.options.limit : undefined
+    if (charExt) {
+      charExt.options.limit = null
+    }
+    try {
+      current.commands.setContent(adapter.normalize(incoming), {
+        emitUpdate: false,
+        contentType: adapter.contentType,
+      })
+    } finally {
       if (charExt) {
-        charExt.options.limit = null
+        charExt.options.limit = previousLimit ?? null
       }
-      try {
-        current.commands.setContent(adapter.normalize(incoming), {
-          emitUpdate: false,
-          contentType: adapter.contentType,
-        })
-      } finally {
-        if (charExt) {
-          charExt.options.limit = previousLimit ?? null
-        }
+    }
+  }
+
+  watch(
+    () => [toValue(options.modelValue), Boolean(toValue(options.pauseModelSync))] as const,
+    ([incoming, paused], prev) => {
+      if (paused) return
+      // Re-sync when leaving paused (source) mode or when incoming modelValue changed externally
+      if (prev?.[1] || incoming !== prev?.[0]) {
+        syncIncomingToEditor(incoming)
       }
     },
   )

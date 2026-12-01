@@ -4,14 +4,14 @@ import {
   CodeEntry,
   ColorEntry,
   CustomEntry,
+  Grid,
   IconEntry,
   ImageEntry,
-  InfoGrid,
-  InfoSection,
-  InfoTab,
-  InfoTabs,
   KeyValueEntry,
   RepeatableEntry,
+  Section,
+  Tab,
+  Tabs,
   TextEntry,
   type InfolistNodeInput,
 } from '@/components/infolist'
@@ -22,7 +22,7 @@ type ShowcaseLineItem = ShowcaseOrderRecord['lineItems'][number]
 
 export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRecord>[] {
   return [
-    InfoSection.make<ShowcaseOrderRecord>('基础条目与富媒体展示 (Text / Icon / Image / Color)')
+    Section.make<ShowcaseOrderRecord>('基础条目与富媒体展示 (Text / Icon / Image / Color)')
       .description('展示 Copyable、Badge、StatusDot、货币、相对时间、单图/多图叠加与颜色块')
       .collapsible()
       .defaultOpen()
@@ -59,13 +59,13 @@ export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRe
           .label('主封面图 (单图)')
           .fallback('NO IMG')
           .circular(false)
-          .avatarSize('lg'),
+          .thumbSize('lg'),
         ImageEntry.make<ShowcaseOrderRecord, 'galleryUrls'>('galleryUrls')
           .label('图集预览 (多图堆叠 +N)')
           .stacked()
           .circular()
           .limit(3)
-          .avatarSize('sm'),
+          .thumbSize('sm'),
         TextEntry.make<ShowcaseOrderRecord, 'tags'>('tags')
           .label('标签列表 (limitList)')
           .badge()
@@ -75,8 +75,8 @@ export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRe
           .limit(24)
           .columnSpan('full'),
       ]),
-    InfoGrid.make<ShowcaseOrderRecord>(2).schema([
-      InfoSection.make<ShowcaseOrderRecord>('环境键值对 (KeyValueEntry)')
+    Grid.make<ShowcaseOrderRecord>(2).schema([
+      Section.make<ShowcaseOrderRecord>('环境键值对 (KeyValueEntry)')
         .columns(1)
         .schema([
           KeyValueEntry.make<ShowcaseOrderRecord>('environment')
@@ -84,7 +84,7 @@ export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRe
             .keyLabel('参数键')
             .valueLabel('配置值'),
         ]),
-      InfoSection.make<ShowcaseOrderRecord>('代码快照与自定义渲染 (CodeEntry + CustomEntry)')
+      Section.make<ShowcaseOrderRecord>('代码快照与自定义渲染 (CodeEntry + CustomEntry)')
         .columns(1)
         .schema([
           CodeEntry.make<ShowcaseOrderRecord>('webhookPayload')
@@ -104,8 +104,8 @@ export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRe
             ),
         ]),
     ]),
-    InfoTabs.make<ShowcaseOrderRecord>().tabs([
-      InfoTab.make<ShowcaseOrderRecord>('table-repeatable')
+    Tabs.make<ShowcaseOrderRecord>().tabs([
+      Tab.make<ShowcaseOrderRecord>('table-repeatable')
         .label('子项明细表格 (Table Mode)')
         .columns(1)
         .schema([
@@ -128,7 +128,7 @@ export function buildInfolistShowcaseSchema(): InfolistNodeInput<ShowcaseOrderRe
                 .align('end'),
             ]),
         ]),
-      InfoTab.make<ShowcaseOrderRecord>('cards-repeatable')
+      Tab.make<ShowcaseOrderRecord>('cards-repeatable')
         .label('子项明细卡片 (Cards Mode)')
         .columns(1)
         .schema([

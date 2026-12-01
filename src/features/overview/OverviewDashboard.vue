@@ -13,6 +13,7 @@ import {
   type OverviewRange,
   type OverviewTrendPoint,
 } from './api'
+import { overviewKeys } from './keys'
 import OverviewChartsSection from './OverviewChartsSection.vue'
 import OverviewFulfillmentMapCard from './OverviewFulfillmentMapCard.vue'
 import OverviewRecentOrdersCard from './OverviewRecentOrdersCard.vue'
@@ -21,7 +22,7 @@ const { t, locale } = useI18n()
 const range = shallowRef<OverviewRange>('30d')
 
 const { data, isPending, refetch } = useQuery({
-  queryKey: computed(() => ['overview', range.value] as const),
+  queryKey: computed(() => overviewKeys.range(range.value)),
   queryFn: ({ signal }) => fetchOverview(range.value, signal),
 })
 

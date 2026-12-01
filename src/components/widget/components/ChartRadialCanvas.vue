@@ -7,7 +7,7 @@ import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/
 import { escapeHtml } from '@/lib/format'
 import { cn } from 'cn'
 import type { ChartWidgetSelectPayload } from '../types'
-import { WIDGET_PALETTE } from '../utils'
+import { resolveChartConfigColor } from '../utils'
 
 interface RadialSlice<T extends object> {
   idx: number
@@ -52,12 +52,13 @@ const hoveredIndex = shallowRef<number | null>(null)
 const indexedItems = computed<RadialSlice<TDatum>[]>(() =>
   data.map((datum, idx) => {
     const rec = datum as Record<string, unknown>
+    const label = String(rec[labelKey] ?? '')
     return {
       idx,
       datum,
-      label: String(rec[labelKey] ?? ''),
+      label,
       value: Math.max(0, Number(rec[valueKey] ?? 0)),
-      color: WIDGET_PALETTE[idx % WIDGET_PALETTE.length]!,
+      color: resolveChartConfigColor(config, label, idx),
       hidden: hiddenIndices.value.has(idx),
     }
   }),

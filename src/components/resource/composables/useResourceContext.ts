@@ -2,12 +2,6 @@ import { inject } from 'vue'
 import { RESOURCE_CONTEXT_KEY, type ResourcePluginContext } from '../plugin'
 import type { AnyResourceDefinition, DataProvider, ResourceAction } from '../types'
 
-/**
- * 业务模块可通过 TypeScript module augmentation 扩展此接口，以获得 `useResource(name)` 的类型推断。
- */
-// eslint-disable-next-line typescript/no-empty-object-type
-export interface ResourceTypeRegistry {}
-
 /** 注入当前应用级或作用域级 Resource 上下文 */
 export function useResourcePluginContext(): ResourcePluginContext {
   const ctx = inject(RESOURCE_CONTEXT_KEY, null)
@@ -30,8 +24,6 @@ export function useResourceRegistry(): readonly AnyResourceDefinition[] {
 }
 
 /** 按资源名查找已注册的资源定义 */
-export function useResource<K extends keyof ResourceTypeRegistry>(name: K): ResourceTypeRegistry[K]
-export function useResource(name: string): AnyResourceDefinition
 export function useResource(name: string): AnyResourceDefinition {
   const found = useResourceRegistry().find((item) => item.name === name)
   if (!found) {

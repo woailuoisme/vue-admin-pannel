@@ -1,12 +1,7 @@
 import { http } from 'msw'
 import { z } from 'zod'
-import {
-  orderItemsCollection,
-  ordersCollection,
-  productsCollection,
-  usersCollection,
-  type OrderRecord,
-} from '../db'
+import { ORDER_TRANSITIONS } from '@/features/orders/status'
+import { orderItemsCollection, ordersCollection, productsCollection, usersCollection } from '../db'
 import {
   errorResponse,
   handleQueryError,
@@ -17,14 +12,6 @@ import {
   withIdempotency,
 } from '../middleware'
 import { executeQuery } from '../query-engine'
-
-const ALLOWED_TRANSITIONS: Record<OrderRecord['status'], readonly OrderRecord['status'][]> = {
-  pending: ['paid', 'cancelled'],
-  paid: ['shipped', 'cancelled'],
-  shipped: ['completed'],
-  completed: [],
-  cancelled: [],
-}
 
 const createOrderSchema = z.object({
   userId: z.string().min(1, '请选择下单客户'),
@@ -143,15 +130,18 @@ export const orderHandlers = [
 
       for (const line of parsed.data.items) {
         const product = productsCollection.findFirst((q) => q.where({ id: line.productId }))
-        if (!product) {
+        if (!product || product.status !== 'active') {
+          const message = !product
+            ? `商品 ${line.productId} 不存在`
+            : `商品 ${product.name} 当前不可下单`
           return {
             status: 422,
             body: {
               code: 'VALIDATION_FAILED',
               message: 'Validation failed',
               errors: {
-                productId: [`商品 ${line.productId} 不存在`],
-                items: [`商品 ${line.productId} 不存在`],
+                productId: [message],
+                items: [message],
               },
             },
           }
@@ -170,7 +160,8 @@ export const orderHandlers = [
       }
 
       const now = new Date().toISOString()
-      const id = `900100200300${String(Math.floor(100000 + Math.random() * 899999))}`
+      const suffix = String((parseInt(crypto.randomUUID().slice(0, 8), 16) % 900000) + 100000)
+      const id = `900100200300${suffix}`
       const orderNo = `ORD-${now.slice(0, 10).replace(/-/g, '')}-${id.slice(-3)}`
 
       const createdOrder = await ordersCollection.create({
@@ -217,7 +208,7 @@ export const orderHandlers = [
 
     return withIdempotency(request, auth.user.id, async () => {
       if (parsed.data.status && parsed.data.status !== existing.status) {
-        const allowed = ALLOWED_TRANSITIONS[existing.status]
+        const allowed = ORDER_TRANSITIONS[existing.status].map((item) => item.target)
         if (!allowed.includes(parsed.data.status)) {
           return {
             status: 409,

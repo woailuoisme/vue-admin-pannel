@@ -44,7 +44,7 @@ function openRealtimeShowcase() {
       @click="openRealtimeShowcase"
     >
       <StatusDot :tone="meta.tone" />
-      <Radio class="text-muted-foreground lg:hidden" />
+      <Radio data-icon="inline-start" class="text-muted-foreground lg:hidden" />
       <span class="hidden text-xs text-muted-foreground lg:inline">{{ statusLabel }}</span>
     </Button>
   </SafeTooltip>

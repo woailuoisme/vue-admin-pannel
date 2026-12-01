@@ -5,11 +5,13 @@ import {
   readonly,
   shallowRef,
   toValue,
+  watch,
   type InjectionKey,
   type MaybeRefOrGetter,
   type VNodeChild,
 } from 'vue'
-import { useForm } from '@tanstack/vue-form'
+import { useForm, type FormValidateOrFn } from '@tanstack/vue-form'
+import { isEqual } from 'es-toolkit/predicate'
 import type { z } from 'zod'
 import { notify } from '@/components/notification'
 import { isApiError } from '@/lib/api-error'
@@ -24,8 +26,8 @@ import {
 import type { FormOperation, FormSchemaInput, FormValidateMode, FormValues } from './types'
 
 export interface UseFormSchemaOptions<TValues extends FormValues> {
-  defaultValues: TValues
-  schema?: z.ZodType<unknown>
+  defaultValues: MaybeRefOrGetter<TValues>
+  schema?: MaybeRefOrGetter<z.ZodType<unknown> | undefined>
   nodes?: MaybeRefOrGetter<readonly FormSchemaInput<TValues>[]>
   operation?: MaybeRefOrGetter<FormOperation | undefined>
   inlineLabels?: MaybeRefOrGetter<boolean | undefined>
@@ -44,25 +46,39 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   const inlineLabels = computed(() => Boolean(toValue(options.inlineLabels)))
   const validateOn: FormValidateMode = options.validateOn ?? 'blur'
 
-  const requiredFieldPaths = computed(() => extractRequiredFieldsFromZod(options.schema))
+  const resolvedZodSchema = computed(() => toValue(options.schema))
+  const requiredFieldPaths = computed(() => extractRequiredFieldsFromZod(resolvedZodSchema.value))
   const resolvedNodes = computed(() =>
     options.nodes ? resolveFormNodes(toValue(options.nodes)) : undefined,
   )
   const hasActiveUploads = computed(() => uploadingFields.value.size > 0)
 
+  const initialDefaults = toValue(options.defaultValues)
+  let lastSyncedDefaults: TValues = initialDefaults
+
+  // 通过 Standard Schema 适配器动态读取当前 Zod 模式，原生保留多错误与嵌套路径语义
+  const dynamicStandardSchema: FormValidateOrFn<TValues> = {
+    '~standard': {
+      version: 1,
+      vendor: 'vue-admin',
+      validate: (value: unknown) => {
+        const schema = resolvedZodSchema.value
+        if (!schema) return { value }
+        return schema['~standard'].validate(value)
+      },
+    },
+  }
+
   const form = useForm({
-    defaultValues: options.defaultValues,
-    ...(options.schema
+    defaultValues: initialDefaults,
+    ...(options.schema !== undefined
       ? {
           validators: {
-            // eslint-disable-next-line typescript/no-explicit-any
-            onSubmit: options.schema as any,
+            onSubmit: dynamicStandardSchema,
             ...(validateOn === 'change'
-              ? // eslint-disable-next-line typescript/no-explicit-any
-                { onChange: options.schema as any }
+              ? { onChange: dynamicStandardSchema }
               : validateOn === 'blur'
-                ? // eslint-disable-next-line typescript/no-explicit-any
-                  { onBlur: options.schema as any }
+                ? { onBlur: dynamicStandardSchema }
                 : {}),
           },
         }
@@ -89,10 +105,19 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   const isDirty = form.useStore((state) => state.isDirty)
   const submissionAttempts = form.useStore((state) => state.submissionAttempts)
 
+  watch(
+    () => toValue(options.defaultValues),
+    (next) => {
+      if (isDirty.value || submissionAttempts.value > 0) return
+      if (isEqual(next, lastSyncedDefaults)) return
+      lastSyncedDefaults = next
+      form.reset(next)
+    },
+  )
+
   function setFieldValue(fieldName: string, value: unknown) {
     clearServerError(fieldName)
-    // eslint-disable-next-line typescript/no-explicit-any
-    form.setFieldValue(fieldName as any, value as any)
+    form.setFieldValue(fieldName as Parameters<typeof form.setFieldValue>[0], value as never)
   }
 
   function clearServerError(fieldName: string) {
@@ -113,17 +138,16 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
 
   function setKeyValueDuplicate(fieldName: string, hasDuplicate: boolean) {
     const next = new Set(duplicateKeyValueFields.value)
+    const nextErrs = { ...structureErrors.value }
     if (hasDuplicate) {
       next.add(fieldName)
+      nextErrs[fieldName] = [i18n.global.t('form.duplicateKeyError')]
     } else {
       next.delete(fieldName)
-      if (structureErrors.value[fieldName]) {
-        const nextErrs = { ...structureErrors.value }
-        delete nextErrs[fieldName]
-        structureErrors.value = nextErrs
-      }
+      delete nextErrs[fieldName]
     }
     duplicateKeyValueFields.value = next
+    structureErrors.value = nextErrs
   }
 
   function validateStructuralRules(): boolean {
@@ -180,7 +204,9 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     structureErrors.value = {}
     submitError.value = null
     revealedFields.value = new Set()
-    form.reset(nextValues ?? options.defaultValues)
+    const target = nextValues ?? toValue(options.defaultValues)
+    lastSyncedDefaults = target
+    form.reset(target)
   }
 
   function getFieldErrors(fieldName: string, metaErrors: readonly unknown[], isTouched = true) {
@@ -198,7 +224,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     if (!validateStructuralRules()) {
       return
     }
-    if (options.schema && validateOn !== 'submit') {
+    if (resolvedZodSchema.value && validateOn !== 'submit') {
       await form.validate(validateOn)
     }
     await form.handleSubmit()

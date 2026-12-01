@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef, watch, type CSSProperties } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, inject, shallowRef, useTemplateRef, watch, type CSSProperties } from 'vue'
+import { routerKey } from 'vue-router'
 import { FlexRender, type Column, type Row } from '@tanstack/vue-table'
 import { ChevronDown, ChevronRight } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -29,8 +29,12 @@ import DataTableEmptyState from './DataTableEmptyState.vue'
 import DataTablePagination from './DataTablePagination.vue'
 import DataTableSummaryRow from './DataTableSummaryRow.vue'
 
+const { hidePagination = false } = defineProps<{
+  hidePagination?: boolean
+}>()
+
 const ctx = useDataTableContext()
-const router = useRouter()
+const router = inject(routerKey, null)
 const { t } = useI18n()
 
 const loading = computed(() => ctx.list.query.isPending.value)
@@ -198,6 +202,22 @@ function getColumnStyle(
   return style
 }
 
+const columnStylesById = computed<Record<string, CSSProperties>>(() => {
+  const styles: Record<string, CSSProperties> = {}
+  for (const col of visibleColumns.value) {
+    styles[col.id] = getColumnStyle(col)
+  }
+  return styles
+})
+
+const orderedCellsByRowId = computed(() => {
+  const map = new Map<string, ReturnType<typeof getOrderedCells>>()
+  for (const row of rows.value) {
+    map.set(row.id, getOrderedCells(row))
+  }
+  return map
+})
+
 function getGroupLabel(row: Row<AdminTableFeatures, Record<string, unknown>>): string {
   const colId = row.groupingColumnId ?? ctx.list.grouping.value[0] ?? ''
   const opt = ctx.groupingOptions?.().find((item) => item.columnId === colId)
@@ -262,7 +282,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
             <TableHead
               v-for="header in headerGroup.headers"
               :key="header.id"
-              :style="getColumnStyle(header.column)"
+              :style="columnStylesById[header.column.id]"
               :class="
                 cn(
                   'group/head relative',
@@ -321,8 +341,8 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                       class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums"
                     >
                       <span
-                        v-for="summaryItem in groupSummariesByRowId.get(row.id)"
-                        :key="summaryItem"
+                        v-for="(summaryItem, sIdx) in groupSummariesByRowId.get(row.id)"
+                        :key="`${sIdx}-${summaryItem}`"
                       >
                         {{ summaryItem }}
                       </span>
@@ -348,9 +368,9 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                 @click="handleRowClick($event, row.original)"
               >
                 <TableCell
-                  v-for="cell in getOrderedCells(row)"
+                  v-for="cell in orderedCellsByRowId.get(row.id) ?? []"
                   :key="cell.id"
-                  :style="getColumnStyle(cell.column)"
+                  :style="columnStylesById[cell.column.id]"
                   :class="
                     cn(
                       densityCellClass,
@@ -378,6 +398,6 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
       <DataTableSummaryRow />
     </div>
 
-    <DataTablePagination v-if="!isError || rows.length > 0" />
+    <DataTablePagination v-if="!hidePagination && (!isError || rows.length > 0)" />
   </div>
 </template>

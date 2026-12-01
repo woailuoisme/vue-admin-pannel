@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>">
 import { computed } from 'vue'
+import { ActionModalHost, useActionScope } from '@/components/action'
 import { EmptyState, ErrorAlert } from '@/components/feedback'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
@@ -20,7 +21,7 @@ const {
   class: className = undefined,
 } = defineProps<{
   schema: readonly InfolistNodeInput<TRecord>[]
-  record?: TRecord | null
+  record?: TRecord | object | null
   columns?: LayoutGridColumns
   loading?: boolean
   error?: string | Error | null
@@ -40,6 +41,8 @@ const skeletonItems = computed(() => (typeof columns === 'number' ? columns : 2)
 const errorMessage = computed(() =>
   error instanceof Error ? error.message : typeof error === 'string' ? error : '',
 )
+
+const { runner: infolistActionRunner, ownsHost: ownsActionHost } = useActionScope()
 </script>
 
 <template>
@@ -63,7 +66,7 @@ const errorMessage = computed(() =>
         v-for="(node, idx) in resolvedSchema"
         :key="node.key ?? idx"
         :node="node as unknown as InfolistNode"
-        :record="record as unknown as Record<string, unknown>"
+        :record="record"
       />
     </div>
 
@@ -73,5 +76,7 @@ const errorMessage = computed(() =>
       :description="emptyDescription"
       :class="className"
     />
+
+    <ActionModalHost v-if="ownsActionHost" :runner="infolistActionRunner" />
   </div>
 </template>

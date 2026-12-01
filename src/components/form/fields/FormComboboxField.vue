@@ -133,7 +133,7 @@ function clearAll() {
           <ChevronsUpDown v-else class="opacity-50" data-icon="inline-end" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent class="w-[--reka-popover-trigger-width] min-w-56 p-0" align="start">
+      <PopoverContent class="w-(--reka-popover-trigger-width) min-w-56 p-0" align="start">
         <Command :should-filter="!config.asyncOptions">
           <CommandInput v-model="searchQuery" :placeholder="searchPlaceholderText" />
           <CommandList>

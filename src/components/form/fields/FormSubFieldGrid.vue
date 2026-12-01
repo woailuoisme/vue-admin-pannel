@@ -85,7 +85,7 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
       }
     },
   }
-  ;(subConfig as unknown as BaseFormField).onValueChange?.(payload)
+  ;(subConfig.onValueChange as (ctx: FieldValueChangeContext<FormValues, unknown>) => void)(payload)
 }
 </script>
 
@@ -94,13 +94,13 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
     <div :class="cn('grid gap-3', gridClass, className)">
       <template v-for="sub in resolvedFields" :key="sub.name">
         <template v-if="sub.visible">
-          <formCtx.form.Field :name="sub.fullPath">
+          <formCtx.form.Field :key="sub.fullPath" :name="sub.fullPath">
             <template #default="{ field }">
               <input
                 v-if="sub.config.kind === 'hidden'"
                 type="hidden"
                 :name="sub.fullPath"
-                :value="String(rowValues[sub.name] ?? '')"
+                :value="String(field.state.value ?? rowValues[sub.name] ?? '')"
               />
               <FormFieldShell
                 v-else
@@ -122,14 +122,15 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
                 <template #default="{ id: subId, invalid: subInvalid }">
                   <FieldControlSwitch
                     :id="subId"
-                    :model-value="rowValues[sub.name]"
+                    :model-value="
+                      field.state.value !== undefined ? field.state.value : rowValues[sub.name]
+                    "
                     :values="rowValues"
                     :config="sub.config"
                     :disabled="sub.disabled"
                     :invalid="subInvalid"
                     @update:model-value="
                       (val) => {
-                        formCtx.clearServerError(sub.fullPath)
                         emit('update-field', sub.name, val)
                         emitSubValueChange(sub.config, val)
                       }

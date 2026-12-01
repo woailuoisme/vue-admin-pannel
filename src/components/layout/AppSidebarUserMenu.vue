@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
+import { storeToRefs } from 'pinia'
 import { Bell, ChevronUp, LogOut, RotateCcw, User } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
@@ -24,12 +25,13 @@ import {
 } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
 
-const props = defineProps<{
+const { onResetMock = undefined } = defineProps<{
   onResetMock?: () => Promise<void>
 }>()
 
 const router = useRouter()
 const authStore = useAuthStore()
+const { user, isAdmin } = storeToRefs(authStore)
 const queryClient = useQueryClient()
 const { t } = useI18n()
 const { unreadCount } = useNotificationCenter()
@@ -37,7 +39,7 @@ const { unreadCount } = useNotificationCenter()
 const resettingMock = shallowRef(false)
 
 const userInitials = computed(() => {
-  const name = authStore.user?.name ?? 'AD'
+  const name = user.value?.name ?? 'AD'
   return name.slice(0, 2).toUpperCase()
 })
 
@@ -51,10 +53,10 @@ async function handleSignOut() {
 }
 
 async function handleResetMock() {
-  if (!props.onResetMock) return
+  if (!onResetMock) return
   resettingMock.value = true
   try {
-    await props.onResetMock()
+    await onResetMock()
     await queryClient.invalidateQueries()
     notify.success(t('actions.resetMockSuccess'))
   } catch {
@@ -77,10 +79,10 @@ async function handleResetMock() {
               </Avatar>
               <div class="grid flex-1 text-left text-sm leading-tight">
                 <span class="truncate font-medium">
-                  {{ authStore.user?.name || 'Admin' }}
+                  {{ user?.name || 'Admin' }}
                 </span>
                 <span class="truncate text-xs text-muted-foreground">
-                  {{ authStore.user?.email }}
+                  {{ user?.email }}
                 </span>
               </div>
               <ChevronUp class="ml-auto" />
@@ -89,9 +91,9 @@ async function handleResetMock() {
           <DropdownMenuContent side="top" align="end" class="w-56">
             <DropdownMenuGroup>
               <DropdownMenuLabel class="flex items-center justify-between">
-                <span class="truncate">{{ authStore.user?.name }}</span>
-                <Badge :variant="authStore.isAdmin ? 'default' : 'secondary'">
-                  {{ authStore.user?.role }}
+                <span class="truncate">{{ user?.name }}</span>
+                <Badge :variant="isAdmin ? 'default' : 'secondary'">
+                  {{ user?.role }}
                 </Badge>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
@@ -111,7 +113,7 @@ async function handleResetMock() {
                 </RouterLink>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <template v-if="props.onResetMock">
+              <template v-if="onResetMock">
                 <DropdownMenuItem :disabled="resettingMock" @click="handleResetMock">
                   <RotateCcw />
                   <span>{{ t('actions.resetMock') }}</span>

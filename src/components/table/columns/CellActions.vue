@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import {
   ActionModalHost,
   resolveActionValue,
-  useActionRunner,
+  useScopedActionRunner,
   type Action,
 } from '@/components/action'
 import { SafeTooltip } from '@/components/feedback'
@@ -29,7 +29,7 @@ const { row, actions } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const actionRunner = useActionRunner<ActionRow>()
+const { runner: actionRunner, ownsHost: ownsActionHost } = useScopedActionRunner<ActionRow>()
 
 interface ResolvedAction {
   action: Action<ActionRow>
@@ -171,6 +171,6 @@ async function handleActionTrigger(action: Action<ActionRow>) {
       </DropdownMenu>
     </div>
 
-    <ActionModalHost :runner="actionRunner" />
+    <ActionModalHost v-if="ownsActionHost" :runner="actionRunner" />
   </div>
 </template>

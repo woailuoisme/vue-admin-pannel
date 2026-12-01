@@ -2,26 +2,34 @@
 import { computed } from 'vue'
 import { Calendar, Clock, ShieldCheck, ShieldAlert } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { Infolist, TextEntry } from '@/components/infolist'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import type { AuthUser } from '@/lib/api-types'
-import { formatUtcDateTime } from '@/lib/format'
 
-const props = defineProps<{
+const { user } = defineProps<{
   user: AuthUser
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const initials = computed(() => {
-  const normalized = props.user.name.trim()
+  const normalized = user.name.trim()
   return (normalized || 'U').slice(0, 2).toUpperCase()
 })
 
-const lastLoginFormatted = computed(() => formatUtcDateTime(props.user.lastLoginAt, locale.value))
-const createdFormatted = computed(() => formatUtcDateTime(props.user.createdAt, locale.value))
+const metaSchema = [
+  TextEntry.make<AuthUser>('lastLoginAt')
+    .label(() => t('profile.lastLoginAt'))
+    .icon(Clock)
+    .dateTime(),
+  TextEntry.make<AuthUser>('createdAt')
+    .label(() => t('profile.createdAt'))
+    .icon(Calendar)
+    .dateTime(),
+]
 </script>
 
 <template>
@@ -56,23 +64,7 @@ const createdFormatted = computed(() => formatUtcDateTime(props.user.createdAt, 
 
       <Separator class="lg:hidden" />
 
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-6">
-        <div class="flex items-center gap-2 text-sm">
-          <Clock class="size-4 shrink-0 text-muted-foreground" />
-          <div class="flex flex-col">
-            <span class="text-xs text-muted-foreground">{{ t('profile.lastLoginAt') }}</span>
-            <span class="font-medium tabular-nums">{{ lastLoginFormatted }}</span>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 text-sm">
-          <Calendar class="size-4 shrink-0 text-muted-foreground" />
-          <div class="flex flex-col">
-            <span class="text-xs text-muted-foreground">{{ t('profile.createdAt') }}</span>
-            <span class="font-medium tabular-nums">{{ createdFormatted }}</span>
-          </div>
-        </div>
-      </div>
+      <Infolist :record="user" :schema="metaSchema" :columns="2" class="lg:min-w-80" />
     </CardContent>
   </Card>
 </template>

@@ -55,6 +55,7 @@ function onUpdate(val: unknown) {
 <template>
   <div class="@container">
     <RadioGroup
+      :id="id"
       :model-value="currentStringValue"
       :disabled="disabled"
       :aria-invalid="invalid ? true : undefined"
@@ -80,6 +81,7 @@ function onUpdate(val: unknown) {
           :id="`${id}-${opt.value}`"
           :value="opt.value"
           :disabled="disabled || opt.disabled"
+          :aria-invalid="invalid ? true : undefined"
           class="mt-0.5"
         />
         <div class="flex min-w-0 flex-col gap-0.5">

@@ -231,7 +231,7 @@ function confirmClearAll() {
             </ToggleGroupItem>
             <ToggleGroupItem value="unread">
               {{ t('notificationsPage.filterUnread') }}
-              <span v-if="unreadCount > 0" class="ml-1 text-xs text-muted-foreground">
+              <span v-if="unreadCount > 0" class="text-xs text-muted-foreground">
                 ({{ unreadCount }})
               </span>
             </ToggleGroupItem>

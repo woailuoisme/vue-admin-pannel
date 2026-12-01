@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { resolveLabel } from '@/lib/layout-grid'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError } from '@/components/ui/field'
+import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import type { KeyValueFieldConfig } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
@@ -159,7 +159,12 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
 </script>
 
 <template>
-  <div :id="id" :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-2">
+  <div
+    :id="id"
+    tabindex="-1"
+    :aria-invalid="invalid ? true : undefined"
+    class="flex flex-col gap-2 focus:outline-none"
+  >
     <div class="overflow-hidden rounded-lg border bg-card">
       <div
         class="hidden items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground sm:flex"
@@ -229,9 +234,9 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
       </SortableListContainer>
     </div>
 
-    <Field v-if="duplicateKeys.size > 0" data-invalid>
-      <FieldError>{{ t('form.duplicateKeyError') }}</FieldError>
-    </Field>
+    <FieldError v-if="!formCtx && duplicateKeys.size > 0">
+      {{ t('form.duplicateKeyError') }}
+    </FieldError>
 
     <div v-if="canAdd">
       <Button type="button" variant="outline" size="sm" @click="addRow">

@@ -65,6 +65,7 @@ const { editor, isUploadingImage, uploadError, pickAndUploadImage } = useTiptapE
   minHeightClass: () => minHeightClass,
   maxLength: () => maxLength,
   uploadEndpoint: () => uploadEndpoint,
+  pauseModelSync: () => isSourceOnly.value,
   enableTables,
   onUpdate: (next) => {
     modelValue.value = next
@@ -96,10 +97,8 @@ watch(
     const sync = () => {
       docRevision.value += 1
     }
-    instance.on('update', sync)
     instance.on('transaction', sync)
     onCleanup(() => {
-      instance.off('update', sync)
       instance.off('transaction', sync)
     })
   },

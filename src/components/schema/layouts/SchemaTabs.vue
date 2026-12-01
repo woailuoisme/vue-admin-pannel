@@ -4,13 +4,14 @@ import { resolveGridColumnsClass, resolveLabel, resolveSpanClass } from '@/lib/l
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from 'cn'
-import type { FormTabsConfig } from '../types'
-import SchemaNodeRenderer from '../SchemaNodeRenderer.vue'
+import { RenderSchemaNode, useSchemaDefaultColumns } from '../context'
+import type { SchemaTabsConfig } from '../types'
 
 const { config } = defineProps<{
-  config: FormTabsConfig
+  config: SchemaTabsConfig
 }>()
 
+const defaultColumns = useSchemaDefaultColumns(1)
 const activeTab = shallowRef(config.tabs[0]?.key ?? '')
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 
@@ -29,7 +30,7 @@ const resolvedTabs = computed(() =>
     label: resolveLabel(tab.label),
     badge: resolveLabel(tab.badge),
     icon: tab.icon,
-    gridClass: resolveGridColumnsClass(tab.columns ?? 1),
+    gridClass: resolveGridColumnsClass(tab.columns ?? defaultColumns),
     children: tab.children,
   })),
 )
@@ -53,7 +54,7 @@ const resolvedTabs = computed(() =>
       :value="tab.key"
       :class="cn('grid gap-4', tab.gridClass)"
     >
-      <SchemaNodeRenderer
+      <RenderSchemaNode
         v-for="(child, idx) in tab.children"
         :key="child.key ?? idx"
         :node="child"

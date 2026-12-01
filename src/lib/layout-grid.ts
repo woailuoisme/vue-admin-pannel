@@ -10,6 +10,7 @@ export interface ResponsiveGridColumns {
 
 export type LayoutGridColumns = GridColumnCount | ResponsiveGridColumns
 export type LayoutColumnSpan = 1 | 2 | 3 | 4 | 'full'
+export type GridBreakpointMode = 'container' | 'viewport'
 
 const DEFAULT_CONTAINER_COLS: Record<GridColumnCount, string> = {
   1: 'grid-cols-1',
@@ -18,6 +19,15 @@ const DEFAULT_CONTAINER_COLS: Record<GridColumnCount, string> = {
   4: 'grid-cols-1 @sm:grid-cols-2 @2xl:grid-cols-4',
   5: 'grid-cols-1 @sm:grid-cols-2 @xl:grid-cols-3 @2xl:grid-cols-5',
   6: 'grid-cols-1 @sm:grid-cols-2 @xl:grid-cols-3 @2xl:grid-cols-6',
+}
+
+const DEFAULT_VIEWPORT_COLS: Record<GridColumnCount, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-1 sm:grid-cols-2',
+  3: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+  4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+  5: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5',
+  6: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6',
 }
 
 const BASE_GRID_COLS: Record<GridColumnCount, string> = {
@@ -29,55 +39,102 @@ const BASE_GRID_COLS: Record<GridColumnCount, string> = {
   6: 'grid-cols-6',
 }
 
-const SM_CONTAINER_GRID_COLS: Record<GridColumnCount, string> = {
-  1: '@sm:grid-cols-1',
-  2: '@sm:grid-cols-2',
-  3: '@sm:grid-cols-3',
-  4: '@sm:grid-cols-4',
-  5: '@sm:grid-cols-5',
-  6: '@sm:grid-cols-6',
+const CONTAINER_BP_COLS: Record<
+  Exclude<keyof ResponsiveGridColumns, 'default'>,
+  Record<GridColumnCount, string>
+> = {
+  sm: {
+    1: '@sm:grid-cols-1',
+    2: '@sm:grid-cols-2',
+    3: '@sm:grid-cols-3',
+    4: '@sm:grid-cols-4',
+    5: '@sm:grid-cols-5',
+    6: '@sm:grid-cols-6',
+  },
+  md: {
+    1: '@md:grid-cols-1',
+    2: '@md:grid-cols-2',
+    3: '@md:grid-cols-3',
+    4: '@md:grid-cols-4',
+    5: '@md:grid-cols-5',
+    6: '@md:grid-cols-6',
+  },
+  lg: {
+    1: '@lg:grid-cols-1',
+    2: '@lg:grid-cols-2',
+    3: '@lg:grid-cols-3',
+    4: '@lg:grid-cols-4',
+    5: '@lg:grid-cols-5',
+    6: '@lg:grid-cols-6',
+  },
+  xl: {
+    1: '@xl:grid-cols-1',
+    2: '@xl:grid-cols-2',
+    3: '@xl:grid-cols-3',
+    4: '@xl:grid-cols-4',
+    5: '@xl:grid-cols-5',
+    6: '@xl:grid-cols-6',
+  },
 }
 
-const MD_CONTAINER_GRID_COLS: Record<GridColumnCount, string> = {
-  1: '@md:grid-cols-1',
-  2: '@md:grid-cols-2',
-  3: '@md:grid-cols-3',
-  4: '@md:grid-cols-4',
-  5: '@md:grid-cols-5',
-  6: '@md:grid-cols-6',
-}
-
-const LG_CONTAINER_GRID_COLS: Record<GridColumnCount, string> = {
-  1: '@lg:grid-cols-1',
-  2: '@lg:grid-cols-2',
-  3: '@lg:grid-cols-3',
-  4: '@lg:grid-cols-4',
-  5: '@lg:grid-cols-5',
-  6: '@lg:grid-cols-6',
-}
-
-const XL_CONTAINER_GRID_COLS: Record<GridColumnCount, string> = {
-  1: '@xl:grid-cols-1',
-  2: '@xl:grid-cols-2',
-  3: '@xl:grid-cols-3',
-  4: '@xl:grid-cols-4',
-  5: '@xl:grid-cols-5',
-  6: '@xl:grid-cols-6',
+const VIEWPORT_BP_COLS: Record<
+  Exclude<keyof ResponsiveGridColumns, 'default'>,
+  Record<GridColumnCount, string>
+> = {
+  sm: {
+    1: 'sm:grid-cols-1',
+    2: 'sm:grid-cols-2',
+    3: 'sm:grid-cols-3',
+    4: 'sm:grid-cols-4',
+    5: 'sm:grid-cols-5',
+    6: 'sm:grid-cols-6',
+  },
+  md: {
+    1: 'md:grid-cols-1',
+    2: 'md:grid-cols-2',
+    3: 'md:grid-cols-3',
+    4: 'md:grid-cols-4',
+    5: 'md:grid-cols-5',
+    6: 'md:grid-cols-6',
+  },
+  lg: {
+    1: 'lg:grid-cols-1',
+    2: 'lg:grid-cols-2',
+    3: 'lg:grid-cols-3',
+    4: 'lg:grid-cols-4',
+    5: 'lg:grid-cols-5',
+    6: 'lg:grid-cols-6',
+  },
+  xl: {
+    1: 'xl:grid-cols-1',
+    2: 'xl:grid-cols-2',
+    3: 'xl:grid-cols-3',
+    4: 'xl:grid-cols-4',
+    5: 'xl:grid-cols-5',
+    6: 'xl:grid-cols-6',
+  },
 }
 
 /**
- * 基于 Tailwind v4 容器查询（`@container`）的响应式网格列数解析，
- * 确保表单与信息列表在弹窗 / 抽屉等窄容器中自动适配折行。
+ * 统一响应式网格列数解析：
+ * - `container` 模式（默认）：基于 Tailwind v4 `@container` 容器查询，适配弹窗 / 抽屉等窄容器；
+ * - `viewport` 模式：基于标准视口断点，供 Widget 概览条与表格网格视图共享。
  */
-export function resolveGridColumnsClass(columns?: LayoutGridColumns): string {
+export function resolveGridColumnsClass(
+  columns?: LayoutGridColumns,
+  mode: GridBreakpointMode = 'container',
+): string {
   if (!columns) return 'grid-cols-1'
-  if (typeof columns === 'number') return DEFAULT_CONTAINER_COLS[columns]
+  if (typeof columns === 'number') {
+    return mode === 'viewport' ? DEFAULT_VIEWPORT_COLS[columns] : DEFAULT_CONTAINER_COLS[columns]
+  }
 
+  const bpMap = mode === 'viewport' ? VIEWPORT_BP_COLS : CONTAINER_BP_COLS
   const classes: string[] = [BASE_GRID_COLS[columns.default ?? 1]]
-  if (columns.sm) classes.push(SM_CONTAINER_GRID_COLS[columns.sm])
-  if (columns.md) classes.push(MD_CONTAINER_GRID_COLS[columns.md])
-  if (columns.lg) classes.push(LG_CONTAINER_GRID_COLS[columns.lg])
-  if (columns.xl) classes.push(XL_CONTAINER_GRID_COLS[columns.xl])
+  if (columns.sm) classes.push(bpMap.sm[columns.sm])
+  if (columns.md) classes.push(bpMap.md[columns.md])
+  if (columns.lg) classes.push(bpMap.lg[columns.lg])
+  if (columns.xl) classes.push(bpMap.xl[columns.xl])
   return classes.join(' ')
 }
 

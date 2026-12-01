@@ -115,7 +115,7 @@ function handleFitClick() {
       type="button"
       size="sm"
       variant="ghost"
-      class="h-8 px-2 text-xs"
+      class="px-2 text-xs"
       :title="t('map.fitBounds')"
       @click="handleFitClick"
     >
@@ -129,7 +129,7 @@ function handleFitClick() {
       type="button"
       size="sm"
       :variant="isMeasuring ? 'secondary' : 'ghost'"
-      class="h-8 px-2 text-xs"
+      class="px-2 text-xs"
       :title="t('map.measure')"
       @click="mapContext.toggleMeasure()"
     >
@@ -140,7 +140,7 @@ function handleFitClick() {
     <!-- 图层管理开关 -->
     <Popover v-if="layers.length > 0">
       <PopoverTrigger as-child>
-        <Button type="button" size="sm" variant="ghost" class="h-8 px-2 text-xs">
+        <Button type="button" size="sm" variant="ghost" class="px-2 text-xs">
           <Layers data-icon="inline-start" />
           <span class="hidden @[560px]:inline">{{ t('map.layers') }}</span>
           <Badge variant="secondary" class="ml-0.5 px-1 py-0 text-[10px]">
@@ -182,7 +182,7 @@ function handleFitClick() {
     <!-- 底图主题切换 -->
     <Popover v-if="showStylePicker">
       <PopoverTrigger as-child>
-        <Button type="button" size="sm" variant="ghost" class="h-8 px-2 text-xs">
+        <Button type="button" size="sm" variant="ghost" class="px-2 text-xs">
           <Palette data-icon="inline-start" />
           <span class="hidden @[640px]:inline">{{ t(`map.presets.${currentPreset}`) }}</span>
         </Button>

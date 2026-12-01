@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { Plus, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { FilterValue } from '@/lib/api-types'
+import { resolveLabel } from '@/lib/layout-grid'
 import type { QueryBuilderConstraint, QueryBuilderFilterConfig, QueryBuilderRule } from '../types'
 import {
   applyQueryBuilderRules,
@@ -32,6 +33,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const filterLabel = computed(() => resolveLabel(props.filter.label))
 const constraintMap = computed(() => new Map(props.filter.constraints.map((c) => [c.field, c])))
 
 function buildSignature(rules: readonly QueryBuilderRule[]): string {
@@ -43,7 +45,7 @@ function buildSignature(rules: readonly QueryBuilderRule[]): string {
     .join(';')
 }
 
-const localRules = ref<QueryBuilderRule[]>(
+const localRules = shallowRef<QueryBuilderRule[]>(
   extractQueryBuilderRules(props.workingFilters, props.filter.constraints),
 )
 
@@ -61,6 +63,7 @@ function emitRules(nextRules: QueryBuilderRule[]) {
 }
 
 const commitDebouncer = useDebouncer(emitRules, { wait: 200 })
+onScopeDispose(() => commitDebouncer.cancel())
 
 watch(
   () => props.workingFilters,
@@ -76,7 +79,6 @@ watch(
       lastCommittedSignature = externalSig
     }
   },
-  { deep: true },
 )
 
 function commitRules(nextRules: QueryBuilderRule[]) {
@@ -171,7 +173,7 @@ function isUnaryOperator(op: string): boolean {
 <template>
   <div class="flex flex-col gap-2">
     <div class="flex items-center justify-between gap-2">
-      <span class="text-xs font-medium text-muted-foreground">{{ filter.label }}</span>
+      <span class="text-xs font-medium text-muted-foreground">{{ filterLabel }}</span>
       <Button
         type="button"
         variant="outline"
@@ -207,7 +209,7 @@ function isUnaryOperator(op: string): boolean {
           <SelectContent>
             <SelectGroup>
               <SelectItem v-for="c in filter.constraints" :key="c.field" :value="c.field">
-                {{ c.label }}
+                {{ resolveLabel(c.label) }}
               </SelectItem>
             </SelectGroup>
           </SelectContent>
@@ -251,7 +253,7 @@ function isUnaryOperator(op: string): boolean {
                   :key="opt.value"
                   :value="opt.value"
                 >
-                  {{ opt.label }}
+                  {{ resolveLabel(opt.label) }}
                 </SelectItem>
               </SelectGroup>
             </SelectContent>
