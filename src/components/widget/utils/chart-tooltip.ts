@@ -25,7 +25,7 @@ function buildConfigFingerprint(config: ChartConfig): string {
     .join('|')
 }
 
-function extractDatumPayload(raw: unknown): Record<string, unknown> {
+export function extractDatumPayload(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object') return {}
   const obj = raw as Record<string, unknown>
   if ('datum' in obj && obj.datum && typeof obj.datum === 'object') {
@@ -40,6 +40,8 @@ function extractDatumPayload(raw: unknown): Record<string, unknown> {
 export interface ChartTooltipTemplateOptions {
   instanceId?: string
   labelFormatter?: (x: number | Date, datum?: Record<string, unknown>) => string
+  transformPayload?: (raw: unknown, extracted: Record<string, unknown>) => Record<string, unknown> | null
+  hideLabel?: boolean
   version?: string | number
 }
 
@@ -65,7 +67,9 @@ export function createChartTooltipTemplate(
   const configFingerprint = buildConfigFingerprint(config)
 
   return (raw: unknown, x: number | Date): string => {
-    const payload = extractDatumPayload(raw)
+    const extracted = extractDatumPayload(raw)
+    const payload = options.transformPayload ? options.transformPayload(raw, extracted) : extracted
+    if (!payload) return ''
     const xVal = x instanceof Date ? x.getTime() : x
     const key = `${instanceId}|${options.version ?? ''}|${configFingerprint}|${String(xVal)}|${serializeObjectStable(payload)}`
 
@@ -74,13 +78,14 @@ export function createChartTooltipTemplate(
 
     const host = document.createElement('div')
     const labelFormatter = options.labelFormatter
-      ? (tickX: number | Date) => options.labelFormatter!(tickX, payload)
+      ? (tickX: number | Date) => options.labelFormatter!(tickX, extracted)
       : undefined
 
     const vnode = h(component, {
       config,
       payload,
       x,
+      ...(options.hideLabel ? { hideLabel: true } : {}),
       ...(labelFormatter ? { labelFormatter } : {}),
     })
     render(vnode, host)

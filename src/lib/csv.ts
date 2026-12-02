@@ -1,4 +1,4 @@
-const FORMULA_PREFIX_RE = /^[\t\r ]*[=+\-@]/
+const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/
 const NUMERIC_STRING_RE = /^-?\d+(?:\.\d+)?$/
 
 /** 转义单个 CSV 单元格并防御电子表格公式注入（Formula Injection） */

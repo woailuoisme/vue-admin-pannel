@@ -7,7 +7,13 @@ import { Button } from '@/components/ui/button'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
 import { resolveLabel } from '@/lib/layout-grid'
 import { useDataTableContext } from '../context'
-import { isSelectFilter, isTernaryFilter, parseTernaryChoice } from '../filters/filter-state'
+import {
+  hasNonEmptyFilterValue,
+  isSelectFilter,
+  isTernaryFilter,
+  parseFilterCondition,
+  parseTernaryChoice,
+} from '../filters/filter-state'
 import type { QueryBuilderConstraint, TableFilterConfig } from '../types'
 
 interface ActiveChip {
@@ -33,26 +39,39 @@ function formatTernaryValue(filter: Extract<TableFilterConfig, { kind: 'ternary'
 }
 
 function formatQueryValue(raw: string, constraint?: QueryBuilderConstraint): string {
-  if (raw === 'isNull:true') return t('table.queryBuilder.ops.isEmpty')
-  if (raw === 'isNull:false') return t('table.queryBuilder.ops.isNotEmpty')
-  if (raw.startsWith('>=')) return `>= ${raw.slice(2)}`
-  if (raw.startsWith('<=')) return `<= ${raw.slice(2)}`
-  if (raw.startsWith('<>')) return `!= ${raw.slice(2)}`
-  if (raw.startsWith('==')) return `= ${raw.slice(2)}`
-  if (raw.startsWith('^=')) return `${t('table.queryBuilder.ops.startsWith')} "${raw.slice(2)}"`
-  if (raw.startsWith('$=')) return `${t('table.queryBuilder.ops.endsWith')} "${raw.slice(2)}"`
-  if (raw.startsWith('!~')) return `${t('table.queryBuilder.ops.notContains')} "${raw.slice(2)}"`
-  if (raw.startsWith('>')) return `> ${raw.slice(1)}`
-  if (raw.startsWith('<')) return `< ${raw.slice(1)}`
-  if (raw.startsWith('~')) return raw.slice(1)
-  if (constraint?.type === 'select') {
-    const matched = constraint.options?.find((opt) => opt.value === raw)
-    return matched ? resolveLabel(matched.label) : raw
+  const { op, operand } = parseFilterCondition(raw)
+  switch (op) {
+    case 'isNull:':
+      return operand === 'false' || operand === '0'
+        ? t('table.queryBuilder.ops.isNotEmpty')
+        : t('table.queryBuilder.ops.isEmpty')
+    case '>=':
+    case '<=':
+    case '>':
+    case '<':
+      return `${op} ${operand}`
+    case '<>':
+      return `!= ${operand}`
+    case '==':
+      return `= ${operand}`
+    case '^=':
+      return `${t('table.queryBuilder.ops.startsWith')} "${operand}"`
+    case '$=':
+      return `${t('table.queryBuilder.ops.endsWith')} "${operand}"`
+    case '!~':
+      return `${t('table.queryBuilder.ops.notContains')} "${operand}"`
+    case '~':
+      return operand
+    case '=':
+      if (constraint?.type === 'select') {
+        const matched = constraint.options?.find((opt) => opt.value === operand)
+        return matched ? resolveLabel(matched.label) : operand
+      }
+      if (constraint?.type === 'boolean') {
+        return operand === 'true' ? t('table.ternary.yes') : t('table.ternary.no')
+      }
+      return operand
   }
-  if (constraint?.type === 'boolean') {
-    return raw === 'true' ? t('table.ternary.yes') : t('table.ternary.no')
-  }
-  return raw
 }
 
 const chips = computed<ActiveChip[]>(() => {
@@ -83,12 +102,7 @@ const chips = computed<ActiveChip[]>(() => {
   }
 
   for (const [key, rawValue] of Object.entries(ctx.list.filters.value)) {
-    if (
-      rawValue === undefined ||
-      rawValue === null ||
-      rawValue === '' ||
-      (Array.isArray(rawValue) && rawValue.length === 0)
-    ) {
+    if (!hasNonEmptyFilterValue(rawValue)) {
       continue
     }
 

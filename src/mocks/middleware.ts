@@ -212,9 +212,13 @@ export function handleQueryError(error: unknown, request: Request): HttpResponse
   return errorResponse(500, 'INTERNAL_SERVER_ERROR', 'An unexpected error occurred', request)
 }
 
-export function resetAuthAndIdempotencyState(): void {
-  activeTokens.clear()
+export function clearIdempotencyCache(): void {
   idempotencyCache.clear()
   inFlightIdempotency.clear()
+}
+
+export function resetAuthAndIdempotencyState(): void {
+  activeTokens.clear()
+  clearIdempotencyCache()
   setRefreshSessionUser(null)
 }

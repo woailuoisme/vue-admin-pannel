@@ -1,13 +1,12 @@
 import { compact } from 'es-toolkit/array'
 
-function toAlternateArrayPaths(fieldName: string): string[] {
-  const candidates = [fieldName]
-  if (fieldName.includes('[')) {
-    candidates.push(fieldName.replace(/\[(\d+)\]/g, '.$1'))
-  } else if (/\.\d+(\.|$)/.test(fieldName)) {
-    candidates.push(fieldName.replace(/\.(\d+)(?=\.|$)/g, '[$1]'))
-  }
-  return candidates
+export function toAlternateArrayPaths(fieldName: string): string[] {
+  const candidates = new Set<string>([
+    fieldName,
+    fieldName.replace(/\[(\d+)\]/g, '.$1'),
+    fieldName.replace(/\.(\d+)(?=\.|$)/g, '[$1]'),
+  ])
+  return Array.from(candidates)
 }
 
 export function extractFormFieldErrors(

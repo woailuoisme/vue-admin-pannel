@@ -174,6 +174,36 @@ describe('DataTable composables, client engine, summaries & export utilities', (
     expect(nullableRes.items.map((r) => r.id)).toEqual(['1', '3'])
   })
 
+  it('filters ISO datetime columns accurately against YYYY-MM-DD bounds in executeClientQuery', () => {
+    const rows = [
+      { id: 'd1', createdAt: '2026-05-01T00:00:00.000Z' },
+      { id: 'd2', createdAt: '2026-05-01T23:59:59.000Z' },
+      { id: 'd3', createdAt: '2026-05-02T00:00:00.000Z' },
+      { id: 'd4', createdAt: '2026-05-05T12:00:00.000Z' },
+    ]
+
+    const exactDay = executeClientQuery(rows, {
+      page: 1,
+      pageSize: 10,
+      filters: { createdAt: '2026-05-01' },
+    })
+    expect(exactDay.items.map((r) => r.id)).toEqual(['d1', 'd2'])
+
+    const explicitEqDay = executeClientQuery(rows, {
+      page: 1,
+      pageSize: 10,
+      filters: { createdAt: '==2026-05-01' },
+    })
+    expect(explicitEqDay.items.map((r) => r.id)).toEqual(['d1', 'd2'])
+
+    const boundedRange = executeClientQuery(rows, {
+      page: 1,
+      pageSize: 10,
+      filters: { createdAt: { and: ['>=2026-05-02', '<=2026-05-05'] } },
+    })
+    expect(boundedRange.items.map((r) => r.id)).toEqual(['d3', 'd4'])
+  })
+
   it('computes sum, average, count, and range summaries accurately', () => {
     const rows = [{ amount: 10 }, { amount: 25 }, { amount: 40 }]
 

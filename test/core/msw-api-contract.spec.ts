@@ -378,5 +378,23 @@ describe('MSW + @msw/data api.md v1 contract', () => {
     }
     expect(prefixBody.items.length).toBeGreaterThan(0)
     expect(prefixBody.items.every((o) => o.orderNo.startsWith('ORD-'))).toBe(true)
+
+    const badNumRes = await fetch('/v1/products?filter[priceCents]=<>abc', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(badNumRes.status).toBe(400)
+
+    const showcaseOrderRes = await fetch('/v1/showcase/orders?preset=archived')
+    expect(showcaseOrderRes.status).toBe(200)
+    const showcaseOrder = (await showcaseOrderRes.json()) as { id: string; orderNo: string; status: string }
+    expect(showcaseOrder.orderNo).toBe('ORD-2025-1029')
+    expect(showcaseOrder.status).toBe('archived')
+
+    const serviceDateRes = await fetch(
+      '/v1/showcase/services?filter[updatedAt]=<=2099-12-31&filter[code]=<>NONEXISTENT',
+    )
+    expect(serviceDateRes.status).toBe(200)
+    const serviceDateBody = (await serviceDateRes.json()) as { items: unknown[] }
+    expect(serviceDateBody.items.length).toBeGreaterThan(0)
   })
 })

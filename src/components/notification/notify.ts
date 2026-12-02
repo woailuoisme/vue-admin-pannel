@@ -57,10 +57,13 @@ function dispatchNotification(
               action: {
                 label: singleAction.label,
                 onClick: () => {
-                  if (singleAction.markAsRead) {
+                  if (singleAction.markAsRead !== false) {
                     markNotificationAsRead(id)
                   }
                   void singleAction.onClick?.()
+                  if (singleAction.close !== false) {
+                    toast.dismiss?.(id)
+                  }
                 },
               },
             }

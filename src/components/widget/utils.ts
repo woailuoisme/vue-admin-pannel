@@ -60,9 +60,18 @@ export function normalizeSparklinePoints(
   return series.map((item) => (typeof item === 'number' ? { value: Number.isFinite(item) ? item : 0 } : item))
 }
 
-export function resolveChartConfigColor(config: ChartConfig, key: string, idx: number): string {
-  const entry = config[key]
-  if (entry && 'color' in entry && entry.color) return entry.color
+const CSS_IDENT_RE = /^[a-zA-Z0-9_-]+$/
+
+export function resolveChartConfigColor(config: ChartConfig, key: string | null | undefined, idx = 0): string {
+  const entry = key ? config[key] : undefined
+  if (key && entry && (('color' in entry && entry.color) || ('theme' in entry && entry.theme))) {
+    if (CSS_IDENT_RE.test(key)) return `var(--color-${key})`
+    return (
+      ('color' in entry ? entry.color : undefined) ??
+      ('theme' in entry ? (entry.theme?.light ?? entry.theme?.dark) : undefined) ??
+      WIDGET_PALETTE[idx % WIDGET_PALETTE.length]!
+    )
+  }
   return WIDGET_PALETTE[idx % WIDGET_PALETTE.length]!
 }
 
@@ -107,7 +116,7 @@ export function exportChartSvg(filename: string, containerEl: HTMLElement | null
   if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined' || !containerEl) {
     return false
   }
-  const svg = containerEl.querySelector('svg')
+  const svg = containerEl.querySelector('[data-slot="chart"] svg')
   if (!svg) return false
 
   const clone = svg.cloneNode(true) as SVGSVGElement

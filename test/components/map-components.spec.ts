@@ -191,13 +191,9 @@ import {
   type MapPointFeature,
 } from '@/components/map'
 import type { OrderDetail } from '@/features/orders/resource'
-import {
-  buildDashboardDensityGeoJson,
-  buildDashboardFulfillmentPoints,
-  getLocationPresets,
-  resolveOrderLogisticsTrace,
-} from '@/features/orders/logistics-geo'
+import { getLocationPresets, resolveOrderLogisticsTrace } from '@/features/orders/logistics-geo'
 import OrderLogisticsCard from '@/features/orders/OrderLogisticsCard.vue'
+import { buildDashboardDensityGeoJson, buildDashboardFulfillmentPoints } from '@/features/overview/fulfillment-map'
 
 afterEach(() => {
   i18n.global.locale.value = 'zh-CN'

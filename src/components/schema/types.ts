@@ -107,6 +107,20 @@ export type SchemaLayoutNode<TNode = SchemaTypedNode, TCtx = Record<string, unkn
   | SchemaCalloutConfig<TCtx>
   | SchemaTabsConfig<TNode, TCtx>
 
+export type SchemaLayoutKind = SchemaLayoutNode['kind']
+
+const SCHEMA_LAYOUT_KINDS = new Set<string>(['grid', 'section', 'fieldset', 'flex', 'callout', 'tabs'])
+
+export function isSchemaLayoutKind(kind: string): kind is SchemaLayoutKind {
+  return SCHEMA_LAYOUT_KINDS.has(kind)
+}
+
+export function isSchemaLayoutNode<TNode = SchemaTypedNode, TCtx = Record<string, unknown>>(node: {
+  kind: string
+}): node is SchemaLayoutNode<TNode, TCtx> {
+  return SCHEMA_LAYOUT_KINDS.has(node.kind)
+}
+
 export interface SchemaNodeBuilderLike<TNode = SchemaTypedNode> {
   toConfig: () => TNode
 }

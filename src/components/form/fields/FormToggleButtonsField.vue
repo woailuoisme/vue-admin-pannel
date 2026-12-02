@@ -109,7 +109,7 @@ function onUpdate(val: unknown) {
       :aria-label="opt.label"
       :class="cn('px-3 text-xs font-medium', opt.activeClass)"
     >
-      <component :is="opt.icon" v-if="opt.icon" />
+      <component :is="opt.icon" v-if="opt.icon" :data-icon="!config.hiddenButtonLabels ? 'inline-start' : undefined" />
       <span v-if="!config.hiddenButtonLabels">{{ opt.label }}</span>
     </ToggleGroupItem>
   </ToggleGroup>

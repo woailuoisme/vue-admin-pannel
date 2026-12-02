@@ -214,6 +214,53 @@ describe('Profile & Notifications pages', () => {
     wrapper.unmount()
   })
 
+  it('guards dirty ProfilePageView tab switches with confirmation and uses single floating UnsavedChangesBar', async () => {
+    const authStore = useAuthStore()
+    await authStore.signIn({
+      email: 'admin@example.com',
+      password: 'Admin123!',
+    })
+
+    const router = createTestRouter()
+    await router.push('/profile')
+    await router.isReady()
+
+    const confirmSpy = vi.spyOn(window, 'confirm')
+    try {
+      const wrapper = mount(ProfilePageView, {
+        attachTo: document.body,
+        global: { plugins: [i18n, router] },
+      })
+      await flushPromises()
+
+      // Before editing, hideSubmitFooter prevents inline save button from rendering
+      expect(wrapper.findAll('button[type="submit"]')).toHaveLength(0)
+
+      await wrapper.find('#sf-name').setValue('Unsaved Admin Name')
+      await flushPromises()
+      expect(document.body.querySelector('[data-slot="unsaved-changes-bar"]')).not.toBeNull()
+
+      const securityTab = wrapper.findAll('[role="tab"]').find((el) => el.text().includes('账号安全'))
+      expect(securityTab).toBeTruthy()
+
+      confirmSpy.mockReturnValueOnce(false)
+      securityTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+      await flushPromises()
+      expect(confirmSpy).toHaveBeenCalledTimes(1)
+      expect((wrapper.find('#sf-name').element as HTMLInputElement).value).toBe('Unsaved Admin Name')
+
+      confirmSpy.mockReturnValueOnce(true)
+      securityTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+      await flushPromises()
+      expect(confirmSpy).toHaveBeenCalledTimes(2)
+      expect(wrapper.find('#sf-currentPassword').exists()).toBe(true)
+
+      wrapper.unmount()
+    } finally {
+      confirmSpy.mockRestore()
+    }
+  })
+
   it('filters notifications with debounced search, batch-updates read/delete, and persists preferences', async () => {
     vi.useFakeTimers()
     const router = createTestRouter()

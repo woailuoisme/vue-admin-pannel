@@ -27,7 +27,7 @@ const badgeLabel = computed(() => (unreadCount.value > 99 ? '99+' : String(unrea
     <Badge
       v-if="unreadCount > 0"
       variant="destructive"
-      class="absolute -top-1 -right-1 h-4 min-w-4 justify-center px-1 text-[10px] leading-none"
+      class="absolute -top-1 -right-1 h-4 min-w-4 justify-center px-1 text-xs leading-none"
     >
       {{ badgeLabel }}
     </Badge>

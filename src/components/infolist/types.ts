@@ -8,19 +8,20 @@ import type {
   ImageDisplaySize,
   StatusDotTone,
 } from '@/components/display'
-import type {
-  BaseSchemaNode,
-  SchemaCalloutConfig,
-  SchemaFieldsetConfig,
-  SchemaFlexConfig,
-  SchemaGridConfig,
-  SchemaLayoutNode,
-  SchemaNodeBuilderLike,
-  SchemaNodeInput,
-  SchemaSectionConfig,
-  SchemaTabItemConfig,
-  SchemaTabsConfig,
-  SchemaTypedNode,
+import {
+  isSchemaLayoutKind,
+  type BaseSchemaNode,
+  type SchemaCalloutConfig,
+  type SchemaFieldsetConfig,
+  type SchemaFlexConfig,
+  type SchemaGridConfig,
+  type SchemaLayoutNode,
+  type SchemaNodeBuilderLike,
+  type SchemaNodeInput,
+  type SchemaSectionConfig,
+  type SchemaTabItemConfig,
+  type SchemaTabsConfig,
+  type SchemaTypedNode,
 } from '@/components/schema'
 import type { LayoutGridColumns } from '@/lib/layout-grid'
 import type { BadgeVariants } from '@/components/ui/badge'
@@ -63,6 +64,7 @@ export interface TextEntryConfig<TRecord = Record<string, unknown>, TValue = unk
   icon?: Component
   resolveIcon?: (value: TValue, record: TRecord) => Component | undefined
   dateTime?: boolean
+  dateTimePattern?: string
   since?: boolean
   money?: boolean | { cents?: boolean; currency?: string; locale?: string }
   number?: boolean | { decimals?: number; locale?: string; trend?: boolean }
@@ -248,14 +250,7 @@ export type InfolistNodeInput<TRecord = Record<string, unknown>> = SchemaNodeInp
 export type InfolistImageInput = DisplayImageInput
 
 export function isInfolistLayoutKind(kind: string): boolean {
-  return (
-    kind === 'grid' ||
-    kind === 'section' ||
-    kind === 'fieldset' ||
-    kind === 'flex' ||
-    kind === 'callout' ||
-    kind === 'tabs'
-  )
+  return isSchemaLayoutKind(kind)
 }
 
 export function isInfolistEntryNode<TRecord = Record<string, unknown>>(node: {

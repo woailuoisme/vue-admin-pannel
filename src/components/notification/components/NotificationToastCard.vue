@@ -34,7 +34,7 @@ const resolvedIcon = computed(() => icon ?? NOTIFICATION_STATUS_META[status].ico
 const iconClass = computed(() => NOTIFICATION_STATUS_META[status].iconClass)
 
 async function handleAction(action: NotificationAction) {
-  if (action.markAsRead) {
+  if (action.markAsRead !== false) {
     markNotificationAsRead(notificationId)
   }
   try {

@@ -6,7 +6,7 @@ import { Badge, type BadgeVariants } from '@/components/ui/badge'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
-import { STATUS_DOT_CLASSES, type StatusDotTone } from '@/components/display'
+import { StatusDot, type StatusDotTone } from '@/components/display'
 import { resolveLabel } from '@/lib/layout-grid'
 import type { FilterOption } from '../types'
 
@@ -104,11 +104,7 @@ async function handleSelect(nextVal: unknown) {
       "
       @click="startEditing"
     >
-      <span
-        v-if="statusDot"
-        :class="cn('inline-block size-2 shrink-0 rounded-full', STATUS_DOT_CLASSES[statusDot])"
-        aria-hidden="true"
-      />
+      <StatusDot v-if="statusDot" :tone="statusDot" />
       <Badge v-if="badgeVariant" :variant="badgeVariant">
         {{ currentLabel }}
       </Badge>

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
+import { computed, type Component } from 'vue'
 import type { Editor } from '@tiptap/core'
 import { Bold, Code, Italic, Strikethrough, Underline } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { Toggle } from '@/components/ui/toggle'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+
+type MarkName = 'bold' | 'italic' | 'underline' | 'strike' | 'code'
 
 interface MarkActionDescriptor {
-  name: 'bold' | 'italic' | 'underline' | 'strike' | 'code'
+  name: MarkName
   labelKey: string
   icon: Component
   run: (editor: Editor) => boolean
@@ -51,18 +53,34 @@ const { editor, disabled = false } = defineProps<{
 }>()
 
 const { t } = useI18n()
+
+const activeMarks = computed<MarkName[]>(() =>
+  MARK_ACTIONS.filter((item) => editor.isActive(item.name)).map((item) => item.name),
+)
+
+function onMarksChange(next: unknown) {
+  if (disabled || !Array.isArray(next)) return
+  const nextSet = new Set(next.map(String))
+  const prevSet = new Set<string>(activeMarks.value)
+  for (const item of MARK_ACTIONS) {
+    if (nextSet.has(item.name) !== prevSet.has(item.name)) {
+      item.run(editor)
+      break
+    }
+  }
+}
 </script>
 
 <template>
-  <Toggle
-    v-for="item in MARK_ACTIONS"
-    :key="item.name"
+  <ToggleGroup
+    type="multiple"
     size="sm"
-    :model-value="editor.isActive(item.name)"
     :disabled="disabled"
-    :aria-label="t(item.labelKey)"
-    @update:model-value="item.run(editor)"
+    :model-value="activeMarks"
+    @update:model-value="onMarksChange"
   >
-    <component :is="item.icon" />
-  </Toggle>
+    <ToggleGroupItem v-for="item in MARK_ACTIONS" :key="item.name" :value="item.name" :aria-label="t(item.labelKey)">
+      <component :is="item.icon" />
+    </ToggleGroupItem>
+  </ToggleGroup>
 </template>

@@ -7,7 +7,7 @@ import type {
   ColumnVisibilityState,
   GroupingState,
 } from '@tanstack/vue-table'
-import type { TableDensity, TableViewMode } from '../types'
+import type { TableDensity, TableSavedView, TableViewMode } from '../types'
 
 export interface TablePreferencesState {
   columnVisibility: ColumnVisibilityState
@@ -20,6 +20,7 @@ export interface TablePreferencesState {
   striped: boolean
   grouping: GroupingState
   groupsOnly: boolean
+  savedViews: TableSavedView[]
 }
 
 export interface UseTablePreferencesOptions {
@@ -63,6 +64,7 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
       striped: options.defaultStriped ?? false,
       grouping: options.defaultGrouping ? [...options.defaultGrouping] : [],
       groupsOnly: options.defaultGroupsOnly ?? false,
+      savedViews: [],
     },
     undefined,
     { mergeDefaults: true, flush: 'sync', listenToStorageChanges: false },
@@ -78,6 +80,7 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
   const striped = computed(() => storage.value.striped)
   const grouping = computed(() => storage.value.grouping)
   const groupsOnly = computed(() => storage.value.groupsOnly)
+  const savedViews = computed(() => storage.value.savedViews ?? [])
 
   function setColumnVisibility(next: ColumnVisibilityState) {
     storage.value = { ...storage.value, columnVisibility: { ...next } }
@@ -147,6 +150,22 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
     storage.value = { ...storage.value, groupsOnly: next }
   }
 
+  function saveView(view: TableSavedView) {
+    const existing = storage.value.savedViews ?? []
+    const normalizedName = view.name.trim().toLowerCase()
+    const idx = existing.findIndex((item) => item.id === view.id || item.name.trim().toLowerCase() === normalizedName)
+    const next = idx >= 0 ? existing.map((item, i) => (i === idx ? view : item)) : [...existing, view]
+    storage.value = { ...storage.value, savedViews: next }
+  }
+
+  function deleteView(id: string) {
+    const existing = storage.value.savedViews ?? []
+    storage.value = {
+      ...storage.value,
+      savedViews: existing.filter((item) => item.id !== id),
+    }
+  }
+
   function resetColumns() {
     const resetVisibility = options.defaultColumnVisibility ? { ...toValue(options.defaultColumnVisibility) } : {}
     storage.value = {
@@ -170,6 +189,7 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
     striped,
     grouping,
     groupsOnly,
+    savedViews,
     setColumnVisibility,
     setColumnOrder,
     setColumnSizing,
@@ -181,6 +201,8 @@ export function useTablePreferences(options: UseTablePreferencesOptions) {
     setStriped,
     setGrouping,
     setGroupsOnly,
+    saveView,
+    deleteView,
     resetColumns,
   }
 }

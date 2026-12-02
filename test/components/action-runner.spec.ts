@@ -316,4 +316,49 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     expect(clicked).toEqual(['a2:7'])
     wrapper.unmount()
   })
+
+  it('keeps modalState open and skips duplicate submission when another action is pending', async () => {
+    let resolveModal!: () => void
+    const submitHandler = vi.fn<(r: DemoRecord) => Promise<void>>(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveModal = resolve
+        }),
+    )
+
+    const editAction = Action.make<DemoRecord>('edit-note')
+      .label('编辑备注')
+      .modal({
+        title: '编辑备注',
+        schema: [TextInput.make('note').label('备注')],
+      })
+      .handler(submitHandler)
+
+    let runner!: ReturnType<typeof useActionRunner<DemoRecord>>
+    const Host = defineComponent({
+      setup() {
+        runner = useActionRunner<DemoRecord>()
+        return {}
+      },
+      template: '<div />',
+    })
+    const wrapper = mount(Host, { global: { plugins: [i18n] } })
+
+    const record: DemoRecord = { id: '9', name: 'Item', locked: false }
+    await runner.trigger(editAction, record)
+    expect(runner.modalOpen.value).toBe(true)
+
+    const firstSubmit = runner.submitModal({ note: 'first' })
+    expect(runner.isModalPending.value).toBe(true)
+
+    // Re-entrant submit while pending must keep modal open and not re-invoke handler
+    await runner.submitModal({ note: 'second' })
+    expect(submitHandler).toHaveBeenCalledTimes(1)
+    expect(runner.modalOpen.value).toBe(true)
+
+    resolveModal()
+    await firstSubmit
+    expect(runner.modalOpen.value).toBe(false)
+    wrapper.unmount()
+  })
 })

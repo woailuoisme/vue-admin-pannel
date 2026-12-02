@@ -3,7 +3,7 @@ import { FitMode } from '@unovis/ts'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GraphCanvas, SankeyCanvas, TreemapCanvas, type RelationNode } from '@/components/graph'
-import { resolveRelationColor } from '@/components/graph/utils'
+import { resolveRelationColor, unwrapRelationNode } from '@/components/graph/utils'
 import type { ChartConfig } from '@/components/ui/chart'
 
 const capturedProps = vi.hoisted(() => ({
@@ -134,6 +134,22 @@ describe('graph components (graph/, Unovis props, immutability)', () => {
     }
     expect(resolveRelationColor(cfg, '数码', 0)).toBe('var(--chart-3)')
     expect(resolveRelationColor(cfg, 'digital', 0)).toBe('var(--color-digital)')
+
+    // Preserves caller config entry instead of overwriting in TreemapCanvas & unwraps grouping nodes without id
+    const configWithCustomLabel: ChartConfig = {
+      数码: { label: '数码精选', color: 'var(--chart-5)' },
+    }
+    const configuredWrapper = mount(TreemapCanvas, {
+      props: {
+        data: [{ branch: '数码', leaf: '手机', value: 420 }],
+        layers: ['branch', 'leaf'],
+        config: configWithCustomLabel,
+      },
+    })
+    expect(configWithCustomLabel['数码']?.label).toBe('数码精选')
+    expect(unwrapRelationNode({ datum: { key: '数码', depth: 1 } })).toEqual({ key: '数码', depth: 1 })
+    expect(unwrapRelationNode({})).toBeNull()
+    configuredWrapper.unmount()
     wrapper.unmount()
   })
 })

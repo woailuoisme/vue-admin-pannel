@@ -1,8 +1,18 @@
 import { maxBy, minBy } from 'es-toolkit/array'
 import { mean, sum } from 'es-toolkit/math'
-import type { SummaryType, TableSummarizerConfig } from '../types'
+import { resolvePathValue } from '@/lib/path'
+import type { SummaryType, TableColumnMeta, TableSummarizerConfig } from '../types'
 
 export type SummaryResult = number | { min: number; max: number } | null
+
+export function resolveColumnRawValue<TData extends object>(
+  col: { id: string; accessorFn?: (row: TData, index: number) => unknown; columnDef: { meta?: unknown } },
+  row: TData,
+): unknown {
+  const meta = col.columnDef.meta as TableColumnMeta<TData> | undefined
+  const accessor = meta?.accessor ?? col.accessorFn
+  return accessor ? accessor(row, 0) : resolvePathValue(row, col.id)
+}
 
 export function computeSummaryValue<TData extends object>(
   rows: readonly TData[],

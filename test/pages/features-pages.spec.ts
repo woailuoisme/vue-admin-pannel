@@ -55,10 +55,10 @@ function createOverviewSample(range: '7d' | '30d' | '90d'): OverviewResponse {
       totalUsers: 20,
     },
     trend: [
-      { date: '2026-11-20', revenueYuan: 620, orders: 12 },
-      { date: '2026-11-21', revenueYuan: 840, orders: 16 },
+      { date: '2026-11-20', revenueCents: 62000, orders: 12 },
+      { date: '2026-11-21', revenueCents: 84000, orders: 16 },
     ],
-    categoryDistribution: [{ category: '外设', revenueYuan: 1460 }],
+    categoryDistribution: [{ category: '外设', revenueCents: 146000 }],
     recentOrders: [
       {
         id: 'ord_1',
@@ -194,6 +194,32 @@ describe('Features: auth & overview modules', () => {
       expect(mockFetchOverview).toHaveBeenCalledWith('7d', expect.any(AbortSignal))
     })
     await flushPromises()
+    wrapper.unmount()
+  })
+
+  it('surfaces ErrorAlert and retry handlers when OverviewDashboard query fails', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const { router } = createTestRouter('/')
+    await router.push('/')
+    await router.isReady()
+
+    mockFetchOverview.mockRejectedValueOnce(new Error('Overview backend unavailable'))
+
+    const wrapper = mount(OverviewDashboard, {
+      global: {
+        plugins: [i18n, router, [VueQueryPlugin, { queryClient }]],
+        stubs: {
+          OverviewFulfillmentMapCard: { template: '<div data-test="map-stub" />' },
+        },
+      },
+    })
+
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Overview backend unavailable')
+    })
+    expect(wrapper.text()).toContain(i18n.global.t('actions.retry'))
     wrapper.unmount()
   })
 })

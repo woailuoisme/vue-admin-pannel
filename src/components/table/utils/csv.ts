@@ -1,9 +1,8 @@
 import type { Table } from '@tanstack/vue-table'
 import { downloadCsvText, escapeCsvCell } from '@/lib/csv'
-import { resolvePathValue } from '@/lib/path'
 import type { AdminTableFeatures } from '../features'
 import type { CsvColumnDef, TableColumnMeta } from '../types'
-import { resolveColumnLabel } from './summary'
+import { resolveColumnLabel, resolveColumnRawValue } from './summary'
 
 function stringifyCsvValue(raw: unknown): string | number | boolean | null | undefined {
   if (raw === undefined || raw === null) return ''
@@ -22,7 +21,6 @@ export function deriveCsvColumnsFromTable<TData extends object>(
   for (const col of table.getVisibleLeafColumns()) {
     const meta = col.columnDef.meta as TableColumnMeta<TData> | undefined
     if (meta?.exportable === false) continue
-    const accessorFn = meta?.accessor ?? col.accessorFn
     result.push({
       key: col.id,
       header: resolveColumnLabel(col),
@@ -30,8 +28,7 @@ export function deriveCsvColumnsFromTable<TData extends object>(
         if (meta?.exportValue) {
           return meta.exportValue(row)
         }
-        const raw = accessorFn ? accessorFn(row, 0) : resolvePathValue(row, col.id)
-        return stringifyCsvValue(raw)
+        return stringifyCsvValue(resolveColumnRawValue(col, row))
       },
     })
   }

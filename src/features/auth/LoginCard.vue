@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { isApiError } from '@/lib/api-error'
-import { i18n } from '@/locales'
+import { createEmailSchema, zMsg } from '@/lib/validation'
 import { useAuthStore } from '@/stores/auth'
 
 type LoginFormValues = {
@@ -21,8 +21,8 @@ type LoginFormValues = {
 }
 
 const loginSchema = z.object({
-  email: z.email({ error: () => i18n.global.t('validation.emailInvalid') }),
-  password: z.string().min(6, { error: () => i18n.global.t('validation.passwordMin') }),
+  email: createEmailSchema(),
+  password: z.string().min(6, zMsg('validation.passwordMin')),
 })
 
 const authStore = useAuthStore()
@@ -72,7 +72,7 @@ const schema = computed<FormSchemaInput<LoginFormValues>[]>(() => [
     .email()
     .autocomplete('email')
     .label(() => t('auth.email'))
-    .placeholder('admin@example.com')
+    .placeholder(() => t('auth.emailPlaceholder'))
     .required(),
   TextInput.make<LoginFormValues>('password')
     .password()

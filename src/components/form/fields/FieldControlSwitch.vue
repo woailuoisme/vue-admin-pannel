@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue'
+import { computed } from 'vue'
 import { RenderVNode } from '@/components/schema'
 import { resolveReactiveOpt } from '@/lib/layout-grid'
 import type { FormFieldConfig, FormValues } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
+import { FormCodeField, FormFileUploadField, FormMarkdownField, FormRichEditorField } from './async-fields'
 import FormBuilderField from './FormBuilderField.vue'
 import FormCheckboxListField from './FormCheckboxListField.vue'
-import FormCodeField from './FormCodeField.vue'
 import FormColorPickerField from './FormColorPickerField.vue'
 import FormComboboxField from './FormComboboxField.vue'
 import FormDatePickerField from './FormDatePickerField.vue'
@@ -23,10 +23,6 @@ import FormTextField from './FormTextField.vue'
 import FormTextareaField from './FormTextareaField.vue'
 import FormToggleButtonsField from './FormToggleButtonsField.vue'
 import { toKeyValueRecord } from './string-record'
-
-const FormFileUploadField = defineAsyncComponent(() => import('./FormFileUploadField.vue'))
-const FormMarkdownField = defineAsyncComponent(() => import('./FormMarkdownField.vue'))
-const FormRichEditorField = defineAsyncComponent(() => import('./FormRichEditorField.vue'))
 
 const {
   id,

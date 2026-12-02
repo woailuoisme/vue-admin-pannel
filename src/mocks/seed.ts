@@ -1,4 +1,7 @@
+import { utc } from '@date-fns/utc'
 import { fakerZH_CN as faker } from '@faker-js/faker'
+import { format } from 'date-fns'
+import { subUtcDaysIso } from '@/lib/date'
 import type { CategoryRecord, OrderItemRecord, OrderRecord, ProductRecord, UserRecord } from './db'
 
 export interface SeedDataset {
@@ -12,9 +15,7 @@ export interface SeedDataset {
 const FAKER_SEED = 20261125
 
 export function isoDaysAgo(daysAgo: number, hourOffset = 10, minuteOffset = 15): string {
-  const date = new Date(Date.now() - daysAgo * 86_400_000)
-  date.setUTCHours(hourOffset, minuteOffset, 0, 0)
-  return date.toISOString()
+  return subUtcDaysIso(daysAgo, hourOffset, minuteOffset)
 }
 
 function buildAnchorUsers(baseCreated: string): UserRecord[] {
@@ -764,7 +765,7 @@ function createSeedOrders(
           : faker.number.int({ min: 90, max: 179 })
 
     const hourOffset = faker.number.int({ min: 0, max: 23 })
-    const dateStamp = isoDaysAgo(daysAgo, hourOffset).slice(0, 10).replace(/-/g, '')
+    const dateStamp = format(isoDaysAgo(daysAgo, hourOffset), 'yyyyMMdd', { in: utc })
     const pickedProducts = faker.helpers.arrayElements(orderableProducts, { min: 1, max: 3 })
     const user = faker.helpers.arrayElement(users)
 

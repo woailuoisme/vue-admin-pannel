@@ -18,10 +18,11 @@ interface EditablePendingState {
 }
 
 const tableTrackers = new WeakMap<object, EditablePendingState>()
+const fallbackTracker: EditablePendingState = reactive({ pendingKeys: new Set<string>() })
 
 function getPendingTracker(table?: object): EditablePendingState {
   if (!table) {
-    return reactive({ pendingKeys: new Set<string>() })
+    return fallbackTracker
   }
   const existing = tableTrackers.get(table)
   if (existing) return existing
@@ -67,12 +68,16 @@ abstract class EditableColumn<TData extends object, TValue, TNext> extends BaseC
     return this
   }
 
+  protected pendingKey(rowId: string): string {
+    return `${this.columnId}:${rowId}`
+  }
+
   protected getTracker(table?: object): EditablePendingState {
     return getPendingTracker(table)
   }
 
   protected isRowDisabled(rowId: string, row: TData, table?: object): boolean {
-    return getPendingTracker(table).pendingKeys.has(rowId) || Boolean(this.disabledResolver?.(row))
+    return getPendingTracker(table).pendingKeys.has(this.pendingKey(rowId)) || Boolean(this.disabledResolver?.(row))
   }
 }
 
@@ -100,7 +105,7 @@ abstract class EditableBooleanColumn<TData extends object, TValue = boolean> ext
       ariaLabel: this.ariaLabelResolver?.(row) ?? resolveText(this.headerText),
       onToggle: (nextVal: boolean) => {
         if (!this.updateHandler) return
-        void runCellMutation(tracker, rowId, () => this.updateHandler!(row, nextVal))
+        void runCellMutation(tracker, this.pendingKey(rowId), () => this.updateHandler!(row, nextVal))
       },
     })
 
@@ -220,7 +225,8 @@ export class SelectColumn<TData extends object = Record<string, unknown>, TValue
       statusDot: resolvedDot,
       disabled: this.isRowDisabled(rowId, row, ctx.table),
       ariaLabel: resolveText(this.headerText),
-      onCommit: (nextVal: string) => runCellMutation(tracker, rowId, () => this.updateHandler?.(row, nextVal), true),
+      onCommit: (nextVal: string) =>
+        runCellMutation(tracker, this.pendingKey(rowId), () => this.updateHandler?.(row, nextVal), true),
     })
 
     // Omit statusDot from wrapper when EditableSelectCell already renders it inside the trigger
@@ -315,7 +321,7 @@ export class TextInputColumn<
       ariaLabel: resolveText(this.headerText),
       validate: this.validateFn ? (val: string) => this.validateFn!(val, row) : undefined,
       onCommit: (nextValue: string) =>
-        runCellMutation(tracker, rowId, () => this.updateHandler?.(row, nextValue), true),
+        runCellMutation(tracker, this.pendingKey(rowId), () => this.updateHandler?.(row, nextValue), true),
     })
 
     return renderCellShell(row, value, coreNode, this.getShellOptions())

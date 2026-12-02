@@ -4,7 +4,12 @@ import { notify } from '@/components/notification'
 import type { NotificationCategory, NotificationStatus } from '@/components/notification/types'
 import { resourceKeys } from '@/components/resource'
 import { useAuthStore } from '@/stores/auth'
-import type { RealtimeEnvelope } from '@/types/realtime'
+import type {
+  RealtimeDomainEvent,
+  RealtimeEnvelope,
+  RealtimeNotificationEvent,
+  RealtimeResourceEvent,
+} from '@/types/realtime'
 import { useCentrifuge, useChannelSubscription } from './useCentrifuge'
 
 const VALID_STATUSES = new Set<NotificationStatus>(['info', 'success', 'warning', 'danger'])
@@ -12,6 +17,23 @@ const VALID_CATEGORIES = new Set<NotificationCategory>(['orders', 'inventory', '
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function isNotificationEvent(
+  data: Record<string, unknown>,
+): data is RealtimeNotificationEvent & Record<string, unknown> {
+  return data.type === 'notification.created' && typeof data.title === 'string'
+}
+
+function isResourceEvent(data: Record<string, unknown>): data is RealtimeResourceEvent & Record<string, unknown> {
+  return data.type === 'resource.invalidated' && typeof data.resource === 'string'
+}
+
+function resolveRealtimeEvent(raw: unknown): RealtimeDomainEvent | null {
+  if (!isRecord(raw) || typeof raw.type !== 'string') return null
+  if (isNotificationEvent(raw)) return raw
+  if (isResourceEvent(raw)) return raw
+  return null
 }
 
 function resolveNotificationStatus(raw: unknown): NotificationStatus {
@@ -53,28 +75,26 @@ export function useRealtimeBridge() {
   const broadcastChannel = computed(() => (authStore.isAuthenticated ? 'admin:events' : null))
 
   function handleEnvelope(envelope: RealtimeEnvelope) {
-    const data = envelope.data
-    if (!isRecord(data) || typeof data.type !== 'string') {
+    const event = resolveRealtimeEvent(envelope.data)
+    if (!event) {
       return
     }
 
-    if (data.type === 'notification.created' && typeof data.title === 'string') {
+    if (event.type === 'notification.created') {
       notify({
-        id: typeof data.id === 'string' ? data.id : envelope.id,
-        title: data.title,
-        body: typeof data.body === 'string' ? data.body : undefined,
-        status: resolveNotificationStatus(data.status),
-        category: resolveNotificationCategory(data.category),
-        inbox: data.inbox !== false,
+        id: typeof event.id === 'string' ? event.id : envelope.id,
+        title: event.title,
+        body: typeof event.body === 'string' ? event.body : undefined,
+        status: resolveNotificationStatus(event.status),
+        category: resolveNotificationCategory(event.category),
+        inbox: event.inbox !== false,
       }).send()
       return
     }
 
-    if (data.type === 'resource.invalidated' && typeof data.resource === 'string') {
-      void queryClient.invalidateQueries({
-        queryKey: [...resourceKeys.all(data.resource)],
-      })
-    }
+    void queryClient.invalidateQueries({
+      queryKey: [...resourceKeys.all(event.resource)],
+    })
   }
 
   useChannelSubscription(personalChannel, handleEnvelope, {

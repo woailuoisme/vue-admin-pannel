@@ -11,6 +11,7 @@ import { FieldGroup } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import SchemaNodeRenderer from './SchemaNodeRenderer.vue'
+import UnsavedChangesBar from './UnsavedChangesBar.vue'
 import { resolveFormNodes, hasWizardNode } from './schema-utils'
 import type { FormOperation, FormSchemaInput, FormSchemaNode, FormValidateMode, FormValues } from './types'
 import { provideFormSchemaContext, useFormSchema, type FormSchemaContext } from './useFormSchema'
@@ -27,6 +28,7 @@ const {
   onSubmit = undefined,
   submitLabel = undefined,
   hideSubmitFooter = false,
+  floatingUnsavedBar = false,
   class: className = undefined,
 } = defineProps<{
   schema: readonly FormSchemaInput<TValues>[]
@@ -40,6 +42,7 @@ const {
   onSubmit?: (values: TValues) => Promise<void> | void
   submitLabel?: string
   hideSubmitFooter?: boolean
+  floatingUnsavedBar?: boolean
   class?: string
 }>()
 
@@ -130,6 +133,7 @@ defineExpose({
   setFieldValue: (name: string, val: unknown) => resolvedContext.setFieldValue(name, val),
   isSubmitting: resolvedContext.isSubmitting,
   isDirty: resolvedContext.isDirty,
+  hasActiveUploads: resolvedContext.hasActiveUploads,
   values: resolvedContext.values,
 })
 </script>
@@ -163,5 +167,15 @@ defineExpose({
     </slot>
 
     <ActionModalHost v-if="ownsActionHost" :runner="formActionRunner" />
+
+    <UnsavedChangesBar
+      v-if="floatingUnsavedBar && !hasWizard && !isViewOnly"
+      :dirty="resolvedContext.isDirty.value"
+      :submitting="resolvedContext.isSubmitting.value"
+      :disabled="resolvedContext.hasActiveUploads.value"
+      :save-label="submitLabel"
+      @discard="resolvedContext.reset()"
+      @save="handleFormSubmit"
+    />
   </form>
 </template>

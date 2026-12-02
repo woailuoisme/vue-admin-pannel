@@ -13,6 +13,7 @@ import {
   RotateCcw,
 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { SafeTooltip } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -22,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from 'cn'
 import type { AdminTableFeatures } from '../features'
 import { useDataTableContext } from '../context'
@@ -78,44 +78,39 @@ const headerAlignClass = computed(() => {
       <FlexRender :header="header" />
     </span>
 
-    <Tooltip v-if="isActionsCol && canPin">
-      <TooltipTrigger as-child>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          :aria-label="isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')"
-          :class="
-            cn(
-              'transition-opacity',
-              isPinned === 'end'
-                ? 'text-primary opacity-100'
-                : 'text-muted-foreground opacity-45 hover:opacity-100 focus-visible:opacity-100',
-            )
-          "
-          @click="toggleActionsPin"
-        >
-          <PinOff v-if="isPinned === 'end'" />
-          <Pin v-else />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>
-        {{ isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight') }}
-      </TooltipContent>
-    </Tooltip>
+    <SafeTooltip
+      v-if="isActionsCol && canPin"
+      :content="isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')"
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        :aria-label="isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')"
+        :class="
+          cn(
+            'transition-opacity',
+            isPinned === 'end'
+              ? 'text-primary opacity-100'
+              : 'text-muted-foreground opacity-45 hover:opacity-100 focus-visible:opacity-100',
+          )
+        "
+        @click="toggleActionsPin"
+      >
+        <PinOff v-if="isPinned === 'end'" />
+        <Pin v-else />
+      </Button>
+    </SafeTooltip>
 
-    <Tooltip v-if="meta?.headerTooltip">
-      <TooltipTrigger as-child>
-        <button
-          type="button"
-          class="inline-flex shrink-0 items-center rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-          :aria-label="meta.headerTooltip"
-        >
-          <HelpCircle class="size-3.5" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent class="max-w-xs">{{ meta.headerTooltip }}</TooltipContent>
-    </Tooltip>
+    <SafeTooltip v-if="meta?.headerTooltip" :content="meta.headerTooltip">
+      <button
+        type="button"
+        class="inline-flex shrink-0 items-center rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+        :aria-label="meta.headerTooltip"
+      >
+        <HelpCircle class="size-3.5" />
+      </button>
+    </SafeTooltip>
 
     <DropdownMenu v-if="showMenu">
       <DropdownMenuTrigger as-child>

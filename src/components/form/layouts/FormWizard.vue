@@ -28,6 +28,7 @@ const { config } = defineProps<{
 const { t } = useI18n()
 const ctx = useFormSchemaContext()
 const currentStep = shallowRef(1)
+const maxUnlockedStep = shallowRef(1)
 /** 1 = 前进，-1 = 后退，用于决定步骤切换的位移方向（含点击 Stepper 跳转） */
 const direction = shallowRef<1 | -1>(1)
 /** 步骤切换过渡期间的导航锁，避免旧步骤尚未卸载时再次提交校验而跳过新步骤 */
@@ -65,6 +66,28 @@ const TRANSITION_GUARD_MS = 300
 
 watch(currentStep, (next, prev) => {
   direction.value = next >= prev ? 1 : -1
+  if (next > maxUnlockedStep.value) {
+    maxUnlockedStep.value = next
+  }
+})
+
+watch([() => ctx.submissionAttempts.value, () => ctx.serverErrors.value], () => {
+  if (ctx.submissionAttempts.value === 0 && Object.keys(ctx.serverErrors.value).length === 0) return
+  for (let idx = 0; idx < resolvedSteps.value.length; idx += 1) {
+    const step = resolvedSteps.value[idx]!
+    const targetFields = step.raw.validateFields ?? collectFieldNames(step.raw.children)
+    const hasErr = targetFields.some((name) => {
+      const meta = ctx.form.getFieldMeta(name)
+      return ctx.getFieldErrors(name, meta?.errors ?? [], true).length > 0
+    })
+    if (hasErr) {
+      if (idx + 1 !== currentStep.value) {
+        ctx.revealFields(targetFields)
+        currentStep.value = idx + 1
+      }
+      break
+    }
+  }
 })
 
 onScopeDispose(() => clearTimeout(transitionTimer))
@@ -77,23 +100,26 @@ function beginTransition() {
   }, TRANSITION_GUARD_MS)
 }
 
-async function goNext() {
-  const step = activeStep.value
-  if (!step || isLast.value || isTransitioning.value) return
-
+async function validateStepFields(stepIndex: number): Promise<boolean> {
+  const step = resolvedSteps.value[stepIndex]
+  if (!step) return true
   const targetFields = step.raw.validateFields ?? collectFieldNames(step.raw.children)
-  if (targetFields.length > 0) {
-    await ctx.form.validate('submit')
-    const hasStepError = targetFields.some((name) => {
-      const meta = ctx.form.getFieldMeta(name)
-      const errors = ctx.getFieldErrors(name, meta?.errors ?? [], true)
-      return errors.length > 0
-    })
-    if (hasStepError) {
-      ctx.revealFields(targetFields)
-      return
-    }
+  if (targetFields.length === 0) return true
+  await ctx.form.validate('submit')
+  const hasStepError = targetFields.some((name) => {
+    const meta = ctx.form.getFieldMeta(name)
+    return ctx.getFieldErrors(name, meta?.errors ?? [], true).length > 0
+  })
+  if (hasStepError) {
+    ctx.revealFields(targetFields)
+    return false
   }
+  return true
+}
+
+async function goNext() {
+  if (isLast.value || isTransitioning.value) return
+  if (!(await validateStepFields(activeIndex.value))) return
   beginTransition()
   currentStep.value += 1
 }
@@ -103,15 +129,27 @@ function goPrev() {
   beginTransition()
   currentStep.value -= 1
 }
+
+async function handleStepUpdate(next: number | undefined) {
+  if (next === undefined || next === currentStep.value || isTransitioning.value) return
+  if (next < 1 || next > resolvedSteps.value.length) return
+  if (next > currentStep.value) {
+    if (next > maxUnlockedStep.value) return
+    if (!(await validateStepFields(activeIndex.value))) return
+  }
+  beginTransition()
+  currentStep.value = next
+}
 </script>
 
 <template>
   <div :class="cn('@container col-span-full flex flex-col gap-5', spanClass)">
-    <Stepper v-model="currentStep" class="w-full">
+    <Stepper :model-value="currentStep" class="w-full" @update:model-value="handleStepUpdate">
       <StepperItem
         v-for="(step, idx) in resolvedSteps"
         :key="step.key"
         :step="idx + 1"
+        :disabled="idx + 1 > maxUnlockedStep"
         class="relative flex w-full flex-col items-center justify-center"
       >
         <StepperSeparator

@@ -1,6 +1,29 @@
-import { inject } from 'vue'
+import { inject, provide, type InjectionKey, type Ref } from 'vue'
 import { RESOURCE_CONTEXT_KEY, type ResourcePluginContext } from '../plugin'
-import type { AnyResourceDefinition, DataProvider, ResourceAction } from '../types'
+import type {
+  AnyResourceDefinition,
+  DataProvider,
+  ResourceAction,
+  ResourceOptimisticPatchInput,
+  ResourceRecord,
+} from '../types'
+
+export interface ResourceShowScope {
+  deps: unknown
+  updating: Readonly<Ref<boolean>>
+  onOptimisticPatch: (input: ResourceOptimisticPatchInput<ResourceRecord, object>) => Promise<unknown>
+  can: (action: ResourceAction, record?: ResourceRecord) => boolean
+}
+
+const RESOURCE_SHOW_SCOPE_KEY: InjectionKey<ResourceShowScope> = Symbol('resource-show-scope')
+
+export function provideResourceShowScope(scope: ResourceShowScope): void {
+  provide(RESOURCE_SHOW_SCOPE_KEY, scope)
+}
+
+export function tryUseResourceShowScope(): ResourceShowScope | null {
+  return inject(RESOURCE_SHOW_SCOPE_KEY, null)
+}
 
 /** 注入当前应用级或作用域级 Resource 上下文 */
 export function useResourcePluginContext(): ResourcePluginContext {

@@ -1,4 +1,5 @@
 import { fakerZH_CN as faker } from '@faker-js/faker'
+import { subHours, subMinutes } from 'date-fns'
 import { MAP_TONE_HEX } from '@/components/map'
 import type {
   ShowcaseChannelShare,
@@ -48,107 +49,109 @@ const SCATTER_POINTS: readonly ShowcaseScatterPoint[] = [
   { step: 7, throughput: 440, cost: 96 },
 ]
 
-/** 固定锚点行：保证演练页的核心示例与端到端测试稳定 */
-const ANCHOR_SERVICES: readonly ShowcaseServiceRow[] = [
-  {
-    id: 'srv-1',
-    code: 'EDGE-SH-01',
-    name: '华东边缘推理网关集群（主节点）',
-    ownerEmail: 'edge-ops@example.com',
-    avatarUrl: 'https://picsum.photos/seed/showcase-avatar-1/120/120',
-    coverUrl: 'https://picsum.photos/seed/showcase-cover-1/240/240',
-    bannerUrl: 'https://picsum.photos/seed/showcase-banner-1/320/180',
-    galleryUrls: [
-      { src: 'https://picsum.photos/seed/showcase-gallery-1/240/240', alt: '机房机柜视图' },
-      { url: 'https://picsum.photos/seed/showcase-gallery-2/240/240', alt: '全球拓扑节点' },
-      'https://picsum.photos/seed/showcase-gallery-3/240/240',
-      'https://picsum.photos/seed/showcase-gallery-4/240/240',
-    ],
-    tags: ['HTTPS/3', 'Anycast', 'WAF', 'AutoScale'],
-    category: '网关集群',
-    status: 'online',
-    enabled: true,
-    verified: true,
-    slaScore: 99.95,
-    rating: 4.9,
-    reviewCount: 248,
-    monthlyCostCents: 486000,
-    capacityPct: 72,
-    latencyMs: 18,
-    latencyTrend: [24, 22, 20, 19, 18],
-    growthDelta: 14.8,
-    weightOrder: 10,
-    accentHex: '#2563eb',
-    docsUrl: 'https://docs.example.com/edge-gateway',
-    supportPhone: '+86-400-880-0101',
-    updatedAt: new Date(Date.now() - 3 * 60_000).toISOString(),
-    region: 'cn-east',
-    tierLabel: 'Tier-0 核心',
-  },
-  {
-    id: 'srv-2',
-    code: 'VEC-SZ-04',
-    name: '华南多模态向量检索服务',
-    ownerEmail: 'search-team@example.com',
-    avatarUrl: 'https://picsum.photos/seed/showcase-avatar-2/120/120',
-    coverUrl: 'https://picsum.photos/seed/showcase-cover-2/240/240',
-    bannerUrl: 'https://picsum.photos/seed/showcase-banner-2/320/180',
-    galleryUrls: [
-      { src: 'https://picsum.photos/seed/showcase-gallery-5/240/240', alt: 'GPU 算力集群' },
-      { src: 'https://picsum.photos/seed/showcase-gallery-6/240/240', alt: '链路压测监控' },
-    ],
-    tags: ['HNSW', 'SIMD', 'GPU'],
-    category: '检索引擎',
-    status: 'degraded',
-    enabled: true,
-    verified: false,
-    slaScore: 97.4,
-    rating: 4.1,
-    reviewCount: 64,
-    monthlyCostCents: 318500,
-    capacityPct: 88,
-    latencyMs: 46,
-    latencyTrend: [31, 35, 39, 43, 46],
-    growthDelta: -3.2,
-    weightOrder: 20,
-    accentHex: '#16a34a',
-    docsUrl: 'https://docs.example.com/vector-search',
-    supportPhone: '+86-400-880-0202',
-    updatedAt: new Date(Date.now() - 25 * 60_000).toISOString(),
-    region: 'cn-south',
-    tierLabel: 'Tier-1 标准',
-  },
-  {
-    id: 'srv-3',
-    code: 'OBS-BJ-07',
-    name: '华北可观测性指标汇聚总线',
-    ownerEmail: 'observability@example.com',
-    avatarUrl: 'https://picsum.photos/seed/showcase-avatar-3/120/120',
-    coverUrl: 'https://picsum.photos/seed/showcase-cover-3/240/240',
-    bannerUrl: 'https://picsum.photos/seed/showcase-banner-3/320/180',
-    galleryUrls: [{ src: 'https://picsum.photos/seed/showcase-gallery-7/240/240', alt: '监控大屏' }],
-    tags: ['Metrics', 'OTel', 'Retention'],
-    category: '可观测性',
-    status: 'maintenance',
-    enabled: false,
-    verified: true,
-    slaScore: 95.2,
-    rating: 3.8,
-    reviewCount: 21,
-    monthlyCostCents: 128900,
-    capacityPct: 41,
-    latencyMs: 62,
-    latencyTrend: [58, 60, 61, 63, 62],
-    growthDelta: 2.4,
-    weightOrder: 30,
-    accentHex: '#7c3aed',
-    docsUrl: 'https://docs.example.com/observability-bus',
-    supportPhone: '+86-400-880-0303',
-    updatedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-    region: 'cn-north',
-    tierLabel: 'Tier-2 平台',
-  },
-]
+/** 固定锚点行工厂：每次重置时动态生成基准时间并深克隆，保证测试与重置无可变引用泄漏 */
+function createAnchorServices(now = new Date()): ShowcaseServiceRow[] {
+  return [
+    {
+      id: 'srv-1',
+      code: 'EDGE-SH-01',
+      name: '华东边缘推理网关集群（主节点）',
+      ownerEmail: 'edge-ops@example.com',
+      avatarUrl: 'https://picsum.photos/seed/showcase-avatar-1/120/120',
+      coverUrl: 'https://picsum.photos/seed/showcase-cover-1/240/240',
+      bannerUrl: 'https://picsum.photos/seed/showcase-banner-1/320/180',
+      galleryUrls: [
+        { src: 'https://picsum.photos/seed/showcase-gallery-1/240/240', alt: '机房机柜视图' },
+        { url: 'https://picsum.photos/seed/showcase-gallery-2/240/240', alt: '全球拓扑节点' },
+        'https://picsum.photos/seed/showcase-gallery-3/240/240',
+        'https://picsum.photos/seed/showcase-gallery-4/240/240',
+      ],
+      tags: ['HTTPS/3', 'Anycast', 'WAF', 'AutoScale'],
+      category: '网关集群',
+      status: 'online',
+      enabled: true,
+      verified: true,
+      slaScore: 99.95,
+      rating: 4.9,
+      reviewCount: 248,
+      monthlyCostCents: 486000,
+      capacityPct: 72,
+      latencyMs: 18,
+      latencyTrend: [24, 22, 20, 19, 18],
+      growthDelta: 14.8,
+      weightOrder: 10,
+      accentHex: '#2563eb',
+      docsUrl: 'https://docs.example.com/edge-gateway',
+      supportPhone: '+86-400-880-0101',
+      updatedAt: subMinutes(now, 3).toISOString(),
+      region: 'cn-east',
+      tierLabel: 'Tier-0 核心',
+    },
+    {
+      id: 'srv-2',
+      code: 'VEC-SZ-04',
+      name: '华南多模态向量检索服务',
+      ownerEmail: 'search-team@example.com',
+      avatarUrl: 'https://picsum.photos/seed/showcase-avatar-2/120/120',
+      coverUrl: 'https://picsum.photos/seed/showcase-cover-2/240/240',
+      bannerUrl: 'https://picsum.photos/seed/showcase-banner-2/320/180',
+      galleryUrls: [
+        { src: 'https://picsum.photos/seed/showcase-gallery-5/240/240', alt: 'GPU 算力集群' },
+        { src: 'https://picsum.photos/seed/showcase-gallery-6/240/240', alt: '链路压测监控' },
+      ],
+      tags: ['HNSW', 'SIMD', 'GPU'],
+      category: '检索引擎',
+      status: 'degraded',
+      enabled: true,
+      verified: false,
+      slaScore: 97.4,
+      rating: 4.1,
+      reviewCount: 64,
+      monthlyCostCents: 318500,
+      capacityPct: 88,
+      latencyMs: 46,
+      latencyTrend: [31, 35, 39, 43, 46],
+      growthDelta: -3.2,
+      weightOrder: 20,
+      accentHex: '#16a34a',
+      docsUrl: 'https://docs.example.com/vector-search',
+      supportPhone: '+86-400-880-0202',
+      updatedAt: subMinutes(now, 25).toISOString(),
+      region: 'cn-south',
+      tierLabel: 'Tier-1 标准',
+    },
+    {
+      id: 'srv-3',
+      code: 'OBS-BJ-07',
+      name: '华北可观测性指标汇聚总线',
+      ownerEmail: 'observability@example.com',
+      avatarUrl: 'https://picsum.photos/seed/showcase-avatar-3/120/120',
+      coverUrl: 'https://picsum.photos/seed/showcase-cover-3/240/240',
+      bannerUrl: 'https://picsum.photos/seed/showcase-banner-3/320/180',
+      galleryUrls: [{ src: 'https://picsum.photos/seed/showcase-gallery-7/240/240', alt: '监控大屏' }],
+      tags: ['Metrics', 'OTel', 'Retention'],
+      category: '可观测性',
+      status: 'maintenance',
+      enabled: false,
+      verified: true,
+      slaScore: 95.2,
+      rating: 3.8,
+      reviewCount: 21,
+      monthlyCostCents: 128900,
+      capacityPct: 41,
+      latencyMs: 62,
+      latencyTrend: [58, 60, 61, 63, 62],
+      growthDelta: 2.4,
+      weightOrder: 30,
+      accentHex: '#7c3aed',
+      docsUrl: 'https://docs.example.com/observability-bus',
+      supportPhone: '+86-400-880-0303',
+      updatedAt: subHours(now, 2).toISOString(),
+      region: 'cn-north',
+      tierLabel: 'Tier-2 平台',
+    },
+  ]
+}
 
 const ACTIVE_ORDER: ShowcaseOrderRecord = {
   id: 'inf-101',
@@ -156,7 +159,7 @@ const ACTIVE_ORDER: ShowcaseOrderRecord = {
   status: 'published',
   verified: true,
   amountCents: 389900,
-  createdAt: new Date(Date.now() - 7 * 60_000).toISOString(),
+  createdAt: '2026-01-01T00:00:00Z',
   coverUrl: 'https://picsum.photos/seed/showcase-order-cover/240/240',
   galleryUrls: [
     'https://picsum.photos/seed/showcase-order-1/180/180',
@@ -166,7 +169,7 @@ const ACTIVE_ORDER: ShowcaseOrderRecord = {
   ],
   brandColor: '#2563eb',
   tags: ['优先履约', '企业客户', '保价发货', 'VIP支持'],
-  portalUrl: '/orders/ord-1',
+  portalUrl: '/orders/900100200300400501',
   environment: {
     Region: 'ap-east-shanghai',
     Cluster: 'prod-k8s-04',
@@ -289,7 +292,7 @@ function createGeneratedService(index: number): ShowcaseServiceRow {
     accentHex: faker.color.rgb({ format: 'hex', casing: 'lower' }),
     docsUrl: `https://docs.example.com/service-${index}`,
     supportPhone: faker.phone.number({ style: 'international' }),
-    updatedAt: new Date(Date.now() - faker.number.int({ min: 1, max: 72 }) * 3_600_000).toISOString(),
+    updatedAt: subHours(new Date(), faker.number.int({ min: 1, max: 72 })).toISOString(),
     region: faker.datatype.boolean({ probability: 0.85 }) ? region : null,
     tierLabel: faker.helpers.arrayElement(TIER_VALUES),
   }
@@ -298,11 +301,10 @@ function createGeneratedService(index: number): ShowcaseServiceRow {
 /** 以固定种子重建演练数据，保证刷新与测试可复现 */
 export function resetShowcaseDb(): void {
   faker.seed(SHOWCASE_SEED)
+  const anchors = createAnchorServices()
   services = [
-    ...ANCHOR_SERVICES.map((row) => ({ ...row })),
-    ...Array.from({ length: GENERATED_SERVICE_COUNT }, (_, idx) =>
-      createGeneratedService(idx + ANCHOR_SERVICES.length + 1),
-    ),
+    ...anchors,
+    ...Array.from({ length: GENERATED_SERVICE_COUNT }, (_, idx) => createGeneratedService(idx + anchors.length + 1)),
   ]
 }
 
@@ -314,7 +316,7 @@ function ensureSeeded(): void {
 
 export function listShowcaseServices(): ShowcaseServiceRow[] {
   ensureSeeded()
-  return services
+  return structuredClone(services)
 }
 
 export function patchShowcaseService(id: string, patch: ShowcaseServicePatch): ShowcaseServiceRow | null {
@@ -327,7 +329,7 @@ export function patchShowcaseService(id: string, patch: ShowcaseServicePatch): S
     updatedAt: new Date().toISOString(),
   }
   services = services.map((row, rowIndex) => (rowIndex === index ? next : row))
-  return next
+  return structuredClone(next)
 }
 
 export function removeShowcaseService(id: string): boolean {
@@ -339,7 +341,13 @@ export function removeShowcaseService(id: string): boolean {
 }
 
 export function getShowcaseOrder(preset: ShowcasePreset): ShowcaseOrderRecord {
-  return preset === 'archived' ? { ...ARCHIVED_ORDER } : { ...ACTIVE_ORDER }
+  if (preset === 'archived') {
+    return structuredClone(ARCHIVED_ORDER)
+  }
+  return structuredClone({
+    ...ACTIVE_ORDER,
+    createdAt: '2026-01-01T00:00:00Z',
+  })
 }
 
 export function getShowcaseMapBundle(): ShowcaseMapBundle {
@@ -517,7 +525,7 @@ export function getShowcaseMapBundle(): ShowcaseMapBundle {
         coordinates: [113.946, 22.523],
       },
     ],
-    zoneGeoJson: ZONE_GEOJSON,
+    zoneGeoJson: structuredClone(ZONE_GEOJSON),
   }
 }
 

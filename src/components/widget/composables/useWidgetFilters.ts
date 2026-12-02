@@ -35,15 +35,12 @@ export function useWidgetFilters(options: UseWidgetFiltersOptions) {
     ...toValue(options.modelValue),
   })
 
-  watch(
-    () => toValue(options.modelValue),
-    (external) => {
-      draft.value = {
-        ...defaults.value,
-        ...external,
-      }
-    },
-  )
+  watch([() => toValue(options.fields), () => toValue(options.modelValue)], ([_fields, external]) => {
+    draft.value = {
+      ...defaults.value,
+      ...external,
+    }
+  })
 
   const activeFilterCount = computed(() => {
     const applied = toValue(options.modelValue) ?? {}

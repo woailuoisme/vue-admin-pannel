@@ -3,10 +3,9 @@ import { computed } from 'vue'
 import { Sigma } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
-import { resolvePathValue } from '@/lib/path'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta, TableSummarizerConfig } from '../types'
-import { formatSummaryValue, resolveColumnLabel } from '../utils/summary'
+import { formatSummaryValue, resolveColumnLabel, resolveColumnRawValue } from '../utils/summary'
 
 const ctx = useDataTableContext()
 const { t } = useI18n()
@@ -42,10 +41,9 @@ const summaryMetrics = computed<readonly SummaryMetricItem[]>(() => {
     const summarizers = (meta?.summarizers ?? []) as readonly TableSummarizerConfig[]
     if (summarizers.length === 0) continue
     const columnLabel = resolveColumnLabel(col)
-    const metaAccessor = meta?.accessor ?? col.accessorFn
     for (const item of summarizers) {
       const value = formatSummaryValue(rows.value, item, (row) => {
-        const raw = metaAccessor ? metaAccessor(row, 0) : resolvePathValue(row, col.id)
+        const raw = resolveColumnRawValue(col, row)
         return typeof raw === 'number' ? raw : Number(raw)
       })
       items.push({

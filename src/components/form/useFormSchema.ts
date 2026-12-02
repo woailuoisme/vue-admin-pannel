@@ -11,11 +11,12 @@ import {
   type VNodeChild,
 } from 'vue'
 import { useForm, type FormValidateOrFn } from '@tanstack/vue-form'
+import { cloneDeep } from 'es-toolkit/object'
 import { isEqual } from 'es-toolkit/predicate'
 import type { z } from 'zod'
 import { notify } from '@/components/notification'
-import { isApiError } from '@/lib/api-error'
-import { extractFormFieldErrors } from '@/lib/form-errors'
+import { extractErrorMessage, isApiError } from '@/lib/api-error'
+import { extractFormFieldErrors, toAlternateArrayPaths } from '@/lib/form-errors'
 import { i18n } from '@/locales'
 import { applyDehydration, collectFieldConfigs, extractRequiredFieldsFromZod, resolveFormNodes } from './schema-utils'
 import type { FormOperation, FormSchemaInput, FormValidateMode, FormValues } from './types'
@@ -47,7 +48,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   const hasActiveUploads = computed(() => uploadingFields.value.size > 0)
 
   const initialDefaults = toValue(options.defaultValues)
-  let lastSyncedDefaults: TValues = initialDefaults
+  let lastSyncedDefaults: TValues = cloneDeep(initialDefaults)
 
   // 通过 Standard Schema 适配器动态读取当前 Zod 模式，原生保留多错误与嵌套路径语义
   const dynamicStandardSchema: FormValidateOrFn<TValues> = {
@@ -87,7 +88,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
           serverErrors.value = error.errors
           return
         }
-        submitError.value = error instanceof Error ? error.message : String(error)
+        submitError.value = extractErrorMessage(error, String(error))
         throw error
       }
     },
@@ -101,25 +102,32 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   watch(
     () => toValue(options.defaultValues),
     (next) => {
-      if (isDirty.value || submissionAttempts.value > 0) return
+      if (isDirty.value) return
       if (isEqual(next, lastSyncedDefaults)) return
-      lastSyncedDefaults = next
-      form.reset(next)
+      lastSyncedDefaults = cloneDeep(next)
+      form.reset(cloneDeep(next))
     },
   )
 
   function setFieldValue(fieldName: string, value: unknown) {
-    clearServerError(fieldName)
+    clearFieldError(fieldName)
     form.setFieldValue(fieldName as Parameters<typeof form.setFieldValue>[0], value as never)
   }
 
-  function clearServerError(fieldName: string) {
-    const altDot = fieldName.replace(/\[(\d+)\]/g, '.$1')
-    if (!serverErrors.value[fieldName]?.length && !serverErrors.value[altDot]?.length) return
-    const next = { ...serverErrors.value }
-    delete next[fieldName]
-    delete next[altDot]
-    serverErrors.value = next
+  function clearFieldError(fieldName: string) {
+    const keys = toAlternateArrayPaths(fieldName)
+
+    if (keys.some((k) => Boolean(serverErrors.value[k]?.length))) {
+      const nextServer = { ...serverErrors.value }
+      for (const k of keys) delete nextServer[k]
+      serverErrors.value = nextServer
+    }
+
+    if (keys.some((k) => Boolean(structureErrors.value[k]?.length))) {
+      const nextStructure = { ...structureErrors.value }
+      for (const k of keys) delete nextStructure[k]
+      structureErrors.value = nextStructure
+    }
   }
 
   function setFieldUploading(fieldName: string, uploading: boolean) {
@@ -193,10 +201,11 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
   function reset(nextValues?: TValues) {
     serverErrors.value = {}
     structureErrors.value = {}
+    duplicateKeyValueFields.value = new Set()
     submitError.value = null
     revealedFields.value = new Set()
-    const target = nextValues ?? toValue(options.defaultValues)
-    lastSyncedDefaults = target
+    const target = cloneDeep(nextValues ?? lastSyncedDefaults)
+    lastSyncedDefaults = cloneDeep(target)
     form.reset(target)
   }
 
@@ -233,7 +242,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     serverErrors: readonly(serverErrors),
     submitError: readonly(submitError),
     setFieldValue,
-    clearServerError,
+    clearFieldError,
     setFieldUploading,
     setKeyValueDuplicate,
     revealFields,

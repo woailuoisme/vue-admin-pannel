@@ -1,13 +1,17 @@
-import type { ChartConfig } from '@/components/ui/chart'
+import { computed, useId } from 'vue'
+import { ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { WIDGET_PALETTE } from '@/components/widget'
-import { escapeHtml, formatNumber } from '@/lib/format'
+import { resolveChartConfigColor } from '@/components/widget/utils'
+import { createChartTooltipTemplate } from '@/components/widget/utils/chart-tooltip'
+import { formatNumber } from '@/lib/format'
 import { i18n } from '@/locales'
 import type { RelationGraphData, RelationNode } from './types'
 
 /** 主题调色板回落顺序，直接复用 Widget 统一调色板 */
 export const RELATION_PALETTE = WIDGET_PALETTE
 
-const CSS_IDENT_RE = /^[a-zA-Z0-9_-]+$/
+/** 复用 Widget 统一样式解析函数（兼容 color、theme 与 var(--color-*)） */
+export const resolveRelationColor = resolveChartConfigColor
 
 /**
  * 安全读取任意数据字段。
@@ -33,16 +37,6 @@ export function buildNodeIndex(nodes: readonly RelationNode[]): Map<string, Rela
     index.set(String(node.id), node)
   }
   return index
-}
-
-/** 解析 ChartConfig 中声明的系列颜色（兼容 color 与 theme），缺失时按索引回落到主题色板 */
-export function resolveRelationColor(config: ChartConfig, key: string | null | undefined, index = 0): string {
-  const entry = key ? config[key] : undefined
-  if (key && (entry?.color || entry?.theme)) {
-    if (CSS_IDENT_RE.test(key)) return `var(--color-${key})`
-    return entry.color ?? entry.theme?.light ?? entry.theme?.dark ?? RELATION_PALETTE[index % RELATION_PALETTE.length]!
-  }
-  return RELATION_PALETTE[index % RELATION_PALETTE.length]!
 }
 
 /** 从节点集合中提取去重后的分组顺序，保证同组颜色稳定 */
@@ -92,7 +86,9 @@ export function unwrapRelationNode(
   const nested = (datum as { datum?: unknown }).datum
   const node = nested && typeof nested === 'object' ? nested : datum
   const id = fieldOf(node, 'id')
-  if (id === undefined || id === null) return null
+  if (id === undefined || id === null) {
+    return fieldOf(node, 'key') !== undefined || fieldOf(node, 'label') !== undefined ? (node as RelationNode) : null
+  }
   return sourceById?.get(String(id)) ?? (node as RelationNode)
 }
 
@@ -138,7 +134,7 @@ export function createNodeClickEvents(
   }
 }
 
-/** 创建统一的节点 HTML tooltip trigger 映射 */
+/** 统一创建节点 Tooltip 触发器（复用 Widget ChartTooltipContent + 卸载安全模板） */
 export function createNodeTooltipTriggers(options: {
   selector: string
   getConfig: () => ChartConfig
@@ -146,27 +142,89 @@ export function createNodeTooltipTriggers(options: {
   getSourceById: () => ReadonlyMap<string, RelationNode>
   groupOf: (datum: unknown) => string | undefined
   labelOf: (datum: unknown) => string
+  instanceId?: string
+  version?: string | number
 }) {
-  return {
-    [options.selector]: (datum: unknown): string => {
+  const config = options.getConfig()
+  const tpl = createChartTooltipTemplate(config, ChartTooltipContent, {
+    instanceId: options.instanceId,
+    version: options.version,
+    labelFormatter: (_x, datum) => {
       const node = unwrapRelationNode(datum, options.getSourceById())
-      if (!node) return ''
-      const config = options.getConfig()
+      return node ? options.labelOf(node) : ''
+    },
+    transformPayload: (raw) => {
+      const node = unwrapRelationNode(raw, options.getSourceById())
+      if (!node) return null
       const group = options.groupOf(node)
       const value = fieldOf(node, options.getNodeValueKey())
-      const meta = [
-        group ? escapeHtml(resolveGroupLabel(config, group)) : '',
-        typeof value === 'number' ? escapeHtml(formatRelationValue(value)) : '',
-      ].filter(Boolean)
-
-      return [
-        '<div class="border-border/50 bg-background grid min-w-32 gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">',
-        `<div class="font-medium text-foreground">${escapeHtml(options.labelOf(node))}</div>`,
-        meta.length
-          ? `<div class="flex items-center gap-1.5 text-muted-foreground">${meta.join('<span>·</span>')}</div>`
-          : '',
-        '</div>',
-      ].join('')
+      const key = group ?? 'relation-node'
+      const displayVal = typeof value === 'number' ? formatRelationValue(value) : resolveGroupLabel(config, group)
+      if (!config[key] && group) {
+        config[key] = { label: resolveGroupLabel(config, group) }
+      }
+      if (!group) {
+        config[key] = { label: options.labelOf(node) }
+      }
+      return {
+        [key]: displayVal || options.labelOf(node),
+      }
     },
+  })
+  return tpl ? { [options.selector]: tpl } : undefined
+}
+
+/** Graph / Sankey / Chord 共享关系图状态与着色组合式 */
+export function useRelationGraph(options: {
+  getData: () => RelationGraphData
+  getConfig: () => ChartConfig
+  getNodeLabelKey: () => string
+  getNodeGroupKey: () => string
+  getNodeValueKey?: () => string
+}) {
+  const tooltipInstanceId = useId()
+  const chartData = computed(() => cloneRelationData(options.getData()))
+  const nodeIndex = computed(() => buildNodeIndex(options.getData().nodes))
+  const groups = computed(() => collectGroups(options.getData().nodes, options.getNodeGroupKey()))
+
+  const { groupOf, labelOf, nodeColor } = createRelationAccessors({
+    getConfig: options.getConfig,
+    getGroups: () => groups.value,
+    getNodeLabelKey: options.getNodeLabelKey,
+    getNodeGroupKey: options.getNodeGroupKey,
+  })
+
+  /** 兼容 Unovis 布局前 string source ID 与布局后 RelationNode 对象 */
+  function linkSourceColor(link: unknown, opacityPercent = 45): string {
+    const src = fieldOf(link, 'source')
+    const sourceNode = typeof src === 'string' || typeof src === 'number' ? nodeIndex.value.get(String(src)) : src
+    const color = resolveGroupColor(options.getConfig(), groupOf(sourceNode), groups.value)
+    return `color-mix(in srgb, ${color} ${opacityPercent}%, transparent)`
+  }
+
+  function createTooltip(selector: string) {
+    return computed(() =>
+      createNodeTooltipTriggers({
+        selector,
+        getConfig: () => ({ ...options.getConfig() }),
+        getNodeValueKey: options.getNodeValueKey ?? (() => 'value'),
+        getSourceById: () => nodeIndex.value,
+        groupOf,
+        labelOf,
+        instanceId: tooltipInstanceId,
+        version: `${chartData.value.nodes.length}:${chartData.value.links.length}`,
+      }),
+    )
+  }
+
+  return {
+    chartData,
+    nodeIndex,
+    groups,
+    groupOf,
+    labelOf,
+    nodeColor,
+    linkSourceColor,
+    createTooltip,
   }
 }

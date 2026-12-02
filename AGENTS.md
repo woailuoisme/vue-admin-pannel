@@ -21,7 +21,7 @@ Vue 3 + TypeScript admin architecture (`Vite`, `Tailwind v4`, `shadcn-vue`, `Tan
 Run from repo root (never `cd`), prefixed with `rtk`:
 
 - `rtk bun run dev` — Vite dev server
-- `rtk bun run format` — `oxfmt src/`
+- `rtk bun run format` — `oxfmt src/ test/`
 - `rtk bun run lint` — `oxlint` (0 warnings / 0 errors required)
 - `rtk bun run type-check` — `vue-tsc --build`
 - `rtk bun run test:unit --run` — Vitest single run

@@ -178,9 +178,9 @@ function handleExportSvg() {
         <Select
           v-if="filters?.length"
           :model-value="activeFilter || filters[0]?.value"
-          @update:model-value="(val) => (activeFilter = String(val))"
+          @update:model-value="(val) => val != null && (activeFilter = String(val))"
         >
-          <SelectTrigger class="h-8 w-32 text-xs">
+          <SelectTrigger size="sm" class="w-32 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

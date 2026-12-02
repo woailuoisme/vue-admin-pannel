@@ -2,6 +2,7 @@ import { inject, nextTick, watch, type Ref } from 'vue'
 import { watchPausable } from '@vueuse/core'
 import { routeLocationKey, routerKey, type LocationQuery, type LocationQueryRaw } from 'vue-router'
 import type { SortingState } from '@tanstack/vue-table'
+import { hasFilterOperatorPrefix } from '../filters/filter-state'
 import { compact } from 'es-toolkit/array'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
 
@@ -78,7 +79,7 @@ function parseFilterEntries(raw: string | (string | null)[]): FilterValue {
 
 function parseSingleOrComma(raw: string): FilterValue {
   if (!raw) return undefined
-  if (/^(isNull:|>=|<=|<>|==|\^=|\$=|!~|~|>|<)/.test(raw)) {
+  if (hasFilterOperatorPrefix(raw)) {
     return raw
   }
   const parts = splitEscapedCommaSegments(raw)
@@ -100,7 +101,7 @@ function serializeFilterEntry(value: FilterValue): string | string[] | undefined
     return undefined
   }
   const str = String(value)
-  if (/^(isNull:|>=|<=|<>|==|\^=|\$=|!~|~|>|<)/.test(str)) {
+  if (hasFilterOperatorPrefix(str)) {
     return str
   }
   return escapeCommaSegment(str)

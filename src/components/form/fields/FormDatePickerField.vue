@@ -2,8 +2,10 @@
 import { computed, shallowRef } from 'vue'
 import { parseDate, type DateValue } from '@internationalized/date'
 import type { RangeCalendarRootProps } from 'reka-ui'
+import { format } from 'date-fns'
 import { CalendarIcon, Clock, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { formatLocalDateInput, parseSafeDate } from '@/lib/date'
 import { resolveLabel } from '@/lib/layout-grid'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -44,6 +46,28 @@ const resolvedPresets = computed(() =>
   })),
 )
 
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/
+const NAIVE_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
+
+function extractLocalDatePart(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+  if (DATE_ONLY_RE.test(trimmed) || NAIVE_DATETIME_RE.test(trimmed)) {
+    return trimmed.slice(0, 10)
+  }
+  const parsed = parseSafeDate(trimmed)
+  return parsed ? formatLocalDateInput(parsed) : ''
+}
+
+function extractLocalTimePart(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return '00:00'
+  if (/^\d{2}:\d{2}/.test(trimmed)) return trimmed.slice(0, 5)
+  if (NAIVE_DATETIME_RE.test(trimmed)) return trimmed.slice(11, 16)
+  const parsed = parseSafeDate(trimmed)
+  return parsed ? format(parsed, 'HH:mm') : '00:00'
+}
+
 const rangeValue = computed<DateRangeValue | null>(() => {
   if (mode.value !== 'range' || !modelValue.value || typeof modelValue.value !== 'object') {
     return null
@@ -56,7 +80,8 @@ const rangeValue = computed<DateRangeValue | null>(() => {
 const calendarValue = computed<DateValue | undefined>(() => {
   if (!stringValue.value || mode.value === 'time' || mode.value === 'range') return undefined
   try {
-    return parseDate(stringValue.value.slice(0, 10))
+    const datePart = extractLocalDatePart(stringValue.value)
+    return datePart ? parseDate(datePart) : undefined
   } catch {
     return undefined
   }
@@ -65,9 +90,11 @@ const calendarValue = computed<DateValue | undefined>(() => {
 const rangeCalendarValue = computed<RangeCalendarRootProps['modelValue']>(() => {
   if (!rangeValue.value) return undefined
   try {
+    const startPart = rangeValue.value.start ? extractLocalDatePart(rangeValue.value.start) : ''
+    const endPart = rangeValue.value.end ? extractLocalDatePart(rangeValue.value.end) : ''
     return {
-      start: rangeValue.value.start ? parseDate(rangeValue.value.start.slice(0, 10)) : undefined,
-      end: rangeValue.value.end ? parseDate(rangeValue.value.end.slice(0, 10)) : undefined,
+      start: startPart ? parseDate(startPart) : undefined,
+      end: endPart ? parseDate(endPart) : undefined,
     } as RangeCalendarRootProps['modelValue']
   } catch {
     return undefined
@@ -76,8 +103,8 @@ const rangeCalendarValue = computed<RangeCalendarRootProps['modelValue']>(() => 
 
 const timePart = computed(() => {
   if (mode.value === 'time') return stringValue.value
-  if (mode.value === 'datetime' && stringValue.value.length >= 16) {
-    return stringValue.value.slice(11, 16)
+  if (mode.value === 'datetime' && stringValue.value) {
+    return extractLocalTimePart(stringValue.value)
   }
   return '00:00'
 })
@@ -88,7 +115,9 @@ const displayText = computed(() => {
     return `${rangeValue.value.start} ~ ${rangeValue.value.end}`
   }
   if (mode.value === 'datetime' && stringValue.value) {
-    return stringValue.value.replace('T', ' ').slice(0, 16)
+    const datePart = extractLocalDatePart(stringValue.value)
+    const time = extractLocalTimePart(stringValue.value)
+    return datePart ? `${datePart} ${time}` : stringValue.value
   }
   return stringValue.value
 })
@@ -112,7 +141,7 @@ function onUpdateTime(val: string | number) {
   if (mode.value === 'time') {
     modelValue.value = nextTime
   } else {
-    const datePart = stringValue.value ? stringValue.value.slice(0, 10) : new Date().toISOString().slice(0, 10)
+    const datePart = (stringValue.value ? extractLocalDatePart(stringValue.value) : '') || formatLocalDateInput()
     modelValue.value = `${datePart}T${nextTime}`
   }
   emit('blur')
@@ -121,6 +150,7 @@ function onUpdateTime(val: string | number) {
 function onSelectRange(next: { start?: DateValue; end?: DateValue } | undefined) {
   if (!next?.start && !next?.end) {
     modelValue.value = null
+    emit('blur')
     return
   }
   const start = next.start ? next.start.toString() : ''

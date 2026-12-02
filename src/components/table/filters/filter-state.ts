@@ -52,6 +52,17 @@ export function getOperatorsForConstraint(type: QueryConstraintType): readonly Q
   return OPERATORS_BY_TYPE[type]
 }
 
+export function hasNonEmptyFilterValue(value: FilterValue): boolean {
+  if (value === undefined || value === null) return false
+  if (isFilterAndGroup(value)) {
+    return value.and.some((item) => String(item).trim().length > 0)
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => String(item).trim().length > 0)
+  }
+  return String(value).trim().length > 0
+}
+
 export function cloneFilterMap(source: Record<string, FilterValue>): Record<string, FilterValue> {
   const copy: Record<string, FilterValue> = {}
   for (const [k, v] of Object.entries(source)) {
@@ -64,6 +75,27 @@ export function cloneFilterMap(source: Record<string, FilterValue>): Record<stri
     }
   }
   return copy
+}
+
+export function normalizeFilterMap(filters?: Record<string, FilterValue>): Record<string, FilterValue> {
+  if (!filters) return {}
+  const normalized: Record<string, FilterValue> = {}
+  for (const key of Object.keys(filters).toSorted()) {
+    const value = filters[key]
+    if (!hasNonEmptyFilterValue(value)) continue
+    if (isFilterAndGroup(value)) {
+      normalized[key] = { and: value.and.filter((item) => String(item).trim().length > 0) }
+    } else if (Array.isArray(value)) {
+      normalized[key] = value.filter((item) => String(item).trim().length > 0) as FilterValue
+    } else {
+      normalized[key] = value
+    }
+  }
+  return normalized
+}
+
+export function areFilterMapsEqual(a?: Record<string, FilterValue>, b?: Record<string, FilterValue>): boolean {
+  return JSON.stringify(normalizeFilterMap(a)) === JSON.stringify(normalizeFilterMap(b))
 }
 
 export function parseTernaryChoice(value: FilterValue, mode: 'boolean' | 'nullable' = 'boolean'): TernaryChoice {
@@ -102,20 +134,44 @@ export function serializeQueryRule(rule: QueryBuilderRule, type: QueryConstraint
   return `${rule.operator}${trimmed}`
 }
 
-function parseRawConditionToRule(id: string, field: string, raw: string, type: QueryConstraintType): QueryBuilderRule {
-  if (raw === 'isNull:true' || raw === 'isNull:false') {
-    return { id, field, operator: raw, value: '' }
+export const FILTER_OPERATOR_PREFIXES = ['isNull:', '>=', '<=', '<>', '==', '^=', '$=', '!~', '~', '>', '<'] as const
+
+export type FilterConditionOperator = (typeof FILTER_OPERATOR_PREFIXES)[number] | '='
+
+export function parseFilterCondition(raw: string): {
+  op: FilterConditionOperator
+  operand: string
+} {
+  if (raw.startsWith('\\')) {
+    return { op: '=', operand: raw.slice(1) }
   }
-  for (const prefix of ['>=', '<=', '<>', '==', '^=', '$=', '!~', '~', '>', '<'] as const) {
+  for (const prefix of FILTER_OPERATOR_PREFIXES) {
     if (raw.startsWith(prefix)) {
-      return { id, field, operator: prefix, value: raw.slice(prefix.length) }
+      return { op: prefix, operand: raw.slice(prefix.length) }
     }
+  }
+  return { op: '=', operand: raw }
+}
+
+export function hasFilterOperatorPrefix(raw: string): boolean {
+  return FILTER_OPERATOR_PREFIXES.some((prefix) => raw.startsWith(prefix))
+}
+
+function parseRawConditionToRule(id: string, field: string, raw: string, type: QueryConstraintType): QueryBuilderRule {
+  const { op, operand } = parseFilterCondition(raw)
+  if (op === 'isNull:') {
+    const operator: QueryBuilderRule['operator'] =
+      operand === 'false' || operand === '0' ? 'isNull:false' : 'isNull:true'
+    return { id, field, operator, value: '' }
+  }
+  if (op !== '=') {
+    return { id, field, operator: op as QueryBuilderRule['operator'], value: operand }
   }
   return {
     id,
     field,
     operator: type === 'text' ? '~' : '=',
-    value: raw,
+    value: operand,
   }
 }
 

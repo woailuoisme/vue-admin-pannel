@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
 import { List, Map as MapIcon, MapPin, Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { EmptyState } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -15,7 +15,6 @@ import type { LngLatTuple, MapCanvasExpose, MapInspectorMode, MapPointFeature } 
 
 export interface MapInspectorLayoutProps {
   points: readonly MapPointFeature[]
-  selectedId?: string | null
   center?: LngLatTuple
   zoom?: number
   heightClass?: string
@@ -27,9 +26,10 @@ export interface MapInspectorLayoutProps {
   class?: string
 }
 
+const selectedId = defineModel<string | null>('selectedId', { default: null })
+
 const {
   points,
-  selectedId = null,
   center = [112.0, 33.5],
   zoom = 4,
   heightClass = 'h-[440px]',
@@ -41,7 +41,6 @@ const {
 } = defineProps<MapInspectorLayoutProps>()
 
 const emit = defineEmits<{
-  'update:selectedId': [id: string | null]
   select: [point: MapPointFeature]
 }>()
 
@@ -65,32 +64,19 @@ const filteredPoints = computed(() => {
 const fitCoords = computed(() => points.map((pt) => pt.coordinates))
 
 function selectPoint(point: MapPointFeature) {
-  emit('update:selectedId', point.id)
+  selectedId.value = point.id
   emit('select', point)
   canvasRef.value?.flyTo(point.coordinates, 9)
   mobileView.value = 'map'
 }
 
-let resizeTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearResizeTimer() {
-  if (resizeTimer !== null) {
-    clearTimeout(resizeTimer)
-    resizeTimer = null
-  }
-}
-
-onScopeDispose(clearResizeTimer)
-
 function onMobileViewChange(val: unknown) {
   if (val === 'map' || val === 'list') {
     mobileView.value = val
     if (val === 'map') {
-      clearResizeTimer()
-      resizeTimer = setTimeout(() => {
+      void nextTick(() => {
         canvasRef.value?.resize()
-        resizeTimer = null
-      }, 50)
+      })
     }
   }
 }
@@ -192,16 +178,12 @@ defineExpose({
               </slot>
             </button>
 
-            <Empty v-if="filteredPoints.length === 0" class="border-0 py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <MapPin />
-                </EmptyMedia>
-                <EmptyTitle class="text-xs font-normal text-muted-foreground">
-                  {{ t('map.emptyPoints') }}
-                </EmptyTitle>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              v-if="filteredPoints.length === 0"
+              :icon="MapPin"
+              :title="t('map.emptyPoints')"
+              class="border-0 py-10"
+            />
           </div>
         </ScrollArea>
       </div>
@@ -244,6 +226,9 @@ defineExpose({
           </template>
           <template #hud-bottom-left>
             <slot name="hud-bottom-left"></slot>
+          </template>
+          <template #hud-bottom-right>
+            <slot name="hud-bottom-right"></slot>
           </template>
         </MapCanvas>
       </div>

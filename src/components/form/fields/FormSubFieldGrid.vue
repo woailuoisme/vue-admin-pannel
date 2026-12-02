@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, type HTMLAttributes } from 'vue'
+import { computed, onScopeDispose, type HTMLAttributes } from 'vue'
+import { useDebouncer } from '@tanstack/vue-pacer'
 import { resolveGridColumnsClass, resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
 import { cn } from 'cn'
 import FormFieldShell from '../FormFieldShell.vue'
@@ -45,11 +46,13 @@ const emit = defineEmits<{
 
 const formCtx = useFormSchemaContext()
 const gridClass = computed(() => resolveGridColumnsClass(columns))
+const wildcardPrefix = computed(() => fieldPathPrefix.replace(/\[\d+\]\.data$/g, '[]').replace(/\[\d+\]/g, '[]'))
 
 const resolvedFields = computed<readonly ResolvedSubField[]>(() =>
   fields.map((subField) => {
     const isHidden = subField.kind === 'hidden'
     const fullPath = `${fieldPathPrefix}.${subField.name}`
+    const wildcardPath = `${wildcardPrefix.value}.${subField.name}`
     const mergedContext = { ...formCtx.values.value, ...rowValues }
     const subVisible = isFormNodeVisible(subField, mergedContext, formCtx.operation.value)
     const subDisabled =
@@ -58,6 +61,10 @@ const resolvedFields = computed<readonly ResolvedSubField[]>(() =>
       Boolean(subField.disabled && resolveReactiveOpt(subField.disabled, mergedContext))
 
     const regular = isHidden ? null : (subField as BaseFormField<FormValues>)
+    const isRequired =
+      regular?.required !== undefined
+        ? Boolean(regular.required)
+        : formCtx.requiredFieldPaths.value.has(fullPath) || formCtx.requiredFieldPaths.value.has(wildcardPath)
     return {
       config: subField,
       name: subField.name,
@@ -65,12 +72,30 @@ const resolvedFields = computed<readonly ResolvedSubField[]>(() =>
       label: resolveLabel(regular?.label),
       description: resolveLabel(regular?.description),
       hint: resolveLabel(regular?.hint),
-      required: Boolean(regular?.required),
+      required: isRequired,
       disabled: subDisabled,
       visible: subVisible,
     }
   }),
 )
+
+const changeDebouncers = new Map<
+  string,
+  ReturnType<
+    typeof useDebouncer<
+      (
+        handler: (payload: FieldValueChangeContext<FormValues, unknown>) => void,
+        payload: FieldValueChangeContext<FormValues, unknown>,
+      ) => void
+    >
+  >
+>()
+onScopeDispose(() => {
+  for (const debouncer of changeDebouncers.values()) {
+    debouncer.cancel()
+  }
+  changeDebouncers.clear()
+})
 
 function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unknown) {
   if (subConfig.kind === 'hidden' || !subConfig.onValueChange) return
@@ -85,7 +110,18 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
       }
     },
   }
-  ;(subConfig.onValueChange as (ctx: FieldValueChangeContext<FormValues, unknown>) => void)(payload)
+  const handler = subConfig.onValueChange as (ctx: FieldValueChangeContext<FormValues, unknown>) => void
+  const waitMs = subConfig.debounceMs ?? 0
+  if (waitMs > 0) {
+    let debouncer = changeDebouncers.get(subConfig.name)
+    if (!debouncer) {
+      debouncer = useDebouncer((fn, arg) => fn(arg), { wait: waitMs })
+      changeDebouncers.set(subConfig.name, debouncer)
+    }
+    debouncer.maybeExecute(handler, payload)
+  } else {
+    handler(payload)
+  }
 }
 </script>
 
@@ -111,6 +147,10 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
                 :hint="sub.hint"
                 :required="sub.required"
                 :disabled="sub.disabled"
+                :omit-label-for="
+                  (sub.config.kind === 'switch' || sub.config.kind === 'checkbox') &&
+                  Boolean(sub.config.inlineLabelText)
+                "
                 :errors="formCtx.getFieldErrors(sub.fullPath, field.state.meta.errors, field.state.meta.isTouched)"
               >
                 <template #default="{ id: subId, invalid: subInvalid }">
@@ -123,6 +163,8 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
                     :invalid="subInvalid"
                     @update:model-value="
                       (val) => {
+                        formCtx.clearFieldError(sub.fullPath)
+                        field.handleChange(val)
                         emit('update-field', sub.name, val)
                         emitSubValueChange(sub.config, val)
                       }

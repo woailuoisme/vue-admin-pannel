@@ -79,11 +79,6 @@ export type ShowcaseOrderRecord = {
 
 export type ShowcasePreset = 'active' | 'archived'
 
-export interface ShowcaseOrdersResponse {
-  preset: ShowcasePreset
-  record: ShowcaseOrderRecord
-}
-
 export interface ShowcaseMarkerDemo {
   id: string
   variant: MapMarkerVariant

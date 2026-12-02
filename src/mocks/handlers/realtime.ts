@@ -1,4 +1,5 @@
 import { http } from 'msw'
+import { addMinutes, getUnixTime } from 'date-fns'
 import { z } from 'zod'
 import { errorResponse, jsonResponse, parseBodyWithZod, requireAuth } from '../middleware'
 
@@ -39,7 +40,8 @@ export const realtimeHandlers = [
       return auth
     }
 
-    const expSeconds = Math.floor(Date.now() / 1000) + 15 * 60
+    const expiresAtDate = addMinutes(new Date(), 15)
+    const expSeconds = getUnixTime(expiresAtDate)
     const token = await signHs256Jwt(
       {
         sub: auth.user.id,
@@ -55,7 +57,7 @@ export const realtimeHandlers = [
     return jsonResponse(
       {
         token,
-        expiresAt: new Date(expSeconds * 1000).toISOString(),
+        expiresAt: expiresAtDate.toISOString(),
       },
       200,
       request,
@@ -81,7 +83,8 @@ export const realtimeHandlers = [
       }
     }
 
-    const expSeconds = Math.floor(Date.now() / 1000) + 15 * 60
+    const expiresAtDate = addMinutes(new Date(), 15)
+    const expSeconds = getUnixTime(expiresAtDate)
     const token = await signHs256Jwt(
       {
         sub: auth.user.id,
@@ -95,7 +98,7 @@ export const realtimeHandlers = [
       {
         token,
         channel: parsed.data.channel,
-        expiresAt: new Date(expSeconds * 1000).toISOString(),
+        expiresAt: expiresAtDate.toISOString(),
       },
       200,
       request,

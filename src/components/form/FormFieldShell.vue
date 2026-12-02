@@ -11,6 +11,7 @@ const {
   required = false,
   disabled = false,
   inlineLabel = false,
+  omitLabelFor = false,
   errors = [],
   orientation = 'vertical',
 } = defineProps<{
@@ -22,6 +23,7 @@ const {
   required?: boolean
   disabled?: boolean
   inlineLabel?: boolean
+  omitLabelFor?: boolean
   errors?: readonly { message: string }[]
   orientation?: 'vertical' | 'horizontal' | 'responsive'
 }>()
@@ -48,7 +50,7 @@ const isInvalid = computed(() => errorList.value.length > 0)
         )
       "
     >
-      <FieldLabel v-if="label" :for="id">
+      <FieldLabel v-if="label" :for="omitLabelFor ? undefined : id">
         <span>{{ label }}</span>
         <span v-if="required" class="ml-0.5 text-destructive" aria-hidden="true">*</span>
       </FieldLabel>

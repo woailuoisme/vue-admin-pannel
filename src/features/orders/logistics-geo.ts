@@ -1,80 +1,88 @@
-import type { LngLatTuple, MapLocationPreset, MapPointFeature, MapTone } from '@/components/map'
+import type { LngLatTuple, MapLocationPreset, MapTone } from '@/components/map'
+import { i18n } from '@/locales'
 import type { OrderDetail, OrderStatus } from './resource'
 
 export interface HubGeoConfig {
   id: string
-  label: string
-  region: string
-  address: string
+  labelKey: string
+  regionKey: string
+  addressKey: string
   coordinates: LngLatTuple
   orderCount: number
   tone: MapTone
 }
 
+export interface ResolvedHubGeo extends HubGeoConfig {
+  label: string
+  region: string
+  address: string
+}
+
 export const FULFILLMENT_HUBS: readonly HubGeoConfig[] = [
   {
     id: 'hub-shanghai',
-    label: '华东 · 上海嘉定智慧仓',
-    region: '华东',
-    address: '上海市嘉定区安亭物流大道 188 号',
+    labelKey: 'hubs.shanghai.label',
+    regionKey: 'hubs.shanghai.region',
+    addressKey: 'hubs.shanghai.address',
     coordinates: [121.1642, 31.2981],
     orderCount: 142,
     tone: 'success',
   },
   {
     id: 'hub-beijing',
-    label: '华北 · 北京大兴分拨中心',
-    region: '华北',
-    address: '北京市大兴区亦庄经济技术开发区科创路 36 号',
+    labelKey: 'hubs.beijing.label',
+    regionKey: 'hubs.beijing.region',
+    addressKey: 'hubs.beijing.address',
     coordinates: [116.5128, 39.7962],
     orderCount: 98,
     tone: 'primary',
   },
   {
     id: 'hub-guangzhou',
-    label: '华南 · 广州南沙保税仓',
-    region: '华南',
-    address: '广东省广州市南沙区龙穴大道南 12 号',
+    labelKey: 'hubs.guangzhou.label',
+    regionKey: 'hubs.guangzhou.region',
+    addressKey: 'hubs.guangzhou.address',
     coordinates: [113.6634, 22.6813],
     orderCount: 116,
     tone: 'success',
   },
   {
     id: 'hub-chengdu',
-    label: '西南 · 成都双流冷链枢纽',
-    region: '西南',
-    address: '四川省成都市双流区空港物流园区 88 号',
+    labelKey: 'hubs.chengdu.label',
+    regionKey: 'hubs.chengdu.region',
+    addressKey: 'hubs.chengdu.address',
     coordinates: [103.9472, 30.5784],
     orderCount: 64,
     tone: 'warning',
   },
   {
     id: 'hub-wuhan',
-    label: '华中 · 武汉东西湖集散中心',
-    region: '华中',
-    address: '湖北省武汉市东西湖区革新大道 210 号',
+    labelKey: 'hubs.wuhan.label',
+    regionKey: 'hubs.wuhan.region',
+    addressKey: 'hubs.wuhan.address',
     coordinates: [114.1369, 30.6194],
     orderCount: 83,
     tone: 'primary',
   },
   {
     id: 'hub-xian',
-    label: '西北 · 西安国际港务仓',
-    region: '西北',
-    address: '陕西省西安市灞桥区港务大道 99 号',
+    labelKey: 'hubs.xian.label',
+    regionKey: 'hubs.xian.region',
+    addressKey: 'hubs.xian.address',
     coordinates: [109.0485, 34.3657],
     orderCount: 41,
     tone: 'neutral',
   },
 ]
 
-const SHIPPING_HUB_PRESETS: readonly MapLocationPreset[] = FULFILLMENT_HUBS.map((hub) => ({
-  id: hub.id,
-  label: hub.label,
-  region: hub.region,
-  address: hub.address,
-  coordinates: hub.coordinates,
-}))
+export function resolveHubGeo(hub: HubGeoConfig): ResolvedHubGeo {
+  return {
+    ...hub,
+    label: i18n.global.t(hub.labelKey),
+    region: i18n.global.t(hub.regionKey),
+    address: i18n.global.t(hub.addressKey),
+  }
+}
 
 const CITY_MATCHERS: readonly { keywords: string[]; coordinates: LngLatTuple }[] = [
   { keywords: ['上海', 'shanghai', '浦东', '徐汇', '静安'], coordinates: [121.4737, 31.2304] },
@@ -88,40 +96,20 @@ const CITY_MATCHERS: readonly { keywords: string[]; coordinates: LngLatTuple }[]
 ]
 
 export function getLocationPresets(): readonly MapLocationPreset[] {
-  return SHIPPING_HUB_PRESETS
-}
-
-export function buildDashboardFulfillmentPoints(): MapPointFeature[] {
-  return FULFILLMENT_HUBS.map((hub) => ({
-    id: hub.id,
-    title: hub.label,
-    subtitle: hub.region,
-    category: hub.region,
-    address: hub.address,
-    coordinates: hub.coordinates,
-    tone: hub.tone,
-    badge: hub.region,
-    metricLabel: '单',
-    metricValue: hub.orderCount,
-  }))
-}
-
-export function buildDashboardDensityGeoJson(): GeoJSON.FeatureCollection<
-  GeoJSON.Point,
-  { metricValue: number; title: string }
-> {
-  return {
-    type: 'FeatureCollection',
-    features: FULFILLMENT_HUBS.map((hub) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: hub.coordinates },
-      properties: { metricValue: hub.orderCount / 30, title: hub.label },
-    })),
-  }
+  return FULFILLMENT_HUBS.map((hub) => {
+    const resolved = resolveHubGeo(hub)
+    return {
+      id: resolved.id,
+      label: resolved.label,
+      region: resolved.region,
+      address: resolved.address,
+      coordinates: resolved.coordinates,
+    }
+  })
 }
 
 export interface OrderLogisticsTrace {
-  originHub: HubGeoConfig
+  originHub: ResolvedHubGeo
   destination: LngLatTuple
   routeCoordinates: LngLatTuple[]
   progress: number
@@ -147,7 +135,8 @@ export function resolveOrderLogisticsTrace(order: OrderDetail): OrderLogisticsTr
   for (let i = 0; i < order.id.length; i += 1) {
     hash = (hash * 31 + order.id.charCodeAt(i)) % 997
   }
-  const originHub = FULFILLMENT_HUBS[hash % 4] ?? FULFILLMENT_HUBS[0]!
+  const rawOriginHub = FULFILLMENT_HUBS[hash % 4] ?? FULFILLMENT_HUBS[0]!
+  const originHub = resolveHubGeo(rawOriginHub)
 
   // 构造平滑中间转运折线节点，呈现真实跨省公路/航路感
   const midLng = (originHub.coordinates[0] + destination[0]) / 2 + 0.35

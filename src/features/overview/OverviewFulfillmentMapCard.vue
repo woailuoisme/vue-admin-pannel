@@ -12,16 +12,22 @@ import {
   type MapLegendItem,
 } from '@/components/map'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { buildDashboardDensityGeoJson, buildDashboardFulfillmentPoints } from '@/features/orders/logistics-geo'
+import { buildDashboardDensityGeoJson, buildDashboardFulfillmentPoints } from './fulfillment-map'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const selectedHubId = shallowRef<string | null>('hub-shanghai')
 const showHubClusterLayer = shallowRef(true)
 const showHeatmapLayer = shallowRef(false)
 
-const fulfillmentPoints = computed(() => buildDashboardFulfillmentPoints())
-const fulfillmentDensityGeoJson = computed(() => buildDashboardDensityGeoJson())
+const fulfillmentPoints = computed(() => {
+  void locale.value
+  return buildDashboardFulfillmentPoints()
+})
+const fulfillmentDensityGeoJson = computed(() => {
+  void locale.value
+  return buildDashboardDensityGeoJson()
+})
 
 const mapLayerToggles = computed<MapLayerToggleItem[]>(() => [
   {
@@ -39,26 +45,50 @@ const mapLayerToggles = computed<MapLayerToggleItem[]>(() => [
   },
 ])
 
-const mapLegendItems = computed<MapLegendItem[]>(() => [
-  {
-    id: 'success',
-    label: t('overview.fulfillmentHubLegendEast'),
-    color: MAP_TONE_HEX.success,
-    count: t('overview.fulfillmentHubCount', { count: 2 }),
-  },
-  {
-    id: 'primary',
-    label: t('overview.fulfillmentHubLegendNorth'),
-    color: MAP_TONE_HEX.primary,
-    count: t('overview.fulfillmentHubCount', { count: 2 }),
-  },
-  {
-    id: 'warning',
-    label: t('overview.fulfillmentHubLegendWest'),
-    color: MAP_TONE_HEX.warning,
-    count: t('overview.fulfillmentHubCount', { count: 2 }),
-  },
-])
+const mapLegendItems = computed<MapLegendItem[]>(() => {
+  const counts = {
+    success: 0,
+    primary: 0,
+    warning: 0,
+    neutral: 0,
+  }
+  for (const pt of fulfillmentPoints.value) {
+    if (pt.tone === 'success') counts.success += 1
+    else if (pt.tone === 'primary') counts.primary += 1
+    else if (pt.tone === 'warning') counts.warning += 1
+    else if (pt.tone === 'neutral') counts.neutral += 1
+  }
+
+  return [
+    {
+      id: 'success',
+      label: t('overview.fulfillmentHubLegendEast'),
+      color: MAP_TONE_HEX.success,
+      count: t('overview.fulfillmentHubCount', { count: counts.success }),
+    },
+    {
+      id: 'primary',
+      label: t('overview.fulfillmentHubLegendNorth'),
+      color: MAP_TONE_HEX.primary,
+      count: t('overview.fulfillmentHubCount', { count: counts.primary }),
+    },
+    {
+      id: 'warning',
+      label: t('overview.fulfillmentHubLegendSouthwest'),
+      color: MAP_TONE_HEX.warning,
+      count: t('overview.fulfillmentHubCount', { count: counts.warning }),
+    },
+    {
+      id: 'neutral',
+      label: t('overview.fulfillmentHubLegendNorthwest'),
+      color: MAP_TONE_HEX.neutral,
+      count: t('overview.fulfillmentHubCount', { count: counts.neutral }),
+    },
+  ].filter((item) => {
+    const toneCount = counts[item.id as keyof typeof counts] ?? 0
+    return toneCount > 0
+  })
+})
 
 function handleToggleMapLayer(id: string, visible: boolean) {
   if (id === 'hubs') showHubClusterLayer.value = visible

@@ -4,12 +4,12 @@ import { Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { FilterValue } from '@/lib/api-types'
 import { resolveLabel } from '@/lib/layout-grid'
-import { cn } from 'cn'
 import type { SelectFilterConfig } from '../types'
 
-const props = defineProps<{
+const { filter, modelValue } = defineProps<{
   filter: SelectFilterConfig
   modelValue: FilterValue
 }>()
@@ -21,9 +21,9 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const query = shallowRef('')
 
-const filterLabel = computed(() => resolveLabel(props.filter.label))
+const filterLabel = computed(() => resolveLabel(filter.label))
 const resolvedOptions = computed(() =>
-  props.filter.options.map((opt) => ({
+  filter.options.map((opt) => ({
     value: opt.value,
     label: resolveLabel(opt.label),
   })),
@@ -37,33 +37,44 @@ const visibleOptions = computed(() => {
   )
 })
 
-const isMulti = computed(() => props.filter.multiple !== false)
+const isMulti = computed(() => filter.multiple !== false)
+
+const singleValue = computed(() => {
+  if (Array.isArray(modelValue) || modelValue === undefined || modelValue === null) return ''
+  return String(modelValue)
+})
 
 function isOptionSelected(optValue: string): boolean {
-  const current = props.modelValue
-  if (Array.isArray(current)) {
-    return current.map(String).includes(optValue)
+  if (Array.isArray(modelValue)) {
+    return modelValue.map(String).includes(optValue)
   }
-  return current !== undefined && current !== null && String(current) === optValue
+  return modelValue !== undefined && modelValue !== null && String(modelValue) === optValue
 }
 
 function toggleOption(optValue: string) {
-  const current = props.modelValue
   if (!isMulti.value) {
-    const next = current !== undefined && String(current) === optValue ? undefined : optValue
+    const next = modelValue !== undefined && String(modelValue) === optValue ? undefined : optValue
     emit('update:modelValue', next)
     return
   }
 
-  const arr = Array.isArray(current)
-    ? current.map(String)
-    : current !== undefined && current !== null && current !== ''
-      ? [String(current)]
+  const arr = Array.isArray(modelValue)
+    ? modelValue.map(String)
+    : modelValue !== undefined && modelValue !== null && modelValue !== ''
+      ? [String(modelValue)]
       : []
 
   const next = arr.includes(optValue) ? arr.filter((item) => item !== optValue) : [...arr, optValue]
 
   emit('update:modelValue', next.length > 0 ? next : undefined)
+}
+
+function handleSingleUpdate(nextVal: unknown) {
+  if (typeof nextVal !== 'string' || !nextVal) {
+    emit('update:modelValue', undefined)
+    return
+  }
+  emit('update:modelValue', nextVal)
 }
 </script>
 
@@ -78,42 +89,41 @@ function toggleOption(optValue: string) {
       <InputGroupInput v-model="query" :placeholder="t('table.searchFilterOptions')" class="h-8 text-xs" />
     </InputGroup>
 
-    <div :role="isMulti ? undefined : 'radiogroup'" class="flex flex-col gap-1">
-      <template v-for="opt in visibleOptions" :key="opt.value">
-        <label
-          v-if="isMulti"
-          class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
-        >
-          <Checkbox :model-value="isOptionSelected(opt.value)" @update:model-value="() => toggleOption(opt.value)" />
-          <span class="flex-1 truncate">{{ opt.label }}</span>
-        </label>
-
-        <button
-          v-else
-          type="button"
-          role="radio"
-          :aria-checked="isOptionSelected(opt.value)"
-          class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          @click="toggleOption(opt.value)"
-        >
-          <span
-            :class="
-              cn(
-                'flex size-4 shrink-0 items-center justify-center rounded-full border border-input transition-colors',
-                isOptionSelected(opt.value) && 'border-primary bg-primary/10',
-              )
-            "
-            aria-hidden="true"
-          >
-            <span v-if="isOptionSelected(opt.value)" class="size-2 rounded-full bg-primary" />
-          </span>
-          <span class="flex-1 truncate">{{ opt.label }}</span>
-        </button>
-      </template>
+    <div v-if="isMulti" class="flex flex-col gap-1">
+      <label
+        v-for="opt in visibleOptions"
+        :key="opt.value"
+        class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
+      >
+        <Checkbox :model-value="isOptionSelected(opt.value)" @update:model-value="() => toggleOption(opt.value)" />
+        <span class="flex-1 truncate">{{ opt.label }}</span>
+      </label>
 
       <span v-if="visibleOptions.length === 0" class="px-1.5 py-1 text-xs text-muted-foreground">
         {{ t('table.noFilterOptions') }}
       </span>
     </div>
+
+    <RadioGroup
+      v-else
+      :model-value="singleValue"
+      :aria-label="filterLabel"
+      class="flex flex-col gap-1"
+      @update:model-value="handleSingleUpdate"
+    >
+      <label
+        v-for="opt in visibleOptions"
+        :key="opt.value"
+        class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
+        @click="singleValue === opt.value && (emit('update:modelValue', undefined), $event.preventDefault())"
+      >
+        <RadioGroupItem :value="opt.value" />
+        <span class="flex-1 truncate">{{ opt.label }}</span>
+      </label>
+
+      <span v-if="visibleOptions.length === 0" class="px-1.5 py-1 text-xs text-muted-foreground">
+        {{ t('table.noFilterOptions') }}
+      </span>
+    </RadioGroup>
   </div>
 </template>

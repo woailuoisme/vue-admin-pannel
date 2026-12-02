@@ -17,18 +17,19 @@ export interface MapFitOptions {
 }
 
 export interface MapContextValue {
-  map: ShallowRef<MaplibreMap | null>
-  isLoaded: ShallowRef<boolean>
-  hasError: ShallowRef<boolean>
-  activePreset: Ref<MapThemePreset>
-  activePopupId: Ref<string | null>
-  measuring: Ref<boolean>
-  measurePoints: Ref<LngLatTuple[]>
+  map: Readonly<ShallowRef<MaplibreMap | null>>
+  isLoaded: Readonly<ShallowRef<boolean>>
+  hasError: Readonly<ShallowRef<boolean>>
+  activePreset: Readonly<Ref<MapThemePreset>>
+  activePopupId: Readonly<Ref<string | null>>
+  measuring: Readonly<ShallowRef<boolean>>
+  measurePoints: Readonly<ShallowRef<LngLatTuple[]>>
   flyTo: (coords: LngLatTuple, options?: MapFlyToOptions) => void
   fitPoints: (points: readonly LngLatTuple[], options?: MapFitOptions) => void
   zoomBy: (delta: number) => void
   resetNorth: () => void
   resize: () => void
+  setPreset: (preset: MapThemePreset) => void
   setActivePopup: (id: string | null) => void
   toggleMeasure: () => void
   clearMeasure: () => void

@@ -1,3 +1,5 @@
+import { sanitizeUploadedUrl } from '@/lib/upload'
+
 export type StatusDotTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 
 export type CopyableMode = 'always' | 'hover'
@@ -36,10 +38,10 @@ export const IMAGE_SHAPE_CLASSES: Record<ImageDisplayShape, string> = {
 function toDisplayImageItem(entry: DisplayImageInput | null | undefined, fallbackAlt: string): DisplayImageItem | null {
   if (!entry) return null
   if (typeof entry === 'string') {
-    const src = entry.trim()
+    const src = sanitizeUploadedUrl(entry.trim())
     return src ? { src, alt: fallbackAlt } : null
   }
-  const src = (entry.src ?? entry.url ?? '').trim()
+  const src = sanitizeUploadedUrl((entry.src ?? entry.url ?? '').trim())
   if (!src) return null
   return { src, alt: entry.alt?.trim() || fallbackAlt }
 }

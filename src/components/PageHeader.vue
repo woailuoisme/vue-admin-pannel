@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{
+const { title, description = undefined } = defineProps<{
   title: string
   description?: string
 }>()

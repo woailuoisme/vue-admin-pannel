@@ -9,6 +9,7 @@ import {
   resourceCreateEmptyState,
   resourceDeleteAction,
   resourceEditAction,
+  resourceKeys,
   useResourceSelect,
 } from '@/components/resource'
 import {
@@ -49,7 +50,11 @@ export const categoryFormSchema = z.object({
     .regex(/^[a-z0-9-]+$/, zMsg('validation.slugFormat')),
   parentId: z.string().nullable(),
   description: z.string().max(240, zMsg('validation.maxChars240')),
-  sortOrder: z.number().int().min(0, zMsg('validation.sortNonNegative')).max(9999),
+  sortOrder: z
+    .number()
+    .int(zMsg('validation.sortInt'))
+    .min(0, zMsg('validation.sortNonNegative'))
+    .max(9999, zMsg('validation.sortMax9999')),
   isActive: z.boolean(),
 })
 
@@ -87,7 +92,7 @@ export const categoriesResource = defineResource<
 >({
   name: 'categories',
   i18nPrefix: 'categories',
-  invalidateKeys: [['products'], overviewKeys.all],
+  invalidateKeys: [resourceKeys.all('products'), overviewKeys.all],
   meta: {
     icon: FolderTree,
   },
@@ -131,7 +136,10 @@ export const categoriesResource = defineResource<
         .min(0)
         .max(9999)
         .disabled((row) => !helpers.can('edit', row))
-        .validate((val) => (/^\d+$/.test(val) ? null : t('table.editable.mustBeNonNegativeInt')))
+        .validate((val) => {
+          if (!/^\d+$/.test(val)) return t('table.editable.mustBeNonNegativeInt')
+          return Number(val) > 9999 ? t('validation.sortMax9999') : null
+        })
         .onUpdate(async (item, next) => {
           await helpers.optimisticPatch({
             id: item.id,

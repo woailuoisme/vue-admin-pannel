@@ -5,13 +5,13 @@ export type OverviewRange = '7d' | '30d' | '90d'
 
 export interface OverviewTrendPoint {
   date: string
-  revenueYuan: number
+  revenueCents: number
   orders: number
 }
 
 export interface OverviewCategoryItem {
   category: string
-  revenueYuan: number
+  revenueCents: number
 }
 
 export interface OverviewRecentOrder {

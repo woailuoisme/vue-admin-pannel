@@ -33,3 +33,13 @@ export class ApiError extends Error {
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError
 }
+
+export function extractErrorMessage(error: unknown, fallback = 'Request failed'): string {
+  if (error instanceof Error) {
+    return error.message || fallback
+  }
+  if (typeof error === 'string') {
+    return error || fallback
+  }
+  return fallback
+}

@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { ChevronRight } from '@lucide/vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { scrollPageTopIfSamePath } from '@/router/scroll'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -33,8 +34,19 @@ const { item, nested = false } = defineProps<{
 }>()
 
 const { isRouteActive, isItemActive, isNodeOpen, setNodeOpen } = useSidebarNav()
-const { state, isMobile } = useSidebar()
+const { state, isMobile, setOpenMobile } = useSidebar()
+const route = useRoute()
+const router = useRouter()
 const [DefineLeafLink, ReuseLeafLink] = createReusableTemplate<{ leaf: ResolvedNavItem }>()
+
+function handleLeafClick(to?: string) {
+  if (!to) return
+  const resolved = router.resolve(to)
+  scrollPageTopIfSamePath(resolved.fullPath, route.fullPath, Boolean(resolved.hash))
+  if (isMobile.value) {
+    setOpenMobile(false)
+  }
+}
 
 const hasChildren = computed(() => item.children.length > 0)
 const isCollapsedRail = computed(() => state.value === 'collapsed' && !isMobile.value)
@@ -50,7 +62,7 @@ const activeParentClass = 'data-active:bg-sidebar-primary/10! data-active:text-s
 
 <template>
   <DefineLeafLink v-slot="{ leaf }">
-    <RouterLink v-if="leaf.to" :to="leaf.to">
+    <RouterLink v-if="leaf.to" :to="leaf.to" @click="handleLeafClick(leaf.to)">
       <component :is="leaf.icon" v-if="leaf.icon" />
       <span class="flex-1 truncate">{{ leaf.title }}</span>
       <Badge
@@ -107,6 +119,7 @@ const activeParentClass = 'data-active:bg-sidebar-primary/10! data-active:text-s
                     'bg-sidebar-primary font-medium text-sidebar-primary-foreground',
                 )
               "
+              @click="handleLeafClick(leaf.to)"
             >
               <component :is="leaf.icon" class="shrink-0" />
               <span class="flex-1 truncate">{{ leaf.title }}</span>

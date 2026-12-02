@@ -4,19 +4,18 @@ import { routerKey } from 'vue-router'
 import { FlexRender, type Column, type Row } from '@tanstack/vue-table'
 import { ChevronDown, ChevronRight } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { ErrorAlert } from '@/components/feedback'
+import { ErrorAlert, IndeterminateBar } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { cn } from 'cn'
-import { resolvePathValue } from '@/lib/path'
 import type { AdminTableFeatures } from '../features'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta } from '../types'
 import { handleTableRowActivation } from '../utils/row-click'
-import { formatSummaryValue, resolveColumnLabel } from '../utils/summary'
+import { formatSummaryValue, resolveColumnLabel, resolveColumnRawValue } from '../utils/summary'
 import DataTableColumnHeader from './DataTableColumnHeader.vue'
 import DataTableEmptyState from './DataTableEmptyState.vue'
 import DataTablePagination from './DataTablePagination.vue'
@@ -213,9 +212,8 @@ function getGroupSummaryText(row: Row<AdminTableFeatures, Record<string, unknown
     const summarizers = meta?.summarizers
     if (!summarizers?.length) continue
     const first = summarizers[0]!
-    const metaAccessor = meta?.accessor ?? col.accessorFn
     const formatted = formatSummaryValue(originals, first, (r) => {
-      const raw = metaAccessor ? metaAccessor(r, 0) : resolvePathValue(r, col.id)
+      const raw = resolveColumnRawValue(col, r)
       return typeof raw === 'number' ? raw : Number(raw)
     })
     badges.push(`${first.label ?? resolveColumnLabel(col)}: ${formatted}`)
@@ -245,13 +243,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
       ref="tableWrapper"
       class="relative min-w-0 overflow-hidden rounded-lg border bg-card"
     >
-      <div
-        v-if="fetching && !loading"
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 top-0 z-30 h-0.5 overflow-hidden bg-primary/15"
-      >
-        <div class="h-full w-2/5 animate-[pulse_1.2s_ease-in-out_infinite] bg-primary" />
-      </div>
+      <IndeterminateBar v-if="fetching && !loading" class="absolute inset-x-0 top-0 z-30" />
       <Table>
         <TableHeader>
           <TableRow v-for="headerGroup in headerGroups" :key="headerGroup.id">
@@ -354,7 +346,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
             </template>
           </template>
 
-          <TableRow v-else>
+          <TableRow v-else-if="!loading">
             <TableCell :colspan="visibleColCount" class="py-10">
               <DataTableEmptyState />
             </TableCell>

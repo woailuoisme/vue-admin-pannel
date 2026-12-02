@@ -7,7 +7,7 @@ import { resolveLabel } from '@/lib/layout-grid'
 import type { TernaryFilterConfig } from '../types'
 import { parseTernaryChoice, serializeTernaryChoice, type TernaryChoice } from './filter-state'
 
-const props = defineProps<{
+const { filter, modelValue } = defineProps<{
   filter: TernaryFilterConfig
   modelValue: FilterValue
 }>()
@@ -18,26 +18,25 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const filterLabel = computed(() => resolveLabel(props.filter.label))
-const mode = computed(() => props.filter.mode ?? 'boolean')
-const activeChoice = computed<TernaryChoice>(() => parseTernaryChoice(props.modelValue, mode.value))
+const filterLabel = computed(() => resolveLabel(filter.label))
+const mode = computed(() => filter.mode ?? 'boolean')
+const activeChoice = computed<TernaryChoice>(() => parseTernaryChoice(modelValue, mode.value))
 
 const choices = computed<{ value: TernaryChoice; label: string }[]>(() => [
   {
     value: 'all',
-    label: resolveLabel(props.filter.placeholder) || t('table.ternary.all'),
+    label: resolveLabel(filter.placeholder) || t('table.ternary.all'),
   },
   {
     value: 'true',
     label:
-      resolveLabel(props.filter.trueLabel) ||
+      resolveLabel(filter.trueLabel) ||
       (mode.value === 'nullable' ? t('table.ternary.present') : t('table.ternary.yes')),
   },
   {
     value: 'false',
     label:
-      resolveLabel(props.filter.falseLabel) ||
-      (mode.value === 'nullable' ? t('table.ternary.blank') : t('table.ternary.no')),
+      resolveLabel(filter.falseLabel) || (mode.value === 'nullable' ? t('table.ternary.blank') : t('table.ternary.no')),
   },
 ])
 

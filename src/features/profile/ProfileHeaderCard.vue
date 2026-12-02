@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
+import { USER_ROLE_CATALOG, USER_STATUS_CATALOG } from '@/features/users/status'
 import type { AuthUser } from '@/lib/api-types'
 
 const { user } = defineProps<{
@@ -45,11 +46,11 @@ const metaSchema = [
         <div class="flex min-w-0 flex-col gap-1.5">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="truncate text-lg font-semibold">{{ user.name }}</h2>
-            <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">
-              {{ t(`users.role.${user.role}`) }}
+            <Badge :variant="USER_ROLE_CATALOG.getVariant(user.role)">
+              {{ USER_ROLE_CATALOG.get(user.role)?.label() ?? user.role }}
             </Badge>
-            <Badge :variant="user.status === 'active' ? 'secondary' : 'destructive'">
-              {{ t(`users.status.${user.status}`) }}
+            <Badge :variant="USER_STATUS_CATALOG.getVariant(user.status)">
+              {{ USER_STATUS_CATALOG.get(user.status)?.label() ?? user.status }}
             </Badge>
             <Badge variant="outline" class="gap-1">
               <ShieldCheck v-if="user.emailVerified" class="text-primary" />

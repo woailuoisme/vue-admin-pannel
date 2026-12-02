@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, useId, watch } from 'vue'
 import { MapPin } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { MapMarker, MapPopup } from '@/components/ui/map'
@@ -53,14 +53,15 @@ const emit = defineEmits<{
 }>()
 
 const mapContext = tryUseMapContext()
-const markerUid = id ?? `marker-${useId()}`
+const fallbackId = `marker-${useId()}`
+const markerUid = computed(() => id ?? fallbackId)
 const localOpen = shallowRef(false)
 const hovered = shallowRef(false)
 
 const isPopupOpen = computed(() => {
   if (!popupEnabled) return false
   if (mapContext) {
-    return mapContext.activePopupId.value === markerUid
+    return mapContext.activePopupId.value === markerUid.value
   }
   return localOpen.value
 })
@@ -73,7 +74,7 @@ watch(
     if (!popupEnabled) return
     if (isSelected) {
       if (mapContext) {
-        mapContext.setActivePopup(markerUid)
+        mapContext.setActivePopup(markerUid.value)
       } else {
         localOpen.value = true
       }
@@ -88,7 +89,7 @@ function handleMarkerClick(event: MouseEvent) {
   event.stopPropagation()
   if (popupEnabled) {
     if (mapContext) {
-      mapContext.setActivePopup(isPopupOpen.value ? null : markerUid)
+      mapContext.setActivePopup(isPopupOpen.value ? null : markerUid.value)
     } else {
       localOpen.value = !localOpen.value
     }
@@ -97,11 +98,15 @@ function handleMarkerClick(event: MouseEvent) {
 }
 
 function handlePopupClose() {
-  if (mapContext && mapContext.activePopupId.value === markerUid) {
+  if (mapContext && mapContext.activePopupId.value === markerUid.value) {
     mapContext.setActivePopup(null)
   }
   localOpen.value = false
 }
+
+onBeforeUnmount(() => {
+  handlePopupClose()
+})
 
 function handleDragEnd(e: { lngLat: { lng: number; lat: number } }) {
   const next: LngLatTuple = [e.lngLat.lng, e.lngLat.lat]
@@ -126,7 +131,7 @@ function handleDragEnd(e: { lngLat: { lng: number; lat: number } }) {
       <!-- 悬停紧凑提示 -->
       <div
         v-if="showTooltip && title && hovered && !isPopupOpen"
-        class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-0.5 text-[11px] font-medium text-background shadow-md"
+        class="pointer-events-none absolute bottom-full left-1/2 mb-1.5 max-w-48 -translate-x-1/2 truncate rounded-md bg-foreground px-2 py-0.5 text-xs font-medium text-background shadow-md"
       >
         {{ title }}
       </div>

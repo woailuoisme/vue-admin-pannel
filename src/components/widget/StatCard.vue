@@ -127,27 +127,31 @@ function handleCardActivate() {
 
 <template>
   <Card
-    :role="isClickable ? 'button' : undefined"
-    :tabindex="isClickable ? 0 : undefined"
     :class="
       cn(
-        '@container overflow-hidden transition-colors',
+        '@container relative overflow-hidden transition-colors',
         isClickable &&
-          'cursor-pointer hover:border-primary/40 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'hover:border-primary/40 hover:bg-muted/20 has-[button[data-slot=stat-card-trigger]:focus-visible]:ring-2 has-[button[data-slot=stat-card-trigger]:focus-visible]:ring-ring',
       )
     "
-    @click="handleCardActivate"
-    @keydown.enter.prevent="handleCardActivate"
-    @keydown.space.prevent="handleCardActivate"
   >
     <CardHeader class="flex flex-row items-center justify-between gap-2 pb-2">
       <div class="flex min-w-0 items-center gap-1.5">
-        <CardDescription class="truncate">{{ cfg.label }}</CardDescription>
+        <button
+          v-if="isClickable"
+          type="button"
+          data-slot="stat-card-trigger"
+          class="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground focus-visible:outline-none after:absolute after:inset-0"
+          @click="handleCardActivate()"
+        >
+          {{ cfg.label }}
+        </button>
+        <CardDescription v-else class="truncate">{{ cfg.label }}</CardDescription>
         <SafeTooltip v-if="cfg.tooltip" :content="cfg.tooltip">
           <button
             type="button"
             :aria-label="cfg.tooltip"
-            class="inline-flex shrink-0 text-muted-foreground hover:text-foreground"
+            class="relative z-10 inline-flex shrink-0 text-muted-foreground hover:text-foreground"
             @click.stop
           >
             <Info class="size-3.5" />

@@ -50,13 +50,77 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       target: 'esnext',
+      chunkSizeWarningLimit: 1500,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-vue',
+                test: /[\\/]node_modules[\\/](?:vue|vue-router|pinia|vue-i18n|@vueuse|@vue)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-tanstack',
+                test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-icons',
+                test: /[\\/]node_modules[\\/]@lucide[\\/]/,
+                priority: 28,
+              },
+              {
+                name: 'vendor-ui',
+                test: /[\\/]node_modules[\\/](?:reka-ui|motion-v|vue-sonner|class-variance-authority)[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-utils',
+                test: /[\\/]node_modules[\\/](?:zod|es-toolkit|date-fns|@date-fns|@casl|ofetch|cn)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-shiki-core',
+                test: /[\\/]node_modules[\\/](?:@shikijs[\\/](?:core|engine-javascript|types|vscode-textmate)|shiki[\\/]dist[\\/]core)[\\/]/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-tiptap',
+                test: /[\\/]node_modules[\\/](?:@tiptap|prosemirror)/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-unovis',
+                test: /[\\/]node_modules[\\/](?:@unovis|d3-)/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-maplibre',
+                test: /[\\/]node_modules[\\/]maplibre-gl[\\/]/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-faker',
+                test: /[\\/]node_modules[\\/]@faker-js[\\/]/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-msw',
+                test: /[\\/]node_modules[\\/](?:msw|@mswjs|@msw)[\\/]/,
+                priority: 35,
+              },
+            ],
+          },
+        },
+      },
     },
     plugins: [
       VueRouter({
         dts: 'src/types/typed-router.d.ts',
       }),
       Vue(),
-      VueDevTools(),
+      ...(process.env.VITEST ? [] : [VueDevTools()]),
       Layouts({
         dts: 'src/types/layouts.d.ts',
       }),

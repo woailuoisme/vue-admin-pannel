@@ -515,4 +515,197 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     expect(wrapper.text()).toContain(i18n.global.t('products.status.draft'))
     wrapper.unmount()
   })
+
+  it('supports floating BulkBar Esc clear, Saved Views persistence, and filtered vs true EmptyState split', async () => {
+    const emptyCreateSpy = vi.fn<() => void>()
+    const localRows = ref<DemoRow[]>([...ALL_ROWS])
+    const bulkSpy = vi.fn<(ids: readonly string[]) => Promise<void>>(async () => {})
+
+    const Host = defineComponent({
+      components: { DataTableRoot },
+      setup() {
+        const list = useResourceTable<DemoRow>({
+          resource: 'demo-ux-views',
+          columns: [
+            SelectionColumn.make<DemoRow>(),
+            TextColumn.make<DemoRow, string>('name').label('Name'),
+            TextColumn.make<DemoRow, string>('status').label('Status'),
+          ],
+          data: localRows,
+          searchFields: ['name'],
+        })
+        const filters: TableFilterInput[] = [
+          SelectFilter.make('status')
+            .label('Status')
+            .options([
+              { label: 'Active', value: 'active' },
+              { label: 'Draft', value: 'draft' },
+            ]),
+        ]
+        const bulkActions: BulkAction[] = [Action.make<readonly string[]>('archive').label('Archive').handler(bulkSpy)]
+        const emptyState: TableEmptyStateConfig = {
+          heading: 'Business Empty Title',
+          description: 'Business Empty Desc',
+          actions: [{ key: 'new', label: 'Create Item', onClick: emptyCreateSpy }],
+        }
+        return { list, filters, bulkActions, emptyState }
+      },
+      template:
+        '<DataTableRoot :list="list" :filters="filters" :bulk-actions="bulkActions" :empty-state="emptyState" />',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    // 1. Floating BulkBar renders and clears on Escape key (ignored when dialog exists)
+    const firstCheck = wrapper.findAll('tbody [role="checkbox"]')[0]!
+    await firstCheck.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-slot="data-table-bulk-bar"]').exists()).toBe(true)
+
+    const mockDialog = document.createElement('div')
+    mockDialog.setAttribute('role', 'dialog')
+    document.body.appendChild(mockDialog)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.vm.list.selectedIds.value).toHaveLength(1)
+    mockDialog.remove()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.vm.list.selectedIds.value).toHaveLength(0)
+
+    // 2. Saved Views save/apply/delete & localStorage persistence
+    wrapper.vm.list.setSearch('Aura')
+    await flushPromises()
+    const saved = wrapper.vm.list.saveCurrentView('Aura Search')
+    expect(saved?.name).toBe('Aura Search')
+    expect(wrapper.vm.list.savedViews.value).toHaveLength(1)
+
+    wrapper.vm.list.resetFilters()
+    await flushPromises()
+    expect(wrapper.vm.list.search.value).toBe('')
+
+    expect(wrapper.vm.list.applySavedView(saved!.id)).toBe(true)
+    await flushPromises()
+    expect(wrapper.vm.list.search.value).toBe('Aura')
+
+    // 3. EmptyState split: active search shows filtered empty + reset button instead of business CTA
+    wrapper.vm.list.setSearch('NoSuchItem999')
+    await flushPromises()
+    expect(wrapper.text()).toContain(i18n.global.t('table.filteredEmptyTitle'))
+    expect(wrapper.text()).not.toContain('Business Empty Title')
+    expect(wrapper.text()).not.toContain('Create Item')
+
+    const resetBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('table.resetFilters')))
+    expect(resetBtn).toBeTruthy()
+    await resetBtn!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Aura Keyboard')
+
+    // 4. True business empty shows customEmpty CTA
+    localRows.value = []
+    await flushPromises()
+    expect(wrapper.text()).toContain('Business Empty Title')
+    expect(wrapper.text()).toContain('Create Item')
+
+    wrapper.vm.list.deleteSavedView(saved!.id)
+    expect(wrapper.vm.list.savedViews.value).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('distinguishes initialFilters from user filters, normalizes SavedViews case-insensitively, and guards hotkeys behind open overlays', async () => {
+    const emptyRows = ref<DemoRow[]>([])
+    const InitialHost = defineComponent({
+      components: { DataTableRoot },
+      setup() {
+        const list = useResourceTable<DemoRow>({
+          resource: 'orders-initial-filters',
+          columns: [TextColumn.make<DemoRow, string>('name').label('Name')],
+          data: emptyRows,
+          initialFilters: { status: 'active' },
+          syncUrl: false,
+        })
+        const emptyState: TableEmptyStateConfig = {
+          heading: 'No Matching Business Records',
+          description: 'Nothing yet',
+        }
+        return { list, emptyState }
+      },
+      template: '<DataTableRoot :list="list" :empty-state="emptyState" />',
+    })
+
+    const initialWrapper = mount(InitialHost, {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(initialWrapper.vm.list.hasUserFilters.value).toBe(false)
+    expect(initialWrapper.text()).toContain('No Matching Business Records')
+    expect(initialWrapper.text()).not.toContain(i18n.global.t('table.filteredEmptyTitle'))
+
+    initialWrapper.vm.list.setSearch('extra')
+    await flushPromises()
+    expect(initialWrapper.vm.list.hasUserFilters.value).toBe(true)
+    expect(initialWrapper.text()).toContain(i18n.global.t('table.filteredEmptyTitle'))
+    initialWrapper.unmount()
+
+    // SavedViews key-order equality & case-insensitive upsert + open popover guard
+    const seededRows = ref<DemoRow[]>([
+      { id: '1', name: 'Keyboard', category: 'peripherals', amount: 120, status: 'active' },
+    ])
+    const GuardHost = defineComponent({
+      components: { DataTableRoot },
+      setup() {
+        const list = useResourceTable<DemoRow>({
+          resource: 'saved-views-guard-test',
+          columns: [SelectionColumn.make<DemoRow>(), TextColumn.make<DemoRow, string>('name').label('Name')],
+          data: seededRows,
+          syncUrl: false,
+        })
+        const bulkActions: BulkAction[] = [
+          Action.make<readonly string[]>('archive').label('Archive').handler(vi.fn<() => Promise<void>>()),
+        ]
+        return { list, bulkActions }
+      },
+      template: '<DataTableRoot :list="list" :bulk-actions="bulkActions" />',
+    })
+
+    const guardWrapper = mount(GuardHost, {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    guardWrapper.vm.list.applyFilters({ status: 'active', category: 'peripherals' })
+    const v1 = guardWrapper.vm.list.saveCurrentView('vip view')
+    expect(v1).toBeTruthy()
+    guardWrapper.vm.list.applyFilters({ category: 'peripherals', status: 'active' })
+    await flushPromises()
+    const v2 = guardWrapper.vm.list.saveCurrentView('VIP View')
+    expect(v2?.id).toBe(v1?.id)
+    expect(guardWrapper.vm.list.savedViews.value).toHaveLength(1)
+
+    await guardWrapper.find('tbody [role="checkbox"]').trigger('click')
+    await flushPromises()
+    const bulkRegion = guardWrapper.find('[data-slot="data-table-bulk-bar"] [role="region"]')
+    expect(bulkRegion.classes()).toContain('mr-14')
+    expect(bulkRegion.classes()).toContain('md:mr-0')
+
+    const mockMenu = document.createElement('div')
+    mockMenu.setAttribute('role', 'menu')
+    document.body.appendChild(mockMenu)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.activeElement?.tagName).not.toBe('INPUT')
+    expect(guardWrapper.vm.list.selectedIds.value).toHaveLength(1)
+
+    mockMenu.remove()
+    guardWrapper.unmount()
+  })
 })

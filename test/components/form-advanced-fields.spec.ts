@@ -19,7 +19,6 @@ import {
   FileUploadField,
   Flex,
   FormBuilderField,
-  FormCodeField,
   FormKeyValueField,
   FormRepeaterField,
   HiddenField,
@@ -35,6 +34,7 @@ import {
   type FormSchemaInput,
   type FormValues,
 } from '@/components/form'
+import FormCodeField from '@/components/form/fields/FormCodeField.vue'
 import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
 import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
 import { i18n } from '@/locales'

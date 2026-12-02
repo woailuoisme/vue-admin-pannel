@@ -1,5 +1,5 @@
 import type { Component, VNodeChild } from 'vue'
-import type { ColumnDef } from '@tanstack/vue-table'
+import type { ColumnDef, GroupingState, SortingState } from '@tanstack/vue-table'
 import type { Action } from '@/components/action'
 import type { EmptyStateAction } from '@/components/feedback'
 import type { FilterValue, ListQueryParams, PaginatedResponse } from '@/lib/api-types'
@@ -173,3 +173,13 @@ export interface CsvColumnDef<TData> {
 }
 
 export type ServerFetcher<TData> = (params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<TData>>
+
+export interface TableSavedView {
+  id: string
+  name: string
+  search: string
+  filters: Record<string, FilterValue>
+  sorting: SortingState
+  grouping: GroupingState
+  groupsOnly: boolean
+}

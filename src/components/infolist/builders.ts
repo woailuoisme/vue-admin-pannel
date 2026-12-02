@@ -339,6 +339,11 @@ export class DateTimeEntry<
     return this
   }
 
+  pattern(fmt: string): this {
+    this.config.dateTimePattern = fmt
+    return this
+  }
+
   format(fn: (value: TValue, record: TRecord) => string): this {
     this.config.format = fn
     return this

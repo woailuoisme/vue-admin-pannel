@@ -66,6 +66,38 @@ vi.mock('@geoql/v-maplibre', () => ({
   VLayerMaplibreRoute: defineComponent({ name: 'MockVRoute', setup: () => () => h('div') }),
 }))
 
+vi.mock('@unovis/vue', () => {
+  const ContainerStub = defineComponent({
+    name: 'MockUnovisContainer',
+    setup:
+      (_props, { slots }) =>
+      () =>
+        h('div', { 'data-mock-unovis': 'container' }, slots.default?.()),
+  })
+  const LeafStub = defineComponent({
+    name: 'MockUnovisLeaf',
+    setup: () => () => null,
+  })
+  return {
+    VisSingleContainer: ContainerStub,
+    VisXYContainer: ContainerStub,
+    VisArea: LeafStub,
+    VisAxis: LeafStub,
+    VisChordDiagram: LeafStub,
+    VisCrosshair: LeafStub,
+    VisDonut: LeafStub,
+    VisGraph: LeafStub,
+    VisGroupedBar: LeafStub,
+    VisLine: LeafStub,
+    VisPlotline: LeafStub,
+    VisSankey: LeafStub,
+    VisScatter: LeafStub,
+    VisStackedBar: LeafStub,
+    VisTooltip: LeafStub,
+    VisTreemap: LeafStub,
+  }
+})
+
 async function activateTab(trigger: { element: Element }) {
   trigger.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
   await flushPromises()
@@ -194,12 +226,19 @@ describe('Showcase Pages & Navigation Group', () => {
     expect(wrapper.text()).toContain('Keychron Q1 Pro')
     expect(wrapper.text()).toContain('SKU 编码前缀')
 
+    const titleInput = wrapper
+      .findAll('input')
+      .find((input) => (input.element as HTMLInputElement).value.includes('Keychron Q1 Pro'))
+    expect(titleInput).toBeDefined()
+    await titleInput!.setValue('Modified Title Kept Across Tabs')
+
     const tabTriggers = wrapper.findAll('[role="tab"]')
     expect(tabTriggers.length).toBe(4)
 
     await activateTab(tabTriggers[2]!)
     expect(wrapper.text()).toContain('1. 组织信息')
     expect(wrapper.text()).toContain('Step 1 of 3')
+    expect(wrapper.text()).toContain('Modified Title Kept Across Tabs')
 
     await activateTab(tabTriggers[3]!)
     expect(wrapper.text()).toContain('实时估算总额')
@@ -257,7 +296,7 @@ describe('Showcase Pages & Navigation Group', () => {
     const wrapper = await mountShowcaseComponent(WidgetShowcaseView, '/showcase/widget')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('周累计 API 请求量')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('周累计 API 请求量'))
     expect(wrapper.text()).toContain('等待遥测接入')
     expect(wrapper.text()).toContain('多序列 XY 交互图表')
     expect(wrapper.text()).toContain('吞吐与算力散点分布图')
@@ -265,12 +304,7 @@ describe('Showcase Pages & Navigation Group', () => {
   })
 
   it('mounts GraphShowcaseView and switches across relation visualization tabs', async () => {
-    const wrapper = await mountShowcaseComponent(GraphShowcaseView, '/showcase/graph', {
-      VisGraph: true,
-      VisSankey: true,
-      VisChordDiagram: true,
-      VisTreemap: true,
-    })
+    const wrapper = await mountShowcaseComponent(GraphShowcaseView, '/showcase/graph')
     await flushPromises()
 
     expect(wrapper.text()).toContain('暂无选中节点')

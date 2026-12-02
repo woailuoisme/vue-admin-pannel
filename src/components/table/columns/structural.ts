@@ -1,11 +1,11 @@
 import { h, type VNodeChild } from 'vue'
-import { createColumnHelper, type CellContext, type ColumnDef } from '@tanstack/vue-table'
+import type { CellContext, ColumnDef } from '@tanstack/vue-table'
 import { Minus } from '@lucide/vue'
 import { Checkbox } from '@/components/ui/checkbox'
 import { i18n } from '@/locales'
 import type { DeepKeyOf } from '@/lib/path'
 import type { Action } from '@/components/action'
-import type { AdminTableFeatures } from '../features'
+import { createAppColumnHelper, type AdminTableFeatures } from '../features'
 import type { ColumnBuilderLike } from '../types'
 import { BaseColumn } from './base-column'
 import { renderCellShell, resolveText, type TextOrFn } from './cell-render'
@@ -36,7 +36,7 @@ export class SelectionColumn<TData extends object = Record<string, unknown>> imp
   }
 
   toColumnDef(): ColumnDef<AdminTableFeatures, TData, unknown> {
-    const helper = createColumnHelper<AdminTableFeatures, TData>()
+    const helper = createAppColumnHelper<TData>()
     return helper.display({
       id: 'select',
       enableHiding: false,
@@ -114,7 +114,7 @@ export class IndexColumn<TData extends object = Record<string, unknown>> impleme
   }
 
   toColumnDef(): ColumnDef<AdminTableFeatures, TData, unknown> {
-    const helper = createColumnHelper<AdminTableFeatures, TData>()
+    const helper = createAppColumnHelper<TData>()
     return helper.display({
       id: '__index__',
       header: () => (this.headerText ? resolveText(this.headerText) : i18n.global.t('table.indexColumn')),
@@ -167,7 +167,7 @@ export class ActionsColumn<TData extends object = Record<string, unknown>> imple
   }
 
   toColumnDef(): ColumnDef<AdminTableFeatures, TData, unknown> {
-    const helper = createColumnHelper<AdminTableFeatures, TData>()
+    const helper = createAppColumnHelper<TData>()
     const columnActions = this.items as readonly Action<Record<string, unknown>>[]
     return helper.display({
       id: 'actions',

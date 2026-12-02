@@ -153,6 +153,20 @@ function toggleSelectAll(checked: boolean) {
   selectedIds.value = new Set(filteredItems.value.map((item) => item.id))
 }
 
+watch(filteredItems, (visibleItems) => {
+  if (selectedIds.value.size === 0) return
+  const visibleSet = new Set(visibleItems.map((item) => item.id))
+  const next = new Set<string>()
+  for (const id of selectedIds.value) {
+    if (visibleSet.has(id)) {
+      next.add(id)
+    }
+  }
+  if (next.size !== selectedIds.value.size) {
+    selectedIds.value = next
+  }
+})
+
 function handleBulkMarkRead() {
   if (selectedIds.value.size === 0) return
   markManyAsRead([...selectedIds.value])

@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
+import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
 
 const { onResetMock = undefined } = defineProps<{
@@ -30,15 +30,23 @@ const { user, isAdmin } = storeToRefs(authStore)
 const queryClient = useQueryClient()
 const { t } = useI18n()
 const { unreadCount } = useNotificationCenter()
+const { isMobile, setOpenMobile } = useSidebar()
 
 const resettingMock = shallowRef(false)
 
 const userInitials = computed(() => {
-  const name = user.value?.name ?? 'AD'
+  const name = user.value?.name?.trim() || 'AD'
   return name.slice(0, 2).toUpperCase()
 })
 
+function closeMobileSidebar() {
+  if (isMobile.value) {
+    setOpenMobile(false)
+  }
+}
+
 async function handleSignOut() {
+  closeMobileSidebar()
   try {
     await authStore.signOut()
   } finally {
@@ -91,15 +99,17 @@ async function handleResetMock() {
                   {{ user?.role }}
                 </Badge>
               </DropdownMenuLabel>
-              <DropdownMenuSeparator />
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
               <DropdownMenuItem as-child>
-                <RouterLink to="/profile">
+                <RouterLink to="/profile" @click="closeMobileSidebar">
                   <User />
                   <span>{{ t('nav.profile') }}</span>
                 </RouterLink>
               </DropdownMenuItem>
               <DropdownMenuItem as-child>
-                <RouterLink to="/notifications">
+                <RouterLink to="/notifications" @click="closeMobileSidebar">
                   <Bell />
                   <span>{{ t('nav.notifications') }}</span>
                   <Badge v-if="unreadCount > 0" variant="secondary" class="ml-auto">
@@ -107,14 +117,18 @@ async function handleResetMock() {
                   </Badge>
                 </RouterLink>
               </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <template v-if="onResetMock">
               <DropdownMenuSeparator />
-              <template v-if="onResetMock">
+              <DropdownMenuGroup>
                 <DropdownMenuItem :disabled="resettingMock" @click="handleResetMock">
                   <RotateCcw />
                   <span>{{ t('actions.resetMock') }}</span>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </template>
+              </DropdownMenuGroup>
+            </template>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
               <DropdownMenuItem @click="handleSignOut">
                 <LogOut />
                 <span>{{ t('actions.signOut') }}</span>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Action, ActionGroup, ActionModalHost, useScopedActionRunner } from '@/components/action'
 import { Infolist, type InfolistNodeInput } from '@/components/infolist'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { cn } from 'cn'
+import { tryUseResourceShowScope } from '../composables/useResourceContext'
 import type { ResourceAction, ResourceOptimisticPatchInput, ResourceRecord, ResourceShowConfig } from '../types'
 
 const {
@@ -21,13 +22,22 @@ const {
   config: ResourceShowConfig<any, any, any>
   deps?: unknown
   updating?: boolean
-  onOptimisticPatch: (input: ResourceOptimisticPatchInput<ResourceRecord, object>) => Promise<unknown>
-  can: (action: ResourceAction, record?: ResourceRecord) => boolean
+  onOptimisticPatch?: (input: ResourceOptimisticPatchInput<ResourceRecord, object>) => Promise<unknown>
+  can?: (action: ResourceAction, record?: ResourceRecord) => boolean
 }>()
 
 const { t, locale } = useI18n()
 const { runner: actionRunner, ownsHost: ownsActionHost } = useScopedActionRunner<ResourceRecord>()
-const updatingRef = toRef(() => updating)
+const showScope = tryUseResourceShowScope()
+const resolvedDeps = computed(() => deps ?? showScope?.deps)
+const updatingRef = computed(() => Boolean(updating || showScope?.updating.value))
+const resolvedPatch = computed(
+  () =>
+    onOptimisticPatch ??
+    showScope?.onOptimisticPatch ??
+    (() => Promise.reject(new Error('onOptimisticPatch is not provided in ResourceShowView'))),
+)
+const resolvedCan = computed(() => can ?? showScope?.can ?? (() => true))
 
 const statusBadge = computed(() => config.statusBadge?.(record) ?? null)
 
@@ -38,15 +48,15 @@ const headerActions = computed<Action<ResourceRecord>[]>(() => {
   return config.headerActions(record, {
     t,
     locale,
-    deps,
-    optimisticPatch: onOptimisticPatch,
+    deps: resolvedDeps.value,
+    optimisticPatch: resolvedPatch.value,
     updating: updatingRef,
-    can,
+    can: resolvedCan.value,
   })
 })
 
 const infolistSchema = computed<InfolistNodeInput<Record<string, unknown>>[]>(() =>
-  config.infolist(record, { t, locale, deps }),
+  config.infolist(record, { t, locale, deps: resolvedDeps.value }),
 )
 
 const footerSummary = computed(() => config.footerSummary?.(record, { t, locale }) ?? null)

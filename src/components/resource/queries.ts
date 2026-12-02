@@ -35,20 +35,14 @@ export function resourceDetailQueryOptions<TDetail extends ResourceRecord>(
   dataProvider: DataProvider,
   resource: string,
   id: string,
-  extra?: { staleTime?: number },
+  extra?: { staleTime?: number; enabled?: boolean },
 ) {
-  const queryKey = resourceKeys.detail(resource, id)
-  const queryFn = ({ signal }: { signal?: AbortSignal }) => dataProvider.getOne<TDetail>(resource, id, signal)
-
-  return {
-    ...queryOptions({
-      queryKey,
-      queryFn: ({ signal }) => queryFn({ signal }),
-      ...(extra?.staleTime !== undefined ? { staleTime: extra.staleTime } : {}),
-    }),
-    queryKey,
-    queryFn,
-  }
+  return queryOptions({
+    queryKey: resourceKeys.detail(resource, id),
+    queryFn: ({ signal }) => dataProvider.getOne<TDetail>(resource, id, signal),
+    ...(extra?.staleTime !== undefined ? { staleTime: extra.staleTime } : {}),
+    ...(extra?.enabled !== undefined ? { enabled: extra.enabled } : {}),
+  })
 }
 
 /**
@@ -59,25 +53,20 @@ export function resourceSelectQueryOptions<TRecord extends ResourceRecord>(
   resource: string,
   filter?: Record<string, FilterValue>,
   pageSize = 100,
+  extra?: { enabled?: boolean },
 ) {
-  const queryKey = resourceKeys.options(resource, filter)
-  const queryFn = ({ signal }: { signal?: AbortSignal }) =>
-    dataProvider.getList<TRecord>(
-      resource,
-      {
-        page: 1,
-        pageSize,
-        filter,
-      },
-      signal,
-    )
-
-  return {
-    ...queryOptions({
-      queryKey,
-      queryFn: ({ signal }) => queryFn({ signal }),
-    }),
-    queryKey,
-    queryFn,
-  }
+  return queryOptions({
+    queryKey: resourceKeys.options(resource, filter),
+    queryFn: ({ signal }) =>
+      dataProvider.getList<TRecord>(
+        resource,
+        {
+          page: 1,
+          pageSize,
+          filter,
+        },
+        signal,
+      ),
+    ...(extra?.enabled !== undefined ? { enabled: extra.enabled } : {}),
+  })
 }

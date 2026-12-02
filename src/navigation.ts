@@ -9,6 +9,7 @@ import {
   Map as MapIcon,
   Network,
   Radio,
+  ShieldAlert,
   ShieldCheck,
   ShoppingCart,
   Table2,
@@ -122,6 +123,13 @@ export const appNavigation: AppNavigationSchema = {
       title: () => i18n.global.t('nav.notifications'),
       to: '/notifications',
       icon: Bell,
+    },
+    {
+      id: 'forbidden',
+      title: () => i18n.global.t('auth.forbiddenTitle'),
+      to: '/403',
+      icon: ShieldAlert,
+      searchable: false,
     },
   ],
 }

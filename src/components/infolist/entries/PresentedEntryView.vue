@@ -166,6 +166,7 @@ const presented = computed<PresentedNodeResult>(() => {
     return presentDateTimeValue(value, {
       since: config.since,
       locale: locale.value,
+      pattern: config.dateTimePattern,
       variant: 'entry',
     })
   }

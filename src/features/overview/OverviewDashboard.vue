@@ -16,7 +16,7 @@ import OverviewRecentOrdersCard from './OverviewRecentOrdersCard.vue'
 const { t, locale } = useI18n()
 const range = shallowRef<OverviewRange>('30d')
 
-const { data, isPending, refetch } = useQuery({
+const { data, isPending, error, refetch } = useQuery({
   queryKey: computed(() => overviewKeys.range(range.value)),
   queryFn: ({ signal }) => fetchOverview(range.value, signal),
 })
@@ -36,10 +36,10 @@ const stats = computed<Stat[]>(() => {
       .icon(DollarSign)
       .color('primary')
       .chart(
-        trendData.value.map((p) => ({ value: p.revenueYuan, label: p.date })),
+        trendData.value.map((p) => ({ value: p.revenueCents, label: p.date })),
         'area',
       )
-      .progress(kpis.revenueCents, 250_000, t('overview.monthlyGoal'))
+      .progress(kpis.revenueCents, 25_000_000, t('overview.monthlyGoal'))
       .to('/orders'),
     Stat.make(t('overview.orders'), kpis.orderCount)
       .key('orders')
@@ -103,9 +103,11 @@ async function handleOverviewRefresh() {
       :description="t('overview.sectionMetricsDesc')"
       :stats="stats"
       :loading="isPending"
+      :error="error"
       :columns="{ default: 1, sm: 2, lg: 4 }"
       polling-interval="30s"
       :on-refresh="handleOverviewRefresh"
+      @retry="handleOverviewRefresh"
     />
 
     <OverviewChartsSection
@@ -113,11 +115,18 @@ async function handleOverviewRefresh() {
       :category-data="categoryData"
       :total-revenue-cents="data?.kpis.revenueCents ?? 0"
       :loading="isPending"
+      :error="error"
       :on-refresh="handleOverviewRefresh"
+      @retry="handleOverviewRefresh"
     />
 
     <OverviewFulfillmentMapCard />
 
-    <OverviewRecentOrdersCard :orders="recentOrders" :loading="isPending" />
+    <OverviewRecentOrdersCard
+      :orders="recentOrders"
+      :loading="isPending"
+      :error="error"
+      @retry="handleOverviewRefresh"
+    />
   </div>
 </template>

@@ -37,7 +37,8 @@ export const authHandlers = [
     }
 
     const { email, password } = parsed.data
-    const user = usersCollection.findFirst((q) => q.where({ email }))
+    const normalizedEmail = email.trim().toLowerCase()
+    const user = usersCollection.all().find((item) => item.email.trim().toLowerCase() === normalizedEmail)
     if (!user || user.password !== password) {
       return errorResponse(401, 'INVALID_CREDENTIALS', '邮箱或密码错误', request)
     }
@@ -122,8 +123,8 @@ export const authHandlers = [
       return parsed.response
     }
 
-    const nextEmail = parsed.data.email.trim()
-    const conflict = usersCollection.findFirst((q) => q.where({ email: nextEmail }))
+    const nextEmail = parsed.data.email.trim().toLowerCase()
+    const conflict = usersCollection.all().find((item) => item.email.trim().toLowerCase() === nextEmail)
     if (conflict && conflict.id !== auth.user.id) {
       return errorResponse(422, 'VALIDATION_FAILED', 'Validation failed', request, {
         email: ['该邮箱已被其他账号使用'],

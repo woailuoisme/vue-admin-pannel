@@ -14,16 +14,16 @@ image:
   # -- Image pull policy (keep Always while tag is mutable, e.g. "stable")
   pullPolicy: Always
   # -- Overrides the image tag whose default is the chart appVersion (ignored when digest is set)
-  tag: "stable"
+  tag: 'stable'
   # -- Image digest in format algorithm:hash (takes precedence over tag when set)
-  digest: ""
+  digest: ''
 
 # -- Image pull secrets for private registries
 imagePullSecrets: []
 # -- Override the chart name
-nameOverride: ""
+nameOverride: ''
 # -- Override the full release resource name
-fullnameOverride: ""
+fullnameOverride: ''
 
 # -- Deployment level settings
 deployment:
@@ -45,7 +45,7 @@ serviceAccount:
   # -- Annotations to add to the service account
   annotations: {}
   # -- The name of the service account to use (defaults to fullname when create is true)
-  name: ""
+  name: ''
 
 # -- Additional annotations to add to Pods
 podAnnotations: {}
@@ -122,20 +122,20 @@ startupProbe: {}
 lifecycle:
   preStop:
     exec:
-      command: ["sh", "-c", "sleep 5"]
+      command: ['sh', '-c', 'sleep 5']
 
 # -- Generic Ingress configuration
 ingress:
   # -- Enable Ingress resource
   enabled: false
   # -- Optional IngressClass name (k3s: leave empty to use the default "traefik" class)
-  className: ""
+  className: ''
   # -- Optional Ingress annotations (cert-manager is not bundled with k3s; install it first)
   annotations: {}
     # cert-manager.io/cluster-issuer: letsencrypt-prod
   # -- Ingress rules (omit or leave host empty to match all hosts)
   hosts:
-    - host: ""
+    - host: ''
       paths:
         - path: /
           pathType: Prefix
@@ -206,4 +206,4 @@ tolerations: []
 # -- Pod affinity rules
 affinity: {}
 # -- Pod priority class name
-priorityClassName: ""
+priorityClassName: ''

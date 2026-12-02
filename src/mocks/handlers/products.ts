@@ -133,15 +133,17 @@ export const productHandlers = [
     if (forbidden) return forbidden
 
     const id = String(params.id)
-    const existing = productsCollection.findFirst((q) => q.where({ id }))
-    if (!existing) {
-      return errorResponse(404, 'NOT_FOUND', '产品不存在', request)
-    }
-
     const parsed = await parseBodyWithZod(request, patchProductSchema)
     if (!parsed.ok) return parsed.response
 
     return withIdempotency(request, auth.user.id, async () => {
+      const existing = productsCollection.findFirst((q) => q.where({ id }))
+      if (!existing) {
+        return {
+          status: 404,
+          body: { code: 'NOT_FOUND', message: '产品不存在' },
+        }
+      }
       if (parsed.data.sku && parsed.data.sku !== existing.sku) {
         const duplicate = productsCollection.findFirst((q) => q.where({ sku: parsed.data.sku }))
         if (duplicate) {

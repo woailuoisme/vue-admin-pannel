@@ -33,12 +33,7 @@ export {
 } from './composables/useResourceQueries'
 export { defineResource } from './defineResource'
 export { resourceKeys } from './keys'
-export {
-  resourceDetailQueryOptions,
-  resourceListQueryOptions,
-  resourceSelectQueryOptions,
-  tryUseQueryClient,
-} from './queries'
+export { resourceDetailQueryOptions, resourceSelectQueryOptions, tryUseQueryClient } from './queries'
 export {
   createResourceDeleteAction,
   resourceBulkDeleteAction,

@@ -1,12 +1,14 @@
 import { h, type Component, type VNodeChild } from 'vue'
 import { RouterLink } from 'vue-router'
 import { CopyButton, ImageThumb, StatusDot, type CopyableMode, type StatusDotTone } from '@/components/display'
+import { resolveLabel } from '@/lib/layout-grid'
 import { resolvePathValue } from '@/lib/path'
 import { cn } from 'cn'
 import type { SummaryType, TableSummarizerConfig } from '../types'
 import CellOverlay from './CellOverlay.vue'
 
 export type TextOrFn = string | (() => string)
+export { resolveLabel as resolveText }
 
 export interface CopyableOption<TData> {
   format?: (row: TData) => string
@@ -40,11 +42,6 @@ export interface CellShellOptions<TData extends object, TValue = unknown> {
   statusDot?: StatusDotTone | ((value: TValue, row: TData) => StatusDotTone | undefined)
   to?: string | ((row: TData) => string | undefined)
   copyable?: boolean | CopyableMode | CopyableOption<TData>
-}
-
-export function resolveText(value: TextOrFn | undefined): string {
-  if (!value) return ''
-  return typeof value === 'function' ? value() : value
 }
 
 export function resolveRowOption<TValue, TData, TResult>(

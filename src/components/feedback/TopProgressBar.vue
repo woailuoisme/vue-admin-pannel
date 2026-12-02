@@ -3,6 +3,7 @@ import { computed, onScopeDispose, shallowRef } from 'vue'
 import { useIsFetching } from '@tanstack/vue-query'
 import { useRouter } from 'vue-router'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
+import IndeterminateBar from './IndeterminateBar.vue'
 
 const router = useRouter()
 const activeFetchingCount = useIsFetching()
@@ -37,24 +38,6 @@ const showBar = useDelayedLoading(isBusy, { delayMs: 120, minDurationMs: 220 })
     leave-from-class="opacity-100"
     leave-to-class="opacity-0"
   >
-    <div
-      v-if="showBar"
-      aria-hidden="true"
-      data-slot="top-progress-bar"
-      class="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-primary/15"
-    >
-      <div class="h-full w-2/5 animate-[progress-slide_1.1s_ease-in-out_infinite] bg-primary" />
-    </div>
+    <IndeterminateBar v-if="showBar" data-slot="top-progress-bar" class="fixed inset-x-0 top-0 z-50" />
   </Transition>
 </template>
-
-<style scoped>
-@keyframes progress-slide {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(320%);
-  }
-}
-</style>

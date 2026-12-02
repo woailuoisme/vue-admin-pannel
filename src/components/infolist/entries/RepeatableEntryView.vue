@@ -7,6 +7,7 @@ import { resolvePathValue } from '@/lib/path'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from 'cn'
 import InfolistNodeRenderer from '../InfolistNodeRenderer.vue'
+import InfolistRecordScope from './InfolistRecordScope.vue'
 import {
   isInfolistEntryNode,
   type InfolistEntryConfig,
@@ -124,12 +125,14 @@ function formatFallbackCell(item: Record<string, unknown>, key: string): string 
             :key="String(item.id ?? rowIdx)"
             class="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3"
           >
-            <InfolistNodeRenderer
-              v-for="(child, idx) in config.schema"
-              :key="child.key ?? idx"
-              :node="child"
-              :record="item"
-            />
+            <InfolistRecordScope :record="item">
+              <InfolistNodeRenderer
+                v-for="(child, idx) in config.schema"
+                :key="child.key ?? idx"
+                :node="child"
+                :record="item"
+              />
+            </InfolistRecordScope>
           </div>
         </div>
       </div>

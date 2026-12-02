@@ -35,9 +35,21 @@ const stringValue = computed(() => (typeof modelValue.value === 'string' ? model
 const swatches = computed(() => config.swatches ?? DEFAULT_SWATCHES)
 const nativePickerValue = computed(() => (/^#[0-9a-fA-F]{6}$/.test(stringValue.value) ? stringValue.value : '#3b82f6'))
 
-function selectColor(color: string) {
+function selectColor(color: string, commitBlur = false) {
   modelValue.value = color
-  emit('blur')
+  if (commitBlur) {
+    emit('blur')
+  }
+}
+
+function swatchCheckColor(hex: string): string {
+  const clean = hex.replace('#', '')
+  if (clean.length !== 6) return '#ffffff'
+  const r = parseInt(clean.slice(0, 2), 16)
+  const g = parseInt(clean.slice(2, 4), 16)
+  const b = parseInt(clean.slice(4, 6), 16)
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+  return luminance > 0.62 ? '#09090b' : '#fafafa'
 }
 </script>
 
@@ -65,9 +77,13 @@ function selectColor(color: string) {
               :aria-label="color"
               class="flex size-8 items-center justify-center rounded-md border transition-transform hover:scale-105"
               :style="{ backgroundColor: color }"
-              @click="selectColor(color)"
+              @click="selectColor(color, true)"
             >
-              <Check v-if="stringValue.toLowerCase() === color.toLowerCase()" class="size-4 text-white drop-shadow" />
+              <Check
+                v-if="stringValue.toLowerCase() === color.toLowerCase()"
+                class="size-4 drop-shadow"
+                :style="{ color: swatchCheckColor(color) }"
+              />
             </button>
           </div>
           <Separator />
@@ -78,7 +94,7 @@ function selectColor(color: string) {
               :value="nativePickerValue"
               :disabled="disabled"
               class="h-7 w-12 cursor-pointer rounded border bg-transparent p-0.5"
-              @input="(e) => selectColor((e.target as HTMLInputElement).value)"
+              @input="(e) => selectColor((e.target as HTMLInputElement).value, true)"
             />
           </label>
         </div>
@@ -102,7 +118,7 @@ function selectColor(color: string) {
       variant="ghost"
       size="icon-xs"
       :aria-label="t('actions.clear')"
-      @click="selectColor('')"
+      @click="selectColor('', true)"
     >
       <X />
     </Button>

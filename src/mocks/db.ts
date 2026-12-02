@@ -1,6 +1,7 @@
 import { Collection } from '@msw/data'
 import { persist } from '@msw/data/extensions/persist'
 import { z } from 'zod'
+import { resetShowcaseDb } from './showcase/db'
 
 export const userRecordSchema = z.object({
   id: z.string(),
@@ -166,5 +167,6 @@ export async function ensureSeeded(): Promise<void> {
 export async function resetMockDatabase(): Promise<void> {
   clearPersistedStorage()
   clearCollections()
+  resetShowcaseDb()
   await seedInitialData()
 }

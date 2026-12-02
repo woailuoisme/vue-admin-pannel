@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, shallowRef, useTemplateRef, watch, type StyleValue } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  readonly,
+  shallowReadonly,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  type StyleValue,
+} from 'vue'
 import { VLayerMaplibreRoute } from '@geoql/v-maplibre'
 import { useThrottler } from '@tanstack/vue-pacer'
 import { useColorMode, useResizeObserver } from '@vueuse/core'
@@ -115,6 +124,10 @@ useResizeObserver(containerRef, () => {
   resizeThrottler.maybeExecute()
 })
 
+function setPreset(nextPreset: MapThemePreset) {
+  activePreset.value = nextPreset
+}
+
 function setActivePopup(id: string | null) {
   activePopupId.value = id
 }
@@ -135,18 +148,19 @@ function clearMeasure() {
 const measureDistanceKm = computed(() => computeRouteDistanceKm(measurePoints.value))
 
 provideMapContext({
-  map: mapInstance,
-  isLoaded,
-  hasError,
-  activePreset,
-  activePopupId,
-  measuring,
-  measurePoints,
+  map: shallowReadonly(mapInstance),
+  isLoaded: readonly(isLoaded),
+  hasError: readonly(hasError),
+  activePreset: shallowReadonly(activePreset),
+  activePopupId: shallowReadonly(activePopupId),
+  measuring: shallowReadonly(measuring),
+  measurePoints: shallowReadonly(measurePoints),
   flyTo: commands.flyTo,
   fitPoints: commands.fitPoints,
   zoomBy: commands.zoomBy,
   resetNorth: commands.resetNorth,
   resize: commands.resize,
+  setPreset,
   setActivePopup,
   toggleMeasure,
   clearMeasure,
@@ -210,7 +224,9 @@ function handleRetry() {
 }
 
 onBeforeUnmount(() => {
+  resizeThrottler.cancel()
   detachErrorListener(mapInstance.value)
+  mapInstance.value = null
 })
 
 defineExpose<MapCanvasExpose>({
@@ -323,17 +339,10 @@ defineExpose<MapCanvasExpose>({
       <span v-else class="font-medium tabular-nums">
         {{ t('map.measureTotal', { km: measureDistanceKm.toFixed(2) }) }}
       </span>
-      <Badge v-if="measurePoints.length > 0" variant="secondary" class="px-1.5 py-0 text-[10px]">
+      <Badge v-if="measurePoints.length > 0" variant="secondary">
         {{ measurePoints.length }}
       </Badge>
-      <Button
-        v-if="measurePoints.length > 0"
-        type="button"
-        variant="ghost"
-        size="sm"
-        class="h-5 px-1.5 text-[11px]"
-        @click="clearMeasure"
-      >
+      <Button v-if="measurePoints.length > 0" type="button" variant="ghost" size="xs" @click="clearMeasure">
         {{ t('map.clear') }}
       </Button>
       <Button type="button" variant="ghost" size="icon-xs" :aria-label="t('map.closeMeasure')" @click="toggleMeasure">

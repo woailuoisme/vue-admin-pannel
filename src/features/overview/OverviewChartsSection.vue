@@ -2,22 +2,28 @@
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChartConfig } from '@/components/ui/chart'
-import {
-  ChartWidget,
-  type ChartCurveMode,
-  type ChartWidgetType,
-  type WidgetFilterField,
-  type WidgetFilterValues,
-} from '@/components/widget'
+import { ChartWidget, type ChartCurveMode, type WidgetFilterField, type WidgetFilterValues } from '@/components/widget'
 import { formatCurrencyCents } from '@/lib/format'
 import type { OverviewCategoryItem, OverviewTrendPoint } from './api'
 
-const { trendData, categoryData, totalRevenueCents, loading, onRefresh } = defineProps<{
+const {
+  trendData,
+  categoryData,
+  totalRevenueCents,
+  loading,
+  error = null,
+  onRefresh,
+} = defineProps<{
   trendData: readonly OverviewTrendPoint[]
   categoryData: readonly OverviewCategoryItem[]
   totalRevenueCents: number
   loading: boolean
+  error?: string | Error | null
   onRefresh: () => Promise<void> | void
+}>()
+
+const emit = defineEmits<{
+  retry: []
 }>()
 
 const { t, locale } = useI18n()
@@ -30,7 +36,7 @@ const trendFilterValues = shallowRef<WidgetFilterValues>({
 })
 
 const trendConfig = computed<ChartConfig>(() => ({
-  revenueYuan: {
+  revenueCents: {
     label: t('overview.revenueLabel'),
     color: 'var(--chart-1)',
   },
@@ -65,15 +71,15 @@ const trendFilterFields = computed<WidgetFilterField[]>(() => [
 
 const avgRevenueLine = computed(() => {
   if (!trendFilterValues.value.showAvg || trendData.length === 0) return undefined
-  const total = trendData.reduce((acc, p) => acc + p.revenueYuan, 0)
+  const total = trendData.reduce((acc, p) => acc + p.revenueCents, 0)
   return {
-    value: Math.round((total / trendData.length) * 100) / 100,
+    value: Math.round(total / trendData.length),
     label: t('overview.avgReference'),
   }
 })
 
 const categoryConfig = computed<ChartConfig>(() => ({
-  revenueYuan: {
+  revenueCents: {
     label: t('overview.revenueLabel'),
     color: 'var(--chart-2)',
   },
@@ -103,16 +109,16 @@ function onCategoryChartFilterChange(next: string) {
   <div class="grid gap-4 lg:grid-cols-7">
     <ChartWidget
       class="lg:col-span-4"
-      :type="trendChartType as ChartWidgetType"
+      :type="trendChartType"
       :title="t('overview.trendTitle')"
       :description="t('overview.trendDesc')"
       :data="trendData"
       :config="trendConfig"
       label-key="date"
-      value-key="revenueYuan"
+      value-key="revenueCents"
       :curve-type="String(trendFilterValues.curveType || 'monotone') as ChartCurveMode"
       :reference-line="avgRevenueLine"
-      :y-tick-format="(v) => `¥${v}`"
+      :y-tick-format="(v) => formatCurrencyCents(Number(v), locale, { maximumFractionDigits: 0 })"
       :filters="trendChartTypeOptions"
       :filter="trendChartType"
       :filter-fields="trendFilterFields"
@@ -121,26 +127,31 @@ function onCategoryChartFilterChange(next: string) {
       export-filename="revenue-trend"
       :on-refresh="onRefresh"
       :loading="loading"
+      :error="error"
+      @retry="emit('retry')"
       @update:filter="onTrendTypeChange"
       @update:filter-values="(next) => (trendFilterValues = next)"
     />
 
     <ChartWidget
       class="lg:col-span-3"
-      :type="categoryChartType as ChartWidgetType"
+      :type="categoryChartType"
       :title="t('overview.categoryTitle')"
       :description="t('overview.categoryDesc')"
       :data="categoryData"
       :config="categoryConfig"
       label-key="category"
-      value-key="revenueYuan"
+      value-key="revenueCents"
       :central-label="formatCurrencyCents(totalRevenueCents, locale)"
-      :y-tick-format="(v) => `¥${v}`"
+      :y-tick-format="(v) => formatCurrencyCents(Number(v), locale, { maximumFractionDigits: 0 })"
       :filters="categoryFilters"
       :filter="categoryChartType"
       :exportable="true"
       export-filename="category-revenue"
+      :on-refresh="onRefresh"
       :loading="loading"
+      :error="error"
+      @retry="emit('retry')"
       @update:filter="onCategoryChartFilterChange"
     />
   </div>

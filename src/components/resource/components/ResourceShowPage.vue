@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { ArrowLeft, Pencil, Trash2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
-import { ActionModalHost, provideActionRunner, useActionRunner } from '@/components/action'
+import { ActionModalHost } from '@/components/action'
 import { DetailSkeleton, ErrorAlert } from '@/components/feedback'
 import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { useCan } from '../composables/useResourceContext'
 import { useResourceDetailController } from '../composables/useResourceDetailController'
-import { useResourceMutations } from '../composables/useResourceMutations'
-import { createResourceDeleteAction } from '../presets'
-import type { AnyResourceDefinition, ResourceAction, ResourceOptimisticPatchInput, ResourceRecord } from '../types'
+import { useResourcePageRuntime } from '../composables/useResourcePageRuntime'
+import type { AnyResourceDefinition } from '../types'
 import ResourceFormModal from './ResourceFormModal.vue'
 import ResourceShowView from './ResourceShowView.vue'
 
@@ -21,21 +18,21 @@ const { resource, id } = defineProps<{
   id: string
 }>()
 
-const { t } = useI18n()
 const router = useRouter()
-const { can } = useCan()
 
 const editOpen = shallowRef(false)
-const updating = shallowRef(false)
-const deps = resource.setup?.({
-  listActive: computed(() => false),
-  formActive: editOpen,
-  showActive: computed(() => true),
-})
+const listActive = computed(() => false)
+const showActive = computed(() => true)
 
-function checkPermission(action: ResourceAction, record?: ResourceRecord) {
-  return can(resource.name, action, record)
-}
+const { t, deps, checkPermission, mutations, actionRunner, deleteAction } = useResourcePageRuntime({
+  resource: () => resource,
+  listActive,
+  formActive: editOpen,
+  showActive,
+  onDeleted: async () => {
+    await router.push(listPath.value)
+  },
+})
 
 const { showConfig, detailState, canEdit, canDelete } = useResourceDetailController({
   resource: () => resource,
@@ -45,48 +42,17 @@ const { showConfig, detailState, canEdit, canDelete } = useResourceDetailControl
 
 const listPath = computed(() => resource.routes?.list ?? `/${resource.name}`)
 
-const mutations = useResourceMutations<ResourceRecord, Record<string, unknown>, object>({
-  resource: resource.name,
-  extraInvalidateKeys: resource.invalidateKeys,
-  messages: () => ({
-    created: resource.messages?.created?.(),
-    updated: resource.messages?.updated?.(),
-    deleted: resource.messages?.deleted?.(),
-  }),
-})
-
-const actionRunner = provideActionRunner(useActionRunner<ResourceRecord>())
-
 watch(
   () => id,
   () => {
     editOpen.value = false
-    updating.value = false
     actionRunner.reset()
   },
 )
 
-const deleteAction = createResourceDeleteAction<ResourceRecord>({
-  resource,
-  t,
-  onDelete: async (item) => {
-    await mutations.deleteMutation.mutateAsync(item.id)
-    await router.push(listPath.value)
-  },
-})
-
 async function handleEditSubmit(payload: unknown, editingId?: string) {
   if (!editingId) return
   await mutations.submitRecord(payload as object, editingId)
-}
-
-async function handleOptimisticPatch(input: ResourceOptimisticPatchInput<ResourceRecord, object>): Promise<unknown> {
-  updating.value = true
-  try {
-    return await mutations.optimisticPatch(input)
-  } finally {
-    updating.value = false
-  }
 }
 </script>
 
@@ -97,12 +63,13 @@ async function handleOptimisticPatch(input: ResourceOptimisticPatchInput<Resourc
       :description="showConfig.pageDescription?.() ?? ''"
     >
       <template #actions>
-        <Button v-if="canEdit" variant="outline" @click="editOpen = true">
+        <Button v-if="canEdit" type="button" variant="outline" @click="editOpen = true">
           <Pencil data-icon="inline-start" />
           {{ t('actions.edit') }}
         </Button>
         <Button
           v-if="canDelete && detailState.data.value"
+          type="button"
           variant="destructive"
           @click="actionRunner.trigger(deleteAction, detailState.data.value)"
         >
@@ -139,14 +106,7 @@ async function handleOptimisticPatch(input: ResourceOptimisticPatchInput<Resourc
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ResourceShowView
-          :record="detailState.data.value"
-          :config="showConfig"
-          :deps="deps"
-          :updating="updating"
-          :on-optimistic-patch="handleOptimisticPatch"
-          :can="checkPermission"
-        />
+        <ResourceShowView :record="detailState.data.value" :config="showConfig" />
       </CardContent>
     </Card>
 

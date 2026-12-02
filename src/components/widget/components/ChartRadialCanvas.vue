@@ -1,13 +1,13 @@
 <script setup lang="ts" generic="TDatum extends object">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, useId } from 'vue'
 import { Donut } from '@unovis/ts'
 import { VisDonut, VisSingleContainer } from '@unovis/vue'
 import { Button } from '@/components/ui/button'
-import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
-import { escapeHtml } from '@/lib/format'
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { cn } from 'cn'
 import type { ChartWidgetSelectPayload } from '../types'
 import { resolveChartConfigColor } from '../utils'
+import { createChartTooltipTemplate } from '../utils/chart-tooltip'
 
 interface RadialSlice<T extends object> {
   idx: number
@@ -102,25 +102,35 @@ function toggleSlice(idx: number) {
   hiddenIndices.value = next
 }
 
-const radialTooltipTriggers = computed(() => ({
-  [Donut.selectors.segment]: (arcDatum: unknown): string => {
-    const slice =
-      arcDatum && typeof arcDatum === 'object' && 'data' in arcDatum
-        ? (arcDatum as { data: RadialSlice<TDatum> }).data
-        : (arcDatum as RadialSlice<TDatum>)
-    if (!slice) return ''
-    const formattedVal = yTickFormat ? yTickFormat(slice.value) : String(slice.value)
-    const share = sharePercent(slice.value)
-    return [
-      '<div class="border-border/50 bg-background grid min-w-32 gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">',
-      '<div class="flex items-center justify-between gap-3">',
-      `<span class="inline-flex items-center gap-1.5 text-muted-foreground"><span class="size-2 shrink-0 rounded-full" style="background-color:${escapeHtml(slice.color)}"></span><span>${escapeHtml(slice.label)}</span></span>`,
-      `<span class="font-mono font-medium text-foreground tabular-nums">${escapeHtml(formattedVal)} (${escapeHtml(share)})</span>`,
-      '</div>',
-      '</div>',
-    ].join('')
-  },
-}))
+const tooltipInstanceId = useId()
+
+const radialTooltipConfig = computed<ChartConfig>(() => {
+  const next: ChartConfig = {}
+  for (const item of indexedItems.value) {
+    next[item.label] = {
+      label: item.label,
+      color: item.color,
+    }
+  }
+  return next
+})
+
+const radialTooltipTriggers = computed(() => {
+  const tpl = createChartTooltipTemplate(radialTooltipConfig.value, ChartTooltipContent, {
+    instanceId: tooltipInstanceId,
+    hideLabel: true,
+    version: `${activeItems.value.length}:${totalValue.value}`,
+    transformPayload: (_raw, extracted) => {
+      const slice = extracted as unknown as RadialSlice<TDatum>
+      if (!slice?.label) return null
+      const formattedVal = yTickFormat ? yTickFormat(slice.value) : String(slice.value)
+      return {
+        [slice.label]: `${formattedVal} (${sharePercent(slice.value)})`,
+      }
+    },
+  })
+  return tpl ? { [Donut.selectors.segment]: tpl } : undefined
+})
 
 const donutEvents = computed(() => ({
   [Donut.selectors.segment]: {

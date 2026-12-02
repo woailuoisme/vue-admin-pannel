@@ -1,26 +1,19 @@
 import { clamp } from 'es-toolkit/math'
 import { isFilterAndGroup, type FilterValue, type PaginatedResponse } from '@/lib/api-types'
+import { compareUtcDateFilter, parseSafeDate, parseUtcDateFilterBounds } from '@/lib/date'
 import { resolvePathValue, type DeepKeyOf } from '@/lib/path'
 import { compareBySortKeys } from '@/lib/sort-comparator'
 import type { SortingState } from '@tanstack/vue-table'
+import { hasNonEmptyFilterValue, parseFilterCondition } from '../filters/filter-state'
 
-function parseClientOperator(raw: string): {
-  op: '>' | '>=' | '<' | '<=' | '<>' | '==' | '^=' | '$=' | '!~' | '~' | 'isNull:' | '='
-  operand: string
-} {
-  if (raw.startsWith('\\')) {
-    return { op: '=', operand: raw.slice(1) }
-  }
-  for (const prefix of ['isNull:', '>=', '<=', '<>', '==', '^=', '$=', '!~', '~', '>', '<'] as const) {
-    if (raw.startsWith(prefix)) {
-      return { op: prefix, operand: raw.slice(prefix.length) }
-    }
-  }
-  return { op: '=', operand: raw }
+function isDateComparisonCandidate(recordValue: unknown, operand: string): boolean {
+  if (typeof recordValue !== 'string' && !(recordValue instanceof Date)) return false
+  if (typeof recordValue === 'string' && !/^\d{4}-\d{2}-\d{2}/.test(recordValue)) return false
+  return parseUtcDateFilterBounds(operand) !== null && parseSafeDate(recordValue) !== null
 }
 
 function matchesClientCondition(recordValue: unknown, rawCondition: string): boolean {
-  const { op, operand } = parseClientOperator(rawCondition)
+  const { op, operand } = parseFilterCondition(rawCondition)
 
   if (op === 'isNull:') {
     const expectNull = operand === 'true' || operand === '1'
@@ -33,9 +26,19 @@ function matchesClientCondition(recordValue: unknown, rawCondition: string): boo
     return op === '<>' ? recordValue !== expected : recordValue === expected
   }
 
+  if (
+    (op === '=' || op === '==' || op === '<>' || op === '>' || op === '>=' || op === '<' || op === '<=') &&
+    isDateComparisonCandidate(recordValue, operand)
+  ) {
+    const result = compareUtcDateFilter(recordValue, operand, op)
+    if (result.validOperand) {
+      return result.matched
+    }
+  }
+
   if (op === '=' || op === '==') {
     if (typeof recordValue === 'number') {
-      return recordValue === Number(operand)
+      return operand.trim() !== '' && Number.isFinite(Number(operand)) && recordValue === Number(operand)
     }
     return String(recordValue ?? '').toLowerCase() === operand.toLowerCase()
   }
@@ -62,19 +65,38 @@ function matchesClientCondition(recordValue: unknown, rawCondition: string): boo
   }
   if (op === '<>') {
     if (typeof recordValue === 'number') {
-      return recordValue !== Number(operand)
+      return operand.trim() !== '' && Number.isFinite(Number(operand)) && recordValue !== Number(operand)
     }
-    return String(recordValue ?? '') !== operand
+    return String(recordValue ?? '').toLowerCase() !== operand.toLowerCase()
   }
 
   if (recordValue == null) {
     return false
   }
 
+  if (typeof recordValue === 'number') {
+    if (operand.trim() === '' || !Number.isFinite(Number(operand))) {
+      return false
+    }
+    const diff = recordValue - Number(operand)
+    switch (op) {
+      case '>':
+        return diff > 0
+      case '>=':
+        return diff >= 0
+      case '<':
+        return diff < 0
+      case '<=':
+        return diff <= 0
+    }
+  }
+
+  const parsedLeft = parseSafeDate(recordValue as Date | string)
+  const parsedRight = parseSafeDate(operand)
   const diff =
-    typeof recordValue === 'number'
-      ? recordValue - Number(operand)
-      : new Date(String(recordValue)).getTime() - new Date(operand).getTime()
+    parsedLeft && parsedRight
+      ? parsedLeft.getTime() - parsedRight.getTime()
+      : String(recordValue).localeCompare(operand)
 
   switch (op) {
     case '>':
@@ -116,7 +138,7 @@ export function executeClientQuery<TData extends object>(
     }
 
     for (const [key, rawValue] of filterEntries) {
-      if (rawValue === undefined || rawValue === null || rawValue === '') {
+      if (!hasNonEmptyFilterValue(rawValue)) {
         continue
       }
       const recordValue = resolvePathValue(record, key)

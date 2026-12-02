@@ -1,5 +1,6 @@
 import { h } from 'vue'
 import { CheckCircle2, Copy, Eye, Pencil, ShieldCheck, Trash2, Zap } from '@lucide/vue'
+import { formatCurrencyCents } from '@/lib/format'
 import { notify } from '@/components/notification'
 import { Action } from '@/components/action'
 import {
@@ -43,8 +44,9 @@ import { Input } from '@/components/ui/input'
 import type { ShowcaseServicePatch, ShowcaseServiceRow, ShowcaseServiceStatus } from '../types'
 
 export interface ShowcaseColumnHandlers {
-  onPatchRow: (id: string, patch: ShowcaseServicePatch) => Promise<void>
-  onDeleteRow: (id: string) => Promise<void>
+  onPatchRow: (id: string, patch: ShowcaseServicePatch) => Promise<void> | void
+  onDeleteRow: (id: string) => Promise<void> | void
+  onCopyRow?: (row: ShowcaseServiceRow) => Promise<void> | void
 }
 
 export const SHOWCASE_STATUS_CATALOG = defineEnumCatalog<ShowcaseServiceStatus>([
@@ -89,8 +91,8 @@ export function buildShowcaseFilters(): TableFilterInput[] {
     TernaryFilter.make('enabled').label('调度开关'),
     TernaryFilter.make('region').label('地域归属').nullable(),
     CustomFilter.make('code')
-      .label('精确编码')
-      .formatChipValue((v) => `Code=${String(v)}`)
+      .label('编码前缀/关键字')
+      .formatChipValue((v) => `Code~${String(v)}`)
       .render(({ value, setValue }) =>
         h(Input, {
           modelValue: typeof value === 'string' ? value : '',
@@ -124,7 +126,7 @@ export function buildShowcaseGridConfig(): TableGridConfig<ShowcaseServiceRow> {
     stack: [
       {
         label: '月度成本',
-        render: (r) => `¥${(r.monthlyCostCents / 100).toFixed(2)}`,
+        render: (r) => formatCurrencyCents(r.monthlyCostCents),
       },
       { label: '当前延迟', render: (r) => `${r.latencyMs} ms` },
       { label: '容量水位', render: (r) => `${r.capacityPct}%` },
@@ -220,7 +222,11 @@ export function buildFullShowcaseColumns(handlers: ShowcaseColumnHandlers): Tabl
         .icon(Copy)
         .grouped()
         .handler((row) => {
-          notify.success(`已复制 ${row.code}`)
+          if (handlers.onCopyRow) {
+            void handlers.onCopyRow(row)
+          } else {
+            notify.success(`已复制 ${row.code}`)
+          }
         }),
       Action.make<ShowcaseServiceRow>('boost')
         .label('权重 +10')

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { VNodeChild } from 'vue'
 import { SafeTooltip } from '@/components/feedback'
+import { RenderVNode } from '@/components/schema'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
-import { RenderContent } from '../components/RenderContent'
 
 const { tooltip = undefined, hoverContent = undefined } = defineProps<{
   tooltip?: string
@@ -18,7 +18,7 @@ const { tooltip = undefined, hoverContent = undefined } = defineProps<{
       </span>
     </HoverCardTrigger>
     <HoverCardContent class="w-72 text-xs">
-      <RenderContent :content="hoverContent" />
+      <RenderVNode :vnode="hoverContent" />
     </HoverCardContent>
   </HoverCard>
 

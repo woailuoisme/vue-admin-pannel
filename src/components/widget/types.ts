@@ -2,7 +2,6 @@ import type { Component } from 'vue'
 import type { SparklinePoint, SparklineType } from '@/components/display'
 import type { BadgeVariants } from '@/components/ui/badge'
 import type { ChartConfig } from '@/components/ui/chart'
-import type { Stat } from './Stat'
 
 export type WidgetColorTone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral'
 
@@ -43,8 +42,6 @@ export interface StatItemConfig {
   to?: string
   onClick?: () => void
 }
-
-export type StatItemInput = StatItemConfig | Stat
 
 export interface StatsOverviewBreakpoints {
   default?: 1 | 2 | 3 | 4 | 5 | 6

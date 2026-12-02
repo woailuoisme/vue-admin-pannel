@@ -22,14 +22,14 @@ const SAFE_RASTER_DATA_URI_RE = /^data:image\/(png|jpe?g|gif|webp);base64,/i
 const SAFE_SVG_UTF8_DATA_URI_RE = /^data:image\/svg\+xml;charset=utf-8,([A-Za-z0-9%._~-]+)$/i
 const UNSAFE_SVG_CONTENT_RE = /<script|<foreignObject|javascript:|data:text\/html|\bon[a-z]+\s*=/i
 const SAFE_HTTP_URL_RE = /^https?:\/\//i
-const SAFE_LINK_SCHEME_RE = /^(https?:|mailto:|tel:)/i
+const SAFE_LINK_SCHEME_RE = /^(https?:\/\/|mailto:|tel:)/i
 
 function rawApiBaseUrl(): string {
   return getApiBaseUrl()
 }
 
 export function resolveUploadEndpoint(endpoint?: string): string {
-  const raw = endpoint?.trim() || '/uploads'
+  const raw = compactUrlString(endpoint?.trim() || '/uploads') || '/uploads'
   if (SAFE_HTTP_URL_RE.test(raw)) {
     return raw
   }
@@ -89,17 +89,17 @@ function isSafeInlineSvgDataUri(compactUrl: string): boolean {
 }
 
 export function sanitizeUploadedUrl(rawUrl: string, options: { allowBase64?: boolean } = {}): string {
-  const trimmed = rawUrl.trim()
-  const compactUrl = compactUrlString(trimmed)
+  const compactUrl = compactUrlString(rawUrl.trim())
+  if (!compactUrl) return ''
   const allowBase64 = options.allowBase64 ?? true
   if (
     SAFE_HTTP_URL_RE.test(compactUrl) ||
     compactUrl.toLowerCase().startsWith('blob:') ||
     (allowBase64 && SAFE_RASTER_DATA_URI_RE.test(compactUrl)) ||
     isSafeInlineSvgDataUri(compactUrl) ||
-    (trimmed.startsWith('/') && !trimmed.startsWith('//'))
+    (compactUrl.startsWith('/') && !compactUrl.startsWith('//'))
   ) {
-    return trimmed
+    return compactUrl
   }
   return ''
 }
@@ -115,9 +115,9 @@ export function isSafeLinkUrl(rawUrl: string): boolean {
 }
 
 export function sanitizeLinkUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim()
-  if (!trimmed) return ''
-  return isSafeLinkUrl(compactUrlString(trimmed)) ? trimmed : ''
+  const compactUrl = compactUrlString(rawUrl.trim())
+  if (!compactUrl) return ''
+  return isSafeLinkUrl(compactUrl) ? compactUrl : ''
 }
 
 function mergeRequestHeaders(
@@ -252,6 +252,7 @@ function resolveXhrPluginConfig<B extends Body>(options: SharedFileUploadOptions
   }
 }
 
+/** 运行时同步 Uppy 实例配置（XHRUpload 与 custom uploader 模式以创建时为准） */
 export function syncUppyInstanceOptions<B extends Body = Record<string, never>>(
   uppy: AppUppyInstance<B>,
   options: SyncUppyOptions = {},

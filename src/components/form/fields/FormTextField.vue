@@ -156,7 +156,11 @@ function handleClear() {
             :aria-label="prefixActionResolved.tooltip || undefined"
             @click="prefixActionResolved.trigger"
           >
-            <component :is="prefixActionResolved.icon" v-if="prefixActionResolved.icon" />
+            <component
+              :is="prefixActionResolved.icon"
+              v-if="prefixActionResolved.icon"
+              :data-icon="prefixActionResolved.label ? 'inline-start' : undefined"
+            />
             <span v-if="prefixActionResolved.label">{{ prefixActionResolved.label }}</span>
           </InputGroupButton>
         </SafeTooltip>
@@ -200,7 +204,11 @@ function handleClear() {
             :aria-label="suffixActionResolved.tooltip || undefined"
             @click="suffixActionResolved.trigger"
           >
-            <component :is="suffixActionResolved.icon" v-if="suffixActionResolved.icon" />
+            <component
+              :is="suffixActionResolved.icon"
+              v-if="suffixActionResolved.icon"
+              :data-icon="suffixActionResolved.label ? 'inline-start' : undefined"
+            />
             <span v-if="suffixActionResolved.label">{{ suffixActionResolved.label }}</span>
           </InputGroupButton>
         </SafeTooltip>

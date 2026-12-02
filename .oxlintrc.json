@@ -4,13 +4,7 @@
   "env": {
     "browser": true
   },
-  "ignorePatterns": [
-    "dist/**",
-    "coverage/**",
-    "src/components/ui/**",
-    "src/types/**",
-    ".agents/**"
-  ],
+  "ignorePatterns": ["dist/**", "coverage/**", "src/components/ui/**", "src/types/**", ".agents/**"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn",

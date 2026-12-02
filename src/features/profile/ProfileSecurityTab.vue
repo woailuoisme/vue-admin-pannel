@@ -1,15 +1,16 @@
 <script setup lang="ts">
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { SchemaForm, useFormSchema } from '@/components/form'
+import type { ComponentExposed } from 'vue-component-type-helpers'
+import { SchemaForm } from '@/components/form'
 import { notify } from '@/components/notification'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/spinner'
 import { useAuthStore } from '@/stores/auth'
 import { createPasswordFormNodes, passwordValidationSchema, type PasswordFormValues } from './schemas'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
+const formRef = useTemplateRef<ComponentExposed<typeof SchemaForm>>('schemaFormRef')
 
 const schema = createPasswordFormNodes(t)
 
@@ -19,22 +20,22 @@ const emptyValues: PasswordFormValues = {
   confirmPassword: '',
 }
 
-const formContext = useFormSchema<PasswordFormValues>({
-  defaultValues: emptyValues,
-  schema: passwordValidationSchema,
-  operation: 'edit',
-  onSubmit: async (values) => {
-    await authStore.changePassword({
-      currentPassword: values.currentPassword,
-      newPassword: values.newPassword,
-    })
-    formContext.reset(emptyValues)
-    notify()
-      .title(t('profile.passwordUpdatedTitle'))
-      .body(t('profile.passwordUpdatedBody'))
-      .success()
-      .send({ inbox: true })
-  },
+async function handleUpdatePassword(values: PasswordFormValues) {
+  await authStore.changePassword({
+    currentPassword: values.currentPassword,
+    newPassword: values.newPassword,
+  })
+  formRef.value?.reset(emptyValues)
+  notify()
+    .title(t('profile.passwordUpdatedTitle'))
+    .body(t('profile.passwordUpdatedBody'))
+    .success()
+    .send({ inbox: true })
+}
+
+defineExpose({
+  isDirty: computed(() => Boolean(formRef.value?.isDirty)),
+  reset: () => formRef.value?.reset(),
 })
 </script>
 
@@ -46,16 +47,18 @@ const formContext = useFormSchema<PasswordFormValues>({
     </CardHeader>
 
     <CardContent>
-      <SchemaForm :schema="schema" :context="formContext">
-        <template #footer>
-          <div class="flex items-center justify-end gap-2">
-            <Button type="submit" :disabled="formContext.isSubmitting.value">
-              <Spinner v-if="formContext.isSubmitting.value" data-icon="inline-start" />
-              {{ t('profile.updatePassword') }}
-            </Button>
-          </div>
-        </template>
-      </SchemaForm>
+      <SchemaForm
+        ref="schemaFormRef"
+        :schema="schema"
+        :default-values="emptyValues"
+        :validation-schema="passwordValidationSchema"
+        operation="edit"
+        hide-submit-footer
+        floating-unsaved-bar
+        warn-on-unsaved-changes
+        :submit-label="t('profile.updatePassword')"
+        :on-submit="handleUpdatePassword"
+      />
     </CardContent>
   </Card>
 </template>

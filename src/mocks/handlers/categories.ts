@@ -172,15 +172,17 @@ export const categoryHandlers = [
     if (forbidden) return forbidden
 
     const id = String(params.id)
-    const existing = categoriesCollection.findFirst((q) => q.where({ id }))
-    if (!existing) {
-      return errorResponse(404, 'NOT_FOUND', '分类不存在', request)
-    }
-
     const parsed = await parseBodyWithZod(request, patchCategorySchema)
     if (!parsed.ok) return parsed.response
 
     return withIdempotency(request, auth.user.id, async () => {
+      const existing = categoriesCollection.findFirst((q) => q.where({ id }))
+      if (!existing) {
+        return {
+          status: 404,
+          body: { code: 'NOT_FOUND', message: '分类不存在' },
+        }
+      }
       if (parsed.data.slug && parsed.data.slug !== existing.slug) {
         const duplicate = categoriesCollection.findFirst((q) => q.where({ slug: parsed.data.slug }))
         if (duplicate) {

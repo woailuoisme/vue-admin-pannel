@@ -2,15 +2,16 @@
 import { computed, watch, type Component } from 'vue'
 import { useMagicKeys } from '@vueuse/core'
 import { Languages, Moon, Search, Sun } from '@lucide/vue'
-import { ListboxContent, ListboxFilter, ListboxGroup, ListboxGroupLabel, ListboxItem, ListboxRoot } from 'reka-ui'
+import { ListboxFilter } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
+import { notify } from '@/components/notification'
 import { useResourceGlobalSearch } from '@/components/resource'
 import { Badge } from '@/components/ui/badge'
+import { Command, CommandGroup, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
-import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import { toggleAppLocale } from '@/locales'
@@ -36,7 +37,7 @@ interface PaletteGroup {
 
 const open = defineModel<boolean>('open', { default: false })
 
-const props = defineProps<{
+const { navItems } = defineProps<{
   navItems: readonly NavFlatLeafItem[]
 }>()
 
@@ -73,8 +74,8 @@ const normalizedQuery = computed(() => commandSearch.keyword.value.trim().toLowe
 
 const filteredNavItems = computed(() => {
   const q = normalizedQuery.value
-  if (!q) return props.navItems
-  return props.navItems.filter((item) => {
+  if (!q) return navItems
+  return navItems.filter((item) => {
     const groupLabel = item.groupTitle ?? item.parentTitle ?? ''
     const haystack = `${item.title} ${groupLabel} ${item.to}`.toLowerCase()
     return haystack.includes(q)
@@ -170,7 +171,20 @@ const isSearching = computed(() => commandSearch.state.value.isPending || comman
 
 async function navigateTo(to: string) {
   open.value = false
-  await router.push(to)
+  try {
+    const failure = await router.push(to)
+    if (
+      failure &&
+      !isNavigationFailure(
+        failure,
+        NavigationFailureType.duplicated | NavigationFailureType.cancelled | NavigationFailureType.aborted,
+      )
+    ) {
+      notify.error(failure.message)
+    }
+  } catch (err) {
+    notify.error(err instanceof Error ? err.message : t('actions.operationFailed'))
+  }
 }
 
 function handleToggleTheme() {
@@ -195,12 +209,7 @@ function handleToggleLocale() {
         <DialogDescription>{{ t('nav.commandDescription') }}</DialogDescription>
       </DialogHeader>
 
-      <ListboxRoot
-        model-value=""
-        highlight-on-hover
-        data-slot="command"
-        class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl! bg-popover p-1 text-popover-foreground"
-      >
+      <Command class="min-h-0 flex-1 rounded-xl! p-1">
         <div data-slot="command-input-wrapper" class="p-1 pb-0">
           <InputGroup
             class="h-9! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!"
@@ -219,53 +228,41 @@ function handleToggleLocale() {
           </InputGroup>
         </div>
 
-        <ListboxContent
-          data-slot="command-list"
-          class="no-scrollbar min-h-0 max-h-[calc(100dvh-11rem)] flex-1 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none sm:max-h-[min(56dvh,26rem)]"
-        >
-          <div role="presentation">
-            <div
-              v-if="orderedGroups.length === 0"
-              data-slot="command-empty"
-              class="py-6 text-center text-sm text-muted-foreground"
-            >
-              {{ isSearching ? t('nav.commandSearching') : t('nav.commandEmpty') }}
-            </div>
-
-            <template v-for="(group, index) in orderedGroups" :key="group.key">
-              <Separator v-if="index > 0" class="my-1" />
-              <ListboxGroup data-slot="command-group" class="overflow-hidden p-1 text-foreground">
-                <ListboxGroupLabel
-                  data-slot="command-group-heading"
-                  class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs font-medium text-muted-foreground"
-                >
-                  <span>{{ group.label }}</span>
-                  <span class="tabular-nums text-muted-foreground/80">{{ group.items.length }}</span>
-                </ListboxGroupLabel>
-
-                <ListboxItem
-                  v-for="entry in group.items"
-                  :key="entry.key"
-                  :value="entry.value"
-                  data-slot="command-item"
-                  class="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-muted data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
-                  @select="entry.onSelect"
-                >
-                  <component :is="entry.icon" />
-                  <span :class="cn('min-w-0 truncate', entry.monoLabel && 'font-mono')">
-                    {{ entry.label }}
-                  </span>
-                  <span v-if="entry.subtitle" class="min-w-0 truncate text-xs text-muted-foreground">
-                    {{ entry.subtitle }}
-                  </span>
-                  <Badge v-if="entry.badge !== undefined" variant="secondary" class="ml-auto shrink-0 tabular-nums">
-                    {{ entry.badge }}
-                  </Badge>
-                </ListboxItem>
-              </ListboxGroup>
-            </template>
+        <CommandList class="min-h-0 max-h-[calc(100dvh-11rem)] flex-1 sm:max-h-[min(56dvh,26rem)]">
+          <div
+            v-if="orderedGroups.length === 0"
+            data-slot="command-empty"
+            class="py-6 text-center text-sm text-muted-foreground"
+          >
+            {{ isSearching ? t('nav.commandSearching') : t('nav.commandEmpty') }}
           </div>
-        </ListboxContent>
+
+          <template v-for="(group, index) in orderedGroups" :key="group.key">
+            <CommandSeparator v-if="index > 0" />
+            <CommandGroup>
+              <div
+                data-slot="command-group-heading"
+                class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs font-medium text-muted-foreground"
+              >
+                <span>{{ group.label }}</span>
+                <span class="tabular-nums text-muted-foreground/80">{{ group.items.length }}</span>
+              </div>
+
+              <CommandItem v-for="entry in group.items" :key="entry.key" :value="entry.value" @select="entry.onSelect">
+                <component :is="entry.icon" />
+                <span :class="cn('min-w-0 truncate', entry.monoLabel && 'font-mono')">
+                  {{ entry.label }}
+                </span>
+                <span v-if="entry.subtitle" class="min-w-0 truncate text-xs text-muted-foreground">
+                  {{ entry.subtitle }}
+                </span>
+                <Badge v-if="entry.badge !== undefined" variant="secondary" class="ml-auto shrink-0 tabular-nums">
+                  {{ entry.badge }}
+                </Badge>
+              </CommandItem>
+            </CommandGroup>
+          </template>
+        </CommandList>
 
         <div
           data-slot="command-footer"
@@ -289,7 +286,7 @@ function handleToggleLocale() {
             <span>{{ t('nav.commandHintClose') }}</span>
           </span>
         </div>
-      </ListboxRoot>
+      </Command>
     </DialogContent>
   </Dialog>
 </template>

@@ -82,6 +82,7 @@ export function useChannelSubscription<TPayload = unknown>(
     },
     ([targetChannel]) => {
       cleanupSubscription()
+      lastEnvelope.value = null
       subscriptionError.value = null
       if (!targetChannel) return
 

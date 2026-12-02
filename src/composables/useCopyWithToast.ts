@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import { useClipboard, useTimeoutFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { notify } from '@/components/notification'
+import { notify } from '@/components/notification/notify'
 
 /**
  * 带双通道通知反馈的剪贴板复制组合式函数。
@@ -23,9 +23,16 @@ export function useCopyWithToast(copiedDuring = 1500) {
   async function copyText(value: string | null | undefined, customSuccess?: string): Promise<boolean> {
     if (!value) return false
     try {
+      let wrote = false
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value)
-      } else {
+        try {
+          await navigator.clipboard.writeText(value)
+          wrote = true
+        } catch {
+          wrote = false
+        }
+      }
+      if (!wrote) {
         await copy(value)
         if (!legacyCopied.value) {
           throw new Error('Clipboard API unavailable')

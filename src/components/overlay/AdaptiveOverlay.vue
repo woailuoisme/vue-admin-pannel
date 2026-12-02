@@ -82,7 +82,7 @@ const useMobileDrawer = computed(
 const isSheet = computed(() => !useMobileDrawer.value && resolved.value.presentation === 'sheet')
 
 const isPageScrollDialog = computed(
-  () => !useMobileDrawer.value && !isSheet.value && resolved.value.scrollMode === 'page',
+  () => !useMobileDrawer.value && !isSheet.value && resolved.value.scrollMode === 'page' && !isFullscreen.value,
 )
 
 const bodyScrollClass = computed(() => {
@@ -175,7 +175,7 @@ defineExpose({
         cn(
           'shrink-0 border-b bg-popover px-6 py-4 text-left',
           kind !== 'drawer' && 'pr-10',
-          isPageScrollDialog && resolved.stickyHeader && 'sticky top-0 z-10',
+          isPageScrollDialog && resolved.stickyHeader && 'sticky top-0 z-20',
         )
       "
     >
@@ -230,9 +230,9 @@ defineExpose({
       v-if="$slots.footer"
       :class="
         cn(
-          'mx-0 mt-0 mb-0 shrink-0 flex-col-reverse gap-2 border-t bg-muted/50 px-6 py-3.5 sm:flex-row sm:justify-end',
+          'mx-0 mt-0 mb-0 shrink-0 flex-col-reverse gap-2 border-t bg-muted px-6 py-3.5 sm:flex-row sm:justify-end',
           kind === 'dialog' && (isFullscreen ? 'rounded-none' : 'rounded-b-xl'),
-          isPageScrollDialog && resolved.stickyFooter && 'sticky bottom-0 z-10',
+          isPageScrollDialog && resolved.stickyFooter && 'sticky bottom-0 z-20',
         )
       "
     >

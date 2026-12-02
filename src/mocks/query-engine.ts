@@ -1,6 +1,7 @@
 import { compact } from 'es-toolkit/array'
 import { clamp } from 'es-toolkit/math'
 import type { PaginatedResponse } from '@/lib/api-types'
+import { compareUtcDateFilter, parseUtcDateFilterBounds, type DateComparisonOperator } from '@/lib/date'
 import { compareBySortKeys } from '@/lib/sort-comparator'
 
 export type FilterFieldType = 'text' | 'exact' | 'boolean' | 'number' | 'date'
@@ -30,10 +31,15 @@ function parseFilterBoolean(value: string): boolean | null {
 
 type FilterOperator = '>' | '>=' | '<' | '<=' | '<>' | '==' | '^=' | '$=' | '!~' | '~' | 'isNull:' | '='
 
-function parseOperator(raw: string): {
+interface ParsedCondition {
   op: FilterOperator
   operand: string
-} {
+}
+
+function parseOperator(raw: string): ParsedCondition {
+  if (raw.startsWith('\\') && raw.length > 1) {
+    return { op: '=', operand: raw.slice(1) }
+  }
   for (const prefix of ['isNull:', '>=', '<=', '<>', '==', '^=', '$=', '!~', '~', '>', '<'] as const) {
     if (raw.startsWith(prefix)) {
       return { op: prefix, operand: raw.slice(prefix.length) }
@@ -42,56 +48,53 @@ function parseOperator(raw: string): {
   return { op: '=', operand: raw }
 }
 
-function compareValues(left: unknown, right: string, fieldType: FilterFieldType): number {
-  if (fieldType === 'number') {
-    return Number(left) - Number(right)
-  }
-  if (fieldType === 'date') {
-    return new Date(String(left)).getTime() - new Date(right).getTime()
-  }
-  return String(left ?? '').localeCompare(right)
+function isDateComparisonOp(op: FilterOperator): op is DateComparisonOperator {
+  return op === '=' || op === '==' || op === '<>' || op === '>' || op === '>=' || op === '<' || op === '<='
 }
 
-function matchesSingleCondition(recordValue: unknown, rawCondition: string, fieldType: FilterFieldType): boolean {
-  const { op, operand } = parseOperator(rawCondition)
+function parseNumericOperand(raw: string): number {
+  const trimmed = raw.trim()
+  const num = Number(trimmed)
+  if (!trimmed || !Number.isFinite(num)) {
+    throw new QueryBadRequestError(`Invalid numeric filter value: "${raw}"`)
+  }
+  return num
+}
+
+function validateCondition(cond: ParsedCondition, fieldType: FilterFieldType): void {
+  if (cond.op === 'isNull:') {
+    if (parseFilterBoolean(cond.operand) === null) {
+      throw new QueryBadRequestError(`Invalid isNull filter value: "${cond.operand}"`)
+    }
+    return
+  }
+  if (fieldType === 'boolean') {
+    if (parseFilterBoolean(cond.operand) === null) {
+      throw new QueryBadRequestError(`Invalid boolean filter value: "${cond.operand}"`)
+    }
+    return
+  }
+  if (fieldType === 'number' && isDateComparisonOp(cond.op)) {
+    parseNumericOperand(cond.operand)
+    return
+  }
+  if (fieldType === 'date' && isDateComparisonOp(cond.op) && !parseUtcDateFilterBounds(cond.operand)) {
+    throw new QueryBadRequestError(`Invalid date filter value: "${cond.operand}"`)
+  }
+}
+
+function matchesSingleCondition(recordValue: unknown, cond: ParsedCondition, fieldType: FilterFieldType): boolean {
+  const { op, operand } = cond
 
   if (op === 'isNull:') {
-    const expectNull = parseFilterBoolean(operand)
-    if (expectNull === null) {
-      throw new QueryBadRequestError(`Invalid isNull filter value: "${operand}"`)
-    }
+    const expectNull = parseFilterBoolean(operand)!
     const isNull = recordValue === null || recordValue === undefined || recordValue === ''
     return expectNull ? isNull : !isNull
   }
 
   if (fieldType === 'boolean') {
-    const expected = parseFilterBoolean(operand)
-    if (expected === null) {
-      throw new QueryBadRequestError(`Invalid boolean filter value: "${operand}"`)
-    }
+    const expected = parseFilterBoolean(operand)!
     return op === '<>' ? Boolean(recordValue) !== expected : Boolean(recordValue) === expected
-  }
-
-  if (op === '=') {
-    if (fieldType === 'text') {
-      return String(recordValue ?? '')
-        .toLowerCase()
-        .includes(operand.toLowerCase())
-    }
-    if (fieldType === 'number' || fieldType === 'date') {
-      return recordValue != null && compareValues(recordValue, operand, fieldType) === 0
-    }
-    return String(recordValue ?? '') === operand
-  }
-
-  if (op === '==') {
-    if (fieldType === 'text') {
-      return String(recordValue ?? '').toLowerCase() === operand.toLowerCase()
-    }
-    if (fieldType === 'number' || fieldType === 'date') {
-      return recordValue != null && compareValues(recordValue, operand, fieldType) === 0
-    }
-    return String(recordValue ?? '') === operand
   }
 
   if (op === '^=') {
@@ -118,26 +121,66 @@ function matchesSingleCondition(recordValue: unknown, rawCondition: string, fiel
       .includes(operand.toLowerCase())
   }
 
-  if (op === '<>') {
+  if (fieldType === 'number') {
+    const rightNum = parseNumericOperand(operand)
+    const leftNum = recordValue == null || recordValue === '' ? Number.NaN : Number(recordValue)
+    if (!Number.isFinite(leftNum)) {
+      return op === '<>'
+    }
+    const diff = leftNum - rightNum
+    switch (op) {
+      case '=':
+      case '==':
+        return diff === 0
+      case '<>':
+        return diff !== 0
+      case '>':
+        return diff > 0
+      case '>=':
+        return diff >= 0
+      case '<':
+        return diff < 0
+      case '<=':
+        return diff <= 0
+    }
+  }
+
+  if (fieldType === 'date') {
+    if (!isDateComparisonOp(op)) return false
+    const result = compareUtcDateFilter(recordValue, operand, op)
+    if (!result.validOperand) {
+      throw new QueryBadRequestError(`Invalid date filter value: "${operand}"`)
+    }
+    return result.matched
+  }
+
+  if (op === '=') {
     if (fieldType === 'text') {
-      return !String(recordValue ?? '')
+      return String(recordValue ?? '')
         .toLowerCase()
         .includes(operand.toLowerCase())
     }
-    if (fieldType === 'exact') {
-      return String(recordValue ?? '') !== operand
+    return String(recordValue ?? '') === operand
+  }
+
+  if (op === '==') {
+    if (fieldType === 'text') {
+      return String(recordValue ?? '').toLowerCase() === operand.toLowerCase()
     }
-    if (recordValue == null) {
-      return true
+    return String(recordValue ?? '') === operand
+  }
+
+  if (op === '<>') {
+    if (fieldType === 'text') {
+      return String(recordValue ?? '').toLowerCase() !== operand.toLowerCase()
     }
-    return compareValues(recordValue, operand, fieldType) !== 0
+    return String(recordValue ?? '') !== operand
   }
 
   if (recordValue == null) {
     return false
   }
-
-  const diff = compareValues(recordValue, operand, fieldType)
+  const diff = String(recordValue).localeCompare(operand)
   switch (op) {
     case '>':
       return diff > 0
@@ -183,7 +226,7 @@ export function executeQuery<T extends Record<string, unknown>>(
   }
 
   // 1. Parse & validate filter[...] parameters
-  const filters: Array<{ field: string; type: FilterFieldType; orValues: string[] }> = []
+  const filters: Array<{ field: string; type: FilterFieldType; orValues: ParsedCondition[] }> = []
   for (const [key, value] of searchParams.entries()) {
     const match = /^filter\[([^\]]+)\]$/.exec(key)
     if (!match) {
@@ -193,14 +236,20 @@ export function executeQuery<T extends Record<string, unknown>>(
     if (!field || !(field in config.filterableFields)) {
       throw new QueryBadRequestError(`Filter field "${field}" is not allowed.`)
     }
-    if (!value) {
+    const rawValues = compact(value.split(','))
+    if (rawValues.length === 0) {
       continue
     }
     const fieldType = config.filterableFields[field as keyof T & string]!
+    const parsedConditions = rawValues.map((raw) => {
+      const parsed = parseOperator(raw)
+      validateCondition(parsed, fieldType)
+      return parsed
+    })
     filters.push({
       field,
       type: fieldType,
-      orValues: compact(value.split(',')),
+      orValues: parsedConditions,
     })
   }
 

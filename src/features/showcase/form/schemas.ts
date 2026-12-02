@@ -44,8 +44,10 @@ import {
   type UploadedFileItem,
 } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { formatLocalDateInput } from '@/lib/date'
+import { createDateRangeSchema } from '@/lib/validation'
+import { i18n } from '@/locales'
 
 export interface FormShowcaseValues extends FormValues {
   title: string
@@ -78,6 +80,8 @@ export interface FormShowcaseValues extends FormValues {
   layoutTitle: string
   layoutEmail: string
   layoutDomain: string
+  tabSiteTitle: string
+  tabPrimaryDomain: string
   layoutNotes: string
   wizardOrg: string
   wizardPlan: string
@@ -156,6 +160,8 @@ export function createDefaultFormShowcaseValues(): FormShowcaseValues {
     layoutTitle: 'Enterprise Console',
     layoutEmail: 'ops@example.com',
     layoutDomain: 'console.example.com',
+    tabSiteTitle: 'Vue Admin Production',
+    tabPrimaryDomain: 'admin.example.com',
     layoutNotes: '用于验证 Section / Grid / Flex / Tabs / Wizard 的组合能力。',
     wizardOrg: 'Acme Cloud Tech',
     wizardPlan: 'enterprise',
@@ -171,8 +177,16 @@ export function createDefaultFormShowcaseValues(): FormShowcaseValues {
 }
 
 export const formShowcaseValidationSchema = z.object({
-  title: z.string().trim().min(2, { error: '标题至少需要 2 个字符' }),
-  wizardOrg: z.string().trim().min(2, { error: '组织名称至少 2 个字符' }),
+  title: z
+    .string()
+    .trim()
+    .min(2, { error: () => i18n.global.t('validation.productNameRequired') }),
+  campaignWindow: createDateRangeSchema(),
+  layoutEmail: z.email({ error: () => i18n.global.t('validation.emailInvalid') }),
+  wizardOrg: z
+    .string()
+    .trim()
+    .min(2, { error: () => i18n.global.t('validation.userNameRequired') }),
   discountCode: z.string().optional(),
 })
 
@@ -269,7 +283,7 @@ export function buildBasicFormSchema(): FormSchemaInput<FormShowcaseValues>[] {
           .label('计划上架日期')
           .clearable()
           .presets([
-            { label: '今天', value: () => new Date().toISOString().slice(0, 10) },
+            { label: '今天', value: () => formatLocalDateInput() },
             { label: '2026年底', value: () => '2026-12-31' },
           ]),
         DatePickerField.make<FormShowcaseValues>('campaignWindow')
@@ -404,18 +418,24 @@ export function buildAdvancedFormSchema(): FormSchemaInput<FormShowcaseValues>[]
           .render(({ value, setValue, invalid }) => {
             const score = Number(value ?? 0)
             return h('div', { class: 'flex flex-wrap items-center gap-2' }, [
-              ...[1, 2, 3, 4, 5].map((star) =>
-                h(
-                  Button,
-                  {
-                    type: 'button',
-                    variant: star <= score ? 'secondary' : 'outline',
-                    size: 'xs',
-                    class: cn(star <= score && 'border-primary bg-primary/10 text-primary'),
-                    onClick: () => setValue(star),
+              h(
+                ToggleGroup,
+                {
+                  type: 'single',
+                  variant: 'outline',
+                  size: 'sm',
+                  modelValue: score > 0 ? String(score) : undefined,
+                  'onUpdate:modelValue': (val: unknown) => {
+                    const parsed = Number(val)
+                    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 5) {
+                      setValue(parsed)
+                    }
                   },
-                  () => `${star} 星`,
-                ),
+                },
+                () =>
+                  [1, 2, 3, 4, 5].map((star) =>
+                    h(ToggleGroupItem, { key: star, value: String(star) }, () => `${star} 星`),
+                  ),
               ),
               h(Badge, { variant: invalid ? 'destructive' : 'secondary' }, () => `${score} / 5`),
             ])
@@ -460,8 +480,8 @@ export function buildLayoutFormSchema(): FormSchemaInput<FormShowcaseValues>[] {
         .badge('2')
         .columns(2)
         .schema([
-          TextInput.make<FormShowcaseValues>('layoutTitle').label('站点显示名'),
-          TextInput.make<FormShowcaseValues>('layoutDomain').label('主域名'),
+          TextInput.make<FormShowcaseValues>('tabSiteTitle').label('站点显示名'),
+          TextInput.make<FormShowcaseValues>('tabPrimaryDomain').label('主域名'),
         ]),
       Tab.make<FormShowcaseValues>('notes')
         .label('附加备注卡')

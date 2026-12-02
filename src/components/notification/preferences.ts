@@ -1,4 +1,5 @@
 import { computed, shallowRef } from 'vue'
+import { getSafeStorage } from './storage'
 import type { NotificationCategory } from './types'
 
 export type NotificationPreferences = Record<NotificationCategory, boolean> & {
@@ -15,17 +16,8 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
   toastEnabled: true,
 }
 
-function getStorage(): Storage | null {
-  if (typeof window === 'undefined') return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
-
 function loadPreferences(): NotificationPreferences {
-  const storage = getStorage()
+  const storage = getSafeStorage()
   if (!storage) {
     return { ...DEFAULT_PREFERENCES }
   }
@@ -48,7 +40,7 @@ function loadPreferences(): NotificationPreferences {
 }
 
 function persistPreferences(next: NotificationPreferences) {
-  const storage = getStorage()
+  const storage = getSafeStorage()
   if (!storage) return
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(next))

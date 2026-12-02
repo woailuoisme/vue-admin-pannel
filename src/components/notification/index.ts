@@ -1,3 +1,5 @@
+import 'vue-sonner/style.css'
+
 export { default as NotificationBell } from './components/NotificationBell.vue'
 export { default as NotificationDrawer } from './components/NotificationDrawer.vue'
 export { default as NotificationItem } from './components/NotificationItem.vue'

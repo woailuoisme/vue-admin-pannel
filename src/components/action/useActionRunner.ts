@@ -59,8 +59,10 @@ export function useActionRunner<TContext = void>() {
     if (resolveActionValue(action.disabled, ctx)) return
 
     const url = resolveActionValue(action.to, ctx)
-    if (url && router) {
-      await router.push(url)
+    if (url) {
+      if (router) {
+        await router.push(url)
+      }
       return
     }
 
@@ -90,7 +92,7 @@ export function useActionRunner<TContext = void>() {
 
   async function submitModal(values: FormValues) {
     const mounted = modalState.value
-    if (!mounted) return
+    if (!mounted || pendingKey.value) return
     await executeDirectly(mounted.action, mounted.context, values)
     modalState.value = null
   }

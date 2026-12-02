@@ -56,7 +56,7 @@ function onTabSelect(nextKey: string | number) {
       <TabsTrigger v-for="tab in tabItems" :key="tab.key" :value="tab.key">
         <component :is="tab.icon" v-if="tab.icon" data-icon="inline-start" />
         <span>{{ tab.resolvedLabel }}</span>
-        <Badge v-if="tab.resolvedBadge !== undefined" variant="secondary" class="h-4 px-1.5 text-xs">
+        <Badge v-if="tab.resolvedBadge !== undefined" variant="secondary" class="tabular-nums">
           {{ tab.resolvedBadge }}
         </Badge>
       </TabsTrigger>

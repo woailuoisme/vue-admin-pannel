@@ -53,14 +53,27 @@ const geojsonSource = computed<GeoJSONSourceSpecification>(() => ({
 
 const layerSpec = computed<LayerSpecification>(() => {
   const visibility = visible ? ('visible' as const) : ('none' as const)
+  const extraLayout = (layerOverride && 'layout' in layerOverride ? layerOverride.layout : undefined) as
+    | Record<string, unknown>
+    | undefined
+  const extraPaint = (layerOverride && 'paint' in layerOverride ? layerOverride.paint : undefined) as
+    | Record<string, unknown>
+    | undefined
+
+  const mergeSpec = (baseLayout: Record<string, unknown>, basePaint: Record<string, unknown>, type: string) =>
+    ({
+      id: resolvedLayerId.value,
+      type,
+      source: resolvedSourceId.value,
+      ...layerOverride,
+      layout: { ...baseLayout, ...extraLayout },
+      paint: { ...basePaint, ...extraPaint },
+    }) as LayerSpecification
 
   if (mode === 'heatmap') {
-    return {
-      id: resolvedLayerId.value,
-      type: 'heatmap',
-      source: resolvedSourceId.value,
-      layout: { visibility },
-      paint: {
+    return mergeSpec(
+      { visibility },
+      {
         'heatmap-weight': ['coalesce', ['to-number', ['get', 'metricValue'], 1], 1],
         'heatmap-intensity': heatmapIntensity,
         'heatmap-radius': heatmapRadius,
@@ -81,54 +94,45 @@ const layerSpec = computed<LayerSpecification>(() => {
           'rgba(239,68,68,0.95)',
         ],
       },
-      ...layerOverride,
-    } as LayerSpecification
+      'heatmap',
+    )
   }
 
   if (mode === 'line') {
-    return {
-      id: resolvedLayerId.value,
-      type: 'line',
-      source: resolvedSourceId.value,
-      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
+    return mergeSpec(
+      { visibility, 'line-cap': 'round', 'line-join': 'round' },
+      {
         'line-color': color,
         'line-width': lineWidth,
         'line-opacity': Math.min(1, opacity + 0.5),
       },
-      ...layerOverride,
-    } as LayerSpecification
+      'line',
+    )
   }
 
   if (mode === 'circle') {
-    return {
-      id: resolvedLayerId.value,
-      type: 'circle',
-      source: resolvedSourceId.value,
-      layout: { visibility },
-      paint: {
+    return mergeSpec(
+      { visibility },
+      {
         'circle-color': color,
         'circle-radius': circleRadius,
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 1.5,
         'circle-opacity': Math.min(1, opacity + 0.55),
       },
-      ...layerOverride,
-    } as LayerSpecification
+      'circle',
+    )
   }
 
-  return {
-    id: resolvedLayerId.value,
-    type: 'fill',
-    source: resolvedSourceId.value,
-    layout: { visibility },
-    paint: {
+  return mergeSpec(
+    { visibility },
+    {
       'fill-color': color,
       'fill-opacity': opacity,
       'fill-outline-color': color,
     },
-    ...layerOverride,
-  } as LayerSpecification
+    'fill',
+  )
 })
 
 function handleLayerClick(event: { features: GeoJSON.Feature[]; coordinates: { lng: number; lat: number } }) {

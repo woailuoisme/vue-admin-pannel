@@ -26,14 +26,19 @@ export function useResourceOne<TDetail extends ResourceRecord>(options: UseResou
     return options.enabled === undefined ? true : Boolean(toValue(options.enabled))
   })
 
+  const detailOpts = computed(() =>
+    resourceDetailQueryOptions<TDetail>(dataProvider, resolvedResource.value, resolvedId.value ?? ''),
+  )
+
   const query = useQuery({
-    queryKey: computed(
-      () => resourceDetailQueryOptions<TDetail>(dataProvider, resolvedResource.value, resolvedId.value ?? '').queryKey,
-    ),
-    queryFn: ({ signal }) =>
-      resourceDetailQueryOptions<TDetail>(dataProvider, resolvedResource.value, resolvedId.value ?? '').queryFn({
-        signal,
-      }),
+    queryKey: computed(() => detailOpts.value.queryKey),
+    queryFn: (ctx) => {
+      const fn = detailOpts.value.queryFn
+      if (typeof fn !== 'function') {
+        throw new Error('Missing detail queryFn')
+      }
+      return fn(ctx)
+    },
     enabled: isEnabled,
   })
 
@@ -53,7 +58,7 @@ export function useResourceOne<TDetail extends ResourceRecord>(options: UseResou
 }
 
 export interface UseResourceSelectOptions {
-  resource: string
+  resource: MaybeRefOrGetter<string>
   filter?: MaybeRefOrGetter<Record<string, FilterValue> | undefined>
   pageSize?: number
   enabled?: MaybeRefOrGetter<boolean>
@@ -63,23 +68,24 @@ export interface UseResourceSelectOptions {
 export function useResourceSelect<TRecord extends ResourceRecord>(options: UseResourceSelectOptions) {
   const dataProvider = useDataProvider()
 
-  const query = useQuery({
-    queryKey: computed(
-      () =>
-        resourceSelectQueryOptions<TRecord>(
-          dataProvider,
-          options.resource,
-          toValue(options.filter),
-          options.pageSize ?? 100,
-        ).queryKey,
+  const selectOpts = computed(() =>
+    resourceSelectQueryOptions<TRecord>(
+      dataProvider,
+      toValue(options.resource),
+      toValue(options.filter),
+      options.pageSize ?? 100,
     ),
-    queryFn: ({ signal }) =>
-      resourceSelectQueryOptions<TRecord>(
-        dataProvider,
-        options.resource,
-        toValue(options.filter),
-        options.pageSize ?? 100,
-      ).queryFn({ signal }),
+  )
+
+  const query = useQuery({
+    queryKey: computed(() => selectOpts.value.queryKey),
+    queryFn: (ctx) => {
+      const fn = selectOpts.value.queryFn
+      if (typeof fn !== 'function') {
+        throw new Error('Missing select queryFn')
+      }
+      return fn(ctx)
+    },
     ...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
   })
 

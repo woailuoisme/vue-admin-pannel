@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useCentrifuge, useChannelSubscription } from '@/composables/useCentrifuge'
+import { extractErrorMessage } from '@/lib/api-error'
 import { formatUtcDateTime } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import type { RealtimeConnectionState, RealtimeSubscriptionState } from '@/types/realtime'
@@ -60,8 +61,8 @@ const payloadText = shallowRef(
   JSON.stringify(
     {
       type: 'notification.created',
-      title: '来自 Docker Centrifugo 的实时广播',
-      body: 'WSS 长连接联机收发验证成功',
+      title: t('realtime.presetNotifyTitle'),
+      body: t('realtime.presetNotifyBody'),
       status: 'success',
       category: 'system',
     },
@@ -117,7 +118,7 @@ async function sendBroadcast(targetChannel: string, rawPayload: unknown) {
     await publishDevMessage(targetChannel, rawPayload)
     notify.success(t('realtime.publishSuccess', { channel: targetChannel }))
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
+    const message = extractErrorMessage(err, String(err))
     notify.error(t('realtime.publishFailed', { message }))
   } finally {
     isPublishing.value = false
@@ -126,7 +127,10 @@ async function sendBroadcast(targetChannel: string, rawPayload: unknown) {
 
 async function handlePublishSubmit() {
   const channel = publishChannel.value.trim()
-  if (!channel) return
+  if (!channel) {
+    notify.warning(t('realtime.targetChannel'))
+    return
+  }
   let parsed: unknown
   try {
     parsed = JSON.parse(payloadText.value)

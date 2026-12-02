@@ -1,3 +1,5 @@
+import { utc } from '@date-fns/utc'
+import { format } from 'date-fns'
 import { http } from 'msw'
 import { z } from 'zod'
 import { ORDER_TRANSITIONS } from '@/features/orders/status'
@@ -128,7 +130,7 @@ export const orderHandlers = [
         subtotalCents: number
       }> = []
 
-      for (const line of parsed.data.items) {
+      for (const [idx, line] of parsed.data.items.entries()) {
         const product = productsCollection.findFirst((q) => q.where({ id: line.productId }))
         if (!product || product.status !== 'active') {
           const message = !product ? `商品 ${line.productId} 不存在` : `商品 ${product.name} 当前不可下单`
@@ -138,7 +140,7 @@ export const orderHandlers = [
               code: 'VALIDATION_FAILED',
               message: 'Validation failed',
               errors: {
-                productId: [message],
+                [`items.${idx}.productId`]: [message],
                 items: [message],
               },
             },
@@ -157,10 +159,11 @@ export const orderHandlers = [
         })
       }
 
-      const now = new Date().toISOString()
+      const nowDate = new Date()
+      const now = nowDate.toISOString()
       const suffix = String((parseInt(crypto.randomUUID().slice(0, 8), 16) % 900000) + 100000)
       const id = `900100200300${suffix}`
-      const orderNo = `ORD-${now.slice(0, 10).replace(/-/g, '')}-${id.slice(-3)}`
+      const orderNo = `ORD-${format(nowDate, 'yyyyMMdd', { in: utc })}-${suffix}`
 
       const createdOrder = await ordersCollection.create({
         id,
@@ -196,15 +199,17 @@ export const orderHandlers = [
     if (forbidden) return forbidden
 
     const id = String(params.id)
-    const existing = ordersCollection.findFirst((q) => q.where({ id }))
-    if (!existing) {
-      return errorResponse(404, 'NOT_FOUND', '订单不存在', request)
-    }
-
     const parsed = await parseBodyWithZod(request, patchOrderSchema)
     if (!parsed.ok) return parsed.response
 
     return withIdempotency(request, auth.user.id, async () => {
+      const existing = ordersCollection.findFirst((q) => q.where({ id }))
+      if (!existing) {
+        return {
+          status: 404,
+          body: { code: 'NOT_FOUND', message: '订单不存在' },
+        }
+      }
       if (parsed.data.status && parsed.data.status !== existing.status) {
         const allowed = ORDER_TRANSITIONS[existing.status].map((item) => item.target)
         if (!allowed.includes(parsed.data.status)) {

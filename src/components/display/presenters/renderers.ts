@@ -4,7 +4,10 @@ import { compact } from 'es-toolkit/array'
 import { clamp } from 'es-toolkit/math'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { parseSafeDate } from '@/lib/date'
 import { formatCurrencyCents, formatNumber, formatRelativeTime, formatUtcDateTime } from '@/lib/format'
+import { resolveLabel } from '@/lib/layout-grid'
+import { sanitizeLinkUrl } from '@/lib/upload'
 import { i18n } from '@/locales'
 import { cn } from 'cn'
 import ColorSwatch from '../ColorSwatch.vue'
@@ -33,11 +36,6 @@ import type {
   StatusPresentOptions,
   TextPresentOptions,
 } from './types'
-
-function resolveLabelText(value: string | (() => string) | undefined): string {
-  if (!value) return ''
-  return typeof value === 'function' ? value() : value
-}
 
 export function isEmptyDisplayValue(value: unknown): boolean {
   return value === null || value === undefined || value === ''
@@ -126,7 +124,7 @@ export function presentStatusValue(value: unknown, opts: StatusPresentOptions = 
   if (isEmptyDisplayValue(value)) {
     return { node: null, isEmpty: true }
   }
-  const labelText = opts.entry ? resolveLabelText(opts.entry.label) : (opts.fallbackLabel ?? String(value ?? ''))
+  const labelText = opts.entry ? resolveLabel(opts.entry.label) : (opts.fallbackLabel ?? String(value ?? ''))
 
   const node = h(Badge, { variant: opts.entry?.variant ?? 'secondary' }, () => [
     opts.entry?.icon ? h(opts.entry.icon, { 'data-icon': 'inline-start' }) : null,
@@ -187,14 +185,20 @@ export function presentLinkValue(value: unknown, opts: LinkPresentOptions = {}):
   const linkKind = opts.kind ?? 'url'
   const external = opts.external ?? linkKind === 'url'
 
-  let targetHref = opts.href ?? rawStr
+  let targetHref = (opts.href ?? rawStr).trim()
   if (targetHref) {
-    if (linkKind === 'email' && !targetHref.startsWith('mailto:')) {
-      targetHref = `mailto:${targetHref}`
-    } else if (linkKind === 'phone' && !targetHref.startsWith('tel:')) {
-      targetHref = `tel:${targetHref}`
-    } else if (linkKind === 'url' && !/^(https?:\/\/|\/(?!\/)|mailto:|tel:)/i.test(targetHref)) {
-      targetHref = `https://${targetHref}`
+    const lowerHref = targetHref.toLowerCase()
+    if (linkKind === 'email' && !lowerHref.startsWith('mailto:')) {
+      targetHref = sanitizeLinkUrl(`mailto:${targetHref}`)
+    } else if (linkKind === 'phone' && !lowerHref.startsWith('tel:')) {
+      targetHref = sanitizeLinkUrl(`tel:${targetHref}`)
+    } else if (linkKind === 'url') {
+      const sanitized = sanitizeLinkUrl(targetHref)
+      targetHref =
+        sanitized ||
+        (targetHref.includes(':') || targetHref.startsWith('//') ? '' : sanitizeLinkUrl(`https://${targetHref}`))
+    } else {
+      targetHref = sanitizeLinkUrl(targetHref)
     }
   }
 
@@ -315,12 +319,12 @@ export function presentColorValue(value: unknown, opts: ColorPresentOptions = {}
 }
 
 export function presentDateTimeValue(value: unknown, opts: DateTimePresentOptions = {}): PresentedNodeResult {
-  const iso = value == null ? '' : String(value)
-  if (!iso) {
+  const iso = value == null ? '' : String(value).trim()
+  if (!iso || !parseSafeDate(iso)) {
     return { node: null, isEmpty: true }
   }
   const activeLocale = opts.locale ?? i18n.global.locale.value
-  const exactFormatted = formatUtcDateTime(iso, activeLocale)
+  const exactFormatted = formatUtcDateTime(iso, activeLocale, opts.pattern)
   const displayText =
     opts.customText ?? (opts.since ? (formatRelativeTime(iso, activeLocale) ?? exactFormatted) : exactFormatted)
 
@@ -339,7 +343,7 @@ export function presentDateTimeValue(value: unknown, opts: DateTimePresentOption
   return {
     node,
     isEmpty: false,
-    copyValue: exactFormatted,
+    copyValue: exactFormatted !== '—' ? exactFormatted : undefined,
     autoTooltip: opts.since && exactFormatted && exactFormatted !== '—' ? exactFormatted : undefined,
   }
 }

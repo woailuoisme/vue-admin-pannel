@@ -1,7 +1,7 @@
 export { default as Infolist } from './Infolist.vue'
 export { default as InfolistNodeRenderer } from './InfolistNodeRenderer.vue'
 
-export { default as CodeEntryView } from './entries/CodeEntryView.vue'
+export { CodeEntryView } from './entries/async-entries'
 export { default as InfolistEntryShell } from './entries/InfolistEntryShell.vue'
 export { default as KeyValueEntryView } from './entries/KeyValueEntryView.vue'
 export { default as PresentedEntryView } from './entries/PresentedEntryView.vue'
@@ -35,14 +35,9 @@ export {
   type StatusEntryMapItem,
 } from './builders'
 
-export {
-  resolveGridColumnsClass as resolveInfoGridClass,
-  resolveLabel as resolveInfoText,
-  resolveSpanClass as resolveInfoSpanClass,
-} from '@/lib/layout-grid'
 export { resolvePathValue } from '@/lib/path'
 
-export { isInfolistEntryNode, isInfolistLayoutKind } from './types'
+export { isInfolistEntryNode } from './types'
 export type {
   BaseEntryConfig,
   BaseInfolistNode,

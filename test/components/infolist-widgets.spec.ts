@@ -21,6 +21,7 @@ import {
 } from '@/components/infolist'
 import {
   ChartWidget,
+  exportChartSvg,
   Stat,
   StatsOverviewWidget,
   WidgetCard,
@@ -114,6 +115,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
       global: { plugins: [i18n, router] },
     })
 
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     const text = wrapper.text()
@@ -188,7 +190,11 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(wrapper.find('svg polyline').exists()).toBe(true)
     expect(wrapper.findAll('svg rect')).toHaveLength(4)
 
-    await wrapper.find('[role="button"]').trigger('keydown.enter')
+    const cardTrigger = wrapper.find('button[data-slot="stat-card-trigger"]')
+    expect(cardTrigger.exists()).toBe(true)
+    expect(wrapper.find('[role="button"]').exists()).toBe(false)
+    expect(cardTrigger.find('button').exists()).toBe(false)
+    await cardTrigger.trigger('click')
     expect(pushSpy).toHaveBeenCalledWith('/orders')
 
     // Loading state renders skeletons instead of cards after anti-flicker delay (150ms)
@@ -329,6 +335,42 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
       .findAll('button')
       .find((b) => b.attributes('aria-label') === i18n.global.t('widget.resumePolling'))
     expect(resumeBtn).toBeTruthy()
+
+    const updatedRefresh = vi.fn<() => Promise<void>>().mockResolvedValue()
+    await wrapper.setProps({ onRefresh: updatedRefresh })
+    await refreshBtn!.trigger('click')
+    expect(updatedRefresh).toHaveBeenCalledTimes(1)
+    expect(onRefresh).toHaveBeenCalledTimes(1)
     wrapper.unmount()
+  })
+
+  it('exportChartSvg serializes the chart slot SVG rather than header icon SVGs', async () => {
+    const root = document.createElement('div')
+    root.innerHTML = `
+      <div data-slot="card-header"><button><svg data-id="header-icon"></svg></button></div>
+      <div data-slot="chart"><svg data-id="chart-canvas"></svg></div>
+    `
+    let capturedBlob: Blob | null = null
+    const createObjectURL = vi.fn<(obj: Blob) => string>((blob) => {
+      capturedBlob = blob
+      return 'blob:mock-svg'
+    })
+    const revokeObjectURL = vi.fn<(url: string) => void>()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    try {
+      expect(exportChartSvg('metrics', root)).toBe(true)
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-svg')
+      expect(capturedBlob).not.toBeNull()
+      const serializedXml = await capturedBlob!.text()
+      expect(serializedXml).toContain('data-id="chart-canvas"')
+      expect(serializedXml).not.toContain('data-id="header-icon"')
+    } finally {
+      clickSpy.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { cloneDeep } from 'es-toolkit/object'
 import { ChevronDown, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { resolveLabel } from '@/lib/layout-grid'
@@ -131,7 +132,7 @@ function cloneItem(index: number) {
   cloneItemAt(index, (target) => {
     const blockDef = blockMap.value.get(target.type)
     if (!blockDef || !canAddBlock(blockDef)) return null
-    return { type: target.type, data: { ...target.data } }
+    return { type: target.type, data: cloneDeep(target.data) }
   })
 }
 
@@ -143,7 +144,7 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
     type: current.type,
     data: { ...current.data, [fieldName]: nextVal },
   })
-  formCtx.clearServerError(`${config.name}[${index}].data.${fieldName}`)
+  formCtx.clearFieldError(`${config.name}[${index}].data.${fieldName}`)
   modelValue.value = next
 }
 </script>

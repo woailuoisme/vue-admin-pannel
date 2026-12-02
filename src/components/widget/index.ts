@@ -18,7 +18,6 @@ export type {
   ChartWidgetType,
   StatBadgeConfig,
   StatItemConfig,
-  StatItemInput,
   StatProgressConfig,
   StatsOverviewBreakpoints,
   StatsOverviewColumns,

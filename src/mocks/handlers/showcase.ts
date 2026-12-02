@@ -1,6 +1,6 @@
 import { http } from 'msw'
 import { z } from 'zod'
-import { errorResponse, handleQueryError, jsonResponse, parseBodyWithZod } from '../middleware'
+import { errorResponse, handleQueryError, jsonResponse, parseBodyWithZod, withIdempotency } from '../middleware'
 import { executeQuery } from '../query-engine'
 import {
   buildShowcaseMetrics,
@@ -24,7 +24,7 @@ const submitProductSchema = z.object({
   category: z.string().trim().optional(),
 })
 
-/** showcase 演练接口：数据全部由 src/mocks/showcase/db.ts 的 faker 种子提供 */
+/** showcase 演练接口：公开免登录演示端点（写入仍校验 Idempotency-Key 与 Zod 契约） */
 export const showcaseHandlers = [
   http.get('/v1/showcase/services', ({ request }) => {
     try {
@@ -39,6 +39,7 @@ export const showcaseHandlers = [
           name: 'text',
           latencyMs: 'number',
           capacityPct: 'number',
+          updatedAt: 'date',
         },
         sortableFields: [
           'code',
@@ -62,27 +63,33 @@ export const showcaseHandlers = [
   }),
 
   http.post('/v1/showcase/services/reset', ({ request }) => {
-    resetShowcaseDb()
-    return jsonResponse({ reset: true, total: listShowcaseServices().length }, 200, request)
+    return withIdempotency(request, 'showcase', async () => {
+      resetShowcaseDb()
+      return { status: 200, body: { reset: true, total: listShowcaseServices().length } }
+    })
   }),
 
   http.patch('/v1/showcase/services/:id', async ({ request, params }) => {
     const parsed = await parseBodyWithZod(request, patchServiceSchema)
     if (!parsed.ok) return parsed.response
 
-    const updated = patchShowcaseService(String(params.id), parsed.data)
-    if (!updated) {
-      return errorResponse(404, 'NOT_FOUND', '服务节点不存在', request)
-    }
-    return jsonResponse(updated, 200, request)
+    return withIdempotency(request, 'showcase', async () => {
+      const updated = patchShowcaseService(String(params.id), parsed.data)
+      if (!updated) {
+        return { status: 404, body: { code: 'NOT_FOUND', message: '服务节点不存在' } }
+      }
+      return { status: 200, body: updated }
+    })
   }),
 
   http.delete('/v1/showcase/services/:id', ({ request, params }) => {
-    const removed = removeShowcaseService(String(params.id))
-    if (!removed) {
-      return errorResponse(404, 'NOT_FOUND', '服务节点不存在', request)
-    }
-    return jsonResponse(null, 204, request)
+    return withIdempotency(request, 'showcase', async () => {
+      const removed = removeShowcaseService(String(params.id))
+      if (!removed) {
+        return { status: 404, body: { code: 'NOT_FOUND', message: '服务节点不存在' } }
+      }
+      return { status: 204, body: null }
+    })
   }),
 
   http.get('/v1/showcase/orders', ({ request }) => {
@@ -90,7 +97,7 @@ export const showcaseHandlers = [
     if (preset !== 'active' && preset !== 'archived') {
       return errorResponse(400, 'BAD_REQUEST', 'preset 仅支持 active 或 archived', request)
     }
-    return jsonResponse({ preset, record: getShowcaseOrder(preset) }, 200, request)
+    return jsonResponse(getShowcaseOrder(preset), 200, request)
   }),
 
   http.get('/v1/showcase/map', ({ request }) => {
@@ -107,15 +114,14 @@ export const showcaseHandlers = [
     const parsed = await parseBodyWithZod(request, submitProductSchema)
     if (!parsed.ok) return parsed.response
 
-    return jsonResponse(
-      {
+    return withIdempotency(request, 'showcase', async () => ({
+      status: 201,
+      body: {
         id: `prd_showcase_${Date.now()}`,
         title: parsed.data.title,
         category: parsed.data.category ?? 'uncategorized',
         createdAt: new Date().toISOString(),
       },
-      201,
-      request,
-    )
+    }))
   }),
 ]

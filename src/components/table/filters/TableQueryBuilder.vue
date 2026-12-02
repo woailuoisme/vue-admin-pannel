@@ -11,7 +11,7 @@ import { resolveLabel } from '@/lib/layout-grid'
 import type { QueryBuilderConstraint, QueryBuilderFilterConfig, QueryBuilderRule } from '../types'
 import { applyQueryBuilderRules, extractQueryBuilderRules, getOperatorsForConstraint } from './filter-state'
 
-const props = defineProps<{
+const { filter, workingFilters } = defineProps<{
   filter: QueryBuilderFilterConfig
   workingFilters: Record<string, FilterValue>
 }>()
@@ -22,8 +22,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const filterLabel = computed(() => resolveLabel(props.filter.label))
-const constraintMap = computed(() => new Map(props.filter.constraints.map((c) => [c.field, c])))
+const filterLabel = computed(() => resolveLabel(filter.label))
+const constraintMap = computed(() => new Map(filter.constraints.map((c) => [c.field, c])))
 
 function buildSignature(rules: readonly QueryBuilderRule[]): string {
   return rules
@@ -32,16 +32,14 @@ function buildSignature(rules: readonly QueryBuilderRule[]): string {
     .join(';')
 }
 
-const localRules = shallowRef<QueryBuilderRule[]>(
-  extractQueryBuilderRules(props.workingFilters, props.filter.constraints),
-)
+const localRules = shallowRef<QueryBuilderRule[]>(extractQueryBuilderRules(workingFilters, filter.constraints))
 
 let ruleSeq = localRules.value.length + 1
 let lastCommittedSignature = buildSignature(localRules.value)
 
 function emitRules(nextRules: QueryBuilderRule[]) {
   lastCommittedSignature = buildSignature(nextRules)
-  const nextFilters = applyQueryBuilderRules(props.workingFilters, props.filter.constraints, nextRules)
+  const nextFilters = applyQueryBuilderRules(workingFilters, filter.constraints, nextRules)
   emit('update:filters', nextFilters)
 }
 
@@ -49,9 +47,9 @@ const commitDebouncer = useDebouncer(emitRules, { wait: 200 })
 onScopeDispose(() => commitDebouncer.cancel())
 
 watch(
-  () => props.workingFilters,
+  () => workingFilters,
   (nextFilters) => {
-    const external = extractQueryBuilderRules(nextFilters, props.filter.constraints)
+    const external = extractQueryBuilderRules(nextFilters, filter.constraints)
     const externalSig = buildSignature(external)
     if (externalSig !== lastCommittedSignature && externalSig !== buildSignature(localRules.value)) {
       commitDebouncer.cancel()
@@ -76,7 +74,7 @@ function getDefaultOperator(type: QueryBuilderConstraint['type']): string {
 }
 
 function addRule() {
-  const firstConstraint = props.filter.constraints[0]
+  const firstConstraint = filter.constraints[0]
   if (!firstConstraint) return
   ruleSeq += 1
   const defaultVal = firstConstraint.type === 'boolean' ? 'true' : ''

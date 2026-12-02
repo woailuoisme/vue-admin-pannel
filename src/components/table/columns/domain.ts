@@ -20,6 +20,7 @@ export class DateTimeColumn<TData extends object = Record<string, unknown>, TVal
 > {
   private useRelative = false
   private targetLocale?: string
+  private datePattern?: string
   private formatFn?: (iso: string, row: TData) => string
 
   constructor(keyOrId: string, accessorFn?: (row: TData) => TValue) {
@@ -52,6 +53,11 @@ export class DateTimeColumn<TData extends object = Record<string, unknown>, TVal
     return this
   }
 
+  pattern(fmt: string): this {
+    this.datePattern = fmt
+    return this
+  }
+
   format(formatter: (iso: string, row: TData) => string): this {
     this.formatFn = formatter
     return this
@@ -62,6 +68,7 @@ export class DateTimeColumn<TData extends object = Record<string, unknown>, TVal
     const presented = presentDateTimeValue(value, {
       since: this.useRelative,
       locale: this.targetLocale,
+      pattern: this.datePattern,
       customText: iso && this.formatFn ? this.formatFn(iso, row) : undefined,
       variant: 'table',
     })

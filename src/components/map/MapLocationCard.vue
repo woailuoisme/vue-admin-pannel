@@ -62,11 +62,24 @@ function copyCoords() {
       </div>
 
       <div class="flex shrink-0 items-center gap-1">
-        <Button type="button" size="icon-xs" variant="ghost" :title="t('map.copyCoords')" @click="copyCoords">
+        <Button
+          type="button"
+          size="icon-xs"
+          variant="ghost"
+          :title="t('map.copyCoords')"
+          :aria-label="t('map.copyCoords')"
+          @click="copyCoords"
+        >
           <Check v-if="copied" class="text-chart-2" />
           <Copy v-else />
         </Button>
-        <Button size="icon-xs" variant="ghost" :title="t('map.openExternal')" as-child>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          :title="t('map.openExternal')"
+          :aria-label="t('map.openExternal')"
+          as-child
+        >
           <a :href="externalNavUrl" target="_blank" rel="noopener noreferrer">
             <ExternalLink />
           </a>

@@ -2,7 +2,7 @@
 import { onUnmounted, shallowRef, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterView } from 'vue-router'
-import { ErrorAlert } from '@/components/feedback'
+import { BackToTop, ErrorAlert, NetworkStatusBanner } from '@/components/feedback'
 import TopProgressBar from '@/components/feedback/TopProgressBar.vue'
 import { AppCommandPalette, AppSidebar, AppTopbar, provideSidebarNav, useAppNavigation } from '@/components/layout'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -12,7 +12,11 @@ import { useAuthStore } from '@/stores/auth'
 const isMockEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK === 'true'
 
 async function handleResetMock() {
-  const { resetMockDatabase } = await import('@/mocks/db')
+  const [{ resetMockDatabase }, { clearIdempotencyCache }] = await Promise.all([
+    import('@/mocks/db'),
+    import('@/mocks/middleware'),
+  ])
+  clearIdempotencyCache()
   await resetMockDatabase()
 }
 
@@ -57,7 +61,8 @@ onUnmounted(() => {
     <SidebarInset class="min-w-0">
       <AppTopbar :section-title="activeSectionTitle" :breadcrumbs="breadcrumbs" @open-command="commandOpen = true" />
 
-      <main class="flex min-w-0 flex-1 flex-col gap-6 p-6">
+      <main class="flex min-w-0 flex-1 flex-col gap-6 p-6 [overflow-anchor:none]">
+        <NetworkStatusBanner />
         <ErrorAlert
           v-if="authStore.permissionsError"
           :description="authStore.permissionsError"
@@ -73,5 +78,6 @@ onUnmounted(() => {
     </SidebarInset>
 
     <AppCommandPalette v-model:open="commandOpen" :nav-items="allNavItems" />
+    <BackToTop />
   </SidebarProvider>
 </template>

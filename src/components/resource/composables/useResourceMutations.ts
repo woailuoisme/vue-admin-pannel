@@ -1,5 +1,5 @@
 import { toValue, type MaybeRefOrGetter } from 'vue'
-import { useMutation, useQueryClient, type QueryKey } from '@tanstack/vue-query'
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { notify } from '@/components/notification'
 import type { PaginatedResponse } from '@/lib/api-types'
 import { isApiError } from '@/lib/api-error'
@@ -15,9 +15,9 @@ export interface ResourceMutationMessages {
 }
 
 export interface UseResourceMutationsOptions {
-  resource: string
+  resource: MaybeRefOrGetter<string>
   dataProvider?: DataProvider
-  extraInvalidateKeys?: readonly (readonly unknown[])[]
+  extraInvalidateKeys?: MaybeRefOrGetter<readonly (readonly unknown[])[] | undefined>
   messages?: MaybeRefOrGetter<ResourceMutationMessages>
   /** 当变更仅在 SchemaForm 内部执行时，422 校验错误将映射至字段内联，避免重复弹出 Toast */
   suppressValidationToast?: boolean
@@ -54,12 +54,15 @@ export function useResourceMutations<
   const emitSuccess = options.onSuccessMessage ?? ((msg: string) => notify.success(msg))
   const emitError = options.onError ?? defaultHandleMutationError
 
+  const resolvedResource = () => toValue(options.resource)
+
   async function invalidateAll() {
-    const targets: (readonly unknown[])[] = [resourceKeys.all(options.resource), ...(options.extraInvalidateKeys ?? [])]
+    const extraKeys = toValue(options.extraInvalidateKeys) ?? []
+    const targets: (readonly unknown[])[] = [resourceKeys.all(resolvedResource()), ...extraKeys]
     await Promise.all(targets.map((key) => queryClient.invalidateQueries({ queryKey: [...key] })))
   }
 
-  let formValidationSuppressDepth = 0
+  let suppressNextMutate = false
 
   function createResourceMutation<TVariables, TResult>(
     executor: (variables: TVariables) => Promise<TResult>,
@@ -67,6 +70,11 @@ export function useResourceMutations<
   ) {
     return useMutation({
       mutationFn: executor,
+      onMutate: () => {
+        const suppress = suppressNextMutate
+        suppressNextMutate = false
+        return { suppress }
+      },
       onSuccess: async () => {
         await invalidateAll()
         const msg = toValue(options.messages)?.[messageKey]
@@ -74,56 +82,86 @@ export function useResourceMutations<
           emitSuccess(msg)
         }
       },
-      onError: (err) => {
-        const suppress = Boolean(options.suppressValidationToast || formValidationSuppressDepth > 0)
+      onError: (err, _vars, context) => {
+        const suppress = Boolean(options.suppressValidationToast || context?.suppress)
         emitError(err, suppress)
       },
     })
   }
 
   const createMutation = createResourceMutation<TCreatePayload, TItem>(
-    (payload) => dataProvider.create<TItem, TCreatePayload>(options.resource, payload),
+    (payload) => dataProvider.create<TItem, TCreatePayload>(resolvedResource(), payload),
     'created',
   )
 
   const patchMutation = createResourceMutation<{ id: string; data: TPatchPayload }, TItem>(
-    (vars) => dataProvider.update<TItem, TPatchPayload>(options.resource, vars.id, vars.data),
+    (vars) => dataProvider.update<TItem, TPatchPayload>(resolvedResource(), vars.id, vars.data),
     'updated',
   )
 
   const deleteMutation = createResourceMutation<string, void>(
-    (id) => dataProvider.deleteOne(options.resource, id),
+    (id) => dataProvider.deleteOne(resolvedResource(), id),
     'deleted',
   )
 
   async function submitRecord(payload: TCreatePayload | TPatchPayload, editingId?: string) {
-    formValidationSuppressDepth += 1
+    suppressNextMutate = true
+    let pending: Promise<TItem>
     try {
-      if (editingId) {
-        return await patchMutation.mutateAsync({ id: editingId, data: payload as TPatchPayload })
-      }
-      return await createMutation.mutateAsync(payload as TCreatePayload)
+      pending = editingId
+        ? patchMutation.mutateAsync({ id: editingId, data: payload as TPatchPayload })
+        : createMutation.mutateAsync(payload as TCreatePayload)
     } finally {
-      formValidationSuppressDepth -= 1
+      suppressNextMutate = false
     }
+    return await pending
   }
 
   function applyCachePatch(id: string, patch: Partial<TItem>) {
-    queryClient.setQueriesData<PaginatedResponse<TItem>>(
-      { queryKey: [...resourceKeys.lists(options.resource)] },
-      (prev) => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          items: prev.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-        }
-      },
-    )
+    const resName = resolvedResource()
+    queryClient.setQueriesData<PaginatedResponse<TItem>>({ queryKey: [...resourceKeys.lists(resName)] }, (prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        items: prev.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      }
+    })
 
-    queryClient.setQueriesData<Record<string, unknown>>(
-      { queryKey: [...resourceKeys.detail(options.resource, id)] },
-      (prev) => (prev ? { ...prev, ...patch } : prev),
+    queryClient.setQueriesData<Record<string, unknown>>({ queryKey: [...resourceKeys.detail(resName, id)] }, (prev) =>
+      prev ? { ...prev, ...patch } : prev,
     )
+  }
+
+  function captureRecordSnapshots(id: string) {
+    const resName = resolvedResource()
+    const listSnapshots = queryClient
+      .getQueriesData<PaginatedResponse<TItem>>({ queryKey: [...resourceKeys.lists(resName)] })
+      .flatMap(([key, data]) => {
+        const prevItem = data?.items.find((item) => item.id === id)
+        return prevItem ? [{ key, prevItem }] : []
+      })
+
+    const detailSnapshots = queryClient
+      .getQueriesData<TItem>({ queryKey: [...resourceKeys.detail(resName, id)] })
+      .flatMap(([key, data]) => (data ? [{ key, prevDetail: data }] : []))
+
+    return { listSnapshots, detailSnapshots }
+  }
+
+  function restoreRecordSnapshots(id: string, snapshots: ReturnType<typeof captureRecordSnapshots>) {
+    for (const { key, prevItem } of snapshots.listSnapshots) {
+      queryClient.setQueryData<PaginatedResponse<TItem>>(key, (curr) =>
+        curr
+          ? {
+              ...curr,
+              items: curr.items.map((item) => (item.id === id ? prevItem : item)),
+            }
+          : curr,
+      )
+    }
+    for (const { key, prevDetail } of snapshots.detailSnapshots) {
+      queryClient.setQueryData(key, prevDetail)
+    }
   }
 
   async function executeOptimisticPatch(
@@ -133,19 +171,17 @@ export function useResourceMutations<
     const nextVersion = (optimisticVersions.get(input.id) ?? 0) + 1
     optimisticVersions.set(input.id, nextVersion)
 
-    await queryClient.cancelQueries({ queryKey: [...resourceKeys.all(options.resource)] })
+    await queryClient.cancelQueries({ queryKey: [...resourceKeys.all(resolvedResource())] })
 
-    const snapshots: Array<[QueryKey, unknown]> = queryClient.getQueriesData({
-      queryKey: [...resourceKeys.all(options.resource)],
-    })
-
+    const snapshots = captureRecordSnapshots(input.id)
     const optimisticPatch = (input.optimisticFields ?? input.data) as Partial<TItem>
     applyCachePatch(input.id, optimisticPatch)
 
     try {
-      const updated = await dataProvider.update<TItem, TPatchPayload>(options.resource, input.id, input.data)
+      const updated = await dataProvider.update<TItem, TPatchPayload>(resolvedResource(), input.id, input.data)
       if (optimisticVersions.get(input.id) === nextVersion) {
         optimisticVersions.delete(input.id)
+        applyCachePatch(input.id, updated)
         void invalidateAll()
       }
 
@@ -181,9 +217,7 @@ export function useResourceMutations<
     } catch (error) {
       if (optimisticVersions.get(input.id) === nextVersion) {
         optimisticVersions.delete(input.id)
-        for (const [key, data] of snapshots) {
-          queryClient.setQueryData(key, data)
-        }
+        restoreRecordSnapshots(input.id, snapshots)
       }
       emitError(error, Boolean(options.suppressValidationToast))
       throw error

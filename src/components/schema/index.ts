@@ -11,12 +11,14 @@ export {
   type SchemaNodeRenderFn,
 } from './context'
 export { RenderVNode } from './RenderVNode'
+export { default as SchemaLayoutNodeRenderer } from './SchemaLayoutNodeRenderer.vue'
 export { default as SchemaCallout } from './layouts/SchemaCallout.vue'
 export { default as SchemaFieldset } from './layouts/SchemaFieldset.vue'
 export { default as SchemaFlex } from './layouts/SchemaFlex.vue'
 export { default as SchemaGrid } from './layouts/SchemaGrid.vue'
 export { default as SchemaSection } from './layouts/SchemaSection.vue'
 export { default as SchemaTabs } from './layouts/SchemaTabs.vue'
+export { isSchemaLayoutKind, isSchemaLayoutNode } from './types'
 export type {
   BaseSchemaNode,
   SchemaCalloutConfig,
@@ -26,6 +28,7 @@ export type {
   SchemaGridColumns,
   SchemaGridConfig,
   SchemaGridInput,
+  SchemaLayoutKind,
   SchemaLayoutNode,
   SchemaNodeBuilderLike,
   SchemaNodeInput,

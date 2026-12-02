@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import type { InfolistEntryConfig } from '@/components/infolist'
-import { isSchemaBuilder, isSchemaNodeVisible, resolveSchemaNodes } from '@/components/schema'
+import { isSchemaBuilder, isSchemaLayoutKind, isSchemaNodeVisible, resolveSchemaNodes } from '@/components/schema'
 import { resolveReactiveOpt } from '@/lib/layout-grid'
 import type {
   BaseFormNode,
@@ -33,16 +33,7 @@ export function isFormInfolistEntry<TValues extends FormValues = FormValues>(
 export function isFormFieldNode<TValues extends FormValues = FormValues>(
   node: FormSchemaNode<TValues>,
 ): node is FormFieldConfig<TValues> {
-  return (
-    node.kind !== 'grid' &&
-    node.kind !== 'section' &&
-    node.kind !== 'fieldset' &&
-    node.kind !== 'flex' &&
-    node.kind !== 'callout' &&
-    node.kind !== 'tabs' &&
-    node.kind !== 'wizard' &&
-    !isFormInfolistEntry(node)
-  )
+  return !isSchemaLayoutKind(node.kind) && node.kind !== 'wizard' && !isFormInfolistEntry(node)
 }
 
 export function hasWizardNode<TValues extends FormValues = FormValues>(
@@ -59,26 +50,36 @@ export function isFormNodeVisible<TValues extends FormValues = FormValues>(
   return isSchemaNodeVisible(node, values, operation)
 }
 
-export function collectFieldNames<TValues extends FormValues = FormValues>(
-  nodes: readonly FormSchemaInput<TValues>[],
-): string[] {
-  const resolved = resolveFormNodes(nodes)
-  const names: string[] = []
-  for (const node of resolved) {
+function walkFormNodes<TValues extends FormValues = FormValues>(
+  nodes: readonly FormSchemaNode<TValues>[],
+  visitor: (node: FormSchemaNode<TValues>, hidden: boolean) => boolean | void,
+  parentHidden = false,
+): void {
+  for (const node of nodes) {
+    const nodeHidden = visitor(node, parentHidden) ?? parentHidden
     if (node.kind === 'grid' || node.kind === 'section' || node.kind === 'fieldset' || node.kind === 'flex') {
-      names.push(...collectFieldNames(node.children as readonly FormSchemaInput<TValues>[]))
+      walkFormNodes(node.children as readonly FormSchemaNode<TValues>[], visitor, nodeHidden)
     } else if (node.kind === 'tabs') {
       for (const tab of node.tabs) {
-        names.push(...collectFieldNames(tab.children as readonly FormSchemaInput<TValues>[]))
+        walkFormNodes(tab.children as readonly FormSchemaNode<TValues>[], visitor, nodeHidden)
       }
     } else if (node.kind === 'wizard') {
       for (const step of node.steps) {
-        names.push(...collectFieldNames(step.children))
+        walkFormNodes(step.children, visitor, nodeHidden)
       }
-    } else if (isFormFieldNode(node)) {
-      names.push(node.name)
     }
   }
+}
+
+export function collectFieldNames<TValues extends FormValues = FormValues>(
+  nodes: readonly FormSchemaInput<TValues>[],
+): string[] {
+  const names: string[] = []
+  walkFormNodes(resolveFormNodes(nodes), (node) => {
+    if (isFormFieldNode(node)) {
+      names.push(node.name)
+    }
+  })
   return names
 }
 
@@ -87,39 +88,11 @@ export function collectExcludedFieldPaths<TValues extends FormValues = FormValue
   nodes: readonly FormSchemaNode<TValues>[],
   values: TValues,
   operation: FormOperation,
-  parentHidden = false,
 ): Set<string> {
   const excluded = new Set<string>()
-
-  for (const node of nodes) {
+  walkFormNodes(nodes, (node, parentHidden) => {
     const nodeVisible = !parentHidden && isFormNodeVisible(node, values, operation)
-    if (node.kind === 'grid' || node.kind === 'section' || node.kind === 'fieldset' || node.kind === 'flex') {
-      for (const p of collectExcludedFieldPaths(
-        node.children as readonly FormSchemaNode<TValues>[],
-        values,
-        operation,
-        !nodeVisible,
-      )) {
-        excluded.add(p)
-      }
-    } else if (node.kind === 'tabs') {
-      for (const tab of node.tabs) {
-        for (const p of collectExcludedFieldPaths(
-          tab.children as readonly FormSchemaNode<TValues>[],
-          values,
-          operation,
-          !nodeVisible,
-        )) {
-          excluded.add(p)
-        }
-      }
-    } else if (node.kind === 'wizard') {
-      for (const step of node.steps) {
-        for (const p of collectExcludedFieldPaths(step.children, values, operation, !nodeVisible)) {
-          excluded.add(p)
-        }
-      }
-    } else if (isFormFieldNode(node)) {
+    if (isFormFieldNode(node)) {
       const dehydratedOpt = node.dehydrated !== undefined ? resolveReactiveOpt(node.dehydrated, values) : true
       const shouldExclude =
         dehydratedOpt === false || (!nodeVisible && Boolean(node.clearOnHide || node.dehydrated !== undefined))
@@ -127,8 +100,8 @@ export function collectExcludedFieldPaths<TValues extends FormValues = FormValue
         excluded.add(node.name)
       }
     }
-  }
-
+    return !nodeVisible
+  })
   return excluded
 }
 
@@ -165,19 +138,11 @@ export function collectFieldConfigs<TValues extends FormValues = FormValues>(
   nodes: readonly FormSchemaNode<TValues>[],
 ): FormFieldConfig<TValues>[] {
   const list: FormFieldConfig<TValues>[] = []
-  for (const node of nodes) {
-    if (node.kind === 'grid' || node.kind === 'section' || node.kind === 'fieldset' || node.kind === 'flex') {
-      list.push(...collectFieldConfigs(node.children as readonly FormSchemaNode<TValues>[]))
-    } else if (node.kind === 'tabs') {
-      for (const tab of node.tabs) {
-        list.push(...collectFieldConfigs(tab.children as readonly FormSchemaNode<TValues>[]))
-      }
-    } else if (node.kind === 'wizard') {
-      for (const step of node.steps) list.push(...collectFieldConfigs(step.children))
-    } else if (isFormFieldNode(node)) {
+  walkFormNodes(nodes, (node) => {
+    if (isFormFieldNode(node)) {
       list.push(node)
     }
-  }
+  })
   return list
 }
 
@@ -247,6 +212,12 @@ export function extractRequiredFieldsFromZod(schema: z.ZodType<unknown> | undefi
         for (const n of nested) {
           required.add(n)
         }
+      }
+    } else if (def.type === 'array' && def.element) {
+      const arrayPrefix = prefix ? `${prefix}[]` : '[]'
+      const nested = extractRequiredFieldsFromZod(def.element as z.ZodType<unknown>, arrayPrefix)
+      for (const n of nested) {
+        required.add(n)
       }
     }
     break

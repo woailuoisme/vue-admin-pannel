@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue'
+import { useDebouncer } from '@tanstack/vue-pacer'
 import { EditorContent, type Editor } from '@tiptap/vue-3'
 import { AlertCircle, Code2, Columns2, Pencil } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -51,11 +52,12 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const viewMode = shallowRef<MarkdownViewMode>(defaultViewMode)
+const sourceFocused = shallowRef(false)
 const imageInputRef = useTemplateRef<HTMLInputElement>('imageInput')
 
 const isSourceOnly = computed(() => outputFormat === 'markdown' && viewMode.value === 'source')
 
-const { editor, isUploadingImage, uploadError, pickAndUploadImage } = useTiptapEditor({
+const { editor, isUploadingImage, uploadError, pickAndUploadImage, syncFromModel } = useTiptapEditor({
   id: () => (isSourceOnly.value ? undefined : id),
   modelValue: () => modelValue.value,
   outputFormat: () => outputFormat,
@@ -65,12 +67,24 @@ const { editor, isUploadingImage, uploadError, pickAndUploadImage } = useTiptapE
   minHeightClass: () => minHeightClass,
   maxLength: () => maxLength,
   uploadEndpoint: () => uploadEndpoint,
-  pauseModelSync: () => isSourceOnly.value,
+  pauseModelSync: () => isSourceOnly.value || sourceFocused.value,
   enableTables,
   onUpdate: (next) => {
     modelValue.value = next
   },
   onBlur: () => emit('blur'),
+})
+
+const sourceSyncDebouncer = useDebouncer(
+  () => {
+    if (!isSourceOnly.value) {
+      syncFromModel()
+    }
+  },
+  { wait: 160 },
+)
+onScopeDispose(() => {
+  sourceSyncDebouncer.cancel()
 })
 
 const sourceText = computed(() => {
@@ -122,6 +136,20 @@ function onViewModeChange(next: unknown) {
 function handleSourceInput(val: unknown) {
   if (disabled) return
   modelValue.value = String(val ?? '')
+  if (!isSourceOnly.value && sourceFocused.value) {
+    sourceSyncDebouncer.maybeExecute()
+  }
+}
+
+function handleSourceBlur() {
+  sourceSyncDebouncer.cancel()
+  if (sourceFocused.value) {
+    sourceFocused.value = false
+    if (!isSourceOnly.value) {
+      syncFromModel()
+    }
+  }
+  emit('blur')
 }
 
 function openImagePicker() {
@@ -210,7 +238,8 @@ function handleImageChange(event: Event) {
           :maxlength="maxLength"
           :aria-invalid="invalid ? true : undefined"
           :class="cn('flex-1 resize-y', minHeightClass)"
-          @blur="emit('blur')"
+          @focus="sourceFocused = true"
+          @blur="handleSourceBlur"
           @update:model-value="handleSourceInput"
         />
       </div>

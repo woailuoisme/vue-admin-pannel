@@ -2,6 +2,7 @@
 import { computed, inject } from 'vue'
 import { routerKey } from 'vue-router'
 import { FlexRender } from '@tanstack/vue-table'
+import { RenderVNode } from '@/components/schema'
 import { ErrorAlert } from '@/components/feedback'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
@@ -12,7 +13,6 @@ import { useDataTableContext } from '../context'
 import { handleTableRowActivation } from '../utils/row-click'
 import DataTableEmptyState from './DataTableEmptyState.vue'
 import DataTablePagination from './DataTablePagination.vue'
-import { RenderContent } from './RenderContent'
 
 const ctx = useDataTableContext()
 const router = inject(routerKey, null)
@@ -95,16 +95,16 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
               </div>
               <div class="flex min-w-0 flex-col gap-0.5">
                 <div class="truncate text-sm font-medium text-foreground">
-                  <RenderContent :content="gridConfig.title(row.original)" />
+                  <RenderVNode :vnode="gridConfig.title(row.original)" />
                 </div>
                 <div v-if="gridConfig.subtitle" class="truncate text-xs text-muted-foreground">
-                  <RenderContent :content="gridConfig.subtitle(row.original)" />
+                  <RenderVNode :vnode="gridConfig.subtitle(row.original)" />
                 </div>
               </div>
             </div>
 
             <div v-if="gridConfig.badge" class="shrink-0">
-              <RenderContent :content="gridConfig.badge(row.original)" />
+              <RenderVNode :vnode="gridConfig.badge(row.original)" />
             </div>
           </div>
 
@@ -118,7 +118,7 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
               >
                 <span v-if="field.label" class="text-muted-foreground">{{ field.label }}</span>
                 <span class="font-medium text-foreground">
-                  <RenderContent :content="field.render(row.original)" />
+                  <RenderVNode :vnode="field.render(row.original)" />
                 </span>
               </div>
             </div>

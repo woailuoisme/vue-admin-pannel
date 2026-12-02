@@ -2,7 +2,7 @@ import { computed, shallowRef, watch } from 'vue'
 import type { FilterValue } from '@/lib/api-types'
 import { useDataTableContext } from '../context'
 import type { TableFilterConfig } from '../types'
-import { cloneFilterMap, countFilterActiveItems } from './filter-state'
+import { cloneFilterMap, countFilterActiveItems, hasNonEmptyFilterValue } from './filter-state'
 
 function clearFilterConfigKeys(
   source: Record<string, FilterValue>,
@@ -25,7 +25,17 @@ export function useFilterDraft() {
   const ctx = useDataTableContext()
 
   const open = shallowRef(false)
-  const inlineOpen = ctx.inlineFilterOpen ?? shallowRef(false)
+  const localInlineOpen = shallowRef(false)
+  const inlineOpen = computed({
+    get: () => ctx.inlineFilterOpen?.value ?? localInlineOpen.value,
+    set: (val: boolean) => {
+      if (ctx.setInlineFilterOpen) {
+        ctx.setInlineFilterOpen(val)
+      } else {
+        localInlineOpen.value = val
+      }
+    },
+  })
   const draftFilters = shallowRef<Record<string, FilterValue>>(cloneFilterMap(ctx.list.filters.value))
 
   watch([open, inlineOpen], ([isOpen, isInlineOpen]) => {
@@ -37,7 +47,7 @@ export function useFilterDraft() {
   watch(
     () => ctx.list.filters.value,
     (next) => {
-      if (!open.value || !ctx.list.deferFilters.value) {
+      if (!(open.value || inlineOpen.value) || !ctx.list.deferFilters.value) {
         draftFilters.value = cloneFilterMap(next)
       }
     },
@@ -61,12 +71,7 @@ export function useFilterDraft() {
   function setWorkingFilter(key: string, nextValue: FilterValue) {
     if (deferFilters.value) {
       const nextMap = cloneFilterMap(draftFilters.value)
-      if (
-        nextValue === undefined ||
-        nextValue === null ||
-        nextValue === '' ||
-        (Array.isArray(nextValue) && nextValue.length === 0)
-      ) {
+      if (!hasNonEmptyFilterValue(nextValue)) {
         delete nextMap[key]
       } else {
         nextMap[key] = nextValue

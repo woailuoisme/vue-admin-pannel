@@ -43,14 +43,12 @@ const numericValue = computed<number | undefined>(() => {
 function onUpdate(val: number | string | undefined) {
   if (val === '' || val === null || val === undefined) {
     modelValue.value = undefined
-    emit('blur')
     return
   }
   const raw = typeof val === 'number' ? val : Number(val)
   if (Number.isFinite(raw)) {
     modelValue.value = config.integer ? Math.trunc(raw) : raw
   }
-  emit('blur')
 }
 </script>
 

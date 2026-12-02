@@ -1,21 +1,10 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, h } from 'vue'
-import {
-  isSchemaNodeVisible,
-  provideSchemaActionContext,
-  provideSchemaNodeRenderer,
-  RenderVNode,
-  SchemaCallout,
-  SchemaFieldset,
-  SchemaFlex,
-  SchemaGrid,
-  SchemaSection,
-  SchemaTabs,
-} from '@/components/schema'
+import { computed } from 'vue'
+import { isSchemaLayoutNode, isSchemaNodeVisible, RenderVNode, SchemaLayoutNodeRenderer } from '@/components/schema'
 import { resolveSpanClass } from '@/lib/layout-grid'
 import { resolvePathValue } from '@/lib/path'
 import { cn } from 'cn'
-import CodeEntryView from './entries/CodeEntryView.vue'
+import { CodeEntryView } from './entries/async-entries'
 import InfolistEntryShell from './entries/InfolistEntryShell.vue'
 import KeyValueEntryView from './entries/KeyValueEntryView.vue'
 import PresentedEntryView from './entries/PresentedEntryView.vue'
@@ -34,22 +23,6 @@ const {
 }>()
 
 const recordObj = computed(() => record as Record<string, unknown>)
-
-const Self = getCurrentInstance()?.type
-
-provideSchemaNodeRenderer(
-  (child) =>
-    Self
-      ? h(Self, {
-          node: child as InfolistNode,
-          record,
-          hideLabel: false,
-        })
-      : null,
-  { defaultColumns: 2 },
-)
-provideSchemaActionContext(() => recordObj.value)
-
 const isVisible = computed(() => isSchemaNodeVisible(node, recordObj.value, 'view'))
 const spanClass = computed(() => resolveSpanClass(node.columnSpan))
 
@@ -63,12 +36,7 @@ function getEntryValue(entry: InfolistEntryConfig): unknown {
 
 <template>
   <template v-if="isVisible">
-    <SchemaGrid v-if="node.kind === 'grid'" :config="node" />
-    <SchemaSection v-else-if="node.kind === 'section'" :config="node" />
-    <SchemaFieldset v-else-if="node.kind === 'fieldset'" :config="node" />
-    <SchemaFlex v-else-if="node.kind === 'flex'" :config="node" />
-    <SchemaCallout v-else-if="node.kind === 'callout'" :config="node" />
-    <SchemaTabs v-else-if="node.kind === 'tabs'" :config="node" />
+    <SchemaLayoutNodeRenderer v-if="isSchemaLayoutNode(node)" :node="node" />
 
     <div v-else-if="isInfolistEntryNode(node)" :class="cn('min-w-0', spanClass)">
       <InfolistEntryShell

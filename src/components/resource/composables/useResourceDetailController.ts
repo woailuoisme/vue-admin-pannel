@@ -17,7 +17,12 @@ export interface UseResourceDetailControllerOptions {
 export function useResourceDetailController(options: UseResourceDetailControllerOptions) {
   const res = computed(() => toValue(options.resource))
   const resolvedId = computed(() => toValue(options.id) ?? null)
-  const showConfig = computed(() => res.value.show!)
+  const showConfig = computed(() => {
+    if (!res.value.show) {
+      throw new Error(`Resource "${res.value.name}" does not define a "show" configuration.`)
+    }
+    return res.value.show
+  })
 
   const detailState = useResourceOne<ResourceRecord>({
     resource: () => res.value.name,

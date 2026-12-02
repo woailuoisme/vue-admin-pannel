@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import type { StatusBadgeEntry, StatusDotTone } from '@/components/display'
+import type { StatusDotTone } from '@/components/display'
 import type { ToggleButtonColor } from '@/components/form'
 import { TableTab, type StatusColumnEntry } from '@/components/table'
 
@@ -82,17 +82,12 @@ export function defineEnumCatalog<TValue extends string>(entries: readonly EnumC
     ]
   }
 
-  function toEntryOptions(): Record<TValue, StatusBadgeEntry> {
-    return toColumnOptions()
-  }
-
   return {
     entries,
     get,
     getVariant,
     getDot,
     toColumnOptions,
-    toEntryOptions,
     toLazyFilterOptions,
     toOptions,
     toColors,

@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="TData extends object">
-import { computed, shallowRef, useId, watch } from 'vue'
+import { computed, readonly, shallowRef, useId, watch } from 'vue'
 import { ActionModalHost, useActionScope } from '@/components/action'
 import type { BulkProgressState } from '../composables/useBulkActions'
 import type { UseResourceTableReturn } from '../composables/useResourceTable'
@@ -91,7 +91,10 @@ provideDataTableContext<TData>({
   tabs: () => resolvedTabs.value,
   filters: () => resolvedFilters.value,
   filtersLayout: () => filtersLayout ?? 'dropdown',
-  inlineFilterOpen,
+  inlineFilterOpen: readonly(inlineFilterOpen),
+  setInlineFilterOpen: (next: boolean) => {
+    inlineFilterOpen.value = next
+  },
   inlineFilterPanelId,
   groupingOptions: () => groupingOptions ?? [],
   gridConfig: () => gridConfig,

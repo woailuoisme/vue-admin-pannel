@@ -2,6 +2,7 @@ import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { format } from 'date-fns'
 import {
   CheckboxField,
   ComboboxField,
@@ -27,8 +28,13 @@ import {
 } from '@/components/form'
 import { Action } from '@/components/action'
 import { TextEntry } from '@/components/infolist'
+import { parseSafeDate } from '@/lib/date'
 import { i18n } from '@/locales'
 import { ApiError } from '@/lib/api-error'
+
+function queryUnsavedBar(): HTMLElement | null {
+  return document.body.querySelector('[data-slot="unsaved-changes-bar"]') as HTMLElement | null
+}
 
 describe('SchemaForm & Filament 5 Form DSL', () => {
   afterEach(() => {
@@ -278,7 +284,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
     expect(formCtx.serverErrors.value).toEqual({ sku: ['SKU 已存在'] })
     expect(formCtx.getFieldErrors('sku', [])).toEqual([{ message: 'SKU 已存在' }])
 
-    formCtx.clearServerError('sku')
+    formCtx.clearFieldError('sku')
     expect(formCtx.getFieldErrors('sku', [])).toEqual([])
     wrapper.unmount()
   })
@@ -377,5 +383,104 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
     expect(submitted).toHaveLength(1)
     expect(submitted[0]).toEqual({ name: 'Alpha', previewCode: 'ORD-99' })
     wrapper.unmount()
+  })
+
+  it('shows UnsavedChangesBar on dirty page-level SchemaForm and supports discard and save', async () => {
+    const submitted: FormValues[] = []
+    const schema: FormSchemaInput<FormValues>[] = [TextInput.make('title').label('标题')]
+
+    const wrapper = mount(SchemaForm, {
+      attachTo: document.body,
+      props: {
+        schema,
+        defaultValues: { title: 'Initial' },
+        floatingUnsavedBar: true,
+        onSubmit: async (vals: FormValues) => {
+          submitted.push(vals)
+        },
+      },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    expect(queryUnsavedBar()).toBeNull()
+
+    const input = wrapper.find('input')
+    await input.setValue('Updated Title')
+    await input.trigger('blur')
+    await flushPromises()
+
+    const bar = queryUnsavedBar()
+    expect(bar).not.toBeNull()
+    expect(bar?.textContent).toContain(i18n.global.t('form.unsavedBarMessage'))
+
+    const discardBtn = Array.from(bar?.querySelectorAll('button') ?? []).find((b) =>
+      b.textContent?.includes(i18n.global.t('form.discardDraft')),
+    )
+    expect(discardBtn).toBeTruthy()
+    discardBtn!.click()
+    await flushPromises()
+    expect((wrapper.find('input').element as HTMLInputElement).value).toBe('Initial')
+    expect(queryUnsavedBar()).toBeNull()
+
+    await input.setValue('Final Title')
+    await flushPromises()
+    const saveBtn = Array.from(queryUnsavedBar()?.querySelectorAll('button') ?? []).find((b) =>
+      b.textContent?.includes(i18n.global.t('actions.save')),
+    )
+    saveBtn!.click()
+    await flushPromises()
+    expect(submitted).toEqual([{ title: 'Final Title' }])
+    wrapper.unmount()
+    expect(queryUnsavedBar()).toBeNull()
+  })
+
+  it('resets back to latest synced baseline instead of stale mount defaults, aligns UTC ISO dates in DatePickerField, and avoids double Switch labels', async () => {
+    const defaultValues = shallowRef<FormValues>({ title: 'MountDefault' })
+    let formApi!: ReturnType<typeof useFormSchema>
+
+    const nodes = [TextInput.make('title').label('Title')]
+    const ResetHost = defineComponent({
+      components: { SchemaForm },
+      setup() {
+        formApi = useFormSchema({
+          nodes,
+          defaultValues,
+          onSubmit: () => {},
+        })
+        return { formApi, nodes }
+      },
+      template: '<SchemaForm :context="formApi" :schema="nodes" />',
+    })
+
+    const resetWrapper = mount(ResetHost, { global: { plugins: [i18n] } })
+    await flushPromises()
+    defaultValues.value = { title: 'SavedBaseline' }
+    await flushPromises()
+    formApi.setFieldValue('title', 'EditedDraft')
+    await flushPromises()
+    formApi.reset()
+    await flushPromises()
+    expect(formApi.values.value.title).toBe('SavedBaseline')
+    resetWrapper.unmount()
+
+    const utcIso = '2026-06-01T12:30:00Z'
+    const parsedUtc = parseSafeDate(utcIso)!
+    const pickerWrapper = mount(SchemaForm, {
+      props: {
+        schema: [
+          DatePickerField.make('dueAt').label('截止时间').mode('datetime'),
+          ToggleField.make('enabled').label('启用'),
+        ],
+        defaultValues: { dueAt: utcIso, enabled: false },
+      },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    const triggerText = pickerWrapper.find('#sf-dueAt').text()
+    expect(triggerText).toContain(format(parsedUtc, 'yyyy-MM-dd'))
+    expect(triggerText).toContain(format(parsedUtc, 'HH:mm'))
+    expect(pickerWrapper.findAll('label').length).toBe(2)
+    pickerWrapper.unmount()
   })
 })

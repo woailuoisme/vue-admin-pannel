@@ -4,13 +4,15 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { AppCommandPalette, AppSidebarUserMenu, AppTopbar } from '@/components/layout'
+import { BackToTop, NetworkStatusBanner } from '@/components/feedback'
+import { AppCommandPalette, AppSidebar, AppSidebarUserMenu, AppTopbar, provideSidebarNav } from '@/components/layout'
 import { flattenNavLeafItems, resolveNavigationTree, type AppNavigationSchema } from '@/components/layout'
 import { createResourcePlugin, defineResource, type DataProvider } from '@/components/resource'
-import { SidebarProvider } from '@/components/ui/sidebar'
+import { SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import DefaultLayout from '@/layouts/default.vue'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { i18n } from '@/locales'
+import { appScrollBehavior, scrollPageTopIfSamePath } from '@/router/scroll'
 import { useAuthStore } from '@/stores/auth'
 
 function createTestRouter() {
@@ -236,6 +238,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     expect(wrapper.find('[data-test="route-body"]').text()).toBe('Products')
     expect(wrapper.find('[data-slot="sidebar-inset"]').classes()).toContain('min-w-0')
     expect(wrapper.find('[data-slot="sidebar-inset"] main').classes()).toContain('min-w-0')
+    expect(wrapper.find('[data-slot="sidebar-inset"] main').classes()).toContain('[overflow-anchor:none]')
 
     authStore.user = { ...authStore.user, role: 'admin' }
     await flushPromises()
@@ -403,7 +406,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     )
     expect(headingTexts).toEqual(['控制台模块1', '商品中心1', '组件演示1', '账户与通知1', '快捷操作2'])
 
-    expect(document.body.querySelectorAll('[data-slot="separator"]').length).toBeGreaterThanOrEqual(4)
+    expect(document.body.querySelectorAll('[data-slot="command-separator"]').length).toBeGreaterThanOrEqual(4)
     const productItem = Array.from(document.body.querySelectorAll('[data-slot="command-item"]')).find((el) =>
       el.textContent?.includes('商品管理'),
     )
@@ -426,5 +429,336 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await wrapper.setProps({ open: false })
     await flushPromises()
     wrapper.unmount()
+  })
+
+  it('resets scroll on cross-route navigation, preserves same-path query scroll, and smooth-scrolls active sidebar re-clicks', async () => {
+    const mockFromMatched = { matched: [{ path: '/orders' }] }
+    const emptyFromMatched = { matched: [] }
+
+    expect(
+      appScrollBehavior({ path: '/', hash: '' } as never, { path: '/orders', ...mockFromMatched } as never, null),
+    ).toEqual({
+      top: 0,
+      left: 0,
+    })
+    expect(
+      appScrollBehavior({ path: '/', hash: '' } as never, { path: '/', ...emptyFromMatched } as never, null),
+    ).toEqual({
+      top: 0,
+      left: 0,
+    })
+    expect(
+      appScrollBehavior({ path: '/', hash: '' } as never, { path: '/orders', ...mockFromMatched } as never, {
+        left: 0,
+        top: 320,
+      }),
+    ).toEqual({
+      left: 0,
+      top: 320,
+    })
+    expect(
+      appScrollBehavior(
+        { path: '/', hash: '#recent' } as never,
+        { path: '/orders', ...mockFromMatched } as never,
+        null,
+      ),
+    ).toEqual({
+      el: '#recent',
+      behavior: 'smooth',
+    })
+    expect(
+      appScrollBehavior({ path: '/orders', hash: '' } as never, { path: '/orders', ...mockFromMatched } as never, null),
+    ).toBe(false)
+
+    const scrollToSpy = vi.fn<(options?: ScrollToOptions) => void>()
+    vi.stubGlobal('scrollTo', scrollToSpy)
+    const originalScrollY = window.scrollY
+    const originalMatchMedia = window.matchMedia
+    let reduceMotion = false
+    Object.defineProperty(window, 'scrollY', { value: 480, configurable: true })
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn<(query: string) => MediaQueryList>((query) => ({
+        matches: query.includes('prefers-reduced-motion') ? reduceMotion : false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      })),
+    })
+
+    try {
+      scrollPageTopIfSamePath('/orders', '/')
+      expect(scrollToSpy).not.toHaveBeenCalled()
+
+      const router = createTestRouter()
+      await router.push('/')
+      await router.isReady()
+
+      const navTree = resolveNavigationTree(
+        {
+          groups: [
+            {
+              key: 'main',
+              items: [
+                { id: 'overview', title: '数据概览', to: '/', icon: Package },
+                { id: 'products', title: '商品管理', to: '/products', icon: Package },
+              ],
+            },
+          ],
+        },
+        [],
+        () => true,
+      )
+
+      const wrapper = mount(
+        {
+          components: { SidebarProvider, AppSidebar },
+          template: '<SidebarProvider><AppSidebar :nav-groups="groups" /></SidebarProvider>',
+          setup() {
+            provideSidebarNav({
+              isRouteActive: (to) => to === '/',
+              isItemActive: () => false,
+              isNodeOpen: () => false,
+              setNodeOpen: () => {},
+            })
+            return { groups: navTree.groups }
+          },
+        },
+        {
+          global: {
+            plugins: [i18n, router],
+            stubs: { AppSidebarUserMenu: true },
+          },
+        },
+      )
+      await flushPromises()
+
+      const overviewLink = wrapper.findAll('a').find((a) => a.text().includes('数据概览'))
+      expect(overviewLink).toBeTruthy()
+      await overviewLink!.trigger('click')
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+
+      reduceMotion = true
+      await overviewLink!.trigger('click')
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' })
+      wrapper.unmount()
+    } finally {
+      Object.defineProperty(window, 'scrollY', { value: originalScrollY, configurable: true })
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia,
+      })
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('reveals BackToTop past threshold and scrolls to top while respecting reduced motion', async () => {
+    const scrollToSpy = vi.fn<(options?: ScrollToOptions) => void>()
+    vi.stubGlobal('scrollTo', scrollToSpy)
+    const originalScrollTop = document.documentElement.scrollTop
+    document.documentElement.scrollTop = 120
+
+    let reduceMotion = false
+    const originalMatchMedia = window.matchMedia
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn<(query: string) => MediaQueryList>((query) => ({
+        matches: query.includes('prefers-reduced-motion') ? reduceMotion : false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      })),
+    })
+
+    try {
+      const wrapper = mount(BackToTop, {
+        global: { plugins: [i18n] },
+      })
+      await flushPromises()
+      expect(wrapper.find('[data-slot="back-to-top"]').exists()).toBe(false)
+
+      document.documentElement.scrollTop = 360
+      window.dispatchEvent(new Event('scroll'))
+      await flushPromises()
+
+      const host = wrapper.find('[data-slot="back-to-top"]')
+      expect(host.exists()).toBe(true)
+
+      await host.find('button').trigger('click')
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' })
+      wrapper.unmount()
+
+      reduceMotion = true
+      const reducedWrapper = mount(BackToTop, {
+        props: { threshold: 100 },
+        global: { plugins: [i18n] },
+      })
+      await flushPromises()
+      await reducedWrapper.find('[data-slot="back-to-top"] button').trigger('click')
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' })
+      reducedWrapper.unmount()
+    } finally {
+      document.documentElement.scrollTop = originalScrollTop
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia,
+      })
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('renders sticky frosted AppTopbar and toggles NetworkStatusBanner across offline/online transitions', async () => {
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const topbarWrapper = mount(
+      {
+        components: { SidebarProvider, AppTopbar },
+        template: '<SidebarProvider><AppTopbar section-title="概览" /></SidebarProvider>',
+      },
+      {
+        global: { plugins: [i18n, router] },
+      },
+    )
+    const header = topbarWrapper.find('header')
+    expect(header.classes()).toContain('sticky')
+    expect(header.classes()).toContain('top-0')
+    expect(header.classes()).toContain('z-40')
+    expect(header.classes()).toContain('backdrop-blur-md')
+    expect(header.classes()).toContain('gap-2')
+    expect(topbarWrapper.find('ol').classes()).toContain('flex-nowrap')
+    expect(topbarWrapper.find('[data-slot="breadcrumb-page"]').classes()).toContain('truncate')
+    const searchBtn = topbarWrapper.find('button[aria-label]')
+    expect(searchBtn.classes()).toContain('max-sm:px-0!')
+    topbarWrapper.unmount()
+
+    // Auto-closes mobile sidebar when clicking a leaf link on viewports < 768px
+    const originalMatchMedia = window.matchMedia
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn<(query: string) => MediaQueryList>((query) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      })),
+    })
+
+    const mobileNavTree = resolveNavigationTree(
+      {
+        groups: [{ key: 'main', items: [{ id: 'products', title: '商品管理', to: '/products', icon: Package }] }],
+      },
+      [],
+      () => true,
+    )
+    let sidebarCtx!: ReturnType<typeof useSidebar>
+    const MobileSidebarCapture = {
+      template: '<div />',
+      setup() {
+        sidebarCtx = useSidebar()
+        return {}
+      },
+    }
+    const mobileWrapper = mount(
+      {
+        components: { SidebarProvider, AppSidebar, MobileSidebarCapture },
+        template: '<SidebarProvider><MobileSidebarCapture /><AppSidebar :nav-groups="groups" /></SidebarProvider>',
+        setup() {
+          provideSidebarNav({
+            isRouteActive: () => false,
+            isItemActive: () => false,
+            isNodeOpen: () => false,
+            setNodeOpen: () => {},
+          })
+          return { groups: mobileNavTree.groups }
+        },
+      },
+      {
+        attachTo: document.body,
+        global: {
+          plugins: [i18n, router],
+          stubs: { AppSidebarUserMenu: true },
+        },
+      },
+    )
+    await flushPromises()
+    sidebarCtx!.setOpenMobile(true)
+    await flushPromises()
+    const productLink = Array.from(document.body.querySelectorAll('a')).find((a) => a.textContent?.includes('商品管理'))
+    expect(productLink).toBeTruthy()
+    productLink!.click()
+    await flushPromises()
+    expect(sidebarCtx?.openMobile.value).toBe(false)
+    mobileWrapper.unmount()
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: originalMatchMedia,
+    })
+
+    let onlineState = true
+    const originalOnLineDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      get: () => onlineState,
+    })
+
+    const queryClient = new QueryClient()
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue()
+
+    try {
+      const bannerWrapper = mount(NetworkStatusBanner, {
+        global: {
+          plugins: [i18n, [VueQueryPlugin, { queryClient }]],
+        },
+      })
+      await flushPromises()
+      expect(bannerWrapper.find('[data-slot="network-status-banner"]').exists()).toBe(false)
+
+      onlineState = false
+      window.dispatchEvent(new Event('offline'))
+      await flushPromises()
+      expect(bannerWrapper.text()).toContain(i18n.global.t('network.offlineTitle'))
+
+      onlineState = true
+      window.dispatchEvent(new Event('online'))
+      await flushPromises()
+      expect(bannerWrapper.text()).toContain(i18n.global.t('network.restored'))
+
+      const refreshBtn = bannerWrapper
+        .findAll('button')
+        .find((b) => b.text().includes(i18n.global.t('network.refreshNow')))
+      expect(refreshBtn).toBeTruthy()
+      await refreshBtn!.trigger('click')
+      await flushPromises()
+      expect(invalidateSpy).toHaveBeenCalledWith({ refetchType: 'active' })
+      expect(bannerWrapper.find('[data-slot="network-status-banner"]').exists()).toBe(false)
+      bannerWrapper.unmount()
+    } finally {
+      if (originalOnLineDesc) {
+        Object.defineProperty(navigator, 'onLine', originalOnLineDesc)
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).onLine
+      }
+      vi.restoreAllMocks()
+    }
   })
 })

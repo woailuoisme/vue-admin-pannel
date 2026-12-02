@@ -15,9 +15,18 @@ import { WidgetCard } from '@/components/widget'
 import { ORDER_STATUS_CATALOG } from '@/features/orders/status'
 import type { OverviewRecentOrder } from './api'
 
-const { orders, loading } = defineProps<{
+const {
+  orders,
+  loading,
+  error = null,
+} = defineProps<{
   orders: readonly OverviewRecentOrder[]
   loading: boolean
+  error?: string | Error | null
+}>()
+
+const emit = defineEmits<{
+  retry: []
 }>()
 
 const { t } = useI18n()
@@ -53,8 +62,10 @@ const recentOrdersList = useResourceTable<OverviewRecentOrder>({
     :title="t('overview.recentOrders')"
     :description="t('overview.recentOrdersDesc')"
     :loading="loading && orders.length === 0"
-    :empty="!loading && orders.length === 0"
+    :error="error"
+    :empty="!loading && !error && orders.length === 0"
     :empty-title="t('overview.emptyRecent')"
+    @retry="emit('retry')"
   >
     <template #actions>
       <Button variant="outline" size="sm" as-child>

@@ -3,9 +3,9 @@ import { computed, shallowRef } from 'vue'
 import { ArrowRight, BellOff, CheckCheck, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { EmptyState } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -49,7 +49,7 @@ async function handleViewAll() {
         <SheetDescription>{{ t('notification.description') }}</SheetDescription>
       </SheetHeader>
 
-      <div class="flex items-center justify-between gap-2 px-4 pb-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
         <Tabs v-model="activeTab">
           <TabsList>
             <TabsTrigger value="all">{{ t('notification.tabAll') }}</TabsTrigger>
@@ -87,19 +87,13 @@ async function handleViewAll() {
           />
         </div>
 
-        <Empty v-else class="border-0 py-16">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <BellOff />
-            </EmptyMedia>
-            <EmptyTitle>
-              {{ activeTab === 'unread' ? t('notification.emptyUnreadTitle') : t('notification.emptyAllTitle') }}
-            </EmptyTitle>
-            <EmptyDescription>
-              {{ activeTab === 'unread' ? t('notification.emptyUnreadDesc') : t('notification.emptyAllDesc') }}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          v-else
+          :icon="BellOff"
+          :title="activeTab === 'unread' ? t('notification.emptyUnreadTitle') : t('notification.emptyAllTitle')"
+          :description="activeTab === 'unread' ? t('notification.emptyUnreadDesc') : t('notification.emptyAllDesc')"
+          class="border-0 py-16"
+        />
       </ScrollArea>
 
       <Separator />

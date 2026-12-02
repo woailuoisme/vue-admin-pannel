@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { LayoutDashboard } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
+import { scrollPageTopIfSamePath } from '@/router/scroll'
 import {
   Sidebar,
   SidebarContent,
@@ -13,17 +15,36 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar'
 import AppSidebarNavItem from './AppSidebarNavItem.vue'
 import AppSidebarUserMenu from './AppSidebarUserMenu.vue'
 import type { ResolvedNavGroup } from './navigation'
 
-defineProps<{
+const { navGroups, onResetMock = undefined } = defineProps<{
   navGroups: readonly ResolvedNavGroup[]
   onResetMock?: () => Promise<void>
 }>()
 
 const { t } = useI18n()
+const route = useRoute()
+const { isMobile, setOpenMobile } = useSidebar()
+
+watch(
+  () => route.fullPath,
+  () => {
+    if (isMobile.value) {
+      setOpenMobile(false)
+    }
+  },
+)
+
+function handleBrandClick() {
+  scrollPageTopIfSamePath('/', route.fullPath, Boolean(route.hash))
+  if (isMobile.value) {
+    setOpenMobile(false)
+  }
+}
 </script>
 
 <template>
@@ -32,9 +53,9 @@ const { t } = useI18n()
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" as-child>
-            <RouterLink to="/">
+            <RouterLink to="/" @click="handleBrandClick">
               <div class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <LayoutDashboard class="size-4" />
+                <LayoutDashboard />
               </div>
               <div class="grid flex-1 text-left text-sm leading-tight">
                 <span class="truncate font-semibold">{{ t('app.name') }}</span>

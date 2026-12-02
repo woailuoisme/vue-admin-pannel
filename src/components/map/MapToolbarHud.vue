@@ -7,12 +7,12 @@ import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from 'cn'
 import type { LngLatTuple, MapLayerToggleItem, MapThemePreset } from './types'
 import { tryUseMapContext } from './useMapContext'
 
 export interface MapToolbarHudProps {
-  search?: string
   showSearch?: boolean
   searchPlaceholder?: string
   showStylePicker?: boolean
@@ -23,8 +23,9 @@ export interface MapToolbarHudProps {
   class?: string
 }
 
+const search = defineModel<string>('search', { default: '' })
+
 const {
-  search = '',
   showSearch = false,
   searchPlaceholder = undefined,
   showStylePicker = true,
@@ -36,7 +37,6 @@ const {
 } = defineProps<MapToolbarHudProps>()
 
 const emit = defineEmits<{
-  'update:search': [value: string]
   toggleLayer: [id: string, visible: boolean]
   fit: []
   presetChange: [preset: MapThemePreset]
@@ -51,11 +51,12 @@ const currentPreset = computed(() => mapContext?.activePreset.value ?? 'auto')
 const isMeasuring = computed(() => mapContext?.measuring.value ?? false)
 const visibleLayerCount = computed(() => layers.filter((l) => l.visible).length)
 
-function selectPreset(preset: MapThemePreset) {
-  if (mapContext) {
-    mapContext.activePreset.value = preset
-  }
-  emit('presetChange', preset)
+function selectPreset(preset: unknown) {
+  if (typeof preset !== 'string') return
+  const target = THEME_PRESETS.find((item) => item === preset)
+  if (!target) return
+  mapContext?.setPreset(target)
+  emit('presetChange', target)
 }
 
 function handleFitClick() {
@@ -85,10 +86,10 @@ function handleFitClick() {
         :model-value="search"
         :placeholder="searchPlaceholder ?? t('map.searchPlaceholder')"
         class="h-8 text-xs"
-        @update:model-value="(val: string | number) => emit('update:search', String(val))"
+        @update:model-value="(val: string | number) => (search = String(val))"
       />
       <InputGroupAddon v-if="search" align="inline-end">
-        <InputGroupButton size="icon-xs" :aria-label="t('map.clear')" @click="emit('update:search', '')">
+        <InputGroupButton size="icon-xs" :aria-label="t('map.clear')" @click="search = ''">
           <X />
         </InputGroupButton>
       </InputGroupAddon>
@@ -128,7 +129,7 @@ function handleFitClick() {
         <Button type="button" size="sm" variant="ghost" class="px-2 text-xs">
           <Layers data-icon="inline-start" />
           <span class="hidden @[560px]:inline">{{ t('map.layers') }}</span>
-          <Badge variant="secondary" class="ml-0.5 px-1 py-0 text-[10px]">
+          <Badge variant="secondary">
             {{ visibleLayerCount }}
           </Badge>
         </Button>
@@ -166,21 +167,26 @@ function handleFitClick() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" class="w-44 p-1.5">
-        <div class="flex flex-col gap-0.5">
-          <p class="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+        <div class="flex flex-col gap-1">
+          <p class="px-2 py-1 text-xs font-medium text-muted-foreground">
             {{ t('map.basemapStyle') }}
           </p>
-          <Button
-            v-for="preset in THEME_PRESETS"
-            :key="preset"
-            type="button"
+          <ToggleGroup
+            type="single"
             size="sm"
-            :variant="currentPreset === preset ? 'secondary' : 'ghost'"
-            class="h-7 justify-start px-2 text-xs font-normal"
-            @click="selectPreset(preset)"
+            :model-value="currentPreset"
+            class="w-full flex-col items-stretch gap-0.5"
+            @update:model-value="selectPreset"
           >
-            {{ t(`map.presets.${preset}`) }}
-          </Button>
+            <ToggleGroupItem
+              v-for="preset in THEME_PRESETS"
+              :key="preset"
+              :value="preset"
+              class="w-full justify-start px-2 text-xs font-normal"
+            >
+              {{ t(`map.presets.${preset}`) }}
+            </ToggleGroupItem>
+          </ToggleGroup>
         </div>
       </PopoverContent>
     </Popover>

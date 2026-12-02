@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
-import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import TiptapLinkPopover from './TiptapLinkPopover.vue'
 import TiptapMarkToggles from './TiptapMarkToggles.vue'
@@ -68,6 +67,23 @@ const activeHeading = computed<string | undefined>(() => {
 const activeAlign = computed<string | undefined>(
   () => ALIGN_OPTIONS.find((item) => editor.isActive({ textAlign: item.value }))?.value,
 )
+
+const activeBlock = computed<string | undefined>(
+  () => TOOLBAR_BLOCK_ACTIONS.find((item) => editor.isActive(item.name))?.name,
+)
+
+function onBlockChange(next: unknown) {
+  if (disabled) return
+  if (typeof next === 'string') {
+    const target = TOOLBAR_BLOCK_ACTIONS.find((item) => item.name === next)
+    target?.run(editor)
+    return
+  }
+  if (activeBlock.value) {
+    const current = TOOLBAR_BLOCK_ACTIONS.find((item) => item.name === activeBlock.value)
+    current?.run(editor)
+  }
+}
 
 function onHeadingChange(next: unknown) {
   if (disabled) return
@@ -117,17 +133,22 @@ function onAlignChange(next: unknown) {
 
     <Separator orientation="vertical" class="mx-1 h-4" />
 
-    <Toggle
-      v-for="item in TOOLBAR_BLOCK_ACTIONS"
-      :key="item.name"
+    <ToggleGroup
+      type="single"
       size="sm"
-      :model-value="editor.isActive(item.name)"
       :disabled="disabled"
-      :aria-label="t(item.labelKey)"
-      @update:model-value="item.run(editor)"
+      :model-value="activeBlock"
+      @update:model-value="onBlockChange"
     >
-      <component :is="item.icon" />
-    </Toggle>
+      <ToggleGroupItem
+        v-for="item in TOOLBAR_BLOCK_ACTIONS"
+        :key="item.name"
+        :value="item.name"
+        :aria-label="t(item.labelKey)"
+      >
+        <component :is="item.icon" />
+      </ToggleGroupItem>
+    </ToggleGroup>
     <Button
       type="button"
       variant="ghost"

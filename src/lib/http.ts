@@ -1,6 +1,7 @@
 import { FetchError, ofetch, type FetchOptions } from 'ofetch'
 import type { ApiErrorPayload, ListQueryParams } from './api-types'
 import { ApiError } from './api-error'
+import { diffMilliseconds } from './date'
 import { buildQueryString } from './query-params'
 
 export interface HttpAuthHandlers {
@@ -40,6 +41,23 @@ export function getApiBaseUrl(): string {
 
 export function generateRequestId(): string {
   return `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
+}
+
+function isAbortErrorObject(value: unknown): value is Error {
+  return typeof value === 'object' && value !== null && (value as { name?: unknown }).name === 'AbortError'
+}
+
+function extractAbortError(error: unknown): Error | null {
+  if (isAbortErrorObject(error)) {
+    return error
+  }
+  if (typeof error === 'object' && error !== null && 'cause' in error) {
+    const cause = (error as { cause?: unknown }).cause
+    if (isAbortErrorObject(cause)) {
+      return cause
+    }
+  }
+  return null
 }
 
 function toApiError(error: unknown): ApiError {
@@ -101,9 +119,9 @@ function computeRetryDelay(attempt: number, retryAfterHeader: string | null): nu
     if (Number.isFinite(seconds) && seconds > 0) {
       return seconds * 1000
     }
-    const parsedDate = Date.parse(retryAfterHeader)
-    if (Number.isFinite(parsedDate)) {
-      return Math.max(0, parsedDate - Date.now())
+    const diff = diffMilliseconds(retryAfterHeader, new Date())
+    if (diff !== null) {
+      return Math.max(0, diff)
     }
   }
   const base = 250 * 2 ** Math.min(attempt, 4)
@@ -157,6 +175,11 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
   try {
     return await apiFetch<T>(url, buildFetchOptions())
   } catch (error) {
+    const abortError = extractAbortError(error)
+    if (abortError) {
+      throw abortError
+    }
+
     const initialError = toApiError(error)
 
     if (initialError.isUnauthorized && !skipAuth && !skipAuthRefresh && authHandlers) {
@@ -165,6 +188,10 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
         try {
           return await apiFetch<T>(url, buildFetchOptions())
         } catch (retryError) {
+          const retryAbort = extractAbortError(retryError)
+          if (retryAbort) {
+            throw retryAbort
+          }
           const finalError = toApiError(retryError)
           if (finalError.isUnauthorized) {
             authHandlers.onAuthFailure()

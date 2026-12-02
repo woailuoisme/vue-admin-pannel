@@ -57,7 +57,7 @@ export function useResourceGlobalSearch() {
       activeController = controller
 
       try {
-        const responses = await Promise.all(
+        const settled = await Promise.allSettled(
           searchable.map(async (res) => {
             const cfg = res.globalSearch!
             const resData = await dataProvider.getList<ResourceRecord>(
@@ -69,33 +69,52 @@ export function useResourceGlobalSearch() {
           }),
         )
 
-        if (!controller.signal.aborted) {
-          groups.value = responses
-            .filter(({ items }) => items.length > 0)
-            .map(({ res, cfg, items }) => ({
-              resource: res.name,
-              label: cfg.groupLabel(),
-              icon: cfg.icon ?? res.meta.icon,
-              items: items.map((item) => {
-                const title = cfg.getTitle(item)
-                const subtitle = cfg.getSubtitle?.(item)
-                const extraSearch = cfg.getSearchValue?.(item) ?? `${title} ${subtitle ?? ''}`
-                return {
-                  id: item.id,
-                  title,
-                  subtitle,
-                  to: cfg.getTo(item),
-                  monoTitle: cfg.monoTitle,
-                  searchValue: `${q} ${extraSearch}`,
-                }
-              }),
-            }))
+        if (controller.signal.aborted) {
+          return []
         }
+
+        const fulfilled = settled
+          .filter(
+            (
+              entry,
+            ): entry is PromiseFulfilledResult<{
+              res: (typeof searchable)[number]
+              cfg: NonNullable<(typeof searchable)[number]['globalSearch']>
+              items: ResourceRecord[]
+            }> => entry.status === 'fulfilled',
+          )
+          .map((entry) => entry.value)
+
+        if (fulfilled.length === 0) {
+          groups.value = []
+          return []
+        }
+
+        groups.value = fulfilled
+          .filter(({ items }) => items.length > 0)
+          .map(({ res, cfg, items }) => ({
+            resource: res.name,
+            label: cfg.groupLabel(),
+            icon: cfg.icon ?? res.meta.icon,
+            items: items.map((item) => {
+              const title = cfg.getTitle(item)
+              const subtitle = cfg.getSubtitle?.(item)
+              const extraSearch = cfg.getSearchValue?.(item) ?? `${title} ${subtitle ?? ''}`
+              return {
+                id: item.id,
+                title,
+                subtitle,
+                to: cfg.getTo(item),
+                monoTitle: cfg.monoTitle,
+                searchValue: `${q} ${extraSearch}`,
+              }
+            }),
+          }))
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') {
           return []
         }
-        // 检索降级保持静态导航命令可用
+        groups.value = []
       } finally {
         if (activeController === controller) {
           activeController = null

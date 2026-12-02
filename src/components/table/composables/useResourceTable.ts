@@ -1,4 +1,5 @@
-import { computed, readonly, shallowRef, unref, type MaybeRef, type Ref } from 'vue'
+import { computed, onScopeDispose, readonly, shallowReadonly, shallowRef, unref, type MaybeRef } from 'vue'
+import { useDebouncer } from '@tanstack/vue-pacer'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   type ColumnOrderState,
@@ -15,7 +16,8 @@ import { isFilterAndGroup, type FilterValue, type ListQueryParams, type Paginate
 import type { DeepKeyOf } from '@/lib/path'
 import { resolveColumns } from '../columns/base-column'
 import { adminTableFeatures, useAppTable, type AdminTableFeatures } from '../features'
-import type { TableColumnInput, TableColumnMeta, TableDensity, TableViewMode } from '../types'
+import { areFilterMapsEqual, cloneFilterMap, hasNonEmptyFilterValue, normalizeFilterMap } from '../filters/filter-state'
+import type { TableColumnInput, TableColumnMeta, TableDensity, TableSavedView, TableViewMode } from '../types'
 import { executeClientQuery } from '../utils/client-engine'
 import { useTablePreferences } from './useTablePreferences'
 import { useUrlQuerySync } from './useUrlQuerySync'
@@ -61,7 +63,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
   const pageSize = shallowRef(defaultPageSize)
   const search = shallowRef('')
   const sorting = shallowRef<SortingState>([...defaultSort])
-  const filters = shallowRef<Record<string, FilterValue>>({ ...options.initialFilters })
+  const filters = shallowRef<Record<string, FilterValue>>(cloneFilterMap(options.initialFilters ?? {}))
   const rowSelection = shallowRef<RowSelectionState>({})
   const expanded = shallowRef<ExpandedState>(true)
 
@@ -69,7 +71,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     enabled: options.syncUrl ?? isServerMode,
     defaultPageSize,
     defaultSort,
-    defaultFilters: options.initialFilters,
+    defaultFilters: cloneFilterMap(options.initialFilters ?? {}),
     page,
     pageSize,
     search,
@@ -165,13 +167,27 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     pageSize: pageSize.value,
   }))
 
+  const liveColumnSizing = shallowRef<ColumnSizingState | null>(null)
+  const commitColumnSizingDebouncer = useDebouncer(
+    (next: ColumnSizingState) => {
+      prefs.setColumnSizing(next)
+      liveColumnSizing.value = null
+    },
+    { wait: 180 },
+  )
+  onScopeDispose(() => {
+    commitColumnSizingDebouncer.cancel()
+  })
+
+  const effectiveColumnSizing = computed(() => liveColumnSizing.value ?? prefs.columnSizing.value)
+
   const tableState = computed(() => ({
     pagination: paginationState.value,
     sorting: sorting.value,
     columnVisibility: prefs.columnVisibility.value,
     columnOrder: prefs.columnOrder.value,
     columnPinning: prefs.columnPinning.value,
-    columnSizing: prefs.columnSizing.value,
+    columnSizing: effectiveColumnSizing.value,
     rowSelection: rowSelection.value,
     grouping: prefs.grouping.value,
     expanded: expanded.value,
@@ -211,8 +227,9 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
       prefs.setColumnPinning(next)
     },
     onColumnSizingChange: (updater) => {
-      const next: ColumnSizingState = typeof updater === 'function' ? updater(prefs.columnSizing.value) : updater
-      prefs.setColumnSizing(next)
+      const next: ColumnSizingState = typeof updater === 'function' ? updater(effectiveColumnSizing.value) : updater
+      liveColumnSizing.value = next
+      commitColumnSizingDebouncer.maybeExecute(next)
     },
     onRowSelectionChange: (updater) => {
       rowSelection.value = typeof updater === 'function' ? updater(rowSelection.value) : updater
@@ -229,14 +246,18 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
 
   const selectedIds = computed(() => Object.keys(rowSelection.value).filter((id) => Boolean(rowSelection.value[id])))
 
+  const hasUserFilters = computed(
+    () => search.value.trim().length > 0 || !areFilterMapsEqual(filters.value, options.initialFilters),
+  )
+
   function setSearch(value: string) {
     search.value = value
     page.value = 1
   }
 
   function setFilter(key: string, value: FilterValue) {
-    const next = { ...filters.value }
-    if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
+    const next = cloneFilterMap(filters.value)
+    if (!hasNonEmptyFilterValue(value)) {
       delete next[key]
     } else {
       next[key] = value
@@ -246,13 +267,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
   }
 
   function applyFilters(nextFilters: Record<string, FilterValue>) {
-    const cleaned: Record<string, FilterValue> = {}
-    for (const [key, val] of Object.entries(nextFilters)) {
-      if (val !== undefined && val !== null && val !== '' && (!Array.isArray(val) || val.length > 0)) {
-        cleaned[key] = val
-      }
-    }
-    filters.value = cleaned
+    filters.value = normalizeFilterMap(nextFilters)
     page.value = 1
   }
 
@@ -274,7 +289,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
 
   function resetFilters(resetOptions?: { keepSorting?: boolean }) {
     search.value = ''
-    filters.value = { ...options.initialFilters }
+    filters.value = cloneFilterMap(options.initialFilters ?? {})
     if (!resetOptions?.keepSorting) {
       sorting.value = [...defaultSort]
     }
@@ -316,6 +331,41 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     expanded.value = {}
   }
 
+  function saveCurrentView(name: string): TableSavedView | null {
+    const trimmed = name.trim()
+    if (!trimmed) return null
+    const normalizedName = trimmed.toLowerCase()
+    const existing = prefs.savedViews.value.find((item) => item.name.trim().toLowerCase() === normalizedName)
+    const view: TableSavedView = {
+      id: existing?.id ?? `view_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      search: search.value,
+      filters: normalizeFilterMap(filters.value),
+      sorting: sorting.value.map((s) => ({ ...s })),
+      grouping: [...prefs.grouping.value],
+      groupsOnly: prefs.groupsOnly.value,
+    }
+    prefs.saveView(view)
+    return view
+  }
+
+  function applySavedView(id: string): boolean {
+    const target = prefs.savedViews.value.find((item) => item.id === id)
+    if (!target) return false
+    search.value = target.search
+    filters.value = cloneFilterMap(target.filters)
+    sorting.value = target.sorting.map((s) => ({ ...s }))
+    prefs.setGrouping(target.grouping)
+    prefs.setGroupsOnly(target.groupsOnly)
+    expanded.value = true
+    page.value = 1
+    return true
+  }
+
+  function deleteSavedView(id: string) {
+    prefs.deleteView(id)
+  }
+
   function prefetchPage(targetPage: number) {
     if (!isServerMode || !queryClient || !options.fetcher) return
     if (targetPage < 1 || (totalPages.value > 0 && targetPage > totalPages.value) || targetPage === page.value) {
@@ -340,28 +390,34 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     items,
     total,
     totalPages,
-    page: readonly(page) as Readonly<Ref<number>>,
-    pageSize: readonly(pageSize) as Readonly<Ref<number>>,
-    search: readonly(search) as Readonly<Ref<string>>,
+    page: readonly(page),
+    pageSize: readonly(pageSize),
+    search: readonly(search),
     sorting: readonly(sorting),
-    filters: readonly(filters) as Readonly<Ref<Record<string, FilterValue>>>,
+    filters: shallowReadonly(filters),
+    hasUserFilters,
     rowSelection: readonly(rowSelection),
     expanded: readonly(expanded),
     selectedIds,
     columnVisibility: prefs.columnVisibility,
     columnOrder: prefs.columnOrder,
     columnPinning: prefs.columnPinning,
-    columnSizing: prefs.columnSizing,
+    columnSizing: effectiveColumnSizing,
     density: prefs.density,
     deferFilters: prefs.deferFilters,
     viewMode: prefs.viewMode,
     striped: prefs.striped,
     grouping: prefs.grouping,
     groupsOnly: prefs.groupsOnly,
+    savedViews: prefs.savedViews,
     setColumnVisibility: prefs.setColumnVisibility,
     setColumnOrder: prefs.setColumnOrder,
     setColumnPinning: prefs.setColumnPinning,
-    setColumnSizing: prefs.setColumnSizing,
+    setColumnSizing: (next: ColumnSizingState) => {
+      commitColumnSizingDebouncer.cancel()
+      liveColumnSizing.value = null
+      prefs.setColumnSizing(next)
+    },
     moveColumnOrder: prefs.moveColumnOrder,
     setDensity: prefs.setDensity,
     setDeferFilters: prefs.setDeferFilters,
@@ -371,7 +427,14 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     setGroupsOnly: prefs.setGroupsOnly,
     expandAllGroups,
     collapseAllGroups,
-    resetColumns: prefs.resetColumns,
+    saveCurrentView,
+    applySavedView,
+    deleteSavedView,
+    resetColumns: () => {
+      commitColumnSizingDebouncer.cancel()
+      liveColumnSizing.value = null
+      prefs.resetColumns()
+    },
     setSearch,
     setFilter,
     applyFilters,

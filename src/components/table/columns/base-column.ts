@@ -1,8 +1,8 @@
 import type { VNodeChild } from 'vue'
-import { createColumnHelper, type CellContext, type ColumnDef } from '@tanstack/vue-table'
+import type { CellContext, ColumnDef } from '@tanstack/vue-table'
 import { resolvePathValue } from '@/lib/path'
 import type { CopyableMode, StatusDotTone } from '@/components/display'
-import type { AdminTableFeatures } from '../features'
+import { createAppColumnHelper, type AdminTableFeatures } from '../features'
 import type { ColumnBuilderLike, TableColumnInput, TableColumnMeta, TableSummarizerConfig } from '../types'
 import {
   isEmptyCellValue,
@@ -271,7 +271,7 @@ export abstract class BaseColumn<TData extends object, TValue = unknown> impleme
   ): VNodeChild
 
   toColumnDef(): ColumnDef<AdminTableFeatures, TData, unknown> {
-    const helper = createColumnHelper<AdminTableFeatures, TData>()
+    const helper = createAppColumnHelper<TData>()
     const accessor = (row: TData): unknown => this.resolveRawValue(row)
 
     return helper.accessor(accessor, {

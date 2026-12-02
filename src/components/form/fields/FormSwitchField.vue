@@ -33,7 +33,7 @@ function onChange(next: boolean | 'indeterminate') {
 </script>
 
 <template>
-  <label class="flex cursor-pointer items-center gap-2.5 py-1">
+  <component :is="inlineText ? 'label' : 'div'" class="flex cursor-pointer items-center gap-2.5 py-1">
     <Checkbox
       v-if="config.kind === 'checkbox'"
       :id="id"
@@ -51,5 +51,5 @@ function onChange(next: boolean | 'indeterminate') {
       @update:model-value="onChange"
     />
     <span v-if="inlineText" class="text-sm leading-none">{{ inlineText }}</span>
-  </label>
+  </component>
 </template>

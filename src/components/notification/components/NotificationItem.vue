@@ -106,7 +106,7 @@ async function handleAction(action: NotificationAction) {
             {{ action.label }}
           </Button>
         </div>
-        <span v-if="relativeTime" class="ml-auto text-[11px] text-muted-foreground">
+        <span v-if="relativeTime" class="ml-auto text-xs text-muted-foreground">
           {{ relativeTime }}
         </span>
       </div>

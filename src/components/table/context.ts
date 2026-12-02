@@ -19,7 +19,8 @@ export interface DataTableContext<TData extends object = Record<string, unknown>
   /** Unified filter definitions (Select, Ternary, QueryBuilder, Custom). */
   filters?: () => readonly TableFilterConfig[]
   filtersLayout?: () => FiltersLayout
-  inlineFilterOpen?: Ref<boolean>
+  inlineFilterOpen?: Readonly<Ref<boolean>>
+  setInlineFilterOpen?: (next: boolean) => void
   inlineFilterPanelId?: string
   groupingOptions?: () => readonly TableGroupingOption[]
   gridConfig?: () => TableGridConfig<TData> | undefined

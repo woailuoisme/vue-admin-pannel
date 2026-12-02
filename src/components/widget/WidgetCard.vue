@@ -46,7 +46,7 @@ const { polling, showSkeleton, activeError, errorMessage, handleRetry } = useWid
   loading: () => loading,
   error: () => error,
   pollingInterval: () => pollingInterval,
-  onRefresh,
+  getRefresh: () => onRefresh,
   onRetry: () => emit('retry'),
 })
 

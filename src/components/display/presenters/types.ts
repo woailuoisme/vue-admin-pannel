@@ -1,5 +1,6 @@
 import type { Component, VNodeChild } from 'vue'
 import type { BadgeVariants } from '@/components/ui/badge'
+import type { SparklineTone } from '../SparklineChart.vue'
 import type {
   ImageDisplayAspect,
   ImageDisplayLayout,
@@ -97,6 +98,7 @@ export interface ColorPresentOptions {
 export interface DateTimePresentOptions {
   since?: boolean
   locale?: string
+  pattern?: string
   customText?: string
   variant?: 'table' | 'entry'
 }
@@ -134,5 +136,5 @@ export interface SparklinePresentOptions {
   showLatest?: boolean
   showDelta?: boolean
   formattedLatest?: string
-  tone?: 'auto' | 'primary' | 'destructive' | 'neutral'
+  tone?: SparklineTone
 }

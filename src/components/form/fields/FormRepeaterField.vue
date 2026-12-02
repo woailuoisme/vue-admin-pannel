@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { cloneDeep } from 'es-toolkit/object'
 import { ChevronDown, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { resolveLabel } from '@/lib/layout-grid'
@@ -81,14 +82,14 @@ function addItem() {
 }
 
 function cloneItem(index: number) {
-  cloneItemAt(index, (item) => ({ ...item }))
+  cloneItemAt(index, (item) => cloneDeep(item))
 }
 
 function updateItemField(index: number, fieldName: string, nextVal: unknown) {
   const next = [...items.value]
   const current = next[index] ?? {}
   next[index] = bindReplacementKey(current, { ...current, [fieldName]: nextVal })
-  formCtx.clearServerError(`${config.name}[${index}].${fieldName}`)
+  formCtx.clearFieldError(`${config.name}[${index}].${fieldName}`)
   modelValue.value = next
 }
 

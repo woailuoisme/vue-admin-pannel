@@ -4,6 +4,7 @@ import { clamp } from 'es-toolkit/math'
 import { ChevronLeft, ChevronRight, ExternalLink, ImageOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
+import { sanitizeLinkUrl } from '@/lib/upload'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -66,11 +67,11 @@ const stageError = shallowRef(false)
 const activeItem = computed(() => items[activeIndex.value] ?? items[0])
 const lightboxTitle = computed(() => activeItem.value?.alt || title || t('table.image.lightboxTitle'))
 
-/** 仅允许 http(s) 与站内相对路径，避免数据注入 `javascript:` 等危险协议 */
+/** 仅允许安全外链或站内相对路径，禁止 data:image/svg+xml 等潜在脚本载荷用于顶层跳转 */
 const originHref = computed(() => {
-  const src = activeItem.value?.src?.trim()
+  const src = activeItem.value?.src
   if (!src) return undefined
-  return /^(https?:\/\/|\/(?!\/))/i.test(src) ? src : undefined
+  return sanitizeLinkUrl(src) || undefined
 })
 
 function stackedOffsetClass(index: number): string | undefined {

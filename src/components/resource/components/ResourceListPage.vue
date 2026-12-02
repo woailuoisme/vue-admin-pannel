@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Plus } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
-import { ActionModalHost, provideActionRunner, useActionRunner } from '@/components/action'
+import { ActionModalHost } from '@/components/action'
 import PageHeader from '@/components/PageHeader.vue'
 import {
   DataTableRoot,
@@ -12,19 +11,11 @@ import {
   type TableColumnInput,
 } from '@/components/table'
 import { Button } from '@/components/ui/button'
-import { useCan, useDataProvider } from '../composables/useResourceContext'
-import { useResourceMutations } from '../composables/useResourceMutations'
+import { useDataProvider } from '../composables/useResourceContext'
+import { useResourcePageRuntime } from '../composables/useResourcePageRuntime'
 import { useResourcePrefetch } from '../composables/useResourceQueries'
 import { resourceKeys } from '../keys'
-import { createResourceDeleteAction } from '../presets'
-import type {
-  AnyResourceDefinition,
-  ResourceAction,
-  ResourceListHelpers,
-  ResourceOptimisticPatchInput,
-  ResourceRecord,
-  ResourceRuntimeContext,
-} from '../types'
+import type { AnyResourceDefinition, ResourceListHelpers, ResourceRecord, ResourceRuntimeContext } from '../types'
 import ResourceFormModal from './ResourceFormModal.vue'
 import ResourcePreviewSheet from './ResourcePreviewSheet.vue'
 
@@ -32,15 +23,12 @@ const { resource } = defineProps<{
   resource: AnyResourceDefinition
 }>()
 
-const { t, locale } = useI18n()
 const dataProvider = useDataProvider()
-const { can } = useCan()
 
 const formOpen = shallowRef(false)
 const editingRecord = shallowRef<ResourceRecord | null>(null)
 const previewRecordId = shallowRef<string | null>(null)
-const transitionUpdating = shallowRef(false)
-
+const listActive = computed(() => true)
 const previewOpen = computed({
   get: () => Boolean(previewRecordId.value),
   set: (val: boolean) => {
@@ -50,25 +38,17 @@ const previewOpen = computed({
   },
 })
 
-const deps = resource.setup?.({
-  listActive: computed(() => true),
+const { t, locale, can, deps, checkPermission, mutations, actionRunner, deleteAction } = useResourcePageRuntime({
+  resource: () => resource,
+  listActive,
   formActive: formOpen,
   showActive: previewOpen,
-})
-
-const mutations = useResourceMutations<ResourceRecord, unknown, object>({
-  resource: resource.name,
-  extraInvalidateKeys: resource.invalidateKeys,
-  messages: () => ({
-    created: resource.messages?.created?.(),
-    updated: resource.messages?.updated?.(),
-    deleted: resource.messages?.deleted?.(),
-  }),
+  onDeleted: (item) => {
+    list.pruneSelection([item.id])
+  },
 })
 
 const hoverPrefetch = useResourcePrefetch(resource.name)
-
-const actionRunner = provideActionRunner(useActionRunner<ResourceRecord>())
 
 const canCreate = computed(() => Boolean(resource.form) && can(resource.name, 'create'))
 
@@ -87,10 +67,6 @@ function openEdit(item: ResourceRecord) {
 function openPreview(id: string) {
   if (!resource.show) return
   previewRecordId.value = id
-}
-
-function checkPermission(action: ResourceAction, record?: ResourceRecord) {
-  return can(resource.name, action, record)
 }
 
 const helpers: ResourceListHelpers<ResourceRecord, object> = {
@@ -154,15 +130,6 @@ const list = useResourceTable<ResourceRecord>({
   syncUrl: resource.table.syncUrl,
 })
 
-const deleteAction = createResourceDeleteAction<ResourceRecord>({
-  resource,
-  t,
-  onDelete: async (item) => {
-    await mutations.deleteMutation.mutateAsync(item.id)
-    list.pruneSelection([item.id])
-  },
-})
-
 const bulk = useBulkActions({
   resource: resource.name,
   invalidate: mutations.invalidateAll,
@@ -173,6 +140,8 @@ const bulk = useBulkActions({
   },
 })
 
+const previewRecordIds = computed(() => list.items.value.map((row) => String(row.id)))
+
 const tabs = computed(() => resource.table.tabs?.(runtimeCtx) ?? [])
 const filters = computed(() => resource.table.filters?.(runtimeCtx) ?? [])
 const groupingOptions = computed(() => resource.table.groupingOptions?.(runtimeCtx))
@@ -181,18 +150,7 @@ const exportColumns = computed(() => resource.table.exportColumns?.(runtimeCtx))
 const emptyState = computed(() => resource.table.emptyState?.(runtimeCtx))
 
 async function handleFormSubmit(payload: unknown, editingId?: string) {
-  await mutations.submitRecord(payload as object, editingId)
-}
-
-async function handleShowOptimisticPatch(
-  input: ResourceOptimisticPatchInput<ResourceRecord, object>,
-): Promise<unknown> {
-  transitionUpdating.value = true
-  try {
-    return await mutations.optimisticPatch(input)
-  } finally {
-    transitionUpdating.value = false
-  }
+  await mutations.submitRecord(payload as Record<string, unknown>, editingId)
 }
 </script>
 
@@ -201,7 +159,7 @@ async function handleShowOptimisticPatch(
     <PageHeader :title="resource.meta.title()" :description="resource.meta.description?.() ?? ''">
       <template #actions>
         <slot name="header-actions" :open-create="openCreate" :can-create="canCreate" :helpers="helpers" />
-        <Button v-if="canCreate" @click="openCreate">
+        <Button v-if="canCreate" type="button" @click="openCreate">
           <Plus data-icon="inline-start" />
           {{ resource.meta.createLabel?.() ?? t('actions.create') }}
         </Button>
@@ -247,12 +205,9 @@ async function handleShowOptimisticPatch(
     <ResourcePreviewSheet
       v-if="resource.show"
       v-model:open="previewOpen"
+      v-model:record-id="previewRecordId"
       :resource="resource"
-      :record-id="previewRecordId"
-      :deps="deps"
-      :updating="transitionUpdating"
-      :on-optimistic-patch="handleShowOptimisticPatch"
-      :can="checkPermission"
+      :record-ids="previewRecordIds"
       :on-edit="openEdit"
       :on-delete="helpers.confirmDelete"
     />

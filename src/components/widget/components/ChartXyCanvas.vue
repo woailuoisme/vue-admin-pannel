@@ -89,6 +89,11 @@ const lineAreaLayers = computed(() =>
     lineWidth: hoveredKey === key ? 3 : 2,
     scatterSize: hoveredKey === key ? 11 : hoveredKey ? 6 : 8,
     accessor: (d: TDatum) => Number((d as Record<string, unknown>)[key] ?? 0),
+    scatterEvents: {
+      [Scatter.selectors.point]: {
+        click: (d: unknown) => handleElementSelect(d, key),
+      },
+    },
   })),
 )
 
@@ -134,6 +139,9 @@ const tooltipTemplate = computed(() =>
   createChartTooltipTemplate(config, ChartTooltipContent, {
     instanceId: tooltipInstanceId,
     labelFormatter: (x, datum) => {
+      if (xTickFormat) {
+        return resolveCategoryLabel(Number(x))
+      }
       if (datum && labelKey in datum) {
         return String(datum[labelKey] ?? '')
       }
@@ -153,7 +161,7 @@ const tooltipTriggers = computed(() => {
   }
 })
 
-function handleElementSelect(raw: unknown) {
+function handleElementSelect(raw: unknown, explicitSeriesKey?: string) {
   if (!raw || typeof raw !== 'object') return
   const obj = raw as Record<string, unknown>
   const datum = (obj.datum ?? obj.data ?? obj) as TDatum
@@ -162,13 +170,21 @@ function handleElementSelect(raw: unknown) {
   if (index < 0) return
 
   const rec = datum as Record<string, unknown>
-  const firstKey = visibleKeys[0]
+  const resolvedSeriesKey =
+    explicitSeriesKey ??
+    (typeof obj.seriesKey === 'string'
+      ? obj.seriesKey
+      : typeof obj.key === 'string'
+        ? obj.key
+        : visibleKeys.length === 1
+          ? visibleKeys[0]
+          : undefined)
   emit('select', {
     index,
     datum,
     label: resolveCategoryLabel(index),
-    value: firstKey ? Number(rec[firstKey] ?? 0) : undefined,
-    seriesKey: firstKey,
+    value: resolvedSeriesKey ? Number(rec[resolvedSeriesKey] ?? 0) : undefined,
+    seriesKey: resolvedSeriesKey,
   })
 }
 
@@ -263,7 +279,7 @@ function formatYTickValue(v: number): string {
           :y="layer.accessor"
           :color="layer.color"
           :size="layer.scatterSize"
-          :events="xyEvents"
+          :events="layer.scatterEvents"
         />
       </template>
 

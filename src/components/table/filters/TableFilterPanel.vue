@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { Check, RotateCcw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { RenderVNode } from '@/components/schema'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import type { FilterValue } from '@/lib/api-types'
 import { resolveLabel } from '@/lib/layout-grid'
 import { cn } from 'cn'
-import { RenderContent } from '../components/RenderContent'
 import type { TableFilterConfig } from '../types'
 import { isSelectFilter, isTernaryFilter } from './filter-state'
 import TableQueryBuilder from './TableQueryBuilder.vue'
@@ -65,8 +65,8 @@ const { t } = useI18n()
 
         <div v-else-if="filter.kind === 'custom'" class="flex flex-col gap-2">
           <span class="text-xs font-medium text-muted-foreground">{{ resolveLabel(filter.label) }}</span>
-          <RenderContent
-            :content="
+          <RenderVNode
+            :vnode="
               filter.render({
                 value: workingFilters[filter.key],
                 setValue: (val) => emit('update:filter', filter.key, val),

@@ -7,6 +7,8 @@ import { DataTableRoot, useResourceTable, type FiltersLayout } from '@/component
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useCopyWithToast } from '@/composables/useCopyWithToast'
+import { extractErrorMessage } from '@/lib/api-error'
 import { deleteShowcaseService, fetchShowcaseServices, patchShowcaseService, resetShowcaseServices } from '../api'
 import type { ShowcaseServicePatch, ShowcaseServiceRow } from '../types'
 import {
@@ -21,11 +23,13 @@ import {
 
 const activeTab = shallowRef<'full' | 'variants'>('full')
 const filtersLayout = shallowRef<FiltersLayout>('above-content')
+const { copyText } = useCopyWithToast()
 
 const fullColumns = computed(() =>
   buildFullShowcaseColumns({
     onPatchRow: patchRow,
     onDeleteRow: deleteRow,
+    onCopyRow: (row) => void copyText(row.code, `已复制 ${row.code}`),
   }),
 )
 
@@ -63,37 +67,54 @@ async function patchRow(id: string, patch: ShowcaseServicePatch) {
     await patchShowcaseService(id, patch)
     await refetchAll()
   } catch (error) {
-    notify.error(error instanceof Error ? error.message : '更新失败，请稍后重试')
+    notify.error(extractErrorMessage(error, '更新失败，请稍后重试'))
   }
 }
 
 async function deleteRow(id: string) {
   try {
     await deleteShowcaseService(id)
+    fullTable.pruneSelection([id])
     notify.info('已从演练数据集中移除该条记录')
     await refetchAll()
   } catch (error) {
-    notify.error(error instanceof Error ? error.message : '删除失败，请稍后重试')
+    notify.error(extractErrorMessage(error, '删除失败，请稍后重试'))
   }
 }
 
 const bulkActions = computed(() =>
   createShowcaseBulkActions(
     async (ids, patch) => {
-      try {
-        await Promise.all(ids.map((id) => patchShowcaseService(id, patch)))
+      const results = await Promise.allSettled(ids.map((id) => patchShowcaseService(id, patch)))
+      const failedCount = results.filter((r) => r.status === 'rejected').length
+      const succeededCount = results.length - failedCount
+      if (succeededCount > 0) {
         await refetchAll()
-      } catch (error) {
-        notify.error(error instanceof Error ? error.message : '批量更新失败，请稍后重试')
+      }
+      if (failedCount > 0) {
+        const msg =
+          succeededCount > 0 ? `已启用 ${succeededCount} 项，${failedCount} 项更新失败` : '批量更新失败，请稍后重试'
+        notify.error(msg)
+        throw new Error(msg)
       }
     },
     async (ids) => {
-      try {
-        await Promise.all(ids.map((id) => deleteShowcaseService(id)))
+      const results = await Promise.allSettled(ids.map((id) => deleteShowcaseService(id)))
+      const succeededIds = ids.filter((_, idx) => results[idx]?.status === 'fulfilled')
+      const failedCount = results.length - succeededIds.length
+      if (succeededIds.length > 0) {
+        fullTable.pruneSelection(succeededIds)
         await refetchAll()
-      } catch (error) {
-        notify.error(error instanceof Error ? error.message : '批量删除失败，请稍后重试')
       }
+      if (failedCount > 0) {
+        const msg =
+          succeededIds.length > 0
+            ? `已移出 ${succeededIds.length} 条，${failedCount} 条删除失败`
+            : '批量删除失败，请稍后重试'
+        notify.error(msg)
+        throw new Error(msg)
+      }
+      fullTable.clearSelection()
     },
   ),
 )
@@ -113,10 +134,11 @@ function handleLayoutChange(val: unknown) {
 async function handleReset() {
   try {
     await resetShowcaseServices()
+    fullTable.clearSelection()
     await refetchAll()
     notify.info('已恢复初始演示数据')
   } catch (error) {
-    notify.error(error instanceof Error ? error.message : '恢复演示数据失败，请稍后重试')
+    notify.error(extractErrorMessage(error, '恢复演示数据失败，请稍后重试'))
   }
 }
 </script>

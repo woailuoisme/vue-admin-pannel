@@ -99,7 +99,7 @@ async function handleDropdownTrigger(action: Action<TContext>) {
   <DefineDropdownItems v-slot="{ items, destructive }">
     <template v-for="item in items" :key="item.key">
       <DropdownMenuItem v-if="item.to && !item.disabled" as-child :variant="destructive ? 'destructive' : undefined">
-        <RouterLink :to="item.to" class="flex w-full items-center gap-2">
+        <RouterLink :to="item.to">
           <component :is="item.icon" v-if="item.icon" />
           <span>{{ item.label }}</span>
         </RouterLink>

@@ -14,7 +14,6 @@ import MapRichMarker from './MapRichMarker.vue'
 import type { LngLatTuple, MapCanvasExpose, MapLocationPreset, MapPickedLocation } from './types'
 
 export interface MapLocationPickerProps {
-  modelValue?: MapPickedLocation | null
   presets?: readonly MapLocationPreset[]
   defaultCenter?: LngLatTuple
   defaultZoom?: number
@@ -25,8 +24,9 @@ export interface MapLocationPickerProps {
   class?: string
 }
 
+const modelValue = defineModel<MapPickedLocation | null>({ default: null })
+
 const {
-  modelValue = null,
   presets = [],
   defaultCenter = [121.4737, 31.2304],
   defaultZoom = 11,
@@ -38,7 +38,6 @@ const {
 } = defineProps<MapLocationPickerProps>()
 
 const emit = defineEmits<{
-  'update:modelValue': [value: MapPickedLocation | null]
   pick: [location: MapPickedLocation]
 }>()
 
@@ -50,8 +49,8 @@ const { copyText, copied } = useCopyWithToast()
 const isInteractive = computed(() => !disabled && !readonly)
 
 const activeCoords = computed<LngLatTuple>(() => {
-  if (modelValue) {
-    return [modelValue.lng, modelValue.lat]
+  if (modelValue.value) {
+    return [modelValue.value.lng, modelValue.value.lat]
   }
   return defaultCenter
 })
@@ -72,10 +71,10 @@ function updateLocation(coords: LngLatTuple, meta?: { label?: string; address?: 
   const next: MapPickedLocation = {
     lng: Number(coords[0].toFixed(6)),
     lat: Number(coords[1].toFixed(6)),
-    label: meta?.label ?? modelValue?.label,
-    address: meta?.address ?? modelValue?.address,
+    label: meta?.label ?? modelValue.value?.label,
+    address: meta?.address ?? modelValue.value?.address,
   }
-  emit('update:modelValue', next)
+  modelValue.value = next
   emit('pick', next)
 }
 
@@ -88,7 +87,7 @@ function handleCanvasClick(coords: LngLatTuple) {
 
 function handleMarkerDrag(coords: LngLatTuple) {
   updateLocation(coords, {
-    label: modelValue?.label ?? t('map.customPoint'),
+    label: modelValue.value?.label ?? t('map.customPoint'),
     address: `${t('map.coordinateLabel')}: ${formatLngLat(coords)}`,
   })
 }
@@ -104,13 +103,13 @@ function selectPreset(preset: MapLocationPreset) {
 
 function handleReset() {
   if (!isInteractive.value) return
-  emit('update:modelValue', null)
+  modelValue.value = null
   canvasRef.value?.flyTo(defaultCenter, defaultZoom)
 }
 
 function handleCopyCoords() {
-  if (!modelValue) return
-  void copyText(formatLngLat([modelValue.lng, modelValue.lat], 6), t('map.copiedCoords'))
+  if (!modelValue.value) return
+  void copyText(formatLngLat([modelValue.value.lng, modelValue.value.lat], 6), t('map.copiedCoords'))
 }
 </script>
 
@@ -135,9 +134,8 @@ function handleCopyCoords() {
             v-for="preset in filteredPresets"
             :key="preset.id"
             type="button"
-            size="sm"
+            size="xs"
             :variant="modelValue?.label === preset.label ? 'secondary' : 'outline'"
-            class="h-7 gap-1 px-2 text-xs"
             @click="selectPreset(preset)"
           >
             <MapPin data-icon="inline-start" />
@@ -174,7 +172,7 @@ function handleCopyCoords() {
       />
 
       <template #hud-top-left>
-        <Badge variant="secondary" class="bg-popover/90 font-normal shadow-sm backdrop-blur-md">
+        <Badge variant="secondary" class="font-normal shadow-sm backdrop-blur-md">
           {{ isInteractive ? t('map.pickerHint') : t('map.readonlyHint') }}
         </Badge>
       </template>
@@ -186,6 +184,7 @@ function handleCopyCoords() {
             variant="ghost"
             size="icon-xs"
             :title="t('map.centerPin')"
+            :aria-label="t('map.centerPin')"
             @click="canvasRef?.flyTo(activeCoords, 13)"
           >
             <LocateFixed />
@@ -196,6 +195,7 @@ function handleCopyCoords() {
             variant="ghost"
             size="icon-xs"
             :title="t('map.reset')"
+            :aria-label="t('map.reset')"
             @click="handleReset"
           >
             <RotateCcw />
@@ -219,10 +219,17 @@ function handleCopyCoords() {
       </span>
 
       <div v-if="modelValue" class="flex items-center gap-1.5">
-        <Badge variant="outline" class="font-mono text-[11px] tabular-nums">
+        <Badge variant="outline" class="font-mono text-xs tabular-nums">
           {{ formatLngLat([modelValue.lng, modelValue.lat], 4) }}
         </Badge>
-        <Button type="button" variant="ghost" size="icon-xs" :title="t('map.copyCoords')" @click="handleCopyCoords">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          :title="t('map.copyCoords')"
+          :aria-label="t('map.copyCoords')"
+          @click="handleCopyCoords"
+        >
           <Check v-if="copied" class="text-chart-2" />
           <Copy v-else />
         </Button>

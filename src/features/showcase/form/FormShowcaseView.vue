@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { RotateCcw } from '@lucide/vue'
 import PageHeader from '@/components/PageHeader.vue'
-import { SchemaForm, type FormOperation } from '@/components/form'
+import { SchemaForm, useFormSchema, type FormOperation } from '@/components/form'
 import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,30 +27,38 @@ const activeTab = shallowRef<FormTabKey>('basic')
 const readOnlyMode = shallowRef(false)
 const inlineLabels = shallowRef(false)
 
-const formRef = useTemplateRef<{
-  reset: (next?: FormShowcaseValues) => void
-  values: FormShowcaseValues
-  isDirty: boolean
-}>('schemaFormRef')
-
 const operation = computed<FormOperation>(() => (readOnlyMode.value ? 'view' : 'create'))
 
-const activeSchema = computed(() => {
-  switch (activeTab.value) {
-    case 'advanced':
-      return buildAdvancedFormSchema()
-    case 'layouts':
-      return buildLayoutFormSchema()
-    case 'reactive':
-      return buildReactiveFormSchema()
-    default:
-      return buildBasicFormSchema()
-  }
-})
+const tabSchemas: Record<FormTabKey, ReturnType<typeof buildBasicFormSchema>> = {
+  basic: buildBasicFormSchema(),
+  advanced: buildAdvancedFormSchema(),
+  layouts: buildLayoutFormSchema(),
+  reactive: buildReactiveFormSchema(),
+}
+
+const formTabs: ReadonlyArray<{ key: FormTabKey; label: string }> = [
+  { key: 'basic', label: '基础与选择输入' },
+  { key: 'advanced', label: '复合与媒体编辑器' },
+  { key: 'layouts', label: '布局容器与分步向导' },
+  { key: 'reactive', label: '联动规则与校验' },
+]
 
 const defaultValues = createDefaultFormShowcaseValues()
 
-const liveJsonSnapshot = computed(() => JSON.stringify(formRef.value?.values ?? defaultValues, null, 2))
+const formContext = useFormSchema<FormShowcaseValues>({
+  defaultValues,
+  schema: formShowcaseValidationSchema,
+  nodes: () => tabSchemas[activeTab.value],
+  operation,
+  inlineLabels,
+  onSubmit: async (values) => {
+    await submitShowcaseProduct({ title: values.title, category: values.category })
+    formContext.reset(values)
+    notify.success('表单校验通过并提交成功', { body: `${values.title} (${values.category})` })
+  },
+})
+
+const liveJsonSnapshot = computed(() => JSON.stringify(formContext.values.value ?? defaultValues, null, 2))
 
 function handleTabChange(val: unknown) {
   if (val === 'basic' || val === 'advanced' || val === 'layouts' || val === 'reactive') {
@@ -59,17 +67,8 @@ function handleTabChange(val: unknown) {
 }
 
 function handleReset() {
-  formRef.value?.reset(createDefaultFormShowcaseValues())
+  formContext.reset(createDefaultFormShowcaseValues())
   notify.info('已恢复初始演示数据')
-}
-
-async function handleSubmit(values: FormShowcaseValues) {
-  try {
-    await submitShowcaseProduct({ title: values.title, category: values.category })
-    notify.success('表单校验通过并提交成功', { body: `${values.title} (${values.category})` })
-  } catch (error) {
-    notify.error(error instanceof Error ? error.message : '提交失败，请稍后重试')
-  }
 }
 </script>
 
@@ -107,25 +106,20 @@ async function handleSubmit(values: FormShowcaseValues) {
 
     <Tabs :model-value="activeTab" class="flex flex-col gap-6" @update:model-value="handleTabChange">
       <TabsList class="w-fit flex-wrap">
-        <TabsTrigger value="basic">基础与选择输入</TabsTrigger>
-        <TabsTrigger value="advanced">复合与媒体编辑器</TabsTrigger>
-        <TabsTrigger value="layouts">布局容器与分步向导</TabsTrigger>
-        <TabsTrigger value="reactive">联动规则与校验</TabsTrigger>
+        <TabsTrigger v-for="tab in formTabs" :key="tab.key" :value="tab.key">{{ tab.label }}</TabsTrigger>
       </TabsList>
 
       <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         <Card class="xl:col-span-8">
           <CardContent class="pt-6">
-            <TabsContent :value="activeTab" class="mt-0">
+            <TabsContent v-for="tab in formTabs" :key="tab.key" :value="tab.key" class="mt-0">
               <SchemaForm
-                :key="activeTab"
-                ref="schemaFormRef"
-                :schema="activeSchema"
-                :default-values="defaultValues"
-                :validation-schema="formShowcaseValidationSchema"
-                :operation="operation"
-                :inline-labels="inlineLabels"
-                :on-submit="handleSubmit"
+                v-if="activeTab === tab.key"
+                :schema="tabSchemas[tab.key]"
+                :context="formContext"
+                hide-submit-footer
+                floating-unsaved-bar
+                warn-on-unsaved-changes
               />
             </TabsContent>
           </CardContent>
@@ -137,8 +131,8 @@ async function handleSubmit(values: FormShowcaseValues) {
               <CardTitle class="text-base">实时状态快照</CardTitle>
               <CardDescription class="text-xs">TanStack Form Reactive Store</CardDescription>
             </div>
-            <Badge :variant="formRef?.isDirty ? 'default' : 'secondary'">
-              {{ formRef?.isDirty ? '已修改' : '未变更' }}
+            <Badge :variant="formContext.isDirty.value ? 'default' : 'secondary'">
+              {{ formContext.isDirty.value ? '已修改' : '未变更' }}
             </Badge>
           </CardHeader>
           <CardContent>

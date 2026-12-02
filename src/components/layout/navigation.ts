@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import { Folder } from '@lucide/vue'
 import type { AnyResourceDefinition, ResourceAction } from '@/components/resource'
+import { resolveLabel } from '@/lib/layout-grid'
 
 export interface AppNavNodeConfig {
   id: string
@@ -12,6 +13,7 @@ export interface AppNavNodeConfig {
   badge?: string | number | (() => string | number | undefined)
   defaultOpen?: boolean
   hidden?: boolean | (() => boolean)
+  searchable?: boolean
   matchPaths?: readonly string[]
   children?: readonly AppNavNodeConfig[]
 }
@@ -34,6 +36,7 @@ export interface ResolvedNavItem {
   icon?: Component
   badge?: string | number
   defaultOpen: boolean
+  searchable?: boolean
   matchPaths?: readonly string[]
   children: readonly ResolvedNavItem[]
 }
@@ -65,11 +68,6 @@ export interface NavBreadcrumbItem {
 }
 
 export type NavPermissionChecker = (resource: string, action: ResourceAction) => boolean
-
-function resolveText(value: string | (() => string) | undefined): string {
-  if (!value) return ''
-  return typeof value === 'function' ? value() : value
-}
 
 function resolveBadge(
   value: string | number | (() => string | number | undefined) | undefined,
@@ -108,7 +106,7 @@ function resolveNode(
     return null
   }
 
-  const title = resolveText(node.title) || resourceTitle || node.id
+  const title = resolveLabel(node.title) || resourceTitle || node.id
   return {
     id: node.id,
     title,
@@ -116,6 +114,7 @@ function resolveNode(
     icon: node.icon ?? resourceIcon,
     badge: resolveBadge(node.badge),
     defaultOpen: node.defaultOpen ?? false,
+    ...(node.searchable === false ? { searchable: false } : {}),
     matchPaths: node.matchPaths,
     children,
   }
@@ -136,7 +135,7 @@ export function resolveNavigationTree(
       const items = group.items
         .map((item) => resolveNode(item, resourceMap, can))
         .filter((item): item is ResolvedNavItem => item !== null)
-      const label = resolveText(group.label)
+      const label = resolveLabel(group.label)
       return {
         key: group.key,
         ...(label ? { label } : {}),
@@ -169,7 +168,7 @@ export function flattenNavLeafItems(
     parentTitle?: string,
   ) => {
     for (const item of items) {
-      if (item.to) {
+      if (item.to && item.searchable !== false) {
         result.push({
           id: item.id,
           title: item.title,

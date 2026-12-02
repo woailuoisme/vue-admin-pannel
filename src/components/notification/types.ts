@@ -43,8 +43,11 @@ export interface InboxNotification {
 export interface NotificationProvider {
   fetchList: () => Promise<InboxNotification[]>
   markAsRead?: (id: string) => Promise<void>
+  markManyAsRead?: (ids: readonly string[]) => Promise<void>
+  markAsUnread?: (id: string) => Promise<void>
   markAllAsRead?: () => Promise<void>
   remove?: (id: string) => Promise<void>
+  removeMany?: (ids: readonly string[]) => Promise<void>
   clear?: () => Promise<void>
   pollingMs?: number | null
 }

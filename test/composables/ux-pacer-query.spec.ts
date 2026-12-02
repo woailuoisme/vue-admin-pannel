@@ -194,6 +194,66 @@ describe('UX Pacer & Query composables', () => {
     hostWrapper.unmount()
   })
 
+  it('rolls back only the failing record when concurrent optimisticPatch calls target distinct rows', async () => {
+    vi.useRealTimers()
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    const listKey = ['products', 'list', { page: 1 }] as const
+    const rowA: DemoRow = { id: 'p1', name: 'Keyboard', status: 'active' }
+    const rowB: DemoRow = { id: 'p2', name: 'Mouse', status: 'active' }
+    queryClient.setQueryData(listKey, createListResponse([rowA, rowB], 2, 1))
+
+    let rejectA!: (err: Error) => void
+    let resolveB!: (row: DemoRow) => void
+    const updateMock = vi.fn<(res: string, id: string, data: unknown) => Promise<DemoRow>>((_res, id) => {
+      if (id === 'p1') {
+        return new Promise<DemoRow>((_resFn, rej) => {
+          rejectA = rej
+        })
+      }
+      return new Promise<DemoRow>((res) => {
+        resolveB = res
+      })
+    })
+    const dataProvider = createMockDataProvider({ update: updateMock })
+
+    let patcher!: ReturnType<typeof useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>>
+    const Host = defineComponent({
+      setup() {
+        patcher = useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>({
+          resource: 'products',
+          dataProvider,
+        })
+        return {}
+      },
+      template: '<div />',
+    })
+    const hostWrapper = mount(Host, {
+      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+    })
+
+    const patchA = patcher.optimisticPatch({ id: 'p1', data: { status: 'draft' } })
+    const patchB = patcher.optimisticPatch({ id: 'p2', data: { status: 'draft' } })
+
+    await vi.waitFor(() => {
+      const items = queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items
+      expect(items?.[0]?.status).toBe('draft')
+      expect(items?.[1]?.status).toBe('draft')
+    })
+
+    resolveB({ id: 'p2', name: 'Mouse', status: 'draft' })
+    await patchB
+    rejectA(new Error('Conflict on p1'))
+    await expect(patchA).rejects.toThrow('Conflict on p1')
+
+    const finalItems = queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items
+    expect(finalItems?.[0]?.status).toBe('active')
+    expect(finalItems?.[1]?.status).toBe('draft')
+    hostWrapper.unmount()
+  })
+
   it('bounds concurrency and emits settled/total progress in useBulkActions', async () => {
     vi.useRealTimers()
     const queryClient = new QueryClient()

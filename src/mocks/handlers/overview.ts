@@ -1,6 +1,9 @@
 import { http } from 'msw'
+import { addMilliseconds, compareDesc, differenceInMilliseconds, format, subDays } from 'date-fns'
+import { utc } from '@date-fns/utc'
 import { groupBy } from 'es-toolkit/array'
 import { sumBy } from 'es-toolkit/math'
+import { parseSafeDate } from '@/lib/date'
 import {
   categoriesCollection,
   orderItemsCollection,
@@ -30,9 +33,11 @@ export const overviewHandlers = [
     }
 
     const days = getRangeDays(rawRange)
-    const nowMs = Date.now()
-    const currentStartMs = nowMs - days * 86_400_000
-    const prevStartMs = nowMs - days * 2 * 86_400_000
+    const now = new Date()
+    const currentStart = subDays(now, days)
+    const prevStart = subDays(now, days * 2)
+    const currentStartMs = currentStart.getTime()
+    const prevStartMs = prevStart.getTime()
 
     const allOrders = ordersCollection.all()
     const allItems = orderItemsCollection.all()
@@ -41,11 +46,11 @@ export const overviewHandlers = [
     const allUsers = usersCollection.all()
 
     const currentOrders = allOrders.filter((o) => {
-      const ts = new Date(o.createdAt).getTime()
+      const ts = parseSafeDate(o.createdAt)?.getTime() ?? Number.NaN
       return ts >= currentStartMs && o.status !== 'cancelled'
     })
     const prevOrders = allOrders.filter((o) => {
-      const ts = new Date(o.createdAt).getTime()
+      const ts = parseSafeDate(o.createdAt)?.getTime() ?? Number.NaN
       return ts >= prevStartMs && ts < currentStartMs && o.status !== 'cancelled'
     })
 
@@ -70,19 +75,19 @@ export const overviewHandlers = [
 
     // Daily trend series
     const bucketCount = days === 7 ? 7 : days === 30 ? 10 : 12
-    const stepDays = days / bucketCount
+    const stepMs = differenceInMilliseconds(now, currentStart) / bucketCount
     const trend = Array.from({ length: bucketCount }, (_, idx) => {
-      const bucketEnd = nowMs - (bucketCount - 1 - idx) * stepDays * 86_400_000
-      const bucketStart = bucketEnd - stepDays * 86_400_000
+      const bucketEnd = addMilliseconds(now, -Math.round((bucketCount - 1 - idx) * stepMs))
+      const bucketStartMs = bucketEnd.getTime() - stepMs
+      const bucketEndMs = bucketEnd.getTime()
       const bucketOrders = currentOrders.filter((o) => {
-        const ts = new Date(o.createdAt).getTime()
-        return idx === 0 ? ts >= bucketStart && ts <= bucketEnd : ts > bucketStart && ts <= bucketEnd
+        const ts = parseSafeDate(o.createdAt)?.getTime() ?? Number.NaN
+        return idx === 0 ? ts >= bucketStartMs && ts <= bucketEndMs : ts > bucketStartMs && ts <= bucketEndMs
       })
-      const labelDate = new Date(bucketEnd)
-      const label = `${String(labelDate.getUTCMonth() + 1).padStart(2, '0')}/${String(labelDate.getUTCDate()).padStart(2, '0')}`
+      const label = format(bucketEnd, 'MM/dd', { in: utc })
       return {
         date: label,
-        revenueYuan: Number((bucketOrders.reduce((s, o) => s + o.totalCents, 0) / 100).toFixed(2)),
+        revenueCents: bucketOrders.reduce((s, o) => s + o.totalCents, 0),
         orders: bucketOrders.length,
       }
     })
@@ -103,14 +108,14 @@ export const overviewHandlers = [
     const categoryDistribution = Object.entries(itemsByCategory)
       .map(([category, items]) => ({
         category,
-        revenueYuan: Number((sumBy(items, (item) => item.subtotalCents) / 100).toFixed(2)),
+        revenueCents: sumBy(items, (item) => item.subtotalCents),
       }))
-      .toSorted((a, b) => b.revenueYuan - a.revenueYuan)
+      .toSorted((a, b) => b.revenueCents - a.revenueCents)
 
     // Recent 5 orders
     const userMap = new Map(allUsers.map((u) => [u.id, u]))
     const recentOrders = allOrders
-      .toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .toSorted((a, b) => compareDesc(parseSafeDate(a.createdAt) ?? 0, parseSafeDate(b.createdAt) ?? 0))
       .slice(0, 5)
       .map((o) => ({
         id: o.id,

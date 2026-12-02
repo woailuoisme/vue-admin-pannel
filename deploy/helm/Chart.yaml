@@ -2,7 +2,7 @@ apiVersion: v2
 name: vue-admin
 description: A Helm chart for vue-admin (Vue 3 + Nginx unprivileged SPA) on Kubernetes
 type: application
-kubeVersion: ">=1.23.0-0"
+kubeVersion: '>=1.23.0-0'
 
 # This is the chart version. This version number should be incremented each time you make changes
 # to the chart and its templates, including the app version.

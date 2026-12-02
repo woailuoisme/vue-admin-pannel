@@ -1,4 +1,4 @@
-import type { Component } from 'vue'
+import { toValue, type Component, type MaybeRefOrGetter } from 'vue'
 import { ExternalLink, Eye, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { Action } from '@/components/action'
 import type { TableEmptyStateConfig } from '@/components/table'
@@ -6,7 +6,7 @@ import { i18n } from '@/locales'
 import type { AnyResourceDefinition, ResourceListHelpers, ResourceRecord, ResourceTranslateFn } from './types'
 
 export interface ResourceDeleteActionOptions<TItem extends ResourceRecord> {
-  resource: Pick<AnyResourceDefinition, 'deleteConfirm'>
+  resource: MaybeRefOrGetter<Pick<AnyResourceDefinition, 'deleteConfirm'>>
   t?: ResourceTranslateFn
   onDelete: (item: TItem) => Promise<void>
 }
@@ -23,8 +23,8 @@ export function createResourceDeleteAction<TItem extends ResourceRecord>(
     .icon(Trash2)
     .variant('destructive')
     .requiresConfirmation()
-    .confirmTitle(() => options.resource.deleteConfirm?.title() ?? translate('actions.delete'))
-    .confirmDescription((item) => options.resource.deleteConfirm?.description(item) ?? item.id)
+    .confirmTitle(() => toValue(options.resource).deleteConfirm?.title() ?? translate('actions.delete'))
+    .confirmDescription((item) => toValue(options.resource).deleteConfirm?.description(item) ?? item.id)
     .handler(options.onDelete)
 }
 

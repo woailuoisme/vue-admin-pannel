@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>">
-import { computed } from 'vue'
+import { computed, h } from 'vue'
 import { ActionModalHost, useActionScope } from '@/components/action'
 import { EmptyState, ErrorAlert } from '@/components/feedback'
+import { provideSchemaActionContext, provideSchemaNodeRenderer } from '@/components/schema'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { resolveGridColumnsClass, type LayoutGridColumns } from '@/lib/layout-grid'
@@ -41,6 +42,17 @@ const skeletonItems = computed(() => (typeof columns === 'number' ? columns : 2)
 const errorMessage = computed(() => (error instanceof Error ? error.message : typeof error === 'string' ? error : ''))
 
 const { runner: infolistActionRunner, ownsHost: ownsActionHost } = useActionScope()
+
+provideSchemaNodeRenderer(
+  (child) =>
+    h(InfolistNodeRenderer, {
+      node: child as InfolistNode,
+      record: (record ?? {}) as object,
+      hideLabel: false,
+    }),
+  { defaultColumns: 2 },
+)
+provideSchemaActionContext(() => (record ?? {}) as Record<string, unknown>)
 </script>
 
 <template>

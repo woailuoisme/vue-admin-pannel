@@ -117,6 +117,6 @@ export class Action<TContext = void> {
 
   /** 输出编译后的标准不可变动作配置对象 */
   toConfig(): ActionConfig<TContext> {
-    return this.config
+    return Object.freeze({ ...this.config })
   }
 }

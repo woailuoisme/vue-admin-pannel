@@ -3,6 +3,7 @@ import { computed, shallowRef, useTemplateRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { Compass, Flame, Navigation } from '@lucide/vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { ErrorAlert } from '@/components/feedback'
 import {
   MAP_TONE_HEX,
   MapCanvas,
@@ -16,10 +17,10 @@ import {
   MapRouteLayer,
   MapToolbarHud,
   computeRouteDistanceKm,
+  pointsToGeoJson,
   type LngLatTuple,
   type MapCanvasExpose,
   type MapPickedLocation,
-  type MapPointFeature,
 } from '@/components/map'
 import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
@@ -29,6 +30,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fetchShowcaseMap } from '../api'
+import { showcaseKeys } from '../keys'
 
 type MapTabKey = 'inspector' | 'routes' | 'picker'
 
@@ -49,12 +51,18 @@ const routeCanvasRef = useTemplateRef<MapCanvasExpose>('routeCanvasRef')
 const draggableCoord = shallowRef<LngLatTuple>([121.4737, 31.2304])
 const pickedLocation = shallowRef<MapPickedLocation | null>({ ...DEFAULT_PICKED_LOCATION })
 
-const { data: bundle } = useQuery({
-  queryKey: ['showcase', 'map'] as const,
+const {
+  data: bundle,
+  isPending,
+  error,
+  refetch,
+} = useQuery({
+  queryKey: showcaseKeys.map(),
   queryFn: ({ signal }) => fetchShowcaseMap(signal),
 })
 
 const hubs = computed(() => bundle.value?.hubs ?? [])
+const heatmapGeoJson = computed(() => pointsToGeoJson(hubs.value))
 const routes = computed(() => bundle.value?.routes ?? [])
 const markerVariants = computed(() => bundle.value?.markerVariants ?? [])
 const locationPresets = computed(() => bundle.value?.presets ?? [])
@@ -106,17 +114,6 @@ function handleToggleLayer(id: string, visible: boolean) {
   if (id === 'zone') showZoneLayer.value = visible
 }
 
-function buildHeatmapGeoJson(points: readonly MapPointFeature[]): GeoJSON.FeatureCollection {
-  return {
-    type: 'FeatureCollection',
-    features: points.map((p) => ({
-      type: 'Feature',
-      properties: { weight: 1 },
-      geometry: { type: 'Point', coordinates: p.coordinates },
-    })),
-  }
-}
-
 function handleDragMarker(coords: LngLatTuple) {
   draggableCoord.value = coords
   notify.info(`Pin 坐标已更新: ${coords[0].toFixed(3)}, ${coords[1].toFixed(3)}`)
@@ -129,6 +126,8 @@ function handleDragMarker(coords: LngLatTuple) {
       title="地图可视化 Showcase"
       description="展示 MapLibre 矢量底图、点聚合、GeoJSON 热力/围栏、动态进度轨迹、RichMarker 与坐标拾取器（数据来自 MSW + faker 服务端）"
     />
+
+    <ErrorAlert v-if="error && !isPending" :error="error" @retry="refetch" />
 
     <Tabs :model-value="activeTab" class="flex flex-col gap-6" @update:model-value="handleTabChange">
       <TabsList class="w-fit flex-wrap">
@@ -165,7 +164,7 @@ function handleDragMarker(coords: LngLatTuple) {
                 />
                 <MapGeoJsonLayer
                   v-if="showZoneLayer && useHeatmapMode"
-                  :data="buildHeatmapGeoJson(points)"
+                  :data="heatmapGeoJson"
                   mode="heatmap"
                   :heatmap-radius="42"
                 />
@@ -218,39 +217,37 @@ function handleDragMarker(coords: LngLatTuple) {
               </div>
             </CardHeader>
             <CardContent class="flex flex-col gap-4">
-              <div class="relative h-[440px] overflow-hidden rounded-lg border">
-                <MapCanvas
-                  ref="routeCanvasRef"
-                  :center="[113.5, 31.5]"
-                  :zoom="4.2"
-                  :fit-coordinates="hubCoordinates"
-                  height-class="h-full"
-                >
-                  <MapRouteLayer
-                    v-for="seg in routes"
-                    :key="seg.id"
-                    :coordinates="seg.coordinates"
-                    :color="seg.color"
-                    :dash-array="seg.dashArray"
-                    :progress="seg.progress"
-                    :active="seg.active"
-                    :start-label="seg.startLabel"
-                    :end-label="seg.endLabel"
-                  />
-                  <MapRichMarker
-                    v-for="mk in markerVariants"
-                    :key="mk.id"
-                    :coordinates="mk.draggable ? draggableCoord : mk.coordinates"
-                    :variant="mk.variant"
-                    :tone="mk.tone"
-                    :title="mk.title"
-                    :subtitle="mk.subtitle"
-                    :badge="mk.badge"
-                    :draggable="mk.draggable"
-                    @dragend="handleDragMarker"
-                  />
-                </MapCanvas>
-              </div>
+              <MapCanvas
+                ref="routeCanvasRef"
+                :center="[113.5, 31.5]"
+                :zoom="4.2"
+                :fit-coordinates="hubCoordinates"
+                height-class="h-[440px]"
+              >
+                <MapRouteLayer
+                  v-for="seg in routes"
+                  :key="seg.id"
+                  :coordinates="seg.coordinates"
+                  :color="seg.color"
+                  :dash-array="seg.dashArray"
+                  :progress="seg.progress"
+                  :active="seg.active"
+                  :start-label="seg.startLabel"
+                  :end-label="seg.endLabel"
+                />
+                <MapRichMarker
+                  v-for="mk in markerVariants"
+                  :key="mk.id"
+                  :coordinates="mk.draggable ? draggableCoord : mk.coordinates"
+                  :variant="mk.variant"
+                  :tone="mk.tone"
+                  :title="mk.title"
+                  :subtitle="mk.subtitle"
+                  :badge="mk.badge"
+                  :draggable="mk.draggable"
+                  @dragend="handleDragMarker"
+                />
+              </MapCanvas>
 
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div

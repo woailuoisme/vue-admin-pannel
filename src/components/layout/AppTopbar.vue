@@ -32,13 +32,12 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const isApplePlatform = computed(() => {
-  if (typeof navigator === 'undefined') return true
-  const raw = navigator.platform || navigator.userAgent || ''
-  return /Mac|iPhone|iPad|iPod/i.test(raw)
-})
+const isApplePlatform =
+  typeof navigator === 'undefined'
+    ? true
+    : /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '')
 
-const shortcutLabel = computed(() => (isApplePlatform.value ? '⌘K' : 'Ctrl+K'))
+const shortcutLabel = isApplePlatform ? '⌘K' : 'Ctrl+K'
 
 const trail = computed<NavBreadcrumbItem[]>(() => {
   if (breadcrumbs && breadcrumbs.length > 0) {
@@ -54,14 +53,16 @@ const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to
 </script>
 
 <template>
-  <header class="flex h-14 shrink-0 items-center justify-between border-b px-4">
+  <header
+    class="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background/85 px-4 backdrop-blur-md supports-backdrop-filter:bg-background/75"
+  >
     <div class="flex min-w-0 items-center gap-2">
       <SidebarTrigger class="-ml-1 shrink-0" />
       <Separator orientation="vertical" class="mr-1 h-4 self-center" />
       <Breadcrumb class="min-w-0">
-        <BreadcrumbList>
-          <BreadcrumbItem v-if="isHomeOnly">
-            <BreadcrumbPage>{{ trail[0]!.title }}</BreadcrumbPage>
+        <BreadcrumbList class="flex-nowrap">
+          <BreadcrumbItem v-if="isHomeOnly" class="min-w-0">
+            <BreadcrumbPage class="truncate">{{ trail[0]!.title }}</BreadcrumbPage>
           </BreadcrumbItem>
 
           <template v-else>
@@ -73,8 +74,8 @@ const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to
 
             <template v-for="(crumb, idx) in trail" :key="crumb.id">
               <BreadcrumbSeparator class="hidden md:block" />
-              <BreadcrumbItem>
-                <BreadcrumbPage v-if="idx === trail.length - 1">{{ crumb.title }}</BreadcrumbPage>
+              <BreadcrumbItem class="min-w-0">
+                <BreadcrumbPage v-if="idx === trail.length - 1" class="truncate">{{ crumb.title }}</BreadcrumbPage>
                 <BreadcrumbLink v-else-if="crumb.to" as-child class="hidden md:inline-flex">
                   <RouterLink :to="crumb.to">{{ crumb.title }}</RouterLink>
                 </BreadcrumbLink>
@@ -92,7 +93,7 @@ const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to
       <SafeTooltip :content="`${t('actions.searchShortcut')} (${shortcutLabel})`">
         <Button
           variant="outline"
-          class="w-8 px-0 sm:w-48 sm:justify-between sm:px-2.5 md:w-60 lg:w-72"
+          class="w-8 max-sm:px-0! sm:w-48 sm:justify-between sm:px-2.5 md:w-60 lg:w-72"
           :aria-label="t('actions.searchShortcut')"
           @click="emit('openCommand')"
         >

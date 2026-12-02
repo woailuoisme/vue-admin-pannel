@@ -87,9 +87,12 @@ export const uploadHandlers = [
     }
 
     if (meta.size > MAX_MOCK_UPLOAD_BYTES) {
-      return errorResponse(413, 'REQUEST_TOO_LARGE', 'Uploaded file exceeds size limit.', request, {
-        file: [`File size must not exceed ${MAX_MOCK_UPLOAD_BYTES} bytes.`],
-      })
+      return errorResponse(
+        413,
+        'REQUEST_TOO_LARGE',
+        `File size must not exceed ${MAX_MOCK_UPLOAD_BYTES} bytes.`,
+        request,
+      )
     }
 
     const id = `upl_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`

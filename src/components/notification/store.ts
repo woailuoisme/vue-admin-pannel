@@ -1,19 +1,85 @@
 import { computed, shallowRef } from 'vue'
+import { subHours, subMinutes } from 'date-fns'
 import { i18n } from '@/locales'
-import type { InboxNotification, NotificationAction, NotificationPayload, NotificationProvider } from './types'
+import { NOTIFICATION_STATUS_META } from './status'
+import { getSafeStorage } from './storage'
+import type {
+  InboxNotification,
+  NotificationAction,
+  NotificationPayload,
+  NotificationProvider,
+  NotificationStatus,
+} from './types'
 
 const STORAGE_KEY = 'vue-admin:notifications:v1'
 const MAX_INBOX_ITEMS = 50
 
+const SEED_I18N_KEYS: Record<string, { titleKey: string; bodyKey: string; actionKeys?: Record<string, string> }> = {
+  'seed-order-01': {
+    titleKey: 'notification.seedOrderTitle',
+    bodyKey: 'notification.seedOrderBody',
+    actionKeys: { 'view-orders': 'notification.seedOrderAction' },
+  },
+  'seed-stock-01': {
+    titleKey: 'notification.seedStockTitle',
+    bodyKey: 'notification.seedStockBody',
+    actionKeys: { 'open-products': 'notification.seedStockAction' },
+  },
+  'seed-welcome-01': {
+    titleKey: 'notification.seedWelcomeTitle',
+    bodyKey: 'notification.seedWelcomeBody',
+  },
+}
+
+function resolveSeedLocalization(item: InboxNotification): InboxNotification {
+  const seedMeta = SEED_I18N_KEYS[item.id]
+  if (!seedMeta) return item
+  return {
+    ...item,
+    title: i18n.global.t(seedMeta.titleKey),
+    body: i18n.global.t(seedMeta.bodyKey),
+    ...(item.actions
+      ? {
+          actions: item.actions.map((act) =>
+            act.key && seedMeta.actionKeys?.[act.key]
+              ? { ...act, label: i18n.global.t(seedMeta.actionKeys[act.key]!) }
+              : act,
+          ),
+        }
+      : {}),
+  }
+}
+
+function isNotificationStatus(val: unknown): val is NotificationStatus {
+  return typeof val === 'string' && val in NOTIFICATION_STATUS_META
+}
+
+function sanitizeStoredNotification(raw: unknown): InboxNotification | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.id !== 'string' || typeof obj.title !== 'string' || typeof obj.createdAt !== 'string') {
+    return null
+  }
+  return {
+    id: obj.id,
+    title: obj.title,
+    ...(typeof obj.body === 'string' ? { body: obj.body } : {}),
+    status: isNotificationStatus(obj.status) ? obj.status : 'info',
+    createdAt: obj.createdAt,
+    readAt: typeof obj.readAt === 'string' ? obj.readAt : null,
+    ...(Array.isArray(obj.actions) ? { actions: obj.actions as NotificationAction[] } : {}),
+  }
+}
+
 function createSeedNotifications(): InboxNotification[] {
-  const now = Date.now()
+  const now = new Date()
   return [
     {
       id: 'seed-order-01',
       title: i18n.global.t('notification.seedOrderTitle'),
       body: i18n.global.t('notification.seedOrderBody'),
       status: 'info',
-      createdAt: new Date(now - 5 * 60_000).toISOString(),
+      createdAt: subMinutes(now, 5).toISOString(),
       readAt: null,
       actions: [
         {
@@ -30,7 +96,7 @@ function createSeedNotifications(): InboxNotification[] {
       title: i18n.global.t('notification.seedStockTitle'),
       body: i18n.global.t('notification.seedStockBody'),
       status: 'warning',
-      createdAt: new Date(now - 42 * 60_000).toISOString(),
+      createdAt: subMinutes(now, 42).toISOString(),
       readAt: null,
       actions: [
         {
@@ -47,19 +113,10 @@ function createSeedNotifications(): InboxNotification[] {
       title: i18n.global.t('notification.seedWelcomeTitle'),
       body: i18n.global.t('notification.seedWelcomeBody'),
       status: 'success',
-      createdAt: new Date(now - 3 * 3_600_000).toISOString(),
-      readAt: new Date(now - 2 * 3_600_000).toISOString(),
+      createdAt: subHours(now, 3).toISOString(),
+      readAt: subHours(now, 2).toISOString(),
     },
   ]
-}
-
-function getStorage(): Storage | null {
-  if (typeof window === 'undefined') return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
 }
 
 function serializeActions(actions?: readonly NotificationAction[]): NotificationAction[] | undefined {
@@ -75,7 +132,7 @@ function serializeActions(actions?: readonly NotificationAction[]): Notification
 }
 
 function loadInitialNotifications(): InboxNotification[] {
-  const storage = getStorage()
+  const storage = getSafeStorage()
   if (!storage) {
     return createSeedNotifications()
   }
@@ -86,7 +143,7 @@ function loadInitialNotifications(): InboxNotification[] {
   try {
     const parsed = JSON.parse(raw)
     if (Array.isArray(parsed)) {
-      return parsed as InboxNotification[]
+      return parsed.map(sanitizeStoredNotification).filter((item): item is InboxNotification => item !== null)
     }
   } catch {
     // 存储损坏时回退至默认演示通知
@@ -95,7 +152,7 @@ function loadInitialNotifications(): InboxNotification[] {
 }
 
 function persistNotifications(list: readonly InboxNotification[]) {
-  const storage = getStorage()
+  const storage = getSafeStorage()
   if (!storage) return
   try {
     const serializable = list.map((item) => ({
@@ -164,8 +221,10 @@ export function markManyNotificationsAsRead(ids: readonly string[]): void {
   })
   if (updatedIds.length > 0) {
     updateInbox(next)
-    for (const id of updatedIds) {
-      void activeProvider?.markAsRead?.(id).catch(() => {})
+    if (activeProvider?.markManyAsRead) {
+      void activeProvider.markManyAsRead(updatedIds).catch(() => {})
+    } else if (activeProvider?.markAsRead) {
+      void Promise.allSettled(updatedIds.map((id) => activeProvider!.markAsRead!(id)))
     }
   }
 }
@@ -181,6 +240,7 @@ export function markNotificationAsUnread(id: string): void {
   })
   if (changed) {
     updateInbox(next)
+    void activeProvider?.markAsUnread?.(id).catch(() => {})
   }
 }
 
@@ -221,8 +281,10 @@ export function removeManyInboxNotifications(ids: readonly string[]): void {
   })
   if (removedIds.length > 0) {
     updateInbox(next)
-    for (const id of removedIds) {
-      void activeProvider?.remove?.(id).catch(() => {})
+    if (activeProvider?.removeMany) {
+      void activeProvider.removeMany(removedIds).catch(() => {})
+    } else if (activeProvider?.remove) {
+      void Promise.allSettled(removedIds.map((id) => activeProvider!.remove!(id)))
     }
   }
 }
@@ -234,7 +296,7 @@ export function clearInboxNotifications(): void {
 }
 
 export function resetInboxNotifications(useSeeds = true): void {
-  const storage = getStorage()
+  const storage = getSafeStorage()
   if (useSeeds) {
     storage?.removeItem(STORAGE_KEY)
     inboxItems.value = createSeedNotifications()
@@ -284,8 +346,11 @@ if (import.meta.hot) {
 
 /** 响应式通知中心组合式：返回只读列表、未读计数及全部状态变更操作 */
 export function useNotificationCenter() {
-  const notifications = computed<readonly InboxNotification[]>(() => inboxItems.value)
-  const unreadNotifications = computed(() => inboxItems.value.filter((item) => item.readAt === null))
+  const notifications = computed<readonly InboxNotification[]>(() => {
+    void i18n.global.locale.value
+    return inboxItems.value.map(resolveSeedLocalization)
+  })
+  const unreadNotifications = computed(() => notifications.value.filter((item) => item.readAt === null))
   const unreadCount = computed(() => unreadNotifications.value.length)
 
   return {

@@ -9,11 +9,4 @@ export type {
   OverlaySize,
   ResolvedOverlayOptions,
 } from './types'
-export {
-  buildDialogContentClass,
-  buildSheetContentClass,
-  DIALOG_SIZE_CLASSES,
-  resolveOverlayOptions,
-  SHEET_HORIZONTAL_SIZE_CLASSES,
-  SHEET_VERTICAL_HEIGHT_CLASSES,
-} from './variants'
+export { buildDialogContentClass, buildSheetContentClass, resolveOverlayOptions } from './variants'

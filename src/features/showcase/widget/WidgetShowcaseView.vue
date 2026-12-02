@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, onScopeDispose, shallowRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
+import { useI18n } from 'vue-i18n'
 import { Activity, AlertCircle, Cpu, DollarSign, RefreshCw, Users } from '@lucide/vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { notify } from '@/components/notification'
@@ -14,12 +15,15 @@ import {
   Stat,
   StatsOverviewWidget,
   type ChartCurveMode,
-  type ChartWidgetType,
   type WidgetFilterField,
   type WidgetFilterValues,
 } from '@/components/widget'
+import { extractErrorMessage } from '@/lib/api-error'
+import { formatNumber } from '@/lib/format'
 import { fetchShowcaseMetrics } from '../api'
+import { showcaseKeys } from '../keys'
 
+const { locale } = useI18n()
 const loading = shallowRef(false)
 const pollingEnabled = shallowRef(false)
 const trafficChartType = shallowRef<'area' | 'stacked-area' | 'line' | 'bar' | 'stacked-bar'>('area')
@@ -30,27 +34,48 @@ const trafficFilters = shallowRef<WidgetFilterValues>({
 const channelChartType = shallowRef<'donut' | 'pie' | 'horizontal-bar' | 'bar'>('donut')
 
 const refreshSeq = shallowRef(0)
+let isMounted = true
+onScopeDispose(() => {
+  isMounted = false
+})
 
-const { data, refetch } = useQuery({
-  queryKey: ['showcase', 'metrics'] as const,
+const { data, isPending, error, refetch } = useQuery({
+  queryKey: computed(() => showcaseKeys.metrics(refreshSeq.value)),
   queryFn: ({ signal }) => fetchShowcaseMetrics(refreshSeq.value, signal),
 })
 
 const { isFetching: isSimulatingSlowQuery, refetch: triggerSlowQuery } = useQuery({
-  queryKey: ['showcase', 'top-progress-demo'] as const,
-  queryFn: () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 1500)),
+  queryKey: showcaseKeys.topProgressDemo(),
+  queryFn: ({ signal }) =>
+    new Promise<boolean>((resolve, reject) => {
+      const timer = setTimeout(() => resolve(true), 1500)
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer)
+          reject(new DOMException('Aborted', 'AbortError'))
+        },
+        { once: true },
+      )
+    }),
   enabled: false,
 })
 
 async function handleSimulateTopProgress() {
-  await triggerSlowQuery()
-  notify.success('顶部 TopProgressBar 慢请求演示完成')
+  const result = await triggerSlowQuery()
+  if (isMounted && result.isSuccess) {
+    notify.success('顶部 TopProgressBar 慢请求演示完成')
+  }
 }
 
+const isLoading = computed(() => loading.value || isPending.value)
 const trafficData = computed(() => data.value?.traffic ?? [])
 const channelData = computed(() => data.value?.channels ?? [])
 const channelTotalVolume = computed(() =>
-  channelData.value.reduce((acc, item) => acc + item.volume, 0).toLocaleString(),
+  formatNumber(
+    channelData.value.reduce((acc, item) => acc + item.volume, 0),
+    locale.value,
+  ),
 )
 const scatterData = computed(() => data.value?.scatter ?? [])
 
@@ -61,7 +86,7 @@ const avgLatency = computed(() => {
 })
 
 const statItems = computed<Stat[]>(() => [
-  Stat.make('周累计 API 请求量', totalRequests.value.toLocaleString())
+  Stat.make('周累计 API 请求量', formatNumber(totalRequests.value, locale.value))
     .key('requests')
     .delta(16.4, '较上周')
     .icon(Activity)
@@ -165,7 +190,7 @@ async function refreshMetrics(silent = false) {
   const result = await refetch()
   if (result.error) {
     if (!silent) {
-      notify.error(result.error instanceof Error ? result.error.message : '刷新指标失败，请稍后重试')
+      notify.error(extractErrorMessage(result.error, '刷新指标失败，请稍后重试'))
     }
     return
   }
@@ -243,9 +268,11 @@ function onChannelTypeChange(val: string) {
       description="支持 Area/Bar Sparkline、Progress 进度条、Badge、Delta 趋势、Start 图标卡与 Placeholder 兜底"
       :stats="statItems"
       :columns="{ default: 1, sm: 2, xl: 4 }"
-      :loading="loading"
+      :loading="isLoading"
+      :error="error"
       :polling-interval="pollingEnabled ? 5000 : null"
       :on-refresh="handleSilentPollingRefresh"
+      @retry="handleSilentPollingRefresh"
     />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -265,10 +292,12 @@ function onChannelTypeChange(val: string) {
           :filter-values="trafficFilters"
           :curve-type="curveMode"
           :reference-line="avgRequestLine"
-          :loading="loading"
+          :loading="isLoading"
+          :error="error"
           :on-refresh="handleRefresh"
           exportable
           export-filename="showcase-traffic-chart"
+          @retry="handleSilentPollingRefresh"
           @update:filter="onTrafficTypeChange"
           @update:filter-values="trafficFilters = $event"
         />
@@ -287,9 +316,12 @@ function onChannelTypeChange(val: string) {
           central-sub-label="总采样量"
           :filters="channelTypeOptions"
           :filter="channelChartType"
-          :loading="loading"
+          :loading="isLoading"
+          :error="error"
+          :on-refresh="handleRefresh"
           exportable
           export-filename="showcase-channel-chart"
+          @retry="handleSilentPollingRefresh"
           @update:filter="onChannelTypeChange"
         />
       </div>
@@ -304,8 +336,11 @@ function onChannelTypeChange(val: string) {
       label-key="step"
       value-key="throughput"
       :series-keys="['throughput', 'cost']"
-      :loading="loading"
+      :loading="isLoading"
+      :error="error"
+      :on-refresh="handleRefresh"
       height-class="h-56"
+      @retry="handleSilentPollingRefresh"
     />
   </div>
 </template>

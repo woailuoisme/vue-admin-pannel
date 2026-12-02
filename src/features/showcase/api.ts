@@ -4,7 +4,7 @@ import { http } from '@/lib/http'
 import type {
   ShowcaseMapBundle,
   ShowcaseMetricsBundle,
-  ShowcaseOrdersResponse,
+  ShowcaseOrderRecord,
   ShowcasePreset,
   ShowcaseProductSubmission,
   ShowcaseServicePatch,
@@ -31,7 +31,7 @@ export function resetShowcaseServices() {
 }
 
 export function fetchShowcaseOrder(preset: ShowcasePreset, signal?: AbortSignal) {
-  return http.get<ShowcaseOrdersResponse>(`/showcase/orders?preset=${preset}`, { signal })
+  return http.get<ShowcaseOrderRecord>(`/showcase/orders?preset=${preset}`, { signal })
 }
 
 export function fetchShowcaseMap(signal?: AbortSignal) {

@@ -3,9 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { SchemaForm, useFormSchema } from '@/components/form'
 import { notify } from '@/components/notification'
 import { resourceKeys, tryUseQueryClient } from '@/components/resource'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/spinner'
 import { overviewKeys } from '@/features/overview/keys'
 import { useAuthStore } from '@/stores/auth'
 import { createProfileFormNodes, profileValidationSchema, type ProfileFormValues } from './schemas'
@@ -42,12 +40,10 @@ const formContext = useFormSchema<ProfileFormValues>({
   },
 })
 
-function handleReset() {
-  formContext.reset({
-    name: authStore.user?.name ?? '',
-    email: authStore.user?.email ?? '',
-  })
-}
+defineExpose({
+  isDirty: formContext.isDirty,
+  reset: () => formContext.reset(),
+})
 </script>
 
 <template>
@@ -58,24 +54,14 @@ function handleReset() {
     </CardHeader>
 
     <CardContent>
-      <SchemaForm :schema="schema" :context="formContext">
-        <template #footer>
-          <div class="flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              :disabled="!formContext.isDirty.value || formContext.isSubmitting.value"
-              @click="handleReset"
-            >
-              {{ t('profile.resetChanges') }}
-            </Button>
-            <Button type="submit" :disabled="!formContext.isDirty.value || formContext.isSubmitting.value">
-              <Spinner v-if="formContext.isSubmitting.value" data-icon="inline-start" />
-              {{ t('profile.saveProfile') }}
-            </Button>
-          </div>
-        </template>
-      </SchemaForm>
+      <SchemaForm
+        :schema="schema"
+        :context="formContext"
+        :submit-label="t('profile.saveProfile')"
+        hide-submit-footer
+        floating-unsaved-bar
+        warn-on-unsaved-changes
+      />
     </CardContent>
   </Card>
 </template>

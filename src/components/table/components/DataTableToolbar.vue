@@ -1,24 +1,11 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue'
 import { useDebouncer, useThrottler } from '@tanstack/vue-pacer'
 import { useEventListener } from '@vueuse/core'
-import {
-  ArrowDown,
-  ArrowUp,
-  Columns3,
-  Download,
-  Layers,
-  LayoutGrid,
-  RefreshCw,
-  Rows3,
-  Search,
-  Table2,
-  X,
-} from '@lucide/vue'
+import { Download, Layers, LayoutGrid, RefreshCw, Rows3, Search, Table2, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { notify } from '@/components/notification'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -31,34 +18,23 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
-import { Switch } from '@/components/ui/switch'
 import { SafeTooltip } from '@/components/feedback'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { hasOpenFloatingOverlay, isEditableElement } from '@/lib/dom'
 import { cn } from 'cn'
 import { useDataTableContext } from '../context'
 import { TableFilterContainer } from '../filters'
 import type { TableDensity } from '../types'
 import { deriveCsvColumnsFromTable, exportRowsToCsv } from '../utils/csv'
-import { resolveColumnLabel } from '../utils/summary'
+import DataTableColumnManager from './DataTableColumnManager.vue'
+import DataTableSavedViews from './DataTableSavedViews.vue'
 
 const ctx = useDataTableContext()
 const { t } = useI18n()
 
 const localSearch = shallowRef(ctx.list.search.value)
 const toolbarRef = useTemplateRef<HTMLDivElement>('toolbarRef')
-
-watch(
-  () => ctx.list.search.value,
-  (val) => {
-    if (val !== localSearch.value) {
-      searchDebouncer.cancel()
-      localSearch.value = val
-    }
-  },
-)
 
 const searchDebouncer = useDebouncer(
   (val: string) => {
@@ -75,22 +51,27 @@ const refreshThrottler = useThrottler(
   { wait: 400 },
 )
 
+onScopeDispose(() => {
+  searchDebouncer.cancel()
+  refreshThrottler.cancel()
+})
+
+watch(
+  () => ctx.list.search.value,
+  (val) => {
+    if (val !== localSearch.value) {
+      searchDebouncer.cancel()
+      localSearch.value = val
+    }
+  },
+)
+
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
-  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+  if (hasOpenFloatingOverlay() || isEditableElement(document.activeElement)) return
   const toolbarEl = toolbarRef.value
   if (!toolbarEl || !toolbarEl.isConnected || toolbarEl.getClientRects().length === 0) return
 
-  const active = document.activeElement as HTMLElement | null
-  if (
-    active &&
-    (active.tagName === 'INPUT' ||
-      active.tagName === 'TEXTAREA' ||
-      active.tagName === 'SELECT' ||
-      active.isContentEditable)
-  ) {
-    return
-  }
   const input = toolbarEl.querySelector('input')
   if (input) {
     event.preventDefault()
@@ -118,32 +99,15 @@ const isFetching = computed(() => ctx.list.query.isFetching.value)
 
 const currentGroupingColumn = computed(() => ctx.list.grouping.value[0] ?? '__none__')
 
-const manageableColumns = computed(() => {
-  const leafCols = ctx.list.table.getAllLeafColumns().filter((col) => col.id !== 'select' && col.id !== 'actions')
-  const order = ctx.list.columnOrder.value
-  if (order.length === 0) {
-    return leafCols
-  }
-  const indexMap = new Map(order.map((id, idx) => [id, idx]))
-  return leafCols.toSorted((a, b) => {
-    const ia = indexMap.get(a.id) ?? Number.MAX_SAFE_INTEGER
-    const ib = indexMap.get(b.id) ?? Number.MAX_SAFE_INTEGER
-    return ia - ib
-  })
-})
-
-const manageableColumnIds = computed(() => manageableColumns.value.map((col) => col.id))
-
-const actionsColumnRef = computed(() => ctx.list.table.getColumn('actions'))
-const isActionsPinnedEnd = computed(() => actionsColumnRef.value?.getIsPinned() === 'end')
-
-function togglePinActionsEnd(pinned: boolean) {
-  actionsColumnRef.value?.pin(pinned ? 'end' : false)
-}
-
 function onDensityChange(value: unknown) {
   if (value === 'compact' || value === 'default' || value === 'comfortable') {
     ctx.list.setDensity(value as TableDensity)
+  }
+}
+
+function onViewModeChange(value: unknown) {
+  if (value === 'table' || value === 'grid') {
+    ctx.list.setViewMode(value)
   }
 }
 
@@ -188,13 +152,15 @@ function handleExportCsv() {
     <div class="flex flex-wrap items-center gap-2">
       <slot name="extra-actions" />
 
+      <DataTableSavedViews />
+
       <ToggleGroup
         v-if="hasGridView"
         type="single"
         variant="outline"
         size="sm"
         :model-value="ctx.list.viewMode.value"
-        @update:model-value="(val) => val && ctx.list.setViewMode(val as 'table' | 'grid')"
+        @update:model-value="onViewModeChange"
       >
         <SafeTooltip :content="t('table.layout.tableView')">
           <ToggleGroupItem value="table" :aria-label="t('table.layout.tableView')">
@@ -292,72 +258,7 @@ function handleExportCsv() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Popover v-if="manageableColumns.length > 0">
-        <PopoverTrigger as-child>
-          <Button variant="outline" size="sm">
-            <Columns3 data-icon="inline-start" />
-            {{ t('table.columns') }}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" class="w-64">
-          <div class="flex flex-col gap-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-medium">{{ t('table.columnManagerTitle') }}</span>
-              <Button variant="ghost" size="xs" @click="ctx.list.resetColumns()">
-                {{ t('table.resetColumns') }}
-              </Button>
-            </div>
-            <Separator />
-            <div class="flex flex-col gap-1">
-              <div
-                v-for="(column, index) in manageableColumns"
-                :key="column.id"
-                class="flex items-center justify-between gap-2 rounded-md px-1 py-1 hover:bg-muted/60"
-              >
-                <label class="flex flex-1 cursor-pointer items-center gap-2 text-sm">
-                  <Checkbox
-                    :model-value="column.getIsVisible()"
-                    :disabled="!column.getCanHide()"
-                    @update:model-value="(val) => column.toggleVisibility(Boolean(val))"
-                  />
-                  <span class="truncate">{{ resolveColumnLabel(column) }}</span>
-                </label>
-                <div class="flex items-center gap-0.5">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    :disabled="index === 0"
-                    :aria-label="t('table.moveUp')"
-                    @click="ctx.list.moveColumnOrder(column.id, 'up', manageableColumnIds)"
-                  >
-                    <ArrowUp />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    :disabled="index === manageableColumns.length - 1"
-                    :aria-label="t('table.moveDown')"
-                    @click="ctx.list.moveColumnOrder(column.id, 'down', manageableColumnIds)"
-                  >
-                    <ArrowDown />
-                  </Button>
-                </div>
-              </div>
-            </div>
-            <template v-if="actionsColumnRef?.getCanPin()">
-              <Separator />
-              <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
-                <span>{{ t('table.pinActions') }}</span>
-                <Switch
-                  :model-value="isActionsPinnedEnd"
-                  :aria-label="t('table.pinActions')"
-                  @update:model-value="togglePinActionsEnd"
-                />
-              </label>
-            </template>
-          </div>
-        </PopoverContent>
-      </Popover>
+      <DataTableColumnManager />
     </div>
   </div>
 </template>

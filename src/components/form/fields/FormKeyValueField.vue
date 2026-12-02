@@ -118,10 +118,12 @@ const keyPlaceholderText = computed(() => resolveLabel(config.keyPlaceholder))
 const valuePlaceholderText = computed(() => resolveLabel(config.valuePlaceholder))
 const addButtonLabel = computed(() => resolveLabel(config.addLabel) || t('form.addRow'))
 
-function commitRows(nextRows: readonly KeyValueEntryRow[]) {
+function commitRows(nextRows: readonly KeyValueEntryRow[], commitBlur = false) {
   rows.value = nextRows
   modelValue.value = rowsToObject(nextRows)
-  emit('blur')
+  if (commitBlur) {
+    emit('blur')
+  }
 }
 
 function addRow() {
@@ -131,19 +133,22 @@ function addRow() {
 
 function removeRow(idx: number) {
   if (!canDelete.value) return
-  commitRows(rows.value.filter((_, i) => i !== idx))
+  commitRows(
+    rows.value.filter((_, i) => i !== idx),
+    true,
+  )
 }
 
 function moveRow(idx: number, delta: -1 | 1) {
   if (disabled) return
   const next = moveArrayItem(rows.value, idx, delta)
-  if (next) commitRows(next)
+  if (next) commitRows(next, true)
 }
 
 function reorderRows(fromIndex: number, toIndex: number) {
   if (disabled || !isReorderable.value) return
   const next = reorderArrayItem(rows.value, fromIndex, toIndex)
-  if (next) commitRows(next)
+  if (next) commitRows(next, true)
 }
 
 function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
@@ -196,6 +201,7 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
               :aria-label="keyHeader"
               :aria-invalid="duplicateKeys.has(row.key.trim()) ? true : undefined"
               @update:model-value="(val) => updateRow(idx, 'key', val)"
+              @blur="emit('blur')"
             />
             <Input
               :model-value="row.value"
@@ -203,6 +209,7 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
               :placeholder="valuePlaceholderText"
               :aria-label="valueHeader"
               @update:model-value="(val) => updateRow(idx, 'value', val)"
+              @blur="emit('blur')"
             />
           </div>
 

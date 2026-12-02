@@ -13,6 +13,15 @@ import {
 } from '../middleware'
 import { executeQuery } from '../query-engine'
 
+function normalizeEmail(raw: string): string {
+  return raw.trim().toLowerCase()
+}
+
+function findUserByEmail(email: string) {
+  const target = normalizeEmail(email)
+  return usersCollection.all().find((u) => normalizeEmail(u.email) === target)
+}
+
 const createUserSchema = z.object({
   name: z.string().trim().min(1, '姓名不能为空').max(60),
   email: z.email('请输入有效的邮箱地址'),
@@ -80,11 +89,12 @@ export const userHandlers = [
     if (!parsed.ok) return parsed.response
 
     return withIdempotency(request, auth.user.id, async () => {
-      const duplicate = usersCollection.findFirst((q) => q.where({ email: parsed.data.email }))
+      const normalizedEmail = normalizeEmail(parsed.data.email)
+      const duplicate = findUserByEmail(normalizedEmail)
       if (duplicate) {
         return {
           status: 409,
-          body: { code: 'CONFLICT', message: `邮箱 "${parsed.data.email}" 已被注册` },
+          body: { code: 'CONFLICT', message: `邮箱 "${normalizedEmail}" 已被注册` },
         }
       }
 
@@ -92,7 +102,7 @@ export const userHandlers = [
       const created = await usersCollection.create({
         id: `usr_${crypto.randomUUID().slice(0, 8)}`,
         name: parsed.data.name,
-        email: parsed.data.email,
+        email: normalizedEmail,
         password: parsed.data.password,
         role: parsed.data.role,
         status: parsed.data.status,
@@ -113,25 +123,29 @@ export const userHandlers = [
     if (forbidden) return forbidden
 
     const id = String(params.id)
-    const existing = usersCollection.findFirst((q) => q.where({ id }))
-    if (!existing) {
-      return errorResponse(404, 'NOT_FOUND', '用户不存在', request)
-    }
-
     const parsed = await parseBodyWithZod(request, patchUserSchema)
     if (!parsed.ok) return parsed.response
 
     return withIdempotency(request, auth.user.id, async () => {
+      const existing = usersCollection.findFirst((q) => q.where({ id }))
+      if (!existing) {
+        return {
+          status: 404,
+          body: { code: 'NOT_FOUND', message: '用户不存在' },
+        }
+      }
+
       if (id === auth.user.id && parsed.data.status === 'banned') {
         return { status: 409, body: { code: 'CONFLICT', message: '无法封禁当前已登录账号' } }
       }
 
-      if (parsed.data.email && parsed.data.email !== existing.email) {
-        const duplicate = usersCollection.findFirst((q) => q.where({ email: parsed.data.email }))
+      const nextEmail = parsed.data.email !== undefined ? normalizeEmail(parsed.data.email) : undefined
+      if (nextEmail && nextEmail !== normalizeEmail(existing.email)) {
+        const duplicate = findUserByEmail(nextEmail)
         if (duplicate) {
           return {
             status: 409,
-            body: { code: 'CONFLICT', message: `邮箱 "${parsed.data.email}" 已被其他用户使用` },
+            body: { code: 'CONFLICT', message: `邮箱 "${nextEmail}" 已被其他用户使用` },
           }
         }
       }
@@ -139,7 +153,7 @@ export const userHandlers = [
       const updated = await usersCollection.update((q) => q.where({ id }), {
         data(draft) {
           if (parsed.data.name !== undefined) draft.name = parsed.data.name
-          if (parsed.data.email !== undefined) draft.email = parsed.data.email
+          if (nextEmail !== undefined) draft.email = nextEmail
           if (parsed.data.role !== undefined) draft.role = parsed.data.role
           if (parsed.data.status !== undefined) draft.status = parsed.data.status
           if (parsed.data.emailVerified !== undefined) {

@@ -21,31 +21,11 @@ import {
 } from '@/components/table'
 import { overviewKeys } from '@/features/overview/keys'
 import type { AuthUser, UserRole, UserStatus } from '@/lib/api-types'
-import { defineEnumCatalog } from '@/lib/enum-catalog'
 import { createEmailSchema, createUserNameSchema } from '@/lib/validation'
 import { i18n } from '@/locales'
+import { USER_ROLE_CATALOG, USER_STATUS_CATALOG } from './status'
 
 export type UserItem = AuthUser
-
-const USER_ROLE_CATALOG = defineEnumCatalog<UserRole>([
-  { value: 'admin', label: () => i18n.global.t('users.role.admin'), variant: 'default' },
-  { value: 'viewer', label: () => i18n.global.t('users.role.viewer'), variant: 'secondary' },
-])
-
-const USER_STATUS_CATALOG = defineEnumCatalog<UserStatus>([
-  {
-    value: 'active',
-    label: () => i18n.global.t('users.status.active'),
-    variant: 'outline',
-    dot: 'success',
-  },
-  {
-    value: 'banned',
-    label: () => i18n.global.t('users.status.banned'),
-    variant: 'destructive',
-    dot: 'danger',
-  },
-])
 
 export const userFormSchema = z.object({
   name: createUserNameSchema(1, 'validation.userNameRequired'),
@@ -138,17 +118,19 @@ export const usersResource = defineResource<UserItem, UserItem, UserPayload, Par
           .icon(Ban)
           .grouped()
           .visible((row) => helpers.can('edit', row))
-          .handler((item) => {
+          .handler(async (item) => {
             const prevStatus = item.status
             const nextStatus = prevStatus === 'active' ? 'banned' : 'active'
-            void helpers
-              .optimisticPatch({
+            try {
+              await helpers.optimisticPatch({
                 id: item.id,
                 data: { status: nextStatus },
                 successMessage: t('users.messages.updated'),
                 undoData: { status: prevStatus },
               })
-              .catch(() => {})
+            } catch {
+              // Error toast & rollback handled in useResourceMutations
+            }
           }),
         resourceDeleteAction(helpers),
       ]),

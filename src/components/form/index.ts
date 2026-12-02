@@ -1,14 +1,15 @@
-import { defineAsyncComponent } from 'vue'
+export { FormCodeField, FormFileUploadField, FormMarkdownField, FormRichEditorField } from './fields/async-fields'
 
 export { default as FormFieldShell } from './FormFieldShell.vue'
+export { default as FormOverlay } from './FormOverlay.vue'
 export { default as SchemaFieldHost } from './SchemaFieldHost.vue'
 export { default as SchemaForm } from './SchemaForm.vue'
 export { default as SchemaNodeRenderer } from './SchemaNodeRenderer.vue'
+export { default as UnsavedChangesBar } from './UnsavedChangesBar.vue'
 
 export { default as FieldControlSwitch } from './fields/FieldControlSwitch.vue'
 export { default as FormBuilderField } from './fields/FormBuilderField.vue'
 export { default as FormCheckboxListField } from './fields/FormCheckboxListField.vue'
-export { default as FormCodeField } from './fields/FormCodeField.vue'
 export { default as FormColorPickerField } from './fields/FormColorPickerField.vue'
 export { default as FormComboboxField } from './fields/FormComboboxField.vue'
 export { default as FormDatePickerField } from './fields/FormDatePickerField.vue'
@@ -17,25 +18,18 @@ export { default as FormNumberField } from './fields/FormNumberField.vue'
 export { default as FormOtpInputField } from './fields/FormOtpInputField.vue'
 export { default as FormRadioField } from './fields/FormRadioField.vue'
 export { default as FormRepeaterField } from './fields/FormRepeaterField.vue'
-
-export const FormFileUploadField = defineAsyncComponent(() => import('./fields/FormFileUploadField.vue'))
-export const FormMarkdownField = defineAsyncComponent(() => import('./fields/FormMarkdownField.vue'))
-export const FormRichEditorField = defineAsyncComponent(() => import('./fields/FormRichEditorField.vue'))
 export { default as FormSelectField } from './fields/FormSelectField.vue'
 export { default as FormSliderField } from './fields/FormSliderField.vue'
 export { default as FormSwitchField } from './fields/FormSwitchField.vue'
 export { default as FormTagsField } from './fields/FormTagsField.vue'
-export { default as FormTextField } from './fields/FormTextField.vue'
 export { default as FormTextareaField } from './fields/FormTextareaField.vue'
 export { default as FormToggleButtonsField } from './fields/FormToggleButtonsField.vue'
 
 export {
-  SchemaCallout as FormCallout,
   SchemaFieldset as FormFieldset,
   SchemaFlex as FormFlex,
   SchemaGrid as FormGrid,
   SchemaSection as FormSection,
-  SchemaTabs as FormTabs,
 } from '@/components/schema'
 export { default as FormWizard } from './layouts/FormWizard.vue'
 
@@ -85,7 +79,6 @@ export {
   isFormFieldNode,
   isFormInfolistEntry,
   isFormNodeVisible,
-  resolveFormFields,
   resolveFormNodes,
 } from './schema-utils'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { MapPin } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { MapLocationPicker, type MapPickedLocation } from '@/components/map'
@@ -10,10 +10,13 @@ const emit = defineEmits<{
   selectAddress: [address: string]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const pickerOpen = shallowRef(false)
 const pickedLocation = shallowRef<MapPickedLocation | null>(null)
-const locationPresets = getLocationPresets()
+const locationPresets = computed(() => {
+  void locale.value
+  return getLocationPresets()
+})
 
 function handleLocationPick(loc: MapPickedLocation | null) {
   pickedLocation.value = loc

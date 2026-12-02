@@ -682,4 +682,96 @@ describe('Refine + Filament 5 Resource Engine', () => {
 
     wrapper.unmount()
   })
+
+  it('supports prev/next buttons and J/K keyboard shortcuts in ResourcePreviewSheet', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createMemoryTestRouter()
+    await router.push('/widgets')
+    await router.isReady()
+
+    const baseRes = createDemoResource()
+    const widgetRes = defineResource<
+      DemoItem,
+      DemoItem,
+      { name: string },
+      { status: 'draft' | 'active' },
+      { name: string }
+    >({
+      ...baseRes,
+      table: {
+        ...baseRes.table,
+        columns: ({ helpers }) => [
+          TextColumn.make<DemoItem, string>('name').label('名称'),
+          CustomColumn.make<DemoItem, string>('id')
+            .label('操作')
+            .cell(({ row }) =>
+              h('button', { 'data-test': 'view-row', onClick: () => helpers.openPreview(row.original.id) }, '预览'),
+            ),
+        ],
+      },
+    })
+    const records: Record<string, DemoItem> = {
+      w1: { id: 'w1', name: 'Widget One', status: 'active' },
+      w2: { id: 'w2', name: 'Widget Two', status: 'draft' },
+    }
+
+    const wrapper = mount(ResourceListPage, {
+      props: { resource: widgetRes },
+      attachTo: document.body,
+      global: {
+        plugins: [
+          i18n,
+          router,
+          [VueQueryPlugin, { queryClient }],
+          createResourcePlugin({
+            dataProvider: wrapDataProvider({
+              getList: async () => ({
+                items: [records.w1!, records.w2!],
+                meta: { page: 1, pageSize: 10, total: 2, totalPages: 1 },
+              }),
+              getOne: async (_res, id) => records[id]!,
+            }),
+            accessControlProvider: { can: () => true },
+            resources: [widgetRes],
+          }),
+        ],
+      },
+    })
+    await flushPromises()
+
+    const previewBtn = wrapper.find('[data-test="view-row"]')
+    expect(previewBtn.exists()).toBe(true)
+    await previewBtn.trigger('click')
+    await flushPromises()
+
+    // Ensure sheet opened with 1 / 2 and Widget One
+    const posEl = document.body.querySelector('[data-slot="preview-record-position"]')
+    expect(posEl?.textContent?.trim()).toBe('1 / 2')
+    expect(document.body.textContent).toContain('Widget One')
+
+    // Press 'j' -> moves to w2 (2 / 2)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }))
+    await flushPromises()
+    expect(document.body.querySelector('[data-slot="preview-record-position"]')?.textContent?.trim()).toBe('2 / 2')
+    expect(document.body.textContent).toContain('Widget Two')
+
+    // Press 'k' -> moves back to w1 (1 / 2)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }))
+    await flushPromises()
+    expect(document.body.querySelector('[data-slot="preview-record-position"]')?.textContent?.trim()).toBe('1 / 2')
+    expect(document.body.textContent).toContain('Widget One')
+
+    // Ignore j/k when an open popover/menu overlay is mounted alongside the preview sheet
+    const openPopover = document.createElement('div')
+    openPopover.setAttribute('data-slot', 'popover-content')
+    openPopover.setAttribute('data-state', 'open')
+    document.body.appendChild(openPopover)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }))
+    await flushPromises()
+    expect(document.body.querySelector('[data-slot="preview-record-position"]')?.textContent?.trim()).toBe('1 / 2')
+    openPopover.remove()
+
+    wrapper.unmount()
+  })
 })

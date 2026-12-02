@@ -8,6 +8,7 @@ import {
   resourceBulkPatchAction,
   resourceDeleteAction,
   resourceEditAction,
+  resourceKeys,
   useResourceSelect,
 } from '@/components/resource'
 import {
@@ -52,9 +53,9 @@ export const productFormSchema = z.object({
     .string()
     .trim()
     .min(2, zMsg('validation.skuMin'))
-    .max(40)
+    .max(40, zMsg('validation.maxChars40'))
     .regex(/^[A-Z0-9-]+$/, zMsg('validation.skuFormat')),
-  name: z.string().trim().min(1, zMsg('validation.productNameRequired')).max(100),
+  name: z.string().trim().min(1, zMsg('validation.productNameRequired')).max(100, zMsg('validation.maxChars100')),
   categoryId: z.string().min(1, zMsg('validation.categoryRequired')),
   priceYuan: z
     .string()
@@ -132,7 +133,7 @@ export const productsResource = defineResource<
 >({
   name: 'products',
   i18nPrefix: 'products',
-  invalidateKeys: [['categories'], overviewKeys.all],
+  invalidateKeys: [resourceKeys.all('categories'), overviewKeys.all],
   meta: {
     icon: Package,
   },
@@ -213,7 +214,7 @@ export const productsResource = defineResource<
         .statusDot((val) => PRODUCT_STATUS_CATALOG.getDot(val) ?? 'neutral')
         .badgeVariant((val) => PRODUCT_STATUS_CATALOG.getVariant(val))
         .disabled((row) => !helpers.can('edit', row))
-        .options(() => PRODUCT_STATUS_CATALOG.toOptions())
+        .options(PRODUCT_STATUS_CATALOG.toLazyFilterOptions())
         .onUpdate(async (item, next) => {
           const nextStatus = next as ProductStatus
           await helpers.optimisticPatch({

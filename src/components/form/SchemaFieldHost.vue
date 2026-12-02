@@ -84,6 +84,7 @@ function emitValueChange(val: unknown) {
           :required="isRequired"
           :disabled="isDisabled"
           :inline-label="regularField.inlineLabel ?? ctx.inlineLabels.value"
+          :omit-label-for="(config.kind === 'switch' || config.kind === 'checkbox') && Boolean(config.inlineLabelText)"
           :errors="ctx.getFieldErrors(config.name, field.state.meta.errors, field.state.meta.isTouched)"
         >
           <template #default="{ id, invalid }">
@@ -100,7 +101,7 @@ function emitValueChange(val: unknown) {
                     disabled: isDisabled,
                     invalid,
                     setValue: (next: unknown) => {
-                      ctx.clearServerError(config.name)
+                      ctx.clearFieldError(config.name)
                       field.handleChange(next)
                       emitValueChange(next)
                     },
@@ -118,7 +119,7 @@ function emitValueChange(val: unknown) {
               :invalid="invalid"
               @update:model-value="
                 (val) => {
-                  ctx.clearServerError(config.name)
+                  ctx.clearFieldError(config.name)
                   field.handleChange(val)
                   emitValueChange(val)
                 }

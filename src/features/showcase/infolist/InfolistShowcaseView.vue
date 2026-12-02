@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { fetchShowcaseOrder } from '../api'
+import { showcaseKeys } from '../keys'
 import type { ShowcasePreset } from '../types'
 import { buildInfolistShowcaseSchema } from './schema'
 
@@ -16,12 +17,12 @@ const loadingToggle = shallowRef(false)
 
 const schema = buildInfolistShowcaseSchema()
 
-const { data, isPending } = useQuery({
-  queryKey: computed(() => ['showcase', 'order', preset.value] as const),
+const { data, isPending, error, refetch } = useQuery({
+  queryKey: computed(() => showcaseKeys.order(preset.value)),
   queryFn: ({ signal }) => fetchShowcaseOrder(preset.value, signal),
 })
 
-const currentRecord = computed(() => data.value?.record ?? null)
+const currentRecord = computed(() => data.value ?? null)
 const loading = computed(() => isPending.value || loadingToggle.value)
 
 function handlePresetChange(val: unknown) {
@@ -81,6 +82,13 @@ function handleColumnsChange(val: unknown) {
       </template>
     </PageHeader>
 
-    <Infolist :schema="schema" :record="currentRecord" :columns="columns" :loading="loading" />
+    <Infolist
+      :schema="schema"
+      :record="currentRecord"
+      :columns="columns"
+      :loading="loading"
+      :error="error"
+      @retry="refetch"
+    />
   </div>
 </template>

@@ -36,6 +36,7 @@ import {
 import { overviewKeys } from '@/features/overview/keys'
 import type { ProductItem } from '@/features/products/resource'
 import type { UserItem } from '@/features/users/resource'
+import { startOfUtcDaysAgoIso } from '@/lib/date'
 import { formatCurrencyCents, formatUtcDateTime } from '@/lib/format'
 import { zMsg } from '@/lib/validation'
 import { i18n } from '@/locales'
@@ -86,7 +87,11 @@ export const createOrderSchema = z.object({
     .array(
       z.object({
         productId: z.string().min(1, zMsg('validation.productRequired')),
-        quantity: z.number().int().min(1, zMsg('validation.quantityMin')).max(999),
+        quantity: z
+          .number()
+          .int(zMsg('validation.quantityInt'))
+          .min(1, zMsg('validation.quantityMin'))
+          .max(999, zMsg('validation.quantityMax999')),
       }),
     )
     .min(1, zMsg('validation.itemsMin')),
@@ -110,10 +115,7 @@ export interface PatchOrderPayload {
 }
 
 function buildDateWindowFilter(daysAgo: number): string {
-  const date = new Date()
-  date.setUTCHours(0, 0, 0, 0)
-  date.setUTCDate(date.getUTCDate() - daysAgo)
-  return `>=${date.toISOString()}`
+  return `>=${startOfUtcDaysAgoIso(daysAgo)}`
 }
 
 function computeEstimatedTotalCents(lines: unknown, products: readonly ProductItem[]): number {
@@ -263,7 +265,7 @@ export const ordersResource = defineResource<
     description: () => i18n.global.t('orders.form.description'),
     createSubmitLabel: () => i18n.global.t('orders.form.submitLabel'),
     toFormValues: (_editing, { deps }) => {
-      const firstActiveProduct = deps.products.items.value.find((p) => p.status !== 'archived')
+      const firstActiveProduct = deps.products.items.value[0]
       return {
         userId: deps.users.items.value[0]?.id ?? '',
         items: [
@@ -286,7 +288,7 @@ export const ordersResource = defineResource<
       notes: values.notes.trim() || null,
     }),
     schema: (_editing, { t, locale, deps }) => {
-      const getActiveProducts = () => deps.products.items.value.filter((p) => p.status !== 'archived')
+      const getActiveProducts = () => deps.products.items.value
       return [
         Grid.make<OrderCreateFormValues>(1).schema([
           ComboboxField.make<OrderCreateFormValues, string>('userId')

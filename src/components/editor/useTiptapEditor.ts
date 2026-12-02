@@ -33,6 +33,7 @@ export interface UseTiptapEditorOptions {
   maxLength?: MaybeRefOrGetter<number | undefined>
   uploadEndpoint?: MaybeRefOrGetter<string | undefined>
   pauseModelSync?: MaybeRefOrGetter<boolean>
+  /** 挂载期扩展开关（变更需重挂载编辑器） */
   enableTables?: boolean
   onUpdate: (value: string | JSONContent) => void
   onBlur?: () => void
@@ -368,5 +369,6 @@ export function useTiptapEditor(options: UseTiptapEditorOptions) {
     isUploadingImage: readonly(isUploadingImage),
     uploadError: readonly(uploadError),
     pickAndUploadImage,
+    syncFromModel: () => syncIncomingToEditor(toValue(options.modelValue)),
   }
 }

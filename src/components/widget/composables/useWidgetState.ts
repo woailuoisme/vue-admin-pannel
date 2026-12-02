@@ -7,6 +7,7 @@ export interface UseWidgetStateOptions {
   error?: MaybeRefOrGetter<string | Error | null | undefined>
   pollingInterval?: MaybeRefOrGetter<number | string | null | undefined>
   onRefresh?: () => Promise<void> | void
+  getRefresh?: () => (() => Promise<void> | void) | undefined
   onRetry?: () => void
 }
 
@@ -17,6 +18,7 @@ export function useWidgetState(options: UseWidgetStateOptions) {
   const polling = useWidgetPolling({
     interval: options.pollingInterval,
     onRefresh: options.onRefresh,
+    getRefresh: options.getRefresh,
   })
 
   const showSkeleton = useDelayedLoading(options.loading, { delayMs: 150, minDurationMs: 250 })
@@ -31,7 +33,8 @@ export function useWidgetState(options: UseWidgetStateOptions) {
   })
 
   function handleRetry() {
-    if (options.onRefresh) {
+    const refresh = options.getRefresh ? options.getRefresh() : options.onRefresh
+    if (refresh) {
       void polling.triggerRefresh()
     }
     options.onRetry?.()

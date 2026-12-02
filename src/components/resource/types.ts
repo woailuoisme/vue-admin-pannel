@@ -4,7 +4,7 @@ import type { z } from 'zod'
 import type { Action } from '@/components/action'
 import type { FormSchemaInput, FormValues } from '@/components/form'
 import type { InfolistNodeInput } from '@/components/infolist'
-import type { OverlayOptions, OverlayPresentation } from '@/components/overlay'
+import type { OverlayOptions } from '@/components/overlay'
 import type {
   BulkAction,
   BulkExecutionSummary,
@@ -65,9 +65,9 @@ export interface ResourceMetaInputConfig {
 }
 
 export interface ResourceSetupContext {
-  listActive: Ref<boolean>
-  formActive: Ref<boolean>
-  showActive: Ref<boolean>
+  listActive: Readonly<Ref<boolean>>
+  formActive: Readonly<Ref<boolean>>
+  showActive: Readonly<Ref<boolean>>
 }
 
 export interface ResourceMessagesConfig {
@@ -146,7 +146,6 @@ export interface ResourceFormConfig<
   TForm extends FormValues,
   TDeps,
 > extends OverlayOptions {
-  presentation?: OverlayPresentation
   /** 新建弹窗/抽屉的差异化覆盖层配置（可选，优先级高于基础配置） */
   createOverlay?: OverlayOptions
   /** 编辑弹窗/抽屉的差异化覆盖层配置（可选，优先级高于基础配置） */

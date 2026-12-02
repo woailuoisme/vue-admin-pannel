@@ -41,14 +41,7 @@ export {
   type TextOrFn,
 } from './columns'
 
-export {
-  adminTableFeatures,
-  adminTableHook,
-  createAppColumnHelper,
-  useAppTable,
-  useAppTableContext,
-  type AdminTableFeatures,
-} from './features'
+export { adminTableFeatures, createAppColumnHelper, useAppTable, type AdminTableFeatures } from './features'
 export {
   useBulkActions,
   type BulkExecutionSummary,
@@ -132,6 +125,7 @@ export type {
   TableGridConfig,
   TableGridField,
   TableGroupingOption,
+  TableSavedView,
   TableSummarizerConfig,
   TableTabBuilderLike,
   TableTabConfig,
@@ -150,6 +144,7 @@ export { default as DataTableFilterIndicators } from './components/DataTableFilt
 export { default as DataTableGrid } from './components/DataTableGrid.vue'
 export { default as DataTablePagination } from './components/DataTablePagination.vue'
 export { default as DataTableRoot } from './components/DataTableRoot.vue'
+export { default as DataTableSavedViews } from './components/DataTableSavedViews.vue'
 export { default as DataTableSummaryRow } from './components/DataTableSummaryRow.vue'
 export { default as DataTableTabs } from './components/DataTableTabs.vue'
 export { default as DataTableToolbar } from './components/DataTableToolbar.vue'

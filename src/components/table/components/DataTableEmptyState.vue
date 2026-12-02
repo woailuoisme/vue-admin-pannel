@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, Inbox, RefreshCw, RotateCcw } from '@lucide/vue'
+import { AlertTriangle, Inbox, RefreshCw, RotateCcw, SearchX } from '@lucide/vue'
 import { EmptyState, type EmptyStateAction } from '@/components/feedback'
 import { useDataTableContext } from '../context'
 
@@ -9,21 +9,24 @@ const ctx = useDataTableContext()
 const { t } = useI18n()
 
 const isError = computed(() => ctx.list.query.isError.value)
-const hasActiveQuery = computed(() => {
-  if (ctx.list.search.value.trim().length > 0) return true
-  return Object.keys(ctx.list.filters.value).length > 0
-})
+const hasActiveQuery = computed(() => ctx.list.hasUserFilters.value)
 
 const customEmpty = computed(() => ctx.emptyState?.())
-const emptyIcon = computed(() => (isError.value ? AlertTriangle : (customEmpty.value?.icon ?? Inbox)))
-const emptyHeading = computed(() =>
-  isError.value ? t('table.loadErrorTitle') : customEmpty.value?.heading || ctx.emptyTitle?.() || t('table.emptyTitle'),
-)
-const emptyDesc = computed(() =>
-  isError.value
-    ? ctx.list.query.error.value?.message || t('table.loadErrorDesc')
-    : customEmpty.value?.description || ctx.emptyDescription?.() || t('table.emptyDescription'),
-)
+const emptyIcon = computed(() => {
+  if (isError.value) return AlertTriangle
+  if (hasActiveQuery.value) return SearchX
+  return customEmpty.value?.icon ?? Inbox
+})
+const emptyHeading = computed(() => {
+  if (isError.value) return t('table.loadErrorTitle')
+  if (hasActiveQuery.value) return t('table.filteredEmptyTitle')
+  return customEmpty.value?.heading || ctx.emptyTitle?.() || t('table.emptyTitle')
+})
+const emptyDesc = computed(() => {
+  if (isError.value) return ctx.list.query.error.value?.message || t('table.loadErrorDesc')
+  if (hasActiveQuery.value) return t('table.filteredEmptyDescription')
+  return customEmpty.value?.description || ctx.emptyDescription?.() || t('table.emptyDescription')
+})
 
 const resolvedActions = computed<readonly EmptyStateAction[]>(() => {
   if (isError.value) {
@@ -37,17 +40,18 @@ const resolvedActions = computed<readonly EmptyStateAction[]>(() => {
       },
     ]
   }
-  const baseActions = [...(customEmpty.value?.actions ?? [])]
   if (hasActiveQuery.value) {
-    baseActions.push({
-      key: 'reset-filters',
-      label: t('table.resetFilters'),
-      icon: RotateCcw,
-      variant: 'outline',
-      onClick: () => ctx.list.resetFilters(),
-    })
+    return [
+      {
+        key: 'reset-filters',
+        label: t('table.resetFilters'),
+        icon: RotateCcw,
+        variant: 'outline',
+        onClick: () => ctx.list.resetFilters(),
+      },
+    ]
   }
-  return baseActions
+  return customEmpty.value?.actions ?? []
 })
 </script>
 
