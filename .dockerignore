@@ -45,7 +45,6 @@ cypress/screenshots
 *.test.*
 *.spec.*
 vitest.config.ts
-tsconfig.vitest.json
 .oxfmtrc.json
 .oxlintrc.json
 lefthook.yml

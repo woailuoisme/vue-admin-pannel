@@ -19,12 +19,10 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION} AS builder
 WORKDIR /app
 
-ARG VITE_API_BASE_URL=/v1
-ARG VITE_ENABLE_MOCK=true
-
 ENV NODE_ENV=production \
-    VITE_API_BASE_URL=${VITE_API_BASE_URL} \
-    VITE_ENABLE_MOCK=${VITE_ENABLE_MOCK}
+    VITE_APP_TITLE=Dashboard \
+    VITE_API_BASE_URL=/v1 \
+    VITE_ENABLE_MOCK=true
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
