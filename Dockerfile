@@ -1,10 +1,12 @@
+# syntax=docker/dockerfile:1
+
 ARG BUN_VERSION=1.4-alpine
 ARG NGINX_VERSION=1.31-alpine-slim
 
 # =============================================================================
-# Stage 1: 依赖安装阶段 (利用 Bun 锁文件与 BuildKit 缓存)
+# Stage 1: 依赖安装阶段 (锁定构建机原生平台，利用 Bun 锁文件与 BuildKit 缓存)
 # =============================================================================
-FROM oven/bun:${BUN_VERSION} AS deps
+FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION} AS deps
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -12,9 +14,9 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
 
 # =============================================================================
-# Stage 2: 类型检查与静态产物构建阶段 (Vue 3 + Vite)
+# Stage 2: 静态产物构建阶段 (Vue 3 + Vite；类型检查与单测由 lefthook 保障)
 # =============================================================================
-FROM oven/bun:${BUN_VERSION} AS builder
+FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION} AS builder
 WORKDIR /app
 
 ARG VITE_API_BASE_URL=/v1
@@ -27,7 +29,7 @@ ENV NODE_ENV=production \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN bun run build
+RUN bun run --bun vite build
 
 # =============================================================================
 # Stage 3: 生产运行阶段 (非特权 Nginx 静态托管)

@@ -16,6 +16,7 @@ skills-lock.json
 
 # 依赖、构建产物与缓存
 node_modules
+.bun
 dist
 dist-ssr
 coverage
@@ -34,13 +35,27 @@ pnpm-debug.log*
 !.env.example
 *.local
 
-# 测试产出与临时文件
+# 测试与代码规范配置（不参与生产静态打包）
+test
+tests
+__tests__
 __screenshots__
 cypress/videos
 cypress/screenshots
+*.test.*
+*.spec.*
+vitest.config.ts
+tsconfig.vitest.json
+.oxfmtrc.json
+.oxlintrc.json
+lefthook.yml
+commitlint.config.mjs
 *.timestamp-*-*.mjs
 
-# Docker 自身配置
+# CI / 部署配置与 Docker 自身文件
+.cnb
+.cnb.yml
+deploy
 Dockerfile*
 .dockerignore
 compose*.yml
