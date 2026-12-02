@@ -1,0 +1,7 @@
+---
+# Copy to inventory/group_vars/vault.yml and encrypt with:
+#   ansible-vault encrypt deploy/ansible/inventory/group_vars/vault.yml
+#
+# Leave empty if pulling public images.
+vault_registry_username: ""
+vault_registry_password: ""

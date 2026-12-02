@@ -1,0 +1,70 @@
+---
+# K3s Helm CD tasks executed on control-plane node over SSH
+- name: 1. Clean previous Helm chart directory to prevent stale templates
+  ansible.builtin.file:
+    path: "{{ k3s_work_dir }}/chart"
+    state: absent
+
+- name: 2. Ensure K3s deployment workspace exists
+  ansible.builtin.file:
+    path: "{{ k3s_work_dir }}/chart"
+    state: directory
+    mode: "0755"
+
+- name: 3. Sync local Helm chart to K3s node
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../helm/"
+    dest: "{{ k3s_work_dir }}/chart/"
+    directory_mode: "0755"
+    mode: "0644"
+
+- name: 4. Sync registry pull secret when credentials are provided
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      kubectl --kubeconfig "{{ k3s_kubeconfig }}" create namespace "{{ k3s_namespace }}" \
+        --dry-run=client -o yaml | kubectl --kubeconfig "{{ k3s_kubeconfig }}" apply -f -
+      kubectl --kubeconfig "{{ k3s_kubeconfig }}" create secret docker-registry "{{ k3s_pull_secret_name }}" \
+        --namespace "{{ k3s_namespace }}" \
+        --docker-server="{{ registry_url }}" \
+        --docker-username="{{ registry_username }}" \
+        --docker-password="{{ registry_password }}" \
+        --dry-run=client -o yaml | kubectl --kubeconfig "{{ k3s_kubeconfig }}" apply -f -
+  when:
+    - registry_username | length > 0
+    - registry_password | length > 0
+  changed_when: true
+  no_log: true
+
+- name: 5. Write Helm values override file
+  ansible.builtin.copy:
+    dest: "{{ k3s_work_dir }}/values.override.yaml"
+    mode: "0644"
+    content: "{{ k3s_helm_values | to_nice_yaml(indent=2) }}"
+  when: k3s_helm_values | length > 0
+
+- name: 6. Deploy Helm chart atomically to K3s
+  ansible.builtin.command:
+    argv: >-
+      {{
+        [
+          'helm', 'upgrade', '--install', k3s_release_name, k3s_work_dir ~ '/chart',
+          '--kubeconfig', k3s_kubeconfig,
+          '--namespace', k3s_namespace,
+          '--create-namespace',
+          '--set-string', 'image.repository=' ~ image_repository,
+          '--set-string', 'image.tag=' ~ image_tag,
+          '--atomic', '--wait',
+          '--timeout', k3s_helm_timeout,
+        ]
+        + ((k3s_helm_values | length > 0) | ternary(['-f', k3s_work_dir ~ '/values.override.yaml'], []))
+        + (
+          (registry_username | length > 0 and registry_password | length > 0)
+          | ternary(['--set', 'imagePullSecrets[0].name=' ~ k3s_pull_secret_name], [])
+        )
+      }}
+  register: _helm_upgrade
+  changed_when: >-
+    'has been upgraded' in _helm_upgrade.stdout
+    or 'has been installed' in _helm_upgrade.stdout

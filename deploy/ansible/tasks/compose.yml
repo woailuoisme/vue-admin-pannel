@@ -1,0 +1,76 @@
+---
+# Docker Compose CD tasks for VPS targets
+- name: 1. Ensure Compose deployment directory exists
+  ansible.builtin.file:
+    path: "{{ compose_app_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: 2. Sync docker-compose.prd.yml to target VPS
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../compose/docker-compose.prd.yml"
+    dest: "{{ compose_app_dir }}/docker-compose.prd.yml"
+    mode: "0644"
+
+- name: 3. Write Compose image environment file
+  ansible.builtin.copy:
+    dest: "{{ compose_app_dir }}/.env"
+    mode: "0600"
+    content: |
+      APP_IMAGE={{ image_repository }}
+      APP_TAG={{ image_tag }}
+
+- name: 4. Ensure .env.production exists for Compose env_file
+  ansible.builtin.copy:
+    dest: "{{ compose_app_dir }}/.env.production"
+    content: ""
+    force: false
+    mode: "0600"
+
+- name: 5. Authenticate with container registry
+  ansible.builtin.command:
+    argv:
+      - docker
+      - login
+      - "{{ registry_url }}"
+      - --username
+      - "{{ registry_username }}"
+      - --password-stdin
+    stdin: "{{ registry_password }}"
+  when:
+    - registry_username | length > 0
+    - registry_password | length > 0
+  changed_when: false
+  no_log: true
+
+- name: 6. Pull and recreate Compose service until healthy
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ compose_project_name }}"
+      - -f
+      - "{{ compose_app_dir }}/docker-compose.prd.yml"
+      - up
+      - -d
+      - --pull
+      - always
+      - --remove-orphans
+      - --wait
+  register: _compose_up
+  changed_when: >-
+    'Started' in _compose_up.stderr
+    or 'Recreated' in _compose_up.stderr
+    or 'Created' in _compose_up.stderr
+
+- name: 7. Prune dangling container images
+  ansible.builtin.command:
+    argv:
+      - docker
+      - image
+      - prune
+      - -f
+  register: _compose_prune
+  when: compose_prune_images | bool
+  changed_when: "'Total reclaimed space: 0B' not in _compose_prune.stdout"

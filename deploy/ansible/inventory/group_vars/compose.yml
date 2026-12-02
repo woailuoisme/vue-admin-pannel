@@ -1,0 +1,5 @@
+---
+# Target VPS deployment directory for Docker Compose
+compose_app_dir: /opt/{{ app_name }}
+compose_project_name: "{{ app_name }}"
+compose_prune_images: true

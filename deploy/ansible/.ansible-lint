@@ -1,0 +1,8 @@
+---
+exclude_paths:
+  - .cache/
+  - inventory/hosts.example.yml
+  - inventory/group_vars/vault.yml.example
+
+skip_list:
+  - yaml[line-length]

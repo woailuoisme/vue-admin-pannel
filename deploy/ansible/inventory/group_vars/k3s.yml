@@ -1,0 +1,18 @@
+---
+# K3s cluster deployment settings (executed on K3s control-plane over SSH)
+k3s_kubeconfig: /etc/rancher/k3s/k3s.yaml
+k3s_namespace: web
+k3s_release_name: "{{ app_name }}"
+k3s_work_dir: /opt/{{ app_name }}/k3s
+k3s_helm_timeout: 5m
+k3s_pull_secret_name: "{{ app_name }}-registry"
+
+# Helm values overrides merged on top of deploy/helm/values.yaml
+k3s_helm_values:
+  ingress:
+    enabled: true
+    hosts:
+      - host: admin.example.com
+        paths:
+          - path: /
+            pathType: Prefix

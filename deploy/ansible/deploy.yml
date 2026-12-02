@@ -1,0 +1,23 @@
+---
+# Unified CD playbook for vue-admin across VPS Docker Compose and K3s targets.
+# Examples:
+#   ansible-playbook deploy.yml
+#   ansible-playbook deploy.yml --tags compose -e image_tag=v1.2.0
+#   ansible-playbook deploy.yml --tags k3s -e image_tag=v1.2.0
+- name: Deploy vue-admin to Docker Compose VPS hosts
+  hosts: compose
+  gather_facts: false
+  tags:
+    - compose
+  tasks:
+    - name: Run Docker Compose deployment tasks
+      ansible.builtin.include_tasks: tasks/compose.yml
+
+- name: Deploy vue-admin Helm release to K3s cluster
+  hosts: k3s
+  gather_facts: false
+  tags:
+    - k3s
+  tasks:
+    - name: Run K3s Helm deployment tasks
+      ansible.builtin.include_tasks: tasks/k3s.yml

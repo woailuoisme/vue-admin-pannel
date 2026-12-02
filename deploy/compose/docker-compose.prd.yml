@@ -1,0 +1,13 @@
+services:
+  admin-panel:
+    image: ${APP_IMAGE:-docker.cnb.cool/ailuoga/vue-admin}:${APP_TAG:-stable}
+    container_name: admin-panel
+    env_file:
+      - .env.production
+    restart: unless-stopped
+    networks:
+      - frontend
+
+networks:
+  frontend:
+    external: true

@@ -1,0 +1,12 @@
+---
+# Shared release defaults (overridable via CLI: -e image_tag=v1.2.3)
+app_name: vue-admin
+
+# Container registry & image defaults (matches .cnb.yml / compose / helm)
+registry_url: docker.cnb.cool
+image_repository: "{{ registry_url }}/ailuoga/vue-admin"
+image_tag: stable
+
+# Optional private registry credentials (override inside encrypted group_vars/vault.yml)
+registry_username: "{{ vault_registry_username | default('') }}"
+registry_password: "{{ vault_registry_password | default('') }}"

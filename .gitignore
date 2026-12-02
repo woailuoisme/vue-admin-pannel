@@ -23,6 +23,8 @@ coverage
 .env.*
 !.env.example
 *.local
+.vault_pass
+deploy/ansible/inventory/hosts.yml
 
 # OS Files
 .DS_Store
