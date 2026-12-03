@@ -14,7 +14,7 @@ import {
   CustomFilter,
   DataTableRoot,
   DateTimeColumn,
-  deriveCsvColumnsFromTable,
+  deriveServerExportColumns,
   IconColumn,
   ImageColumn,
   IndexColumn,
@@ -27,7 +27,6 @@ import {
   RatingColumn,
   SelectColumn,
   SelectionColumn,
-  serializeRowsToCsv,
   SparklineColumn,
   StatusColumn,
   TernaryFilter,
@@ -844,17 +843,18 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     await flushPromises()
     expect(wrapper.text()).not.toContain('INTERNAL-1')
 
-    // 4. Auto CSV derivation respects hidden/visible columns, exportable(false), and column export formatters
-    const csvCols = deriveCsvColumnsFromTable(wrapper.vm.list.table)
-    expect(csvCols.map((c) => c.key)).toEqual(['customer.name', 'customer.tier', 'lineTotal'])
-    const csvOutput = serializeRowsToCsv(csvCols, nestedRows)
-    expect(csvOutput).toContain('Alice,Standard,60')
-    expect(csvOutput).toContain(',VIP,30')
+    // 4. Server export column derivation excludes exportable(false) and preserves visibility state
+    const serverExportCols = deriveServerExportColumns(wrapper.vm.list.table)
+    expect(serverExportCols).toEqual([
+      { key: 'customer.name', label: 'Customer', visible: true },
+      { key: 'customer.tier', label: 'Tier', visible: true },
+      { key: 'lineTotal', label: 'LineTotal', visible: true },
+    ])
 
     wrapper.unmount()
   })
 
-  it('auto-derives formatted CSV cells from MoneyColumn and StatusColumn without duplicate exportColumns', async () => {
+  it('derives server export columns cleanly for MoneyColumn and StatusColumn', async () => {
     interface ExportRow {
       id: string
       amountCents: number
@@ -889,10 +889,11 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     const wrapper = mount(Host, { global: { plugins: [i18n] } })
     await flushPromises()
 
-    const csvCols = deriveCsvColumnsFromTable(wrapper.vm.list.table)
-    const csvOutput = serializeRowsToCsv(csvCols, exportRows)
-    expect(csvOutput).toContain('128.50,已支付')
-    expect(csvOutput).toContain('5.00,待处理')
+    const cols = deriveServerExportColumns(wrapper.vm.list.table)
+    expect(cols).toEqual([
+      { key: 'amountCents', label: '金额', visible: true },
+      { key: 'status', label: '状态', visible: true },
+    ])
     wrapper.unmount()
   })
 })

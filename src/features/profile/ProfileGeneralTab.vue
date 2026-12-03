@@ -2,9 +2,10 @@
 import { useI18n } from 'vue-i18n'
 import { SchemaForm, useFormSchema } from '@/components/form'
 import { notify } from '@/components/notification'
-import { resourceKeys, tryUseQueryClient } from '@/components/resource'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { overviewKeys } from '@/features/overview/keys'
+import { usersKeys } from '@/features/users/api'
+import { tryUseQueryClient } from '@/lib/query'
 import { useAuthStore } from '@/stores/auth'
 import { createProfileFormNodes, profileValidationSchema, type ProfileFormValues } from './schemas'
 
@@ -32,7 +33,7 @@ const formContext = useFormSchema<ProfileFormValues>({
     })
     if (queryClient) {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: [...resourceKeys.all('users')] }),
+        queryClient.invalidateQueries({ queryKey: [...usersKeys.all] }),
         queryClient.invalidateQueries({ queryKey: [...overviewKeys.all] }),
       ])
     }

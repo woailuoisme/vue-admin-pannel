@@ -6,10 +6,9 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { ResourceListPage } from '@/components/resource'
-import { ordersResource } from '@/features/orders/resource'
+import OrdersListView from '@/features/orders/OrdersListView.vue'
 </script>
 
 <template>
-  <ResourceListPage :resource="ordersResource" />
+  <OrdersListView />
 </template>

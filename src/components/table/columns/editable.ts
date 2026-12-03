@@ -1,5 +1,6 @@
 import { h, reactive, type VNodeChild } from 'vue'
 import type { CellContext } from '@tanstack/vue-table'
+import { isApiError } from '@/lib/api-error'
 import { notify } from '@/components/notification'
 import type { BadgeVariants } from '@/components/ui/badge'
 import type { DeepKeyOf } from '@/lib/path'
@@ -44,8 +45,10 @@ async function runCellMutation(
   try {
     await task()
   } catch (error) {
-    const msg = error instanceof Error && error.message ? error.message : i18n.global.t('table.editable.updateFailed')
-    notify.error(msg)
+    if (!(isApiError(error) && error.isForbidden)) {
+      const msg = error instanceof Error && error.message ? error.message : i18n.global.t('table.editable.updateFailed')
+      notify.error(msg)
+    }
     if (rethrow) {
       throw error
     }
@@ -196,17 +199,6 @@ export class SelectColumn<TData extends object = Record<string, unknown>, TValue
   badgeVariant(resolver: (value: TValue, row: TData) => BadgeVariants['variant']): this {
     this.badgeVariantResolver = resolver
     return this
-  }
-
-  protected override getExportFormatter() {
-    if (this.exportValueFn) return this.exportValueFn
-    return (row: TData) => {
-      const value = this.resolveRawValue(row)
-      if (value === null || value === undefined || value === '') return ''
-      const opts = typeof this.optionsSource === 'function' ? this.optionsSource(row) : this.optionsSource
-      const match = opts.find((opt) => opt.value === String(value))
-      return match ? resolveText(match.label) : String(value)
-    }
   }
 
   protected renderCell(row: TData, value: TValue, ctx: CellContext<AdminTableFeatures, TData, unknown>): VNodeChild {

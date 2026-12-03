@@ -80,6 +80,14 @@ export function useActionRunner<TContext = void>() {
     await executeDirectly(action, ctx)
   }
 
+  async function triggerSafe(actionOrConfig: Action<TContext> | ActionConfig<TContext>, ctx: TContext) {
+    try {
+      await trigger(actionOrConfig, ctx)
+    } catch {
+      // Error presentation belongs to the action handler / mutation pipeline
+    }
+  }
+
   async function confirmExecute() {
     const mounted = confirmState.value
     if (!mounted || pendingKey.value) return
@@ -113,6 +121,7 @@ export function useActionRunner<TContext = void>() {
     isConfirmPending,
     isModalPending,
     trigger,
+    triggerSafe,
     confirmExecute,
     submitModal,
     reset,

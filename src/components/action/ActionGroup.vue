@@ -1,32 +1,15 @@
 <script setup lang="ts" generic="TContext = void">
-import { computed, type Component } from 'vue'
-import { createReusableTemplate } from '@vueuse/core'
+import { computed } from 'vue'
 import { MoreHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { resolveActionValue, type Action } from './Action'
 import ActionButton from './ActionButton.vue'
+import ActionDropdownItems, { type ResolvedDropdownActionItem } from './ActionDropdownItems.vue'
 import ActionModalHost from './ActionModalHost.vue'
 import { useScopedActionRunner } from './context'
 import type { ActionRunner } from './useActionRunner'
-
-interface ResolvedDropdownAction<T> {
-  action: Action<T>
-  key: string
-  label: string
-  icon?: Component
-  to?: string
-  disabled: boolean
-}
 
 const {
   actions,
@@ -41,11 +24,6 @@ const {
 }>()
 
 const { t } = useI18n()
-const [DefineDropdownItems, ReuseDropdownItems] = createReusableTemplate<{
-  items: ResolvedDropdownAction<TContext>[]
-  destructive?: boolean
-}>()
-
 const { runner: activeRunner, ownsHost } = useScopedActionRunner<TContext>(runner)
 
 const ctx = computed(() => context as TContext)
@@ -54,7 +32,7 @@ const visibleActions = computed(() =>
 )
 const inlineActions = computed(() => visibleActions.value.filter((act) => !act.toConfig().grouped))
 
-function resolveDropdownItems(list: readonly Action<TContext>[]) {
+function resolveDropdownItems(list: readonly Action<TContext>[]): ResolvedDropdownActionItem<TContext>[] {
   return list.map((action) => {
     const cfg = action.toConfig()
     return {
@@ -85,37 +63,9 @@ const groupedDestructive = computed(() =>
   ),
 )
 const hasDropdown = computed(() => groupedRegular.value.length > 0 || groupedDestructive.value.length > 0)
-
-async function handleDropdownTrigger(action: Action<TContext>) {
-  try {
-    await activeRunner.trigger(action, ctx.value)
-  } catch {
-    // Error presentation belongs to the action handler / mutation error pipeline
-  }
-}
 </script>
 
 <template>
-  <DefineDropdownItems v-slot="{ items, destructive }">
-    <template v-for="item in items" :key="item.key">
-      <DropdownMenuItem v-if="item.to && !item.disabled" as-child :variant="destructive ? 'destructive' : undefined">
-        <RouterLink :to="item.to">
-          <component :is="item.icon" v-if="item.icon" />
-          <span>{{ item.label }}</span>
-        </RouterLink>
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        v-else
-        :variant="destructive ? 'destructive' : undefined"
-        :disabled="item.disabled"
-        @click="handleDropdownTrigger(item.action)"
-      >
-        <component :is="item.icon" v-if="item.icon" />
-        <span>{{ item.label }}</span>
-      </DropdownMenuItem>
-    </template>
-  </DefineDropdownItems>
-
   <div v-if="visibleActions.length > 0" class="flex flex-wrap items-center gap-2">
     <ActionButton
       v-for="act in inlineActions"
@@ -132,15 +82,11 @@ async function handleDropdownTrigger(action: Action<TContext>) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="w-44">
-        <DropdownMenuGroup v-if="groupedRegular.length > 0">
-          <ReuseDropdownItems :items="groupedRegular" />
-        </DropdownMenuGroup>
-
-        <DropdownMenuSeparator v-if="groupedRegular.length > 0 && groupedDestructive.length > 0" />
-
-        <DropdownMenuGroup v-if="groupedDestructive.length > 0">
-          <ReuseDropdownItems :items="groupedDestructive" destructive />
-        </DropdownMenuGroup>
+        <ActionDropdownItems
+          :regular-items="groupedRegular"
+          :destructive-items="groupedDestructive"
+          @trigger="(act) => void activeRunner.triggerSafe(act, ctx)"
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   </div>

@@ -13,7 +13,6 @@ import {
   useNotificationCenter,
   useNotificationPreferences,
 } from '@/components/notification'
-import { createResourcePlugin, type DataProvider } from '@/components/resource'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import NotificationsPageView from '@/features/notifications/NotificationsPageView.vue'
 import ProfilePageView from '@/features/profile/ProfilePageView.vue'
@@ -38,14 +37,6 @@ function createTestRouter() {
       { path: '/login', component: { template: '<div />' } },
     ],
   })
-}
-
-const dummyDataProvider: DataProvider = {
-  getList: async () => ({ items: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 } }),
-  getOne: async () => ({}) as never,
-  create: async () => ({}) as never,
-  update: async () => ({}) as never,
-  deleteOne: async () => {},
 }
 
 beforeAll(() => {
@@ -214,7 +205,7 @@ describe('Profile & Notifications pages', () => {
     wrapper.unmount()
   })
 
-  it('guards dirty ProfilePageView tab switches with confirmation and uses single floating UnsavedChangesBar', async () => {
+  it('guards dirty ProfilePageView tab switches with ConfirmDialog and uses single floating UnsavedChangesBar', async () => {
     const authStore = useAuthStore()
     await authStore.signIn({
       email: 'admin@example.com',
@@ -225,40 +216,47 @@ describe('Profile & Notifications pages', () => {
     await router.push('/profile')
     await router.isReady()
 
-    const confirmSpy = vi.spyOn(window, 'confirm')
-    try {
-      const wrapper = mount(ProfilePageView, {
-        attachTo: document.body,
-        global: { plugins: [i18n, router] },
-      })
-      await flushPromises()
+    const wrapper = mount(ProfilePageView, {
+      attachTo: document.body,
+      global: { plugins: [i18n, router] },
+    })
+    await flushPromises()
 
-      // Before editing, hideSubmitFooter prevents inline save button from rendering
-      expect(wrapper.findAll('button[type="submit"]')).toHaveLength(0)
+    // Before editing, hideSubmitFooter prevents inline save button from rendering
+    expect(wrapper.findAll('button[type="submit"]')).toHaveLength(0)
 
-      await wrapper.find('#sf-name').setValue('Unsaved Admin Name')
-      await flushPromises()
-      expect(document.body.querySelector('[data-slot="unsaved-changes-bar"]')).not.toBeNull()
+    await wrapper.find('#sf-name').setValue('Unsaved Admin Name')
+    await flushPromises()
+    expect(document.body.querySelector('[data-slot="unsaved-changes-bar"]')).not.toBeNull()
 
-      const securityTab = wrapper.findAll('[role="tab"]').find((el) => el.text().includes('账号安全'))
-      expect(securityTab).toBeTruthy()
+    const securityTab = wrapper.findAll('[role="tab"]').find((el) => el.text().includes('账号安全'))
+    expect(securityTab).toBeTruthy()
 
-      confirmSpy.mockReturnValueOnce(false)
-      securityTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-      await flushPromises()
-      expect(confirmSpy).toHaveBeenCalledTimes(1)
-      expect((wrapper.find('#sf-name').element as HTMLInputElement).value).toBe('Unsaved Admin Name')
+    securityTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    await flushPromises()
 
-      confirmSpy.mockReturnValueOnce(true)
-      securityTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-      await flushPromises()
-      expect(confirmSpy).toHaveBeenCalledTimes(2)
-      expect(wrapper.find('#sf-currentPassword').exists()).toBe(true)
+    const alertDialog = document.body.querySelector('[role="alertdialog"]')
+    expect(alertDialog).not.toBeNull()
+    const cancelBtn = Array.from(alertDialog!.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes(i18n.global.t('actions.cancel')),
+    )
+    expect(cancelBtn).toBeDefined()
+    cancelBtn!.click()
+    await flushPromises()
+    expect((wrapper.find('#sf-name').element as HTMLInputElement).value).toBe('Unsaved Admin Name')
 
-      wrapper.unmount()
-    } finally {
-      confirmSpy.mockRestore()
-    }
+    securityTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    await flushPromises()
+    const confirmAlertDialog = document.body.querySelector('[role="alertdialog"]')
+    const discardBtn = Array.from(confirmAlertDialog!.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes(i18n.global.t('form.discardChanges')),
+    )
+    expect(discardBtn).toBeDefined()
+    discardBtn!.click()
+    await flushPromises()
+    expect(wrapper.find('#sf-currentPassword').exists()).toBe(true)
+
+    wrapper.unmount()
   })
 
   it('filters notifications with debounced search, batch-updates read/delete, and persists preferences', async () => {
@@ -368,7 +366,7 @@ describe('Profile & Notifications pages', () => {
     }
     const navWrapper = mount(NavProbe, {
       global: {
-        plugins: [i18n, router, createResourcePlugin({ dataProvider: dummyDataProvider, resources: [] })],
+        plugins: [i18n, router],
       },
     })
     expect(navResult!.navGroups.value.flatMap((g) => g.items).some((i) => i.to === '/profile')).toBe(false)

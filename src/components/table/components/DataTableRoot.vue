@@ -7,9 +7,11 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { provideDataTableContext } from '../context'
 import { resolveFilters, resolveTabs, TableFilterContainer } from '../filters'
 import { countFilterActiveItems } from '../filters/filter-state'
+import type { TableExportScope, TableServerExportConfig, TableServerImportConfig } from '../transfer/types'
+import DataTableExportDialog from '../transfer/DataTableExportDialog.vue'
+import DataTableImportDialog from '../transfer/DataTableImportDialog.vue'
 import type {
   BulkAction,
-  CsvColumnDef,
   FiltersLayout,
   TableEmptyStateConfig,
   TableFilterInput,
@@ -37,8 +39,8 @@ const {
   bulkActions = undefined,
   bulkPending = false,
   bulkProgress = undefined,
-  exportColumns = undefined,
-  exportFilename = undefined,
+  serverExport = undefined,
+  serverImport = undefined,
   emptyTitle = undefined,
   emptyDescription = undefined,
   emptyState = undefined,
@@ -59,8 +61,8 @@ const {
   bulkActions?: readonly BulkAction[]
   bulkPending?: boolean
   bulkProgress?: BulkProgressState
-  exportColumns?: readonly CsvColumnDef<TData>[]
-  exportFilename?: string
+  serverExport?: TableServerExportConfig
+  serverImport?: TableServerImportConfig
   emptyTitle?: string
   emptyDescription?: string
   emptyState?: TableEmptyStateConfig
@@ -85,6 +87,28 @@ watch(activeFilterCount, (count, prevCount) => {
   }
 })
 
+const exportDialogOpen = shallowRef(false)
+const exportInitialScope = shallowRef<TableExportScope>('filtered')
+const importDialogOpen = shallowRef(false)
+
+const canServerExport = computed(() =>
+  Boolean(serverExport && (serverExport.canExport ? serverExport.canExport() : true)),
+)
+const canServerImport = computed(() =>
+  Boolean(serverImport && (serverImport.canImport ? serverImport.canImport() : true)),
+)
+
+function openExportDialog(scope: TableExportScope = 'filtered') {
+  if (!canServerExport.value) return
+  exportInitialScope.value = scope
+  exportDialogOpen.value = true
+}
+
+function openImportDialog() {
+  if (!canServerImport.value) return
+  importDialogOpen.value = true
+}
+
 provideDataTableContext<TData>({
   list,
   searchPlaceholder: () => searchPlaceholder ?? '',
@@ -101,8 +125,12 @@ provideDataTableContext<TData>({
   bulkActions: () => bulkActions ?? [],
   bulkPending: () => bulkPending,
   bulkProgress: () => bulkProgress,
-  exportColumns: () => exportColumns,
-  exportFilename: () => exportFilename ?? list.resource,
+  serverExport: () => serverExport,
+  serverImport: () => serverImport,
+  canServerExport: () => canServerExport.value,
+  canServerImport: () => canServerImport.value,
+  openExportDialog,
+  openImportDialog,
   emptyTitle: () => emptyTitle,
   emptyDescription: () => emptyDescription,
   emptyState: () => emptyState,
@@ -136,5 +164,7 @@ const { runner: tableActionRunner, ownsHost: ownsActionHost } = useActionScope()
     </TooltipProvider>
 
     <ActionModalHost v-if="ownsActionHost" :runner="tableActionRunner" />
+    <DataTableExportDialog v-if="serverExport" v-model:open="exportDialogOpen" :initial-scope="exportInitialScope" />
+    <DataTableImportDialog v-if="serverImport" v-model:open="importDialogOpen" />
   </div>
 </template>

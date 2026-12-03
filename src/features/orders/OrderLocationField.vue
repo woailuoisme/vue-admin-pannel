@@ -10,13 +10,10 @@ const emit = defineEmits<{
   selectAddress: [address: string]
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const pickerOpen = shallowRef(false)
 const pickedLocation = shallowRef<MapPickedLocation | null>(null)
-const locationPresets = computed(() => {
-  void locale.value
-  return getLocationPresets()
-})
+const locationPresets = computed(() => getLocationPresets(t))
 
 function handleLocationPick(loc: MapPickedLocation | null) {
   pickedLocation.value = loc

@@ -2,6 +2,7 @@
 import { shallowRef, useTemplateRef } from 'vue'
 import { KeyRound, SlidersHorizontal, User } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { ConfirmDialog } from '@/components/feedback'
 import PageHeader from '@/components/PageHeader.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuthStore } from '@/stores/auth'
@@ -16,20 +17,37 @@ const { t } = useI18n()
 const authStore = useAuthStore()
 
 const activeTab = shallowRef<ProfileTab>('general')
+const pendingTab = shallowRef<ProfileTab | null>(null)
 const generalTabRef = useTemplateRef<InstanceType<typeof ProfileGeneralTab>>('generalTabRef')
 const securityTabRef = useTemplateRef<InstanceType<typeof ProfileSecurityTab>>('securityTabRef')
+
+function resetActiveTabForm() {
+  if (activeTab.value === 'general') {
+    generalTabRef.value?.reset()
+  } else if (activeTab.value === 'security') {
+    securityTabRef.value?.reset()
+  }
+}
 
 function handleTabChange(nextVal: string | number) {
   const next = String(nextVal) as ProfileTab
   if (next === activeTab.value) return
-  if (activeTab.value === 'general' && generalTabRef.value?.isDirty) {
-    if (!window.confirm(t('form.unsavedDescription'))) return
-    generalTabRef.value.reset()
-  } else if (activeTab.value === 'security' && securityTabRef.value?.isDirty) {
-    if (!window.confirm(t('form.unsavedDescription'))) return
-    securityTabRef.value.reset()
+  const isCurrentDirty =
+    (activeTab.value === 'general' && Boolean(generalTabRef.value?.isDirty)) ||
+    (activeTab.value === 'security' && Boolean(securityTabRef.value?.isDirty))
+  if (isCurrentDirty) {
+    pendingTab.value = next
+    return
   }
   activeTab.value = next
+}
+
+function handleConfirmDiscard() {
+  if (!pendingTab.value) return
+  const target = pendingTab.value
+  pendingTab.value = null
+  resetActiveTabForm()
+  activeTab.value = target
 }
 </script>
 
@@ -67,5 +85,19 @@ function handleTabChange(nextVal: string | number) {
         <ProfilePreferencesTab />
       </TabsContent>
     </Tabs>
+
+    <ConfirmDialog
+      :open="pendingTab !== null"
+      :title="t('form.unsavedTitle')"
+      :description="t('form.unsavedDescription')"
+      :confirm-label="t('form.discardChanges')"
+      variant="destructive"
+      @update:open="
+        (val) => {
+          if (!val) pendingTab = null
+        }
+      "
+      @confirm="handleConfirmDiscard"
+    />
   </div>
 </template>

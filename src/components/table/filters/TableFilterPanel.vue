@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useId } from 'vue'
 import { Check, RotateCcw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RenderVNode } from '@/components/schema'
 import { Button } from '@/components/ui/button'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import type { FilterValue } from '@/lib/api-types'
@@ -31,6 +33,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const deferFiltersId = useId()
 </script>
 
 <template>
@@ -81,13 +84,16 @@ const { t } = useI18n()
       <Separator />
 
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <label class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+        <Field orientation="horizontal" class="w-auto gap-2">
           <Switch
+            :id="deferFiltersId"
             :model-value="deferFilters"
             @update:model-value="(val) => emit('update:deferFilters', Boolean(val))"
           />
-          <span>{{ t('table.deferFilters') }}</span>
-        </label>
+          <FieldLabel :for="deferFiltersId" class="cursor-pointer text-xs font-normal text-muted-foreground">
+            {{ t('table.deferFilters') }}
+          </FieldLabel>
+        </Field>
 
         <div class="flex items-center gap-2">
           <Button type="button" variant="ghost" size="sm" @click="emit('reset')">

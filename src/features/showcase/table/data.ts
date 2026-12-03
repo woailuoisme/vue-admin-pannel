@@ -165,11 +165,7 @@ export function buildFullShowcaseColumns(handlers: ShowcaseColumnHandlers): Tabl
     StatusColumn.make<ShowcaseServiceRow, ShowcaseServiceStatus>('status')
       .label('运行状态')
       .options(SHOWCASE_STATUS_CATALOG.toColumnOptions()),
-    MoneyColumn.make<ShowcaseServiceRow>('monthlyCostCents')
-      .label('月度成本')
-      .sortable()
-      .summary(['sum', 'average'])
-      .exportUsing((r) => (r.monthlyCostCents / 100).toFixed(2)),
+    MoneyColumn.make<ShowcaseServiceRow>('monthlyCostCents').label('月度成本').sortable().summary(['sum', 'average']),
     NumberColumn.make<ShowcaseServiceRow>('latencyMs').label('响应延迟').sortable().suffix(' ms').summary(['average']),
     ProgressColumn.make<ShowcaseServiceRow>('capacityPct').label('负载水位').max(100).lowThreshold(35).showPercent(),
     RatingColumn.make<ShowcaseServiceRow>('rating')
@@ -181,6 +177,7 @@ export function buildFullShowcaseColumns(handlers: ShowcaseColumnHandlers): Tabl
     SelectColumn.make<ShowcaseServiceRow, ShowcaseServiceStatus>('status')
       .id('inlineStatus')
       .label('行内调态')
+      .exportable(false)
       .options(SHOWCASE_STATUS_CATALOG.toLazyFilterOptions())
       .onUpdate(async (row, next) => {
         const status = next as ShowcaseServiceStatus

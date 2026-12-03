@@ -18,6 +18,7 @@ export function resolveActionValue<TContext, TResult>(
  */
 export class Action<TContext = void> {
   private readonly config: ActionConfig<TContext>
+  private cachedSnapshot: ActionConfig<TContext> | null = null
 
   constructor(key: string) {
     this.config = {
@@ -30,93 +31,85 @@ export class Action<TContext = void> {
     return new Action<TContext>(key)
   }
 
-  label(value: ActionTextOrFn<TContext, string>): this {
-    this.config.label = value
+  private mutate<K extends keyof ActionConfig<TContext>>(prop: K, value: ActionConfig<TContext>[K]): this {
+    this.config[prop] = value
+    this.cachedSnapshot = null
     return this
+  }
+
+  label(value: ActionTextOrFn<TContext, string>): this {
+    return this.mutate('label', value)
   }
 
   icon(component: Component): this {
-    this.config.icon = component
-    return this
+    return this.mutate('icon', component)
   }
 
   resolveIcon(fn: (ctx: TContext) => Component | undefined): this {
-    this.config.resolveIcon = fn
-    return this
+    return this.mutate('resolveIcon', fn)
   }
 
   variant(variant: ButtonVariants['variant']): this {
-    this.config.variant = variant
-    return this
+    return this.mutate('variant', variant)
   }
 
   size(size: ButtonVariants['size']): this {
-    this.config.size = size
-    return this
+    return this.mutate('size', size)
   }
 
   tooltip(text: ActionTextOrFn<TContext, string>): this {
-    this.config.tooltip = text
-    return this
+    return this.mutate('tooltip', text)
   }
 
   badge(value: ActionTextOrFn<TContext, string | undefined>): this {
-    this.config.badge = value
-    return this
+    return this.mutate('badge', value)
   }
 
   visible(predicate: boolean | ((ctx: TContext) => boolean)): this {
-    this.config.visible = predicate
-    return this
+    return this.mutate('visible', predicate)
   }
 
   disabled(predicate: boolean | ((ctx: TContext) => boolean) = true): this {
-    this.config.disabled = predicate
-    return this
+    return this.mutate('disabled', predicate)
   }
 
   grouped(enabled = true): this {
-    this.config.grouped = enabled
-    return this
+    return this.mutate('grouped', enabled)
   }
 
   to(target: string | ((ctx: TContext) => string | undefined)): this {
-    this.config.to = target
-    return this
+    return this.mutate('to', target)
   }
 
   requiresConfirmation(enabled: boolean | ((ctx: TContext) => boolean) = true): this {
-    this.config.requiresConfirmation = enabled
-    return this
+    return this.mutate('requiresConfirmation', enabled)
   }
 
   confirmTitle(title: ActionTextOrFn<TContext, string>): this {
-    this.config.confirmTitle = title
-    return this
+    return this.mutate('confirmTitle', title)
   }
 
   confirmDescription(description: ActionTextOrFn<TContext, string>): this {
-    this.config.confirmDescription = description
-    return this
+    return this.mutate('confirmDescription', description)
   }
 
   confirmLabel(label: ActionTextOrFn<TContext, string>): this {
-    this.config.confirmLabel = label
-    return this
+    return this.mutate('confirmLabel', label)
   }
 
   modal(config: ActionModalConfig<TContext>): this {
-    this.config.modal = config
-    return this
+    return this.mutate('modal', config)
   }
 
   handler(fn: (ctx: TContext, formValues?: FormValues) => Promise<void> | void): this {
-    this.config.handler = fn
-    return this
+    return this.mutate('handler', fn)
   }
 
-  /** 输出编译后的标准不可变动作配置对象 */
+  /** 输出编译后的标准不可变动作配置对象（结果缓存至下一次 setter 变更） */
   toConfig(): ActionConfig<TContext> {
-    return Object.freeze({ ...this.config })
+    if (!this.cachedSnapshot) {
+      this.cachedSnapshot = Object.freeze({ ...this.config })
+    }
+    return this.cachedSnapshot
   }
 }

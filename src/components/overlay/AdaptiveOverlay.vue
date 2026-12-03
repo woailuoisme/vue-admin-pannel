@@ -132,8 +132,12 @@ function confirmDiscard() {
   emit('close')
 }
 
+function hasActiveAlertDialog(): boolean {
+  return typeof document !== 'undefined' && Boolean(document.body.querySelector('[role="alertdialog"]'))
+}
+
 function handleEscapeKeyDown(event: Event) {
-  if (discardConfirmOpen.value) {
+  if (discardConfirmOpen.value || hasActiveAlertDialog()) {
     event.preventDefault()
     return
   }
@@ -149,7 +153,7 @@ function handleEscapeKeyDown(event: Event) {
 }
 
 function handlePointerDownOutside(event: Event) {
-  if (discardConfirmOpen.value || !resolved.value.closeOnClickOutside) {
+  if (discardConfirmOpen.value || hasActiveAlertDialog() || !resolved.value.closeOnClickOutside) {
     event.preventDefault()
     return
   }

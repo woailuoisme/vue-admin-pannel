@@ -18,7 +18,7 @@ const { t } = useI18n()
 const open = shallowRef(false)
 const draftName = shallowRef('')
 
-const savedViews = computed(() => ctx.list.savedViews?.value ?? [])
+const savedViews = computed(() => ctx.list.savedViews.value)
 
 function buildSnapshotKey(snapshot: {
   search: string
@@ -51,12 +51,12 @@ function isViewActive(view: TableSavedView): boolean {
 }
 
 function handleApplyView(view: TableSavedView) {
-  ctx.list.applySavedView?.(view.id)
+  ctx.list.applySavedView(view.id)
   open.value = false
 }
 
 function handleSaveView() {
-  const saved = ctx.list.saveCurrentView?.(draftName.value)
+  const saved = ctx.list.saveCurrentView(draftName.value)
   if (!saved) return
   draftName.value = ''
   notify.success(t('table.savedViews.savedToast', { name: saved.name }))
@@ -92,11 +92,11 @@ function handleSaveView() {
               type="button"
               variant="ghost"
               size="sm"
-              class="h-8 min-w-0 flex-1 justify-start gap-2 px-2 font-normal"
+              class="h-8 min-w-0 flex-1 justify-start px-2 font-normal"
               @click="handleApplyView(view)"
             >
               <Check v-if="isViewActive(view)" data-icon="inline-start" class="text-primary" />
-              <span v-else data-icon="inline-start" class="size-4 shrink-0" aria-hidden="true" />
+              <Check v-else data-icon="inline-start" class="opacity-0" aria-hidden="true" />
               <span class="truncate">{{ view.name }}</span>
             </Button>
 
@@ -106,7 +106,7 @@ function handleSaveView() {
               size="icon-xs"
               class="shrink-0 text-muted-foreground hover:text-destructive"
               :aria-label="t('table.savedViews.deleteAria', { name: view.name })"
-              @click="ctx.list.deleteSavedView?.(view.id)"
+              @click="ctx.list.deleteSavedView(view.id)"
             >
               <Trash2 />
             </Button>

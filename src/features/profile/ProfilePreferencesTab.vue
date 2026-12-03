@@ -1,20 +1,18 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
-import { useColorMode } from '@vueuse/core'
 import { Check, Languages, Monitor, Moon, Sun } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { useThemeToggle, type ThemeMode } from '@/components/layout/useThemeToggle'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { setAppLocale, type AppLocale } from '@/locales'
 
-type ThemeChoice = 'light' | 'dark' | 'auto'
-
 const { t, locale } = useI18n()
-const colorMode = useColorMode()
+const { mode: colorMode, setThemeMode } = useThemeToggle()
 
-const themeOptions = computed<readonly { value: ThemeChoice; label: string; icon: Component }[]>(() => [
+const themeOptions = computed<readonly { value: ThemeMode; label: string; icon: Component }[]>(() => [
   { value: 'light', label: t('profile.themeLight'), icon: Sun },
   { value: 'dark', label: t('profile.themeDark'), icon: Moon },
   { value: 'auto', label: t('profile.themeSystem'), icon: Monitor },
@@ -27,7 +25,7 @@ const languageOptions = computed<readonly { value: AppLocale; label: string }[]>
 
 function onThemeChange(next: unknown) {
   if (next === 'light' || next === 'dark' || next === 'auto') {
-    colorMode.value = next
+    setThemeMode(next)
   }
 }
 

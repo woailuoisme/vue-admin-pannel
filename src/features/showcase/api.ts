@@ -1,5 +1,4 @@
-import { createRestDataProvider } from '@/components/resource'
-import type { ListQueryParams } from '@/lib/api-types'
+import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { http } from '@/lib/http'
 import type {
   ShowcaseMapBundle,
@@ -11,19 +10,20 @@ import type {
   ShowcaseServiceRow,
 } from './types'
 
-const showcaseProvider = createRestDataProvider(http)
-
 /** 服务节点列表（服务端分页/筛选/排序，数据由 MSW 提供） */
 export function fetchShowcaseServices(params: ListQueryParams, signal?: AbortSignal) {
-  return showcaseProvider.getList<ShowcaseServiceRow>('showcase/services', params, signal)
+  return http.get<PaginatedResponse<ShowcaseServiceRow>>('/showcase/services', {
+    query: params,
+    signal,
+  })
 }
 
 export function patchShowcaseService(id: string, patch: ShowcaseServicePatch) {
-  return showcaseProvider.update<ShowcaseServiceRow, ShowcaseServicePatch>('showcase/services', id, patch)
+  return http.patch<ShowcaseServiceRow>(`/showcase/services/${encodeURIComponent(id)}`, patch)
 }
 
 export function deleteShowcaseService(id: string) {
-  return showcaseProvider.deleteOne('showcase/services', id)
+  return http.delete(`/showcase/services/${encodeURIComponent(id)}`)
 }
 
 export function resetShowcaseServices() {

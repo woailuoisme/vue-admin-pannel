@@ -6,7 +6,6 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAppNavigation } from '@/components/layout/useAppNavigation'
-import { createResourcePlugin, createRestDataProvider } from '@/components/resource'
 import FormShowcaseView from '@/features/showcase/form/FormShowcaseView.vue'
 import GraphShowcaseView from '@/features/showcase/graph/GraphShowcaseView.vue'
 import InfolistShowcaseView from '@/features/showcase/infolist/InfolistShowcaseView.vue'
@@ -16,7 +15,6 @@ import WidgetShowcaseView from '@/features/showcase/widget/WidgetShowcaseView.vu
 import { i18n } from '@/locales'
 import { showcaseHandlers } from '@/mocks/handlers/showcase'
 import { resetShowcaseDb } from '@/mocks/showcase/db'
-import { appResources } from '@/resources'
 
 const mapSpy = {
   flyTo: vi.fn<(opts: Record<string, unknown>) => void>(),
@@ -189,14 +187,9 @@ describe('Showcase Pages & Navigation Group', () => {
       template: '<div />',
     })
 
-    const resourcePlugin = createResourcePlugin({
-      dataProvider: createRestDataProvider(),
-      resources: [...appResources],
-    })
-
     const probeWrapper = mount(Probe, {
       global: {
-        plugins: [pinia, router, i18n, resourcePlugin],
+        plugins: [pinia, router, i18n],
       },
     })
 

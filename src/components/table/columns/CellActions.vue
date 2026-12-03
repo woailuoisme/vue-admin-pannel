@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { MoreHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { ActionModalHost, resolveActionValue, useScopedActionRunner, type Action } from '@/components/action'
+import {
+  ActionDropdownItems,
+  ActionModalHost,
+  resolveActionValue,
+  useScopedActionRunner,
+  type Action,
+  type ResolvedDropdownActionItem,
+} from '@/components/action'
 import { SafeTooltip } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 
 type ActionRow = Record<string, unknown>
@@ -26,18 +26,11 @@ const { row, actions } = defineProps<{
 const { t } = useI18n()
 const { runner: actionRunner, ownsHost: ownsActionHost } = useScopedActionRunner<ActionRow>()
 
-interface ResolvedAction {
-  action: Action<ActionRow>
-  key: string
-  label: string
-  icon?: Component
-  to?: string
-  disabled: boolean
+interface ResolvedCellAction extends ResolvedDropdownActionItem<ActionRow> {
   pending: boolean
-  variant: 'default' | 'destructive'
 }
 
-function mapAction(action: Action<ActionRow>): ResolvedAction {
+function mapAction(action: Action<ActionRow>): ResolvedCellAction {
   const cfg = action.toConfig()
   const isPending = actionRunner.pendingKey.value === cfg.key
   return {
@@ -59,14 +52,6 @@ const groupedActions = computed(() =>
 )
 const regularGrouped = computed(() => groupedActions.value.filter((act) => act.variant !== 'destructive'))
 const destructiveGrouped = computed(() => groupedActions.value.filter((act) => act.variant === 'destructive'))
-
-async function handleActionTrigger(action: Action<ActionRow>) {
-  try {
-    await actionRunner.trigger(action, row)
-  } catch {
-    // Error presentation belongs to the action handler / mutation error pipeline
-  }
-}
 </script>
 
 <template>
@@ -94,7 +79,7 @@ async function handleActionTrigger(action: Action<ActionRow>) {
         :disabled="act.disabled"
         :aria-label="act.label"
         :class="act.variant === 'destructive' ? 'text-destructive hover:text-destructive' : undefined"
-        @click.stop="handleActionTrigger(act.action)"
+        @click.stop="void actionRunner.triggerSafe(act.action, row)"
       >
         <Spinner v-if="act.pending" />
         <component :is="act.icon" v-else-if="act.icon" />
@@ -110,42 +95,11 @@ async function handleActionTrigger(action: Action<ActionRow>) {
         </DropdownMenuTrigger>
 
         <DropdownMenuContent align="end">
-          <DropdownMenuGroup v-if="regularGrouped.length > 0">
-            <template v-for="act in regularGrouped" :key="act.key">
-              <DropdownMenuItem v-if="act.to && !act.disabled" as-child>
-                <RouterLink :to="act.to" class="flex w-full items-center gap-2">
-                  <component :is="act.icon" v-if="act.icon" />
-                  <span>{{ act.label }}</span>
-                </RouterLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem v-else :disabled="act.disabled" @click="handleActionTrigger(act.action)">
-                <component :is="act.icon" v-if="act.icon" />
-                <span>{{ act.label }}</span>
-              </DropdownMenuItem>
-            </template>
-          </DropdownMenuGroup>
-
-          <DropdownMenuSeparator v-if="regularGrouped.length > 0 && destructiveGrouped.length > 0" />
-
-          <DropdownMenuGroup v-if="destructiveGrouped.length > 0">
-            <template v-for="act in destructiveGrouped" :key="act.key">
-              <DropdownMenuItem v-if="act.to && !act.disabled" as-child variant="destructive">
-                <RouterLink :to="act.to" class="flex w-full items-center gap-2">
-                  <component :is="act.icon" v-if="act.icon" />
-                  <span>{{ act.label }}</span>
-                </RouterLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                v-else
-                :disabled="act.disabled"
-                variant="destructive"
-                @click="handleActionTrigger(act.action)"
-              >
-                <component :is="act.icon" v-if="act.icon" />
-                <span>{{ act.label }}</span>
-              </DropdownMenuItem>
-            </template>
-          </DropdownMenuGroup>
+          <ActionDropdownItems
+            :regular-items="regularGrouped"
+            :destructive-items="destructiveGrouped"
+            @trigger="(act) => void actionRunner.triggerSafe(act, row)"
+          />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

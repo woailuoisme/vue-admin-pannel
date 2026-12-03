@@ -5,20 +5,13 @@ import { setupServer } from 'msw/node'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { createResourcePlugin, useCan, type DataProvider } from '@/components/resource'
 import { usePermissions } from '@/composables/usePermissions'
 import { i18n } from '@/locales'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
 import ForbiddenPage from '@/pages/403.vue'
-import {
-  appAbility,
-  caslPlugin,
-  createCaslAccessControlProvider,
-  resetAbilityRules,
-  updateAbilityRules,
-} from '@/plugins/casl'
+import { appAbility, caslPlugin, resetAbilityRules, updateAbilityRules } from '@/plugins/casl'
 import { registerPermissionGuard } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
 
@@ -158,53 +151,39 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
     wrapper.unmount()
   })
 
-  it('bridges CASL ability into ResourcePlugin AccessControlProvider and useCan()', async () => {
-    const stubProvider: DataProvider = {
-      getList: async () => ({
-        items: [],
-        meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 },
-      }),
-      getOne: async () => ({ id: '1' }) as never,
-      create: async () => ({ id: '1' }) as never,
-      update: async () => ({ id: '1' }) as never,
-      deleteOne: async () => {},
-    }
-
-    let canApi!: ReturnType<typeof useCan>
+  it('reactively updates usePermissions() across viewer/admin signIn and signOut transitions', async () => {
+    let perms!: ReturnType<typeof usePermissions>
     const Probe = defineComponent({
       setup() {
-        canApi = useCan()
+        perms = usePermissions()
         return () => null
       },
     })
 
     const wrapper = mount(Probe, {
       global: {
-        plugins: [
-          caslPlugin,
-          createResourcePlugin({
-            dataProvider: stubProvider,
-            accessControlProvider: createCaslAccessControlProvider(appAbility),
-          }),
-        ],
+        plugins: [caslPlugin],
       },
     })
 
     const authStore = useAuthStore()
-    const reactiveCanCreate = computed(() => canApi.can('categories', 'create'))
+    const reactiveCanCreate = computed(() => perms.can('create', 'categories'))
     expect(reactiveCanCreate.value).toBe(false)
 
     await authStore.signIn({ email: 'viewer@example.com', password: 'Viewer123!' })
-    expect(canApi.can('categories', 'list')).toBe(true)
-    expect(canApi.can('categories', 'show')).toBe(true)
-    expect(canApi.can('categories', 'create')).toBe(false)
-    expect(canApi.can('categories', 'delete')).toBe(false)
+    expect(perms.can('list', 'categories')).toBe(true)
+    expect(perms.can('show', 'categories')).toBe(true)
+    expect(perms.can('create', 'categories')).toBe(false)
+    expect(perms.can('delete', 'categories')).toBe(false)
     expect(reactiveCanCreate.value).toBe(false)
 
     await authStore.signIn({ email: 'admin@example.com', password: 'Admin123!' })
-    expect(canApi.can('categories', 'create')).toBe(true)
-    expect(canApi.can('categories', 'delete')).toBe(true)
+    expect(perms.can('create', 'categories')).toBe(true)
+    expect(perms.can('delete', 'categories')).toBe(true)
     expect(reactiveCanCreate.value).toBe(true)
+
+    await authStore.signOut()
+    expect(reactiveCanCreate.value).toBe(false)
 
     wrapper.unmount()
   })

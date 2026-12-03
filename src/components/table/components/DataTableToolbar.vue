@@ -2,9 +2,8 @@
 import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue'
 import { useDebouncer, useThrottler } from '@tanstack/vue-pacer'
 import { useEventListener } from '@vueuse/core'
-import { Download, Layers, LayoutGrid, RefreshCw, Rows3, Search, Table2, X } from '@lucide/vue'
+import { Download, Layers, LayoutGrid, RefreshCw, Rows3, Search, Table2, Upload, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { notify } from '@/components/notification'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -26,7 +25,6 @@ import { cn } from 'cn'
 import { useDataTableContext } from '../context'
 import { TableFilterContainer } from '../filters'
 import type { TableDensity } from '../types'
-import { deriveCsvColumnsFromTable, exportRowsToCsv } from '../utils/csv'
 import DataTableColumnManager from './DataTableColumnManager.vue'
 import DataTableSavedViews from './DataTableSavedViews.vue'
 
@@ -92,9 +90,10 @@ function clearSearch() {
   ctx.list.setSearch('')
 }
 
-const exportColumns = computed(() => ctx.exportColumns?.() ?? deriveCsvColumnsFromTable(ctx.list.table))
-const groupingOptions = computed(() => ctx.groupingOptions?.() ?? [])
-const hasGridView = computed(() => Boolean(ctx.gridConfig?.()))
+const canServerExport = computed(() => ctx.canServerExport())
+const canServerImport = computed(() => ctx.canServerImport())
+const groupingOptions = computed(() => ctx.groupingOptions())
+const hasGridView = computed(() => Boolean(ctx.gridConfig()))
 const isFetching = computed(() => ctx.list.query.isFetching.value)
 
 const currentGroupingColumn = computed(() => ctx.list.grouping.value[0] ?? '__none__')
@@ -115,15 +114,6 @@ function onGroupingChange(value: unknown) {
   if (typeof value !== 'string') return
   ctx.list.setGrouping(value === '__none__' ? [] : [value])
 }
-
-function handleExportCsv() {
-  const cols = exportColumns.value
-  const rows = ctx.list.items.value
-  if (cols.length === 0) return
-  const filename = ctx.exportFilename?.() ?? ctx.list.resource
-  exportRowsToCsv(filename, cols, rows)
-  notify.success(t('table.exportDone', { count: rows.length }))
-}
 </script>
 
 <template>
@@ -136,7 +126,7 @@ function handleExportCsv() {
         </InputGroupAddon>
         <InputGroupInput
           :model-value="localSearch"
-          :placeholder="ctx.searchPlaceholder?.() || t('table.searchPlaceholder')"
+          :placeholder="ctx.searchPlaceholder() || t('table.searchPlaceholder')"
           @update:model-value="onSearchInput"
         />
         <InputGroupAddon v-if="localSearch.length > 0" align="inline-end">
@@ -221,9 +211,14 @@ function handleExportCsv() {
         </Button>
       </SafeTooltip>
 
-      <Button v-if="exportColumns.length > 0" variant="outline" size="sm" @click="handleExportCsv">
+      <Button v-if="canServerImport" variant="outline" size="sm" @click="ctx.openImportDialog()">
+        <Upload data-icon="inline-start" />
+        {{ t('actions.import') }}
+      </Button>
+
+      <Button v-if="canServerExport" variant="outline" size="sm" @click="ctx.openExportDialog('filtered')">
         <Download data-icon="inline-start" />
-        {{ t('actions.exportCsv') }}
+        {{ t('actions.export') }}
       </Button>
 
       <DropdownMenu>

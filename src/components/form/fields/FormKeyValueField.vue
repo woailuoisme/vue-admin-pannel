@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { resolveLabel } from '@/lib/layout-grid'
 import { Button } from '@/components/ui/button'
-import { FieldError } from '@/components/ui/field'
+import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import type { KeyValueFieldConfig } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
@@ -86,22 +86,16 @@ watch(
 
 const isReorderable = computed(() => Boolean(config.reorderable))
 
-const duplicateKeys = computed(() => {
-  const counts = countBy(compact(rows.value.map((row) => row.key.trim())), (key) => key)
+function computeDuplicateKeys(list: readonly KeyValueEntryRow[]): Set<string> {
+  const counts = countBy(compact(list.map((row) => row.key.trim())), (key) => key)
   return new Set(
     Object.entries(counts)
       .filter(([, count]) => count > 1)
       .map(([key]) => key),
   )
-})
+}
 
-watch(
-  () => duplicateKeys.value.size > 0,
-  (hasDuplicates) => {
-    formCtx?.setKeyValueDuplicate(config.name, hasDuplicates)
-  },
-  { immediate: true },
-)
+const duplicateKeys = computed(() => computeDuplicateKeys(rows.value))
 
 onScopeDispose(() => {
   formCtx?.setKeyValueDuplicate(config.name, false)
@@ -120,6 +114,7 @@ const addButtonLabel = computed(() => resolveLabel(config.addLabel) || t('form.a
 
 function commitRows(nextRows: readonly KeyValueEntryRow[], commitBlur = false) {
   rows.value = nextRows
+  formCtx?.setKeyValueDuplicate(config.name, computeDuplicateKeys(nextRows).size > 0)
   modelValue.value = rowsToObject(nextRows)
   if (commitBlur) {
     emit('blur')
@@ -161,7 +156,13 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
 </script>
 
 <template>
-  <div :id="id" tabindex="-1" :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-2 focus:outline-none">
+  <Field
+    :id="id"
+    tabindex="-1"
+    :data-invalid="(!formCtx && duplicateKeys.size > 0) || invalid || undefined"
+    :aria-invalid="invalid ? true : undefined"
+    class="flex flex-col gap-2 focus:outline-none"
+  >
     <div class="overflow-hidden rounded-lg border bg-card">
       <div
         class="hidden items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground sm:flex"
@@ -239,5 +240,5 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
         {{ addButtonLabel }}
       </Button>
     </div>
-  </div>
+  </Field>
 </template>

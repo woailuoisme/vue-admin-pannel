@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, useId } from 'vue'
 import { Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { FilterValue } from '@/lib/api-types'
@@ -19,6 +20,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const baseId = useId()
 const query = shallowRef('')
 
 const filterLabel = computed(() => resolveLabel(filter.label))
@@ -90,14 +92,21 @@ function handleSingleUpdate(nextVal: unknown) {
     </InputGroup>
 
     <div v-if="isMulti" class="flex flex-col gap-1">
-      <label
+      <Field
         v-for="opt in visibleOptions"
         :key="opt.value"
-        class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
+        orientation="horizontal"
+        class="gap-2 rounded-md px-1.5 py-1 hover:bg-muted"
       >
-        <Checkbox :model-value="isOptionSelected(opt.value)" @update:model-value="() => toggleOption(opt.value)" />
-        <span class="flex-1 truncate">{{ opt.label }}</span>
-      </label>
+        <Checkbox
+          :id="`${baseId}-chk-${opt.value}`"
+          :model-value="isOptionSelected(opt.value)"
+          @update:model-value="() => toggleOption(opt.value)"
+        />
+        <FieldLabel :for="`${baseId}-chk-${opt.value}`" class="flex-1 cursor-pointer truncate text-sm font-normal">
+          {{ opt.label }}
+        </FieldLabel>
+      </Field>
 
       <span v-if="visibleOptions.length === 0" class="px-1.5 py-1 text-xs text-muted-foreground">
         {{ t('table.noFilterOptions') }}
@@ -111,15 +120,18 @@ function handleSingleUpdate(nextVal: unknown) {
       class="flex flex-col gap-1"
       @update:model-value="handleSingleUpdate"
     >
-      <label
+      <Field
         v-for="opt in visibleOptions"
         :key="opt.value"
-        class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
+        orientation="horizontal"
+        class="gap-2 rounded-md px-1.5 py-1 hover:bg-muted"
         @click="singleValue === opt.value && (emit('update:modelValue', undefined), $event.preventDefault())"
       >
-        <RadioGroupItem :value="opt.value" />
-        <span class="flex-1 truncate">{{ opt.label }}</span>
-      </label>
+        <RadioGroupItem :id="`${baseId}-rad-${opt.value}`" :value="opt.value" />
+        <FieldLabel :for="`${baseId}-rad-${opt.value}`" class="flex-1 cursor-pointer truncate text-sm font-normal">
+          {{ opt.label }}
+        </FieldLabel>
+      </Field>
 
       <span v-if="visibleOptions.length === 0" class="px-1.5 py-1 text-xs text-muted-foreground">
         {{ t('table.noFilterOptions') }}

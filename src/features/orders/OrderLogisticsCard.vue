@@ -5,18 +5,15 @@ import { computeRouteDistanceKm, MapCanvas, MapLocationCard, MapRouteLayer } fro
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { resolveOrderLogisticsTrace } from './logistics-geo'
-import type { OrderDetail } from './resource'
+import type { OrderDetail } from './api'
 
 const { record } = defineProps<{
   record: OrderDetail
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
-const logisticsTrace = computed(() => {
-  void locale.value
-  return resolveOrderLogisticsTrace(record)
-})
+const logisticsTrace = computed(() => resolveOrderLogisticsTrace(record, t))
 const routeDistanceKm = computed(() => computeRouteDistanceKm(logisticsTrace.value.routeCoordinates))
 </script>
 

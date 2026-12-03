@@ -38,40 +38,37 @@ function formatTernaryValue(filter: Extract<TableFilterConfig, { kind: 'ternary'
   return String(val)
 }
 
+const SIMPLE_OP_FORMATTERS: Record<string, (operand: string) => string> = {
+  '>=': (operand) => `>= ${operand}`,
+  '<=': (operand) => `<= ${operand}`,
+  '>': (operand) => `> ${operand}`,
+  '<': (operand) => `< ${operand}`,
+  '<>': (operand) => `!= ${operand}`,
+  '==': (operand) => `= ${operand}`,
+  '~': (operand) => operand,
+}
+
 function formatQueryValue(raw: string, constraint?: QueryBuilderConstraint): string {
   const { op, operand } = parseFilterCondition(raw)
-  switch (op) {
-    case 'isNull:':
-      return operand === 'false' || operand === '0'
-        ? t('table.queryBuilder.ops.isNotEmpty')
-        : t('table.queryBuilder.ops.isEmpty')
-    case '>=':
-    case '<=':
-    case '>':
-    case '<':
-      return `${op} ${operand}`
-    case '<>':
-      return `!= ${operand}`
-    case '==':
-      return `= ${operand}`
-    case '^=':
-      return `${t('table.queryBuilder.ops.startsWith')} "${operand}"`
-    case '$=':
-      return `${t('table.queryBuilder.ops.endsWith')} "${operand}"`
-    case '!~':
-      return `${t('table.queryBuilder.ops.notContains')} "${operand}"`
-    case '~':
-      return operand
-    case '=':
-      if (constraint?.type === 'select') {
-        const matched = constraint.options?.find((opt) => opt.value === operand)
-        return matched ? resolveLabel(matched.label) : operand
-      }
-      if (constraint?.type === 'boolean') {
-        return operand === 'true' ? t('table.ternary.yes') : t('table.ternary.no')
-      }
-      return operand
+  if (op === 'isNull:') {
+    return operand === 'false' || operand === '0'
+      ? t('table.queryBuilder.ops.isNotEmpty')
+      : t('table.queryBuilder.ops.isEmpty')
   }
+  if (op === '^=') return `${t('table.queryBuilder.ops.startsWith')} "${operand}"`
+  if (op === '$=') return `${t('table.queryBuilder.ops.endsWith')} "${operand}"`
+  if (op === '!~') return `${t('table.queryBuilder.ops.notContains')} "${operand}"`
+  if (op in SIMPLE_OP_FORMATTERS) {
+    return SIMPLE_OP_FORMATTERS[op]!(operand)
+  }
+  if (constraint?.type === 'select') {
+    const matched = constraint.options?.find((opt) => opt.value === operand)
+    return matched ? resolveLabel(matched.label) : operand
+  }
+  if (constraint?.type === 'boolean') {
+    return operand === 'true' ? t('table.ternary.yes') : t('table.ternary.no')
+  }
+  return operand
 }
 
 const chips = computed<ActiveChip[]>(() => {

@@ -190,7 +190,7 @@ import {
   type MapPickedLocation,
   type MapPointFeature,
 } from '@/components/map'
-import type { OrderDetail } from '@/features/orders/resource'
+import type { OrderDetail } from '@/features/orders/api'
 import { getLocationPresets, resolveOrderLogisticsTrace } from '@/features/orders/logistics-geo'
 import OrderLogisticsCard from '@/features/orders/OrderLogisticsCard.vue'
 import { buildDashboardDensityGeoJson, buildDashboardFulfillmentPoints } from '@/features/overview/fulfillment-map'

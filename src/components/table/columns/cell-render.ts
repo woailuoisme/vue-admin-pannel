@@ -32,7 +32,7 @@ export interface CellShellOptions<TData extends object, TValue = unknown> {
   align?: 'start' | 'center' | 'end'
   wrap?: boolean
   truncate?: boolean
-  placeholder?: string
+  placeholder?: TextOrFn
   prefix?: string | ((value: TValue, row: TData) => string | undefined)
   suffix?: string | ((value: TValue, row: TData) => string | undefined)
   description?: ((row: TData) => string | undefined) | DescriptionOption<TData>
@@ -157,7 +157,7 @@ function resolveAffixedNode<TData extends object, TValue>(
   isEmpty: boolean,
 ): VNodeChild {
   if (isEmpty && options.placeholder !== undefined) {
-    return h('span', { class: 'text-muted-foreground' }, options.placeholder)
+    return h('span', { class: 'text-muted-foreground' }, resolveLabel(options.placeholder))
   }
 
   const prefixText = !isEmpty ? resolveRowOption(options.prefix, rawValue, row) : undefined

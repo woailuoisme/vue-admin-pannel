@@ -1,6 +1,6 @@
-import { categoriesResource } from '@/features/categories/resource'
-import { ordersResource } from '@/features/orders/resource'
-import { productsResource } from '@/features/products/resource'
-import { usersResource } from '@/features/users/resource'
+import { categoriesMeta } from '@/features/categories/meta'
+import { ordersMeta } from '@/features/orders/meta'
+import { productsMeta } from '@/features/products/meta'
+import { usersMeta } from '@/features/users/meta'
 
-export const appResources = [categoriesResource, productsResource, ordersResource, usersResource] as const
+export const appResources = [categoriesMeta, productsMeta, ordersMeta, usersMeta] as const

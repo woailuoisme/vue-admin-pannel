@@ -1,4 +1,5 @@
 export { default as AdaptiveOverlay } from './AdaptiveOverlay.vue'
+export { default as RecordPreviewSheet } from './RecordPreviewSheet.vue'
 export type {
   OverlayFullscreenMode,
   OverlayOptions,

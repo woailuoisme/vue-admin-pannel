@@ -206,11 +206,11 @@ function applyFieldProjection<T extends Record<string, unknown>>(record: T, sele
   return projected as T
 }
 
-export function executeQuery<T extends Record<string, unknown>>(
+export function executeQueryUnpaged<T extends Record<string, unknown>>(
   records: readonly T[],
   url: URL,
   config: QueryEngineConfig<T>,
-): PaginatedResponse<T> {
+): T[] {
   const searchParams = url.searchParams
 
   // Validate include parameter against resource allowlist
@@ -293,9 +293,18 @@ export function executeQuery<T extends Record<string, unknown>>(
 
   // 5. Sort records deterministically
   const sortKeys = sortSpecs.map((spec) => ({ key: spec.field, desc: spec.desc }))
-  const sorted = filtered.toSorted(
+  return filtered.toSorted(
     (a, b) => compareBySortKeys(a, b, sortKeys) || String(a.id ?? '').localeCompare(String(b.id ?? '')),
   )
+}
+
+export function executeQuery<T extends Record<string, unknown>>(
+  records: readonly T[],
+  url: URL,
+  config: QueryEngineConfig<T>,
+): PaginatedResponse<T> {
+  const searchParams = url.searchParams
+  const sorted = executeQueryUnpaged(records, url, config)
 
   // 6. Offset pagination
   const rawPage = Number(searchParams.get('page') ?? 1)

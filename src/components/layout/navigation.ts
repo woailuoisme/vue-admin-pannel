@@ -1,7 +1,8 @@
 import type { Component } from 'vue'
 import { Folder } from '@lucide/vue'
-import type { AnyResourceDefinition, ResourceAction } from '@/components/resource'
 import { resolveLabel } from '@/lib/layout-grid'
+import type { ResourceMetaEntry } from '@/lib/resource-meta'
+import type { ResourceAction } from '@/types/permission'
 
 export interface AppNavNodeConfig {
   id: string
@@ -78,7 +79,7 @@ function resolveBadge(
 
 function resolveNode(
   node: AppNavNodeConfig,
-  resourceMap: ReadonlyMap<string, AnyResourceDefinition>,
+  resourceMap: ReadonlyMap<string, ResourceMetaEntry>,
   can: NavPermissionChecker,
 ): ResolvedNavItem | null {
   const hidden = typeof node.hidden === 'function' ? node.hidden() : Boolean(node.hidden)
@@ -92,7 +93,7 @@ function resolveNode(
     const res = resourceMap.get(node.resource)
     if (!res || !can(res.name, 'list')) return null
     resourceTitle = res.meta.label()
-    resourceTo = res.routes?.list ?? `/${res.name}`
+    resourceTo = res.routes.list
     resourceIcon = res.meta.icon
   }
 
@@ -120,13 +121,13 @@ function resolveNode(
   }
 }
 
-/** 将声明式菜单配置树结合 ResourceRegistry 与权限裁决器解析为渲染树 */
+/** 将声明式菜单配置树结合 ResourceMeta 注册表与权限裁决器解析为渲染树 */
 export function resolveNavigationTree(
   schema: AppNavigationSchema,
-  resources: readonly AnyResourceDefinition[],
+  resources: readonly ResourceMetaEntry[],
   can: NavPermissionChecker,
 ): { groups: ResolvedNavGroup[]; extraRoutes: ResolvedNavItem[] } {
-  const resourceMap = new Map<string, AnyResourceDefinition>(
+  const resourceMap = new Map<string, ResourceMetaEntry>(
     resources.map((resource) => [resource.name, resource] as const),
   )
 

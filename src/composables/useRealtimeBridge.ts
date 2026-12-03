@@ -2,7 +2,6 @@ import { computed, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { notify } from '@/components/notification'
 import type { NotificationCategory, NotificationStatus } from '@/components/notification/types'
-import { resourceKeys } from '@/components/resource'
 import { useAuthStore } from '@/stores/auth'
 import type {
   RealtimeDomainEvent,
@@ -93,7 +92,7 @@ export function useRealtimeBridge() {
     }
 
     void queryClient.invalidateQueries({
-      queryKey: [...resourceKeys.all(event.resource)],
+      queryKey: [event.resource],
     })
   }
 

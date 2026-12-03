@@ -44,7 +44,7 @@ export abstract class BaseColumn<TData extends object, TValue = unknown> impleme
   protected shouldTruncate = false
   protected hasDefault = false
   protected defaultVal?: TValue | ((row: TData) => TValue)
-  protected placeholderText?: string
+  protected placeholderText?: TextOrFn
   protected prefixOpt?: string | ((value: TValue, row: TData) => string | undefined)
   protected suffixOpt?: string | ((value: TValue, row: TData) => string | undefined)
   protected descriptionOpt?: ((row: TData) => string | undefined) | DescriptionOption<TData>
@@ -56,7 +56,6 @@ export abstract class BaseColumn<TData extends object, TValue = unknown> impleme
   protected copyableOpt?: boolean | CopyableMode | CopyableOption<TData>
   protected customSummarizers?: readonly TableSummarizerConfig<TData>[]
   protected isExportable?: boolean
-  protected exportValueFn?: (row: TData) => string | number | boolean | null | undefined
 
   protected constructor(keyOrId: string, accessorFn?: (row: TData) => TValue) {
     this.columnId = keyOrId
@@ -144,7 +143,7 @@ export abstract class BaseColumn<TData extends object, TValue = unknown> impleme
   }
 
   /** 空值时显示的弱化纯文本占位符 */
-  placeholder(text: string): this {
+  placeholder(text: TextOrFn): this {
     this.placeholderText = text
     return this
   }
@@ -204,12 +203,6 @@ export abstract class BaseColumn<TData extends object, TValue = unknown> impleme
     return this
   }
 
-  exportUsing(formatter: (row: TData) => string | number | boolean | null | undefined): this {
-    this.isExportable = true
-    this.exportValueFn = formatter
-    return this
-  }
-
   protected resolveRawValue(row: TData): TValue {
     const raw = this.customAccessorFn
       ? this.customAccessorFn(row)
@@ -246,10 +239,6 @@ export abstract class BaseColumn<TData extends object, TValue = unknown> impleme
     }
   }
 
-  protected getExportFormatter(): ((row: TData) => string | number | boolean | null | undefined) | undefined {
-    return this.exportValueFn
-  }
-
   protected buildMeta(accessor?: (row: TData) => unknown): TableColumnMeta<TData> {
     return {
       align: this.cellAlign,
@@ -260,7 +249,6 @@ export abstract class BaseColumn<TData extends object, TValue = unknown> impleme
       accessor,
       summarizers: this.resolveSummarizers(),
       exportable: this.isExportable,
-      exportValue: this.getExportFormatter(),
     }
   }
 

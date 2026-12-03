@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { createReusableTemplate, useEventListener } from '@vueuse/core'
-import { X } from '@lucide/vue'
+import { Download, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { ActionModalHost, resolveActionValue, useScopedActionRunner, type ActionConfig } from '@/components/action'
 import { Button, type ButtonVariants } from '@/components/ui/button'
@@ -72,15 +72,14 @@ const resolvedActions = computed<ResolvedBulkAction[]>(() => {
 
 const regularActions = computed(() => resolvedActions.value.filter((a) => a.variant !== 'destructive'))
 const destructiveActions = computed(() => resolvedActions.value.filter((a) => a.variant === 'destructive'))
-const visible = computed(() => selectedIds.value.length > 0 && resolvedActions.value.length > 0)
+const canBulkExport = computed(() => ctx.canServerExport())
+const visible = computed(
+  () => selectedIds.value.length > 0 && (resolvedActions.value.length > 0 || canBulkExport.value),
+)
 
-async function triggerAction(action: ResolvedBulkAction) {
+function triggerAction(action: ResolvedBulkAction) {
   if (action.disabled || isBusy.value) return
-  try {
-    await bulkRunner.trigger(action.config, selectedIds.value)
-  } catch {
-    // Error presentation belongs to the bulk handler / mutation pipeline
-  }
+  void bulkRunner.triggerSafe(action.config, selectedIds.value)
 }
 
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
@@ -138,6 +137,18 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
         </DefineBulkActionButton>
 
         <div class="flex flex-wrap items-center gap-2">
+          <Button
+            v-if="canBulkExport"
+            type="button"
+            variant="outline"
+            size="sm"
+            :disabled="isBusy"
+            @click="ctx.openExportDialog('selected')"
+          >
+            <Download data-icon="inline-start" />
+            {{ t('actions.export') }}
+          </Button>
+
           <ReuseBulkActionButton v-for="action in regularActions" :key="action.key" :action="action" />
 
           <Separator

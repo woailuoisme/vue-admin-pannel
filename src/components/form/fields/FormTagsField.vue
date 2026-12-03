@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Plus } from '@lucide/vue'
 import { compact } from 'es-toolkit/array'
+import { Button } from '@/components/ui/button'
 import { resolveLabel } from '@/lib/layout-grid'
 import {
   TagsInput,
@@ -74,17 +75,19 @@ function addSuggestion(tag: string) {
     </TagsInput>
 
     <div v-if="availableSuggestions.length > 0 && !isMaxReached" class="flex flex-wrap items-center gap-1.5">
-      <button
+      <Button
         v-for="tag in availableSuggestions"
         :key="tag"
         type="button"
+        variant="outline"
+        size="xs"
         :disabled="disabled"
-        class="inline-flex items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:opacity-50"
+        class="rounded-full border-dashed text-muted-foreground hover:border-primary/50 hover:text-foreground"
         @click="addSuggestion(tag)"
       >
-        <Plus class="size-3" />
+        <Plus data-icon="inline-start" />
         <span>{{ tag }}</span>
-      </button>
+      </Button>
     </div>
   </div>
 </template>

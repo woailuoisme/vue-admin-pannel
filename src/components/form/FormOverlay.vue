@@ -45,10 +45,19 @@ const { t } = useI18n()
 const formRef = useTemplateRef<{
   submit: () => Promise<void>
   reset: (next?: FormValues) => void
+  setFieldValue: (name: string, val: unknown) => void
   isDirty: boolean
   isSubmitting: boolean
   hasActiveUploads: boolean
+  values: FormValues
 }>('schemaFormRef')
+
+defineExpose({
+  submit: () => formRef.value?.submit(),
+  reset: (next?: FormValues) => formRef.value?.reset(next),
+  setFieldValue: (name: string, val: unknown) => formRef.value?.setFieldValue(name, val),
+  values: computed(() => formRef.value?.values),
+})
 
 const hasWizard = computed(() => hasWizardNode(schema))
 const isSubmitting = computed(() => Boolean(formRef.value?.isSubmitting))

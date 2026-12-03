@@ -1,5 +1,6 @@
 import type { ForcedSubject, MongoAbility, RawRuleOf } from '@casl/ability'
-import type { ResourceAction } from '@/components/resource/types'
+
+export type ResourceAction = 'list' | 'show' | 'create' | 'edit' | 'delete' | 'bulk'
 
 export type PermissionAction = 'manage' | ResourceAction
 

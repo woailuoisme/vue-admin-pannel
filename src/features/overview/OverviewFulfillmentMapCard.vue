@@ -14,20 +14,14 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { buildDashboardDensityGeoJson, buildDashboardFulfillmentPoints } from './fulfillment-map'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const selectedHubId = shallowRef<string | null>('hub-shanghai')
 const showHubClusterLayer = shallowRef(true)
 const showHeatmapLayer = shallowRef(false)
 
-const fulfillmentPoints = computed(() => {
-  void locale.value
-  return buildDashboardFulfillmentPoints()
-})
-const fulfillmentDensityGeoJson = computed(() => {
-  void locale.value
-  return buildDashboardDensityGeoJson()
-})
+const fulfillmentPoints = computed(() => buildDashboardFulfillmentPoints(t))
+const fulfillmentDensityGeoJson = computed(() => buildDashboardDensityGeoJson(t))
 
 const mapLayerToggles = computed<MapLayerToggleItem[]>(() => [
   {

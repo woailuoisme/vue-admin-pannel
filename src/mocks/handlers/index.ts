@@ -6,6 +6,7 @@ import { permissionHandlers } from './permissions'
 import { productHandlers } from './products'
 import { realtimeHandlers } from './realtime'
 import { showcaseHandlers } from './showcase'
+import { tableTransferHandlers } from './table-transfer'
 import { uploadHandlers } from './uploads'
 import { userHandlers } from './users'
 
@@ -19,5 +20,6 @@ export const handlers = [
   ...orderHandlers,
   ...userHandlers,
   ...showcaseHandlers,
+  ...tableTransferHandlers,
   ...uploadHandlers,
 ]

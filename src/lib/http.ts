@@ -2,6 +2,7 @@ import { FetchError, ofetch, type FetchOptions } from 'ofetch'
 import type { ApiErrorPayload, ListQueryParams } from './api-types'
 import { ApiError } from './api-error'
 import { diffMilliseconds } from './date'
+import { parseContentDispositionFilename } from './download'
 import { buildQueryString } from './query-params'
 
 export interface HttpAuthHandlers {
@@ -23,13 +24,21 @@ export function getAuthAccessToken(): string | null {
   return authHandlers?.getAccessToken() ?? null
 }
 
-export interface RequestOptions extends Omit<FetchOptions<'json'>, 'body' | 'method' | 'query'> {
+export interface RequestOptions<R extends 'json' | 'blob' = 'json'> extends Omit<
+  FetchOptions<R>,
+  'body' | 'method' | 'query' | 'responseType'
+> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   query?: ListQueryParams
   idempotencyKey?: string
   skipAuth?: boolean
   skipAuthRefresh?: boolean
+}
+
+export interface DownloadResponse {
+  blob: Blob
+  filename: string | null
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/v1'
@@ -60,7 +69,7 @@ function extractAbortError(error: unknown): Error | null {
   return null
 }
 
-function toApiError(error: unknown): ApiError {
+async function toApiError(error: unknown): Promise<ApiError> {
   if (error instanceof ApiError) {
     return error
   }
@@ -69,7 +78,18 @@ function toApiError(error: unknown): ApiError {
     const requestId = error.response?.headers.get('x-request-id') ?? undefined
     const retryAfterHeader = error.response?.headers.get('Retry-After')
     const parsedRetryAfter = retryAfterHeader ? Number(retryAfterHeader) : undefined
-    const data = (error.data ?? {}) as Partial<ApiErrorPayload>
+    let data = (error.data ?? {}) as Partial<ApiErrorPayload>
+    if (typeof Blob !== 'undefined' && error.data instanceof Blob) {
+      try {
+        const text = await error.data.text()
+        const parsed = JSON.parse(text) as unknown
+        if (parsed && typeof parsed === 'object') {
+          data = parsed as Partial<ApiErrorPayload>
+        }
+      } catch {
+        // 非 JSON 错误体保持默认 HTTP 错误兜底
+      }
+    }
 
     return new ApiError(
       status,
@@ -129,25 +149,14 @@ function computeRetryDelay(attempt: number, retryAfterHeader: string | null): nu
   return base + jitter
 }
 
-export async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const {
-    method = 'GET',
-    body,
-    query,
-    idempotencyKey,
-    skipAuth = false,
-    skipAuthRefresh = false,
-    headers: customHeaders,
-    ...restOptions
-  } = options
-
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`
-  const url = `${normalizedPath}${buildQueryString(query)}`
+async function executeWithAuthAndRetry<T, R extends 'json' | 'blob' = 'json'>(
+  runner: (headers: Headers) => Promise<T>,
+  options: Pick<RequestOptions<R>, 'method' | 'idempotencyKey' | 'skipAuth' | 'skipAuthRefresh' | 'headers'>,
+): Promise<T> {
+  const { method = 'GET', idempotencyKey, skipAuth = false, skipAuthRefresh = false, headers: customHeaders } = options
   const stableIdempotencyKey = idempotencyKey ?? (MUTATION_METHODS.has(method) ? crypto.randomUUID() : undefined)
 
-  const buildFetchOptions = (): FetchOptions<'json'> => {
-    let retryAttempt = 0
-    const defaultRetry = MUTATION_METHODS.has(method) ? 1 : 2
+  const buildAuthHeaders = (): Headers => {
     const headers = new Headers(customHeaders)
     if (stableIdempotencyKey && !headers.has('Idempotency-Key')) {
       headers.set('Idempotency-Key', stableIdempotencyKey)
@@ -158,41 +167,30 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
         headers.set('Authorization', `Bearer ${token}`)
       }
     }
-    return {
-      retry: defaultRetry,
-      retryDelay: (context) => {
-        const delay = computeRetryDelay(retryAttempt, context.response?.headers.get('Retry-After') ?? null)
-        retryAttempt += 1
-        return delay
-      },
-      ...restOptions,
-      method,
-      body: body as FetchOptions<'json'>['body'],
-      headers,
-    }
+    return headers
   }
 
   try {
-    return await apiFetch<T>(url, buildFetchOptions())
+    return await runner(buildAuthHeaders())
   } catch (error) {
     const abortError = extractAbortError(error)
     if (abortError) {
       throw abortError
     }
 
-    const initialError = toApiError(error)
+    const initialError = await toApiError(error)
 
     if (initialError.isUnauthorized && !skipAuth && !skipAuthRefresh && authHandlers) {
       const nextToken = await runSingleFlightRefresh()
       if (nextToken) {
         try {
-          return await apiFetch<T>(url, buildFetchOptions())
+          return await runner(buildAuthHeaders())
         } catch (retryError) {
           const retryAbort = extractAbortError(retryError)
           if (retryAbort) {
             throw retryAbort
           }
-          const finalError = toApiError(retryError)
+          const finalError = await toApiError(retryError)
           if (finalError.isUnauthorized) {
             authHandlers.onAuthFailure()
           } else if (finalError.isForbidden) {
@@ -212,6 +210,89 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
   }
 }
 
+function buildRetryOptions(method: NonNullable<RequestOptions['method']>) {
+  let retryAttempt = 0
+  return {
+    retry: MUTATION_METHODS.has(method) ? 1 : 2,
+    retryDelay: (context: { response?: Response }) => {
+      const delay = computeRetryDelay(retryAttempt, context.response?.headers.get('Retry-After') ?? null)
+      retryAttempt += 1
+      return delay
+    },
+  }
+}
+
+function prepareRequest<R extends 'json' | 'blob'>(path: string, options: RequestOptions<R>) {
+  const {
+    method = 'GET',
+    body,
+    query,
+    idempotencyKey,
+    skipAuth = false,
+    skipAuthRefresh = false,
+    headers: customHeaders,
+    ...restOptions
+  } = options
+
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return {
+    url: `${normalizedPath}${buildQueryString(query)}`,
+    method,
+    body,
+    restOptions,
+    authOptions: { method, idempotencyKey, skipAuth, skipAuthRefresh, headers: customHeaders },
+  }
+}
+
+export async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { url, method, body, restOptions, authOptions } = prepareRequest(path, options)
+
+  return executeWithAuthAndRetry(
+    (headers) =>
+      apiFetch<T>(url, {
+        ...buildRetryOptions(method),
+        ...restOptions,
+        method,
+        body: body as FetchOptions<'json'>['body'],
+        headers,
+      }),
+    authOptions,
+  )
+}
+
+export async function httpDownload(path: string, options: RequestOptions<'blob'> = {}): Promise<DownloadResponse> {
+  const { url, method, body, restOptions, authOptions } = prepareRequest(path, options)
+
+  return executeWithAuthAndRetry(async (headers) => {
+    headers.set('Accept', '*/*')
+    let responseHeaders: Headers | null = null
+    const callerOnResponse = restOptions.onResponse
+    const blob = await apiFetch<Blob, 'blob'>(url, {
+      ...buildRetryOptions(method),
+      ...restOptions,
+      method,
+      body: body as FetchOptions<'blob'>['body'],
+      headers,
+      responseType: 'blob',
+      onResponse(ctx) {
+        responseHeaders = ctx.response.headers
+        if (typeof callerOnResponse === 'function') {
+          return callerOnResponse(ctx)
+        }
+        if (Array.isArray(callerOnResponse)) {
+          return Promise.all(callerOnResponse.map((fn) => fn(ctx))).then(() => undefined)
+        }
+        return undefined
+      },
+    })
+    const resolvedHeaders = responseHeaders as Headers | null
+    return {
+      blob,
+      filename: parseContentDispositionFilename(resolvedHeaders?.get('content-disposition') ?? null),
+    }
+  }, authOptions)
+}
+
 export const http = {
   get: <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
     httpRequest<T>(path, { ...options, method: 'GET' }),
@@ -223,4 +304,5 @@ export const http = {
     httpRequest<T>(path, { ...options, method: 'PATCH', body }),
   delete: <T = void>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
     httpRequest<T>(path, { ...options, method: 'DELETE' }),
+  download: (path: string, options?: RequestOptions<'blob'>) => httpDownload(path, options),
 }

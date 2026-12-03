@@ -3,6 +3,12 @@ import { persist } from '@msw/data/extensions/persist'
 import { z } from 'zod'
 import { resetShowcaseDb } from './showcase/db'
 
+const mockResetHooks = new Set<() => void>()
+
+export function onMockDatabaseReset(hook: () => void): void {
+  mockResetHooks.add(hook)
+}
+
 export const userRecordSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -168,5 +174,8 @@ export async function resetMockDatabase(): Promise<void> {
   clearPersistedStorage()
   clearCollections()
   resetShowcaseDb()
+  for (const hook of mockResetHooks) {
+    hook()
+  }
   await seedInitialData()
 }

@@ -1,9 +1,13 @@
-import { computed, watch } from 'vue'
+import { computed, getCurrentInstance, inject, watch } from 'vue'
+import { ABILITY_TOKEN } from '@casl/vue'
 import { useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { useCan, useResourceRegistry } from '@/components/resource'
+import type { ResourceMetaEntry } from '@/lib/resource-meta'
 import { appNavigation } from '@/navigation'
+import { appAbility, checkAbilityCan } from '@/plugins/casl'
+import { appResources } from '@/resources'
+import type { AppAbility, PermissionSubjectName, ResourceAction } from '@/types/permission'
 import {
   collectActiveAncestorIds,
   findNavBreadcrumbTrail,
@@ -14,21 +18,35 @@ import {
   type AppNavigationSchema,
   type NavBreadcrumbItem,
   type NavFlatLeafItem,
+  type NavPermissionChecker,
   type ResolvedNavGroup,
   type ResolvedNavItem,
 } from './navigation'
 
 const NAV_OPEN_STORAGE_KEY = 'vue-admin:nav:open:v1'
 
+export interface UseAppNavigationOptions {
+  schema?: AppNavigationSchema
+  resources?: readonly ResourceMetaEntry[]
+  can?: NavPermissionChecker
+}
+
 /**
- * 聚合结构化菜单配置（src/navigation.ts）、Resource 注册表与权限控制，
+ * 聚合结构化菜单配置（src/navigation.ts）、轻量 ResourceMeta 注册表与 CASL 权限，
  * 提供树形折叠态持久化、路由激活自动展开、完整层级面包屑与命令面板直达条目。
  */
-export function useAppNavigation(schema: AppNavigationSchema = appNavigation) {
+export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNavigationOptions = appNavigation) {
   const { t } = useI18n()
   const route = useRoute()
-  const resources = useResourceRegistry()
-  const { can } = useCan()
+
+  const opts: UseAppNavigationOptions = 'groups' in schemaOrOptions ? { schema: schemaOrOptions } : schemaOrOptions
+  const schema = opts.schema ?? appNavigation
+  const resources = opts.resources ?? appResources
+
+  const ability = (getCurrentInstance() ? inject<AppAbility | null>(ABILITY_TOKEN, null) : null) ?? appAbility
+  const can: NavPermissionChecker =
+    opts.can ??
+    ((resource: string, action: ResourceAction) => checkAbilityCan(ability, action, resource as PermissionSubjectName))
 
   const resolved = computed(() => resolveNavigationTree(schema, resources, can))
   const navGroups = computed<readonly ResolvedNavGroup[]>(() => resolved.value.groups)

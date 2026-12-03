@@ -4,9 +4,9 @@ import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useOnline } from '@vueuse/core'
 import { RefreshCw, Wifi, WifiOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { tryUseQueryClient } from '@/components/resource'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { tryUseQueryClient } from '@/lib/query'
 
 const { class: className = undefined } = defineProps<{
   class?: HTMLAttributes['class']

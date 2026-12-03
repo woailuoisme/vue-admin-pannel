@@ -1,7 +1,6 @@
 import { shallowRef, type Plugin, type ShallowRef } from 'vue'
 import { createMongoAbility, subject } from '@casl/ability'
 import { abilitiesPlugin } from '@casl/vue'
-import type { AccessControlProvider } from '@/components/resource/types'
 import type {
   AppAbilities,
   AppAbility,
@@ -92,16 +91,6 @@ export function checkPermissionMeta(ability: AppAbility, permission: RoutePermis
     return checkPermissionAll(ability, permission.all)
   }
   return checkAbilityCan(ability, permission.action, permission.subject, undefined, permission.field)
-}
-
-/**
- * 桥接 CASL Ability 到 Resource 引擎 AccessControlProvider，
- * 作为侧边栏、⌘K 命令面板、表格行/批量动作与表单写操作的统一权限源。
- */
-export function createCaslAccessControlProvider(ability: AppAbility = appAbility): AccessControlProvider {
-  return {
-    can: ({ resource, action, record }) => checkAbilityCan(ability, action, resource as PermissionSubjectName, record),
-  }
 }
 
 /** 安装 `@casl/vue` 响应式能力注入（显式通过 `useAbility` / `usePermissions` 使用） */

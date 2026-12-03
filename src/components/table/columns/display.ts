@@ -177,18 +177,6 @@ export class StatusColumn<
     return this
   }
 
-  protected override getExportFormatter() {
-    if (this.exportValueFn) return this.exportValueFn
-    return (row: TData) => {
-      const value = this.resolveRawValue(row)
-      if (value === null || value === undefined || value === '') return ''
-      const map = typeof this.statusMap === 'function' ? this.statusMap(row) : this.statusMap
-      const entry = map[value]
-      if (entry) return resolveText(entry.label)
-      return resolveRowOption(this.fallbackLabelOpt, value, row) ?? String(value)
-    }
-  }
-
   protected renderCell(row: TData, value: TValue): VNodeChild {
     const map = typeof this.statusMap === 'function' ? this.statusMap(row) : this.statusMap
     const entry = value != null ? map[value] : undefined
@@ -411,7 +399,7 @@ export class IconColumn<TData extends object = Record<string, unknown>, TValue =
       icon: this.iconResolver?.(value, row) ?? this.iconComp,
       colorClass: resolveRowOption(this.colorOpt, value, row),
       valueLabel: this.textLabelResolver?.(value, row),
-      placeholder: this.placeholderText,
+      placeholder: this.placeholderText !== undefined ? resolveText(this.placeholderText) : undefined,
       colorScheme: 'table',
     })
 

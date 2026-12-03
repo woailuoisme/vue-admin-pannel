@@ -6,7 +6,7 @@ import { ListboxFilter } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { notify } from '@/components/notification'
-import { useResourceGlobalSearch } from '@/components/resource'
+import { useGlobalSearch } from '@/composables/useGlobalSearch'
 import { Badge } from '@/components/ui/badge'
 import { Command, CommandGroup, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -14,6 +14,7 @@ import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
+import type { ResourceMetaEntry } from '@/lib/resource-meta'
 import { toggleAppLocale } from '@/locales'
 import type { NavFlatLeafItem } from './navigation'
 import { useThemeToggle } from './useThemeToggle'
@@ -37,14 +38,15 @@ interface PaletteGroup {
 
 const open = defineModel<boolean>('open', { default: false })
 
-const { navItems } = defineProps<{
+const { navItems, searchResources } = defineProps<{
   navItems: readonly NavFlatLeafItem[]
+  searchResources?: readonly ResourceMetaEntry[]
 }>()
 
 const router = useRouter()
 const { t } = useI18n()
 const { isDark: isDarkMode, toggleTheme } = useThemeToggle()
-const commandSearch = useResourceGlobalSearch()
+const commandSearch = useGlobalSearch({ resources: searchResources })
 
 watch(open, (isOpen) => {
   if (!isOpen) {

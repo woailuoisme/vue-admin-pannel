@@ -35,6 +35,16 @@ const patchOrderSchema = z.object({
   notes: z.string().max(300).nullable().optional(),
 })
 
+function enrichOrderDetail(order: NonNullable<ReturnType<typeof ordersCollection.findFirst>>) {
+  const customer = usersCollection.findFirst((q) => q.where({ id: order.userId }))
+  const items = orderItemsCollection.findMany((q) => q.where({ orderId: order.id }))
+  return {
+    ...order,
+    customer: customer ? { id: customer.id, name: customer.name, email: customer.email } : null,
+    items,
+  }
+}
+
 export const orderHandlers = [
   http.get('/v1/orders', async ({ request }) => {
     const auth = await requireAuth(request)
@@ -83,18 +93,7 @@ export const orderHandlers = [
       return errorResponse(404, 'NOT_FOUND', '订单不存在', request)
     }
 
-    const customer = usersCollection.findFirst((q) => q.where({ id: order.userId }))
-    const items = orderItemsCollection.findMany((q) => q.where({ orderId: id }))
-
-    return jsonResponse(
-      {
-        ...order,
-        customer: customer ? { id: customer.id, name: customer.name, email: customer.email } : null,
-        items,
-      },
-      200,
-      request,
-    )
+    return jsonResponse(enrichOrderDetail(order), 200, request)
   }),
 
   http.post('/v1/orders', async ({ request }) => {
@@ -234,7 +233,7 @@ export const orderHandlers = [
         },
       })
 
-      return { status: 200, body: updated }
+      return { status: 200, body: updated ? enrichOrderDetail(updated) : updated }
     })
   }),
 

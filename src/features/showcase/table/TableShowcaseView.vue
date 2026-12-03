@@ -147,7 +147,7 @@ async function handleReset() {
   <div class="flex flex-col gap-6">
     <PageHeader
       title="数据表格 Showcase"
-      description="展示全量 20 个列构造器、多模式筛选器、行内编辑、列固定、网格视图、汇总行与 CSV 导出（数据来自 MSW + faker 服务端）"
+      description="展示全量 20 个列构造器、多模式筛选器、行内编辑、列固定、网格视图、汇总行与服务端 Excel/CSV 导出（数据来自 MSW + faker 服务端）"
     >
       <template #actions>
         <Button type="button" variant="outline" size="sm" @click="handleReset">
@@ -191,7 +191,7 @@ async function handleReset() {
           :grouping-options="tableConfig.grouping"
           :grid-config="tableConfig.grid"
           :bulk-actions="bulkActions"
-          export-filename="showcase-services"
+          :server-export="{ resource: 'showcase/services', filename: 'showcase-services' }"
         />
       </TabsContent>
 

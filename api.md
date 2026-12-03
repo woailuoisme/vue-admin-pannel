@@ -424,3 +424,40 @@ X-RateLimit-Reset: 1756137600
   "expiresAt": "2026-11-30T10:45:00Z"
 }
 ```
+
+---
+
+## 11. 服务端表格 Excel/CSV 导出与分步导入契约
+
+### 11.1 同步流式导出
+
+`POST /v1/{resources}/export`
+
+请求体：
+
+```json
+{
+  "format": "xlsx",
+  "scope": "filtered",
+  "ids": ["prd_1"],
+  "search": "router",
+  "filters": { "status": "active" },
+  "sorting": [{ "id": "createdAt", "desc": true }],
+  "columns": [
+    { "key": "sku", "label": "SKU" },
+    { "key": "name", "label": "商品名称" }
+  ]
+}
+```
+
+- 响应状态码：`200 OK`，直接返回 `.xlsx`（`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`）或 UTF-8 BOM `.csv`（`text/csv;charset=utf-8`）二进制流，并在 `Content-Disposition` 头回传建议文件名。
+- 校验失败（如未勾选列或非法的范围/格式）返回 `422 VALIDATION_FAILED`。
+
+### 11.2 服务端分步导入与阻塞轮询任务
+
+1. **下载模板**：`GET /v1/{resources}/import/template?format=xlsx|csv` 返回带标准表头与示例行的高保真模板文件流。
+2. **上传与表头识别**：`POST /v1/{resources}/import/inspect`（`multipart/form-data`，字段名 `file`）返回 `{ fileToken, filename, fileSize, totalRows, headers, sampleRows, suggestedMapping }`。
+3. **预校验预览 (Dry-Run)**：`POST /v1/{resources}/import/dry-run` 传入 `{ fileToken, mapping, mode: "upsert" | "create" }`，返回 `{ validCount, errorCount, previewRows, errors }`。
+4. **启动导入任务**：`POST /v1/{resources}/import`（支持 `Idempotency-Key`）传入 `{ fileToken, mapping, mode }`，返回 `202 Accepted { jobId }`。
+5. **进度轮询**：`GET /v1/import-jobs/:jobId` 返回 `{ jobId, status: "queued" | "processing" | "completed" | "failed", total, processed, created, updated, failed, failureReportFilename?, errorMessage? }`。
+6. **失败行报告**：`GET /v1/import-jobs/:jobId/failures?format=xlsx|csv` 返回附带「失败原因」尾列的错误明细文件流。

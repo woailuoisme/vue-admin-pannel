@@ -1,6 +1,11 @@
 const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/
 const NUMERIC_STRING_RE = /^-?\d+(?:\.\d+)?$/
 
+/** 中和可能触发电子表格公式注入（Formula Injection）的前缀字符串 */
+export function neutralizeFormulaCell(raw: string): string {
+  return FORMULA_PREFIX_RE.test(raw) && !NUMERIC_STRING_RE.test(raw.trim()) ? `'${raw}` : raw
+}
+
 /** 转义单个 CSV 单元格并防御电子表格公式注入（Formula Injection） */
 export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) {
@@ -9,8 +14,7 @@ export function escapeCsvCell(value: unknown): string {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? String(value) : ''
   }
-  const raw = String(value)
-  const neutralized = FORMULA_PREFIX_RE.test(raw) && !NUMERIC_STRING_RE.test(raw.trim()) ? `'${raw}` : raw
+  const neutralized = neutralizeFormulaCell(String(value))
 
   if (/[",\r\n]/.test(neutralized)) {
     return `"${neutralized.replaceAll('"', '""')}"`

@@ -1,6 +1,8 @@
 import type { LngLatTuple, MapLocationPreset, MapTone } from '@/components/map'
 import { i18n } from '@/locales'
-import type { OrderDetail, OrderStatus } from './resource'
+
+export type TranslateFn = (key: string) => string
+import type { OrderDetail, OrderStatus } from './api'
 
 export interface HubGeoConfig {
   id: string
@@ -75,12 +77,12 @@ export const FULFILLMENT_HUBS: readonly HubGeoConfig[] = [
   },
 ]
 
-export function resolveHubGeo(hub: HubGeoConfig): ResolvedHubGeo {
+export function resolveHubGeo(hub: HubGeoConfig, translate: TranslateFn = (key) => i18n.global.t(key)): ResolvedHubGeo {
   return {
     ...hub,
-    label: i18n.global.t(hub.labelKey),
-    region: i18n.global.t(hub.regionKey),
-    address: i18n.global.t(hub.addressKey),
+    label: translate(hub.labelKey),
+    region: translate(hub.regionKey),
+    address: translate(hub.addressKey),
   }
 }
 
@@ -95,9 +97,9 @@ const CITY_MATCHERS: readonly { keywords: string[]; coordinates: LngLatTuple }[]
   { keywords: ['南京', 'nanjing', '鼓楼'], coordinates: [118.7969, 32.0603] },
 ]
 
-export function getLocationPresets(): readonly MapLocationPreset[] {
+export function getLocationPresets(translate: TranslateFn = (key) => i18n.global.t(key)): readonly MapLocationPreset[] {
   return FULFILLMENT_HUBS.map((hub) => {
-    const resolved = resolveHubGeo(hub)
+    const resolved = resolveHubGeo(hub, translate)
     return {
       id: resolved.id,
       label: resolved.label,
@@ -124,7 +126,10 @@ const STATUS_PROGRESS: Record<OrderStatus, number> = {
 }
 
 /** 根据订单收货地址及状态生成确定性仓库与履约路径 */
-export function resolveOrderLogisticsTrace(order: OrderDetail): OrderLogisticsTrace {
+export function resolveOrderLogisticsTrace(
+  order: OrderDetail,
+  translate: TranslateFn = (key) => i18n.global.t(key),
+): OrderLogisticsTrace {
   const normalizedAddr = order.shippingAddress.toLowerCase()
   const matchedCity = CITY_MATCHERS.find((entry) => entry.keywords.some((kw) => normalizedAddr.includes(kw)))
 
@@ -136,7 +141,7 @@ export function resolveOrderLogisticsTrace(order: OrderDetail): OrderLogisticsTr
     hash = (hash * 31 + order.id.charCodeAt(i)) % 997
   }
   const rawOriginHub = FULFILLMENT_HUBS[hash % 4] ?? FULFILLMENT_HUBS[0]!
-  const originHub = resolveHubGeo(rawOriginHub)
+  const originHub = resolveHubGeo(rawOriginHub, translate)
 
   // 构造平滑中间转运折线节点，呈现真实跨省公路/航路感
   const midLng = (originHub.coordinates[0] + destination[0]) / 2 + 0.35

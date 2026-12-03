@@ -8,7 +8,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createMemoryHistory, createRouter } from 'vue-router'
 import RealtimeStatusBadge from '@/components/layout/RealtimeStatusBadge.vue'
 import { resetInboxNotifications, useNotificationCenter } from '@/components/notification'
-import { resourceKeys } from '@/components/resource'
 import { useCentrifuge, useChannelSubscription } from '@/composables/useCentrifuge'
 import { useRealtimeBridge } from '@/composables/useRealtimeBridge'
 import RealtimeShowcaseView from '@/features/showcase/realtime/RealtimeShowcaseView.vue'
@@ -349,7 +348,7 @@ describe('Centrifuge WSS realtime integration', () => {
     })
 
     expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: [...resourceKeys.all('orders')],
+      queryKey: ['orders'],
     })
 
     await authStore.signOut()

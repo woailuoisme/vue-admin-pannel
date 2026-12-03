@@ -1,23 +1,14 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, useId, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { BellOff, Check, CheckCheck, Search, Trash2, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { ConfirmDialog, EmptyState } from '@/components/feedback'
 import { NotificationItem, useNotificationCenter, type NotificationStatus } from '@/components/notification'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -26,6 +17,7 @@ type ReadFilter = 'all' | 'unread'
 type StatusFilter = 'all' | NotificationStatus
 
 const { t } = useI18n()
+const selectAllId = useId()
 const {
   notifications,
   unreadCount,
@@ -263,17 +255,17 @@ function confirmClearAll() {
         </ToggleGroup>
 
         <div class="flex flex-wrap items-center gap-2">
-          <label
-            v-if="filteredItems.length > 0"
-            class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
-          >
+          <Field v-if="filteredItems.length > 0" orientation="horizontal" class="w-auto gap-2">
             <Checkbox
+              :id="selectAllId"
               :model-value="selectAllState"
               :aria-label="t('notificationsPage.selectAll')"
               @update:model-value="(val) => toggleSelectAll(Boolean(val))"
             />
-            <span>{{ t('notificationsPage.selectAll') }}</span>
-          </label>
+            <FieldLabel :for="selectAllId" class="cursor-pointer text-xs font-normal text-muted-foreground">
+              {{ t('notificationsPage.selectAll') }}
+            </FieldLabel>
+          </Field>
 
           <template v-if="selectedIds.size > 0">
             <Separator orientation="vertical" class="h-4" />
@@ -317,51 +309,40 @@ function confirmClearAll() {
         </NotificationItem>
       </div>
 
-      <Empty v-else class="border-0 py-16">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <BellOff />
-          </EmptyMedia>
-          <EmptyTitle>
-            {{
-              hasActiveFilters
-                ? t('notificationsPage.filteredEmptyTitle')
-                : readFilter === 'unread'
-                  ? t('notification.emptyUnreadTitle')
-                  : t('notification.emptyAllTitle')
-            }}
-          </EmptyTitle>
-          <EmptyDescription>
-            {{
-              hasActiveFilters
-                ? t('notificationsPage.filteredEmptyDesc')
-                : readFilter === 'unread'
-                  ? t('notification.emptyUnreadDesc')
-                  : t('notification.emptyAllDesc')
-            }}
-          </EmptyDescription>
-        </EmptyHeader>
-        <Button v-if="hasActiveFilters" type="button" variant="outline" size="sm" @click="resetFilters">
-          {{ t('notificationsPage.resetFilters') }}
-        </Button>
-      </Empty>
+      <EmptyState
+        v-else
+        :icon="BellOff"
+        :title="
+          hasActiveFilters
+            ? t('notificationsPage.filteredEmptyTitle')
+            : readFilter === 'unread'
+              ? t('notification.emptyUnreadTitle')
+              : t('notification.emptyAllTitle')
+        "
+        :description="
+          hasActiveFilters
+            ? t('notificationsPage.filteredEmptyDesc')
+            : readFilter === 'unread'
+              ? t('notification.emptyUnreadDesc')
+              : t('notification.emptyAllDesc')
+        "
+        class="border-0 py-16"
+      >
+        <template v-if="hasActiveFilters" #actions>
+          <Button type="button" variant="outline" size="sm" @click="resetFilters">
+            {{ t('notificationsPage.resetFilters') }}
+          </Button>
+        </template>
+      </EmptyState>
     </CardContent>
   </Card>
 
-  <AlertDialog v-model:open="clearConfirmOpen">
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{{ t('notificationsPage.clearConfirmTitle') }}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {{ t('notificationsPage.clearConfirmDescription') }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>{{ t('actions.cancel') }}</AlertDialogCancel>
-        <AlertDialogAction @click="confirmClearAll">
-          {{ t('notificationsPage.clearConfirmAction') }}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <ConfirmDialog
+    v-model:open="clearConfirmOpen"
+    :title="t('notificationsPage.clearConfirmTitle')"
+    :description="t('notificationsPage.clearConfirmDescription')"
+    :confirm-label="t('notificationsPage.clearConfirmAction')"
+    variant="destructive"
+    @confirm="confirmClearAll"
+  />
 </template>

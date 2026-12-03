@@ -101,7 +101,6 @@ export { useFilterDraft } from './filters/useFilterDraft'
 export type {
   BulkAction,
   ColumnBuilderLike,
-  CsvColumnDef,
   CustomFilterConfig,
   CustomFilterRenderContext,
   FilterBuilderLike,
@@ -132,7 +131,24 @@ export type {
   TableTabInput,
   TableViewMode,
 } from './types'
-export { deriveCsvColumnsFromTable, exportRowsToCsv, serializeRowsToCsv } from './utils/csv'
+export { deriveServerExportColumns } from './transfer/columns'
+export type {
+  TableExportColumnItem,
+  TableExportColumnOption,
+  TableExportFormat,
+  TableExportScope,
+  TableImportDryRunResult,
+  TableImportFieldSpec,
+  TableImportInspectResult,
+  TableImportJobProgress,
+  TableImportJobStatus,
+  TableImportMode,
+  TableImportValidationError,
+  TableImportWizardStep,
+  TableServerExportConfig,
+  TableServerExportPayload,
+  TableServerImportConfig,
+} from './transfer/types'
 export { executeClientQuery } from './utils/client-engine'
 export { computeSummaryValue, formatSummaryValue, type SummaryResult } from './utils/summary'
 

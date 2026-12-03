@@ -43,12 +43,8 @@ const routeTarget = computed(() => resolveActionValue(cfg.value.to, ctx.value))
 const resolvedVariant = computed(() => cfg.value.variant ?? defaultVariant)
 const resolvedSize = computed(() => cfg.value.size ?? defaultSize)
 
-async function handleTrigger() {
-  try {
-    await activeRunner.trigger(action, ctx.value)
-  } catch {
-    // Error presentation belongs to the action handler / mutation error pipeline
-  }
+function handleTrigger() {
+  void activeRunner.triggerSafe(action, ctx.value)
 }
 </script>
 

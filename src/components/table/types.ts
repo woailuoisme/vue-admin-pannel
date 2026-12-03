@@ -28,7 +28,6 @@ export interface TableColumnMeta<TData extends object = Record<string, unknown>>
   accessor?: (row: TData) => unknown
   summarizers?: readonly TableSummarizerConfig<TData>[]
   exportable?: boolean
-  exportValue?: (row: TData) => string | number | boolean | null | undefined
 }
 
 export interface ColumnBuilderLike<TData extends object = Record<string, unknown>> {
@@ -165,12 +164,6 @@ export interface TableEmptyStateConfig {
 }
 
 export type BulkAction = Action<readonly string[]>
-
-export interface CsvColumnDef<TData> {
-  key: string
-  header: string
-  accessor: (row: TData) => string | number | boolean | null | undefined
-}
 
 export type ServerFetcher<TData> = (params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<TData>>
 

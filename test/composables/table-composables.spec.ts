@@ -8,12 +8,12 @@ import {
   formatSummaryValue,
   parseTableQuery,
   parseTernaryChoice,
-  serializeRowsToCsv,
   serializeTernaryChoice,
   useBulkActions,
   useTablePreferences,
 } from '@/components/table'
 import { ApiError } from '@/lib/api-error'
+import { escapeCsvCell } from '@/lib/csv'
 import { formatUtcDateTime } from '@/lib/format'
 import { i18n } from '@/locales'
 
@@ -24,34 +24,12 @@ describe('DataTable composables, client engine, summaries & export utilities', (
     localStorage.clear()
   })
 
-  it('serializes CSV with UTF-8 BOM and proper quote/comma escaping', () => {
-    const csv = serializeRowsToCsv(
-      [
-        {
-          key: 'name',
-          header: '名称',
-          accessor: (row: { name: string; note: string }) => row.name,
-        },
-        {
-          key: 'note',
-          header: '备注',
-          accessor: (row: { name: string; note: string; delta: number }) => row.note,
-        },
-        {
-          key: 'delta',
-          header: '差值',
-          accessor: (row: { name: string; note: string; delta: number }) => row.delta,
-        },
-      ],
-      [
-        { name: '机械键盘, Pro', note: '包含"双引号"', delta: -42.5 },
-        { name: '=HYPERLINK("http://evil")', note: '+cmd|calc', delta: 10 },
-      ],
-    )
-
-    expect(csv.startsWith('\uFEFF名称,备注,差值\r\n')).toBe(true)
-    expect(csv).toContain('"机械键盘, Pro","包含""双引号""",-42.5')
-    expect(csv).toContain(`"'=HYPERLINK(""http://evil"")",'+cmd|calc,10`)
+  it('escapes CSV formula injection cells and formats UTC datetimes reliably', () => {
+    expect(escapeCsvCell('机械键盘, Pro')).toBe('"机械键盘, Pro"')
+    expect(escapeCsvCell('包含"双引号"')).toBe('"包含""双引号"""')
+    expect(escapeCsvCell(-42.5)).toBe('-42.5')
+    expect(escapeCsvCell('=HYPERLINK("http://evil")')).toBe(`"'=HYPERLINK(""http://evil"")"`)
+    expect(escapeCsvCell('+cmd|calc')).toBe("'+cmd|calc")
     expect(formatUtcDateTime('2026-01-15T00:30:00Z', 'zh-CN')).toContain('00:30')
     expect(formatUtcDateTime('2026-01-15T00:30:00Z', 'en-US')).toContain('01/15/2026')
   })

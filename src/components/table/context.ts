@@ -1,9 +1,9 @@
 import { inject, provide, type InjectionKey, type Ref } from 'vue'
 import type { BulkProgressState } from './composables/useBulkActions'
 import type { UseResourceTableReturn } from './composables/useResourceTable'
+import type { TableExportScope, TableServerExportConfig, TableServerImportConfig } from './transfer/types'
 import type {
   BulkAction,
-  CsvColumnDef,
   FiltersLayout,
   TableEmptyStateConfig,
   TableFilterConfig,
@@ -14,26 +14,30 @@ import type {
 
 export interface DataTableContext<TData extends object = Record<string, unknown>> {
   list: UseResourceTableReturn<TData>
-  searchPlaceholder?: () => string
-  tabs?: () => readonly TableTabConfig[]
+  searchPlaceholder: () => string
+  tabs: () => readonly TableTabConfig[]
   /** Unified filter definitions (Select, Ternary, QueryBuilder, Custom). */
-  filters?: () => readonly TableFilterConfig[]
-  filtersLayout?: () => FiltersLayout
-  inlineFilterOpen?: Readonly<Ref<boolean>>
-  setInlineFilterOpen?: (next: boolean) => void
-  inlineFilterPanelId?: string
-  groupingOptions?: () => readonly TableGroupingOption[]
-  gridConfig?: () => TableGridConfig<TData> | undefined
-  bulkActions?: () => readonly BulkAction[]
-  bulkPending?: () => boolean
-  bulkProgress?: () => BulkProgressState | undefined
-  onRowHover?: (row: TData) => void
-  onRowLeave?: () => void
-  exportColumns?: () => readonly CsvColumnDef<TData>[] | undefined
-  exportFilename?: () => string
-  emptyTitle?: () => string | undefined
-  emptyDescription?: () => string | undefined
-  emptyState?: () => TableEmptyStateConfig | undefined
+  filters: () => readonly TableFilterConfig[]
+  filtersLayout: () => FiltersLayout
+  inlineFilterOpen: Readonly<Ref<boolean>>
+  setInlineFilterOpen: (next: boolean) => void
+  inlineFilterPanelId: string
+  groupingOptions: () => readonly TableGroupingOption[]
+  gridConfig: () => TableGridConfig<TData> | undefined
+  bulkActions: () => readonly BulkAction[]
+  bulkPending: () => boolean
+  bulkProgress: () => BulkProgressState | undefined
+  onRowHover: (row: TData) => void
+  onRowLeave: () => void
+  serverExport: () => TableServerExportConfig | undefined
+  serverImport: () => TableServerImportConfig | undefined
+  canServerExport: () => boolean
+  canServerImport: () => boolean
+  openExportDialog: (scope?: TableExportScope) => void
+  openImportDialog: () => void
+  emptyTitle: () => string | undefined
+  emptyDescription: () => string | undefined
+  emptyState: () => TableEmptyStateConfig | undefined
   recordUrl?: (row: TData) => string | undefined
   onRowClick?: (row: TData) => void
 }

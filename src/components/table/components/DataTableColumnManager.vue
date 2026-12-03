@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { ArrowDown, ArrowUp, Columns3 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
@@ -12,6 +13,8 @@ import { resolveColumnLabel } from '../utils/summary'
 
 const ctx = useDataTableContext()
 const { t } = useI18n()
+const baseId = useId()
+const pinActionsId = useId()
 
 const manageableColumns = computed(() => {
   const leafCols = ctx.list.table.getAllLeafColumns().filter((col) => col.id !== 'select' && col.id !== 'actions')
@@ -59,14 +62,17 @@ function togglePinActionsEnd(pinned: boolean) {
             :key="column.id"
             class="flex items-center justify-between gap-2 rounded-md px-1 py-1 hover:bg-muted/60"
           >
-            <label class="flex flex-1 cursor-pointer items-center gap-2 text-sm">
+            <Field orientation="horizontal" class="min-w-0 flex-1 gap-2">
               <Checkbox
+                :id="`${baseId}-${column.id}`"
                 :model-value="column.getIsVisible()"
                 :disabled="!column.getCanHide()"
                 @update:model-value="(val) => column.toggleVisibility(Boolean(val))"
               />
-              <span class="truncate">{{ resolveColumnLabel(column) }}</span>
-            </label>
+              <FieldLabel :for="`${baseId}-${column.id}`" class="cursor-pointer truncate text-sm font-normal">
+                {{ resolveColumnLabel(column) }}
+              </FieldLabel>
+            </Field>
             <div class="flex items-center gap-0.5">
               <Button
                 variant="ghost"
@@ -91,14 +97,17 @@ function togglePinActionsEnd(pinned: boolean) {
         </div>
         <template v-if="actionsColumnRef?.getCanPin()">
           <Separator />
-          <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
-            <span>{{ t('table.pinActions') }}</span>
+          <Field orientation="horizontal" class="justify-between gap-2">
+            <FieldLabel :for="pinActionsId" class="cursor-pointer text-sm font-normal">
+              {{ t('table.pinActions') }}
+            </FieldLabel>
             <Switch
+              :id="pinActionsId"
               :model-value="isActionsPinnedEnd"
               :aria-label="t('table.pinActions')"
               @update:model-value="togglePinActionsEnd"
             />
-          </label>
+          </Field>
         </template>
       </div>
     </PopoverContent>

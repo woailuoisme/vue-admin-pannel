@@ -7,7 +7,7 @@ import {
   presentRatingValue,
   presentSparklineValue,
 } from '@/components/display'
-import { centsToDecimalString, formatCurrencyCents, formatNumber } from '@/lib/format'
+import { formatCurrencyCents, formatNumber } from '@/lib/format'
 import type { DeepKeyOf } from '@/lib/path'
 import { i18n } from '@/locales'
 import type { SummaryType, TableSummarizerConfig } from '../types'
@@ -229,19 +229,6 @@ export class MoneyColumn<TData extends object = Record<string, unknown>, TValue 
         return formatCurrencyCents(minorCents, activeLocale, this.currencyCode)
       },
     })
-  }
-
-  protected override getExportFormatter() {
-    if (this.exportValueFn) return this.exportValueFn
-    return (row: TData) => {
-      const value = this.resolveRawValue(row)
-      const num = typeof value === 'number' ? value : Number(value)
-      if (value === null || value === undefined || value === '' || !Number.isFinite(num)) {
-        return ''
-      }
-      const minorCents = this.isCents ? num : Math.round(num * 100)
-      return centsToDecimalString(minorCents)
-    }
   }
 
   protected renderCell(row: TData, value: TValue): VNodeChild {

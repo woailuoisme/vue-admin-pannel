@@ -7,11 +7,11 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { BackToTop, NetworkStatusBanner } from '@/components/feedback'
 import { AppCommandPalette, AppSidebar, AppSidebarUserMenu, AppTopbar, provideSidebarNav } from '@/components/layout'
 import { flattenNavLeafItems, resolveNavigationTree, type AppNavigationSchema } from '@/components/layout'
-import { createResourcePlugin, defineResource, type DataProvider } from '@/components/resource'
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import DefaultLayout from '@/layouts/default.vue'
-import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
+import { defineResourceMeta } from '@/lib/resource-meta'
 import { i18n } from '@/locales'
+import { caslPlugin, resetAbilityRules, updateAbilityRules } from '@/plugins/casl'
 import { appScrollBehavior, scrollPageTopIfSamePath } from '@/router/scroll'
 import { useAuthStore } from '@/stores/auth'
 
@@ -27,10 +27,11 @@ function createTestRouter() {
 }
 
 function createSampleResource(
-  getListSpy: (res: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<unknown>>,
+  searchSpy: (query: string, limit: number, signal?: AbortSignal) => Promise<Array<{ id: string; name: string }>>,
 ) {
-  const resource = defineResource<{ id: string; name: string }>({
+  return defineResourceMeta<{ id: string; name: string }>({
     name: 'products',
+    routes: { list: '/products' },
     meta: {
       icon: Package,
       label: () => '商品管理',
@@ -38,31 +39,23 @@ function createSampleResource(
     },
     globalSearch: {
       groupLabel: () => '商品',
+      search: searchSpy,
       getTitle: (r) => r.name,
       getTo: (r) => `/products?search=${r.id}`,
     },
-    table: { columns: () => [] },
   })
-
-  const dataProvider: DataProvider = {
-    getList: (res, params, signal) => getListSpy(res, params, signal) as Promise<PaginatedResponse<never>>,
-    getOne: async () => ({}) as never,
-    create: async () => ({}) as never,
-    update: async () => ({}) as never,
-    deleteOne: async () => {},
-  }
-
-  return { resource, dataProvider }
 }
 
 describe('Modular layout shell (src/components/layout + default.vue)', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    resetAbilityRules()
   })
 
   afterEach(() => {
     vi.useRealTimers()
     localStorage.clear()
+    resetAbilityRules()
     vi.restoreAllMocks()
   })
 
@@ -153,22 +146,21 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await router.push('/')
     await router.isReady()
 
-    const getListSpy = vi.fn<(res: string, params: ListQueryParams) => Promise<PaginatedResponse<unknown>>>(
-      async () => ({
-        items: [{ id: 'p1', name: 'Pro Keyboard' }],
-        meta: { page: 1, pageSize: 4, total: 1, totalPages: 1 },
-      }),
-    )
-    const { resource, dataProvider } = createSampleResource(getListSpy)
+    updateAbilityRules([{ action: 'list', subject: 'products' }])
+    const searchSpy = vi.fn<
+      (query: string, limit: number, signal?: AbortSignal) => Promise<Array<{ id: string; name: string }>>
+    >(async () => [{ id: 'p1', name: 'Pro Keyboard' }])
+    const resource = createSampleResource(searchSpy)
 
     const wrapper = mount(AppCommandPalette, {
       props: {
         open: true,
         navItems: [{ title: '数据概览', to: '/', icon: Package, order: 0 }],
+        searchResources: [resource],
       },
       attachTo: document.body,
       global: {
-        plugins: [i18n, router, createResourcePlugin({ dataProvider, resources: [resource] })],
+        plugins: [i18n, router, caslPlugin],
       },
     })
     await flushPromises()
@@ -182,11 +174,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await vi.advanceTimersByTimeAsync(180)
     await flushPromises()
 
-    expect(getListSpy).toHaveBeenCalledWith(
-      'products',
-      { page: 1, pageSize: 4, search: 'Keyboard' },
-      expect.any(AbortSignal),
-    )
+    expect(searchSpy).toHaveBeenCalledWith('Keyboard', 4, expect.any(AbortSignal))
     expect(document.body.textContent).toContain('Pro Keyboard')
 
     await wrapper.setProps({ open: false })
@@ -200,11 +188,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await router.push('/products')
     await router.isReady()
 
-    const getListSpy = vi.fn<() => Promise<PaginatedResponse<unknown>>>(async () => ({
-      items: [],
-      meta: { page: 1, pageSize: 4, total: 0, totalPages: 0 },
-    }))
-    const { resource, dataProvider } = createSampleResource(getListSpy)
+    updateAbilityRules([{ action: 'manage', subject: 'all' }])
 
     const authStore = useAuthStore()
     authStore.user = {
@@ -220,12 +204,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
 
     const wrapper = mount(DefaultLayout, {
       global: {
-        plugins: [
-          i18n,
-          router,
-          [VueQueryPlugin, { queryClient }],
-          createResourcePlugin({ dataProvider, resources: [resource] }),
-        ],
+        plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin],
         stubs: {
           TopProgressBar: true,
         },
@@ -233,7 +212,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('商品管理')
+    expect(wrapper.text()).toContain('产品管理')
     expect(wrapper.text()).toContain('只读演示模式')
     expect(wrapper.find('[data-test="route-body"]').text()).toBe('Products')
     expect(wrapper.find('[data-slot="sidebar-inset"]').classes()).toContain('min-w-0')
@@ -260,11 +239,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await router.push('/')
     await router.isReady()
 
-    const getListSpy = vi.fn<() => Promise<PaginatedResponse<unknown>>>(async () => ({
-      items: [],
-      meta: { page: 1, pageSize: 4, total: 0, totalPages: 0 },
-    }))
-    const { resource, dataProvider } = createSampleResource(getListSpy)
+    const resource = createSampleResource(async () => [])
 
     // 1. Permission pruning filters out denied resources and empty parent groups
     const testSchema: AppNavigationSchema = {
@@ -290,6 +265,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     expect(allowedResult.groups[0]?.items[0]?.children[0]?.title).toBe('商品管理')
 
     // 2. Mount DefaultLayout at '/' -> showcase branch starts collapsed (defaultOpen: false)
+    updateAbilityRules([{ action: 'manage', subject: 'all' }])
     const authStore = useAuthStore()
     authStore.user = {
       id: 'u1',
@@ -305,12 +281,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     const wrapper = mount(DefaultLayout, {
       attachTo: document.body,
       global: {
-        plugins: [
-          i18n,
-          router,
-          [VueQueryPlugin, { queryClient }],
-          createResourcePlugin({ dataProvider, resources: [resource] }),
-        ],
+        plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin],
         stubs: { TopProgressBar: true },
       },
     })
@@ -348,13 +319,11 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     await router.push('/')
     await router.isReady()
 
-    const getListSpy = vi.fn<(res: string, params: ListQueryParams) => Promise<PaginatedResponse<unknown>>>(
-      async () => ({
-        items: [{ id: 'p1', name: 'Pro Keyboard' }],
-        meta: { page: 1, pageSize: 4, total: 1, totalPages: 1 },
-      }),
-    )
-    const { resource, dataProvider } = createSampleResource(getListSpy)
+    updateAbilityRules([{ action: 'list', subject: 'products' }])
+    const searchSpy = vi.fn<() => Promise<Array<{ id: string; name: string }>>>(async () => [
+      { id: 'p1', name: 'Pro Keyboard' },
+    ])
+    const resource = createSampleResource(searchSpy)
 
     const schema: AppNavigationSchema = {
       groups: [
@@ -385,10 +354,11 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       props: {
         open: true,
         navItems,
+        searchResources: [resource],
       },
       attachTo: document.body,
       global: {
-        plugins: [i18n, router, createResourcePlugin({ dataProvider, resources: [resource] })],
+        plugins: [i18n, router, caslPlugin],
       },
     })
     await flushPromises()

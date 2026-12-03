@@ -3,16 +3,12 @@ import { Package, ShoppingCart, Users } from '@lucide/vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  createResourcePlugin,
-  defineResource,
-  useResourceGlobalSearch,
-  useResourceMutations,
-  type DataProvider,
-} from '@/components/resource'
 import { TextColumn, useBulkActions, useResourceTable } from '@/components/table'
+import { useCrudMutations } from '@/composables/useCrudMutations'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
+import { useGlobalSearch } from '@/composables/useGlobalSearch'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
+import { defineResourceMeta } from '@/lib/resource-meta'
 import { i18n } from '@/locales'
 
 const { mockToastSuccess, mockToastError } = vi.hoisted(() => ({
@@ -46,23 +42,10 @@ function createListResponse<T>(items: T[], page = 1, total = 20, pageSize = 10):
   }
 }
 
-function createMockDataProvider(spies?: {
-  getList?: (resource: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<unknown>>
-  getOne?: (resource: string, id: string, signal?: AbortSignal) => Promise<unknown>
-  create?: (resource: string, payload: unknown) => Promise<unknown>
-  update?: (resource: string, id: string, data: unknown) => Promise<unknown>
-  deleteOne?: (resource: string, id: string) => Promise<void>
-}): DataProvider {
-  return {
-    getList: (resource, params, signal) =>
-      (spies?.getList?.(resource, params, signal) ?? Promise.resolve(createListResponse([]))) as Promise<
-        PaginatedResponse<never>
-      >,
-    getOne: (resource, id, signal) => (spies?.getOne?.(resource, id, signal) ?? Promise.resolve({})) as Promise<never>,
-    create: (resource, payload) => (spies?.create?.(resource, payload) ?? Promise.resolve({})) as Promise<never>,
-    update: (resource, id, data) => (spies?.update?.(resource, id, data) ?? Promise.resolve({})) as Promise<never>,
-    deleteOne: (resource, id) => spies?.deleteOne?.(resource, id) ?? Promise.resolve(),
-  }
+const productKeys = {
+  all: ['products'] as const,
+  lists: ['products', 'list'] as const,
+  detail: (id: string) => ['products', 'detail', id] as const,
 }
 
 describe('UX Pacer & Query composables', () => {
@@ -122,20 +105,19 @@ describe('UX Pacer & Query composables', () => {
     queryClient.setQueryData(detailKey, initialRow)
 
     let resolvePatch!: (value: DemoRow) => void
-    const updateMock = vi.fn<(res: string, id: string, data: unknown) => Promise<DemoRow>>(
+    const updateMock = vi.fn<(id: string, data: unknown) => Promise<DemoRow>>(
       () =>
         new Promise<DemoRow>((resolve) => {
           resolvePatch = resolve
         }),
     )
-    const dataProvider = createMockDataProvider({ update: updateMock })
 
-    let patcher!: ReturnType<typeof useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>>
+    let patcher!: ReturnType<typeof useCrudMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>>
     const Host = defineComponent({
       setup() {
-        patcher = useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>({
-          resource: 'products',
-          dataProvider,
+        patcher = useCrudMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>({
+          keys: productKeys,
+          updateFn: updateMock,
         })
         return {}
       },
@@ -174,7 +156,7 @@ describe('UX Pacer & Query composables', () => {
     updateMock.mockResolvedValueOnce({ id: 'p1', name: 'Keyboard', status: 'active' })
     toastOptions.action?.onClick()
     await vi.waitFor(() => {
-      expect(updateMock).toHaveBeenLastCalledWith('products', 'p1', { status: 'active' })
+      expect(updateMock).toHaveBeenLastCalledWith('p1', { status: 'active' })
     })
     await vi.waitFor(() => {
       expect(queryClient.getQueryData<PaginatedResponse<DemoRow>>(listKey)?.items[0]?.status).toBe('active')
@@ -207,7 +189,7 @@ describe('UX Pacer & Query composables', () => {
 
     let rejectA!: (err: Error) => void
     let resolveB!: (row: DemoRow) => void
-    const updateMock = vi.fn<(res: string, id: string, data: unknown) => Promise<DemoRow>>((_res, id) => {
+    const updateMock = vi.fn<(id: string, data: unknown) => Promise<DemoRow>>((id) => {
       if (id === 'p1') {
         return new Promise<DemoRow>((_resFn, rej) => {
           rejectA = rej
@@ -217,14 +199,13 @@ describe('UX Pacer & Query composables', () => {
         resolveB = res
       })
     })
-    const dataProvider = createMockDataProvider({ update: updateMock })
 
-    let patcher!: ReturnType<typeof useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>>
+    let patcher!: ReturnType<typeof useCrudMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>>
     const Host = defineComponent({
       setup() {
-        patcher = useResourceMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>({
-          resource: 'products',
-          dataProvider,
+        patcher = useCrudMutations<DemoRow, Partial<DemoRow>, { status: 'draft' | 'active' }>({
+          keys: productKeys,
+          updateFn: updateMock,
         })
         return {}
       },
@@ -355,22 +336,24 @@ describe('UX Pacer & Query composables', () => {
     hostWrapper.unmount()
   })
 
-  it('debounces concurrent cross-entity search in useResourceGlobalSearch and resets cleanly', async () => {
-    const getListMock = vi.fn<
-      (resource: string, params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<unknown>>
-    >(async (resource) => {
-      if (resource === 'orders') {
-        return createListResponse([{ id: 'o1', orderNo: 'ORD-100', customerName: 'Alice' }], 1, 1, 4)
-      }
-      if (resource === 'products') {
-        return createListResponse([{ id: 'p1', sku: 'SKU-1', name: 'Mouse' }], 1, 1, 4)
-      }
-      return createListResponse([{ id: 'u1', name: 'Bob', email: 'bob@example.com' }], 1, 1, 4)
-    })
-    const dataProvider = createMockDataProvider({ getList: getListMock })
+  it('debounces concurrent cross-entity search in useGlobalSearch and resets cleanly', async () => {
+    const searchOrdersSpy = vi.fn<
+      (
+        q: string,
+        limit: number,
+        signal?: AbortSignal,
+      ) => Promise<Array<{ id: string; orderNo: string; customerName: string }>>
+    >(async () => [{ id: 'o1', orderNo: 'ORD-100', customerName: 'Alice' }])
+    const searchProductsSpy = vi.fn<() => Promise<Array<{ id: string; sku: string; name: string }>>>(async () => [
+      { id: 'p1', sku: 'SKU-1', name: 'Mouse' },
+    ])
+    const searchUsersSpy = vi.fn<() => Promise<Array<{ id: string; name: string; email: string }>>>(async () => [
+      { id: 'u1', name: 'Bob', email: 'bob@example.com' },
+    ])
 
-    const ordersRes = defineResource<{ id: string; orderNo: string; customerName: string }>({
+    const ordersRes = defineResourceMeta<{ id: string; orderNo: string; customerName: string }>({
       name: 'orders',
+      routes: { list: '/orders', show: (id) => `/orders/${id}` },
       meta: {
         icon: ShoppingCart,
         label: () => 'Orders',
@@ -378,14 +361,15 @@ describe('UX Pacer & Query composables', () => {
       },
       globalSearch: {
         groupLabel: () => 'Orders',
+        search: searchOrdersSpy,
         getTitle: (r) => r.orderNo,
         getSubtitle: (r) => r.customerName,
         getTo: (r) => `/orders/${r.id}`,
       },
-      table: { columns: () => [] },
     })
-    const productsRes = defineResource<{ id: string; sku: string; name: string }>({
+    const productsRes = defineResourceMeta<{ id: string; sku: string; name: string }>({
       name: 'products',
+      routes: { list: '/products' },
       meta: {
         icon: Package,
         label: () => 'Products',
@@ -393,14 +377,15 @@ describe('UX Pacer & Query composables', () => {
       },
       globalSearch: {
         groupLabel: () => 'Products',
+        search: searchProductsSpy,
         getTitle: (r) => r.name,
         getSubtitle: (r) => r.sku,
         getTo: (r) => `/products?search=${r.sku}`,
       },
-      table: { columns: () => [] },
     })
-    const usersRes = defineResource<{ id: string; name: string; email: string }>({
+    const usersRes = defineResourceMeta<{ id: string; name: string; email: string }>({
       name: 'users',
+      routes: { list: '/users' },
       meta: {
         icon: Users,
         label: () => 'Users',
@@ -408,17 +393,20 @@ describe('UX Pacer & Query composables', () => {
       },
       globalSearch: {
         groupLabel: () => 'Users',
+        search: searchUsersSpy,
         getTitle: (r) => r.name,
         getSubtitle: (r) => r.email,
         getTo: (r) => `/users?search=${r.email}`,
       },
-      table: { columns: () => [] },
     })
 
-    let commandSearch!: ReturnType<typeof useResourceGlobalSearch>
+    let commandSearch!: ReturnType<typeof useGlobalSearch>
     const Host = defineComponent({
       setup() {
-        commandSearch = useResourceGlobalSearch()
+        commandSearch = useGlobalSearch({
+          resources: [ordersRes, productsRes, usersRes],
+          canList: () => true,
+        })
         return {}
       },
       template: '<div />',
@@ -426,24 +414,18 @@ describe('UX Pacer & Query composables', () => {
 
     const searchHostWrapper = mount(Host, {
       global: {
-        plugins: [
-          i18n,
-          createResourcePlugin({
-            dataProvider,
-            resources: [ordersRes, productsRes, usersRes],
-          }),
-        ],
+        plugins: [i18n],
       },
     })
 
     commandSearch.keyword.value = 'ORD'
     await nextTick()
-    expect(getListMock).not.toHaveBeenCalled()
+    expect(searchOrdersSpy).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(180)
     await Promise.resolve()
 
-    expect(getListMock).toHaveBeenCalledWith('orders', { page: 1, pageSize: 4, search: 'ORD' }, expect.any(AbortSignal))
+    expect(searchOrdersSpy).toHaveBeenCalledWith('ORD', 4, expect.any(AbortSignal))
     expect(commandSearch.groups.value).toHaveLength(3)
     expect(commandSearch.groups.value[0]?.items[0]?.title).toBe('ORD-100')
 

@@ -1,11 +1,9 @@
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
-import { createResourcePlugin, createRestDataProvider } from '@/components/resource'
 import { isApiError } from '@/lib/api-error'
 import { i18n } from '@/locales'
-import { appAbility, caslPlugin, createCaslAccessControlProvider } from '@/plugins/casl'
-import { appResources } from '@/resources'
+import { caslPlugin } from '@/plugins/casl'
 
 import App from './App.vue'
 import router from './router'
@@ -37,13 +35,6 @@ async function bootstrap() {
   app.use(createPinia())
   app.use(VueQueryPlugin, { queryClient })
   app.use(caslPlugin)
-  app.use(
-    createResourcePlugin({
-      dataProvider: createRestDataProvider(),
-      accessControlProvider: createCaslAccessControlProvider(appAbility),
-      resources: appResources,
-    }),
-  )
   app.use(i18n)
   app.use(router)
 

@@ -1,5 +1,12 @@
 export { Action, resolveActionValue, type ActionTextOrFn } from './Action'
+export {
+  createBulkDeleteAction,
+  createDeleteAction,
+  type BulkDeleteActionOptions,
+  type DeleteActionOptions,
+} from './delete-action'
 export { default as ActionButton } from './ActionButton.vue'
+export { default as ActionDropdownItems, type ResolvedDropdownActionItem } from './ActionDropdownItems.vue'
 export { default as ActionGroup } from './ActionGroup.vue'
 export { default as ActionModalHost } from './ActionModalHost.vue'
 export { provideActionRunner, tryUseActionRunner, useActionScope, useScopedActionRunner } from './context'
