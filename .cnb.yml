@@ -18,7 +18,7 @@ $:
             VERSION="${CNB_BRANCH##*/}"
 
             docker buildx build \
-              --platform linux/amd64 \
+              --platform linux/amd64,linux/arm64 \
               --pull \
               --build-arg APP_VERSION="${VERSION}" \
               --cache-from type=registry,ref="${REGISTRY}:cache" \
@@ -55,5 +55,5 @@ $:
               --pull \
               --cache-from type=registry,ref="${REGISTRY}:cache" \
               --cache-to type=registry,ref="${REGISTRY}:cache,mode=max,image-manifest=true,oci-mediatypes=true" \
-              -t "${REGISTRY}:stable" \
+              -t "${REGISTRY}:edge" \
               --push .
