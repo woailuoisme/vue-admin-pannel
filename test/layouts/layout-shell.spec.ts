@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter, NavigationFailureType } from 'vue-ro
 import { BackToTop, NetworkStatusBanner } from '@/components/feedback'
 import {
   AppCommandPalette,
+  AppPreferencesActions,
   AppSidebar,
   AppSidebarUserMenu,
   AppTopbar,
@@ -15,9 +16,11 @@ import {
   isNavRouteActive,
   provideSidebarNav,
   resolveNavigationTree,
+  THEME_PRESET_STORAGE_KEY,
   useAppNavigation,
   type AppNavigationSchema,
 } from '@/components/layout'
+import ProfilePreferencesTab from '@/features/profile/ProfilePreferencesTab.vue'
 import { notify } from '@/components/notification'
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import DefaultLayout from '@/layouts/default.vue'
@@ -386,7 +389,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     const headingTexts = Array.from(document.body.querySelectorAll('[data-slot="command-group-heading"]')).map((el) =>
       el.textContent?.trim(),
     )
-    expect(headingTexts).toEqual(['控制台模块1', '商品中心1', '组件演示1', '账户与通知1', '快捷操作2'])
+    expect(headingTexts).toEqual(['控制台模块1', '商品中心1', '组件演示1', '账户与通知1', '快捷操作6'])
 
     expect(document.body.querySelectorAll('[data-slot="command-separator"]').length).toBeGreaterThanOrEqual(4)
     const productItem = Array.from(document.body.querySelectorAll('[data-slot="command-item"]')).find((el) =>
@@ -937,5 +940,49 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       expect(notifyErrorSpy).toHaveBeenCalledWith('Guard blocked')
     })
     menuWrapper.unmount()
+  })
+
+  it('switches and syncs theme CSS presets across AppPreferencesActions and ProfilePreferencesTab', async () => {
+    localStorage.setItem(THEME_PRESET_STORAGE_KEY, 'invalid-preset')
+
+    const Host = {
+      components: { AppPreferencesActions, ProfilePreferencesTab },
+      template: '<div><AppPreferencesActions /><ProfilePreferencesTab /></div>',
+    }
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    try {
+      // Invalid persisted preset safely falls back to default (no data-theme attribute)
+      expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+
+      // Switch via ProfilePreferencesTab ToggleGroup -> updates data-theme & persists
+      await wrapper.get('[data-theme-preset="claude"]').trigger('click')
+      await flushPromises()
+      expect(document.documentElement.dataset.theme).toBe('claude')
+      expect(localStorage.getItem(THEME_PRESET_STORAGE_KEY)).toBe('claude')
+
+      // Switch via AppPreferencesActions DropdownMenu -> updates data-theme & syncs back
+      await wrapper.get('[data-test="theme-preset-trigger"]').trigger('click')
+      await flushPromises()
+      const twitterItem = document.body.querySelector('[data-theme-option="twitter"]') as HTMLElement | null
+      expect(twitterItem).not.toBeNull()
+      twitterItem!.click()
+      await flushPromises()
+      expect(document.documentElement.dataset.theme).toBe('twitter')
+      expect(localStorage.getItem(THEME_PRESET_STORAGE_KEY)).toBe('twitter')
+
+      // Returning to default removes data-theme cleanly
+      await wrapper.get('[data-theme-preset="default"]').trigger('click')
+      await flushPromises()
+      expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+    } finally {
+      document.documentElement.removeAttribute('data-theme')
+      document.documentElement.classList.remove('dark')
+      wrapper.unmount()
+    }
   })
 })

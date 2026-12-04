@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch, type Component } from 'vue'
 import { useMagicKeys } from '@vueuse/core'
-import { Languages, Moon, Search, Sun } from '@lucide/vue'
+import { Languages, Moon, Palette, Search, Sun } from '@lucide/vue'
 import { ListboxFilter } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -48,7 +48,13 @@ const { navItems, searchResources } = defineProps<{
 
 const router = useRouter()
 const { t } = useI18n()
-const { isDark: isDarkMode, toggleTheme } = useThemeToggle()
+const {
+  isDark: isDarkMode,
+  toggleTheme,
+  preset: activePreset,
+  presets: themePresets,
+  setThemePreset,
+} = useThemeToggle()
 const commandSearch = useGlobalSearch({ resources: () => searchResources ?? appResources })
 
 watch(open, (isOpen) => {
@@ -145,6 +151,25 @@ const actionCommandGroup = computed<PaletteGroup | null>(() => {
       icon: isDarkMode.value ? Sun : Moon,
       onSelect: handleToggleTheme,
     })
+  }
+
+  for (const item of themePresets) {
+    const presetName = t(item.labelKey)
+    const presetLabel = t('nav.commandSwitchThemePreset', { name: presetName })
+    const searchTarget = `${presetLabel} theme ${item.value}`.toLowerCase()
+    if (!q || searchTarget.includes(q)) {
+      items.push({
+        key: `action-theme-preset-${item.value}`,
+        value: searchTarget,
+        label: presetLabel,
+        icon: Palette,
+        badge: activePreset.value === item.value ? t('nav.commandActive') : undefined,
+        onSelect: () => {
+          setThemePreset(item.value)
+          open.value = false
+        },
+      })
+    }
   }
 
   const toggleLocaleLabel = t('nav.commandToggleLocale')

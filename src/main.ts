@@ -8,6 +8,7 @@ import { caslPlugin } from '@/plugins/casl'
 import App from './App.vue'
 import router from './router'
 import './style.css'
+import './styles/theme/index.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {

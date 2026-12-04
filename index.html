@@ -5,6 +5,18 @@
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>%VITE_APP_TITLE%</title>
+    <script>
+      try {
+        var preset = localStorage.getItem('vue-admin:theme-preset');
+        if (preset && preset !== 'default' && /^[a-z0-9-]+$/.test(preset)) {
+          document.documentElement.dataset.theme = preset;
+        }
+        var scheme = localStorage.getItem('vueuse-color-scheme');
+        if (scheme === 'dark' || ((!scheme || scheme === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

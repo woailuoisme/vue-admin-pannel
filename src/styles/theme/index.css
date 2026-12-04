@@ -1,0 +1,57 @@
+@import './claude.css';
+@import './supabase.css';
+@import './twitter.css';
+
+/* 将主题覆盖归位到对应的 Tailwind v4 @layer 中，确保不抢占 hover:/focus: 等交互状态类 */
+@layer base {
+  :where(:root[data-theme]) body {
+    font-family: var(--theme-font-sans);
+    letter-spacing: var(--tracking-normal, 0em);
+  }
+}
+
+@layer utilities {
+  :where(:root[data-theme]) .font-sans {
+    font-family: var(--theme-font-sans);
+  }
+
+  :where(:root[data-theme]) .font-serif {
+    font-family: var(--theme-font-serif);
+  }
+
+  :where(:root[data-theme]) .font-mono {
+    font-family: var(--theme-font-mono);
+  }
+
+  :where(:root[data-theme]) .shadow-2xs {
+    --tw-shadow: var(--theme-shadow-2xs);
+  }
+
+  :where(:root[data-theme]) .shadow-xs {
+    --tw-shadow: var(--theme-shadow-xs);
+  }
+
+  :where(:root[data-theme]) .shadow-sm {
+    --tw-shadow: var(--theme-shadow-sm);
+  }
+
+  :where(:root[data-theme]) .shadow {
+    --tw-shadow: var(--theme-shadow);
+  }
+
+  :where(:root[data-theme]) .shadow-md {
+    --tw-shadow: var(--theme-shadow-md);
+  }
+
+  :where(:root[data-theme]) .shadow-lg {
+    --tw-shadow: var(--theme-shadow-lg);
+  }
+
+  :where(:root[data-theme]) .shadow-xl {
+    --tw-shadow: var(--theme-shadow-xl);
+  }
+
+  :where(:root[data-theme]) .shadow-2xl {
+    --tw-shadow: var(--theme-shadow-2xl);
+  }
+}
