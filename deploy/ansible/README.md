@@ -1,6 +1,6 @@
 # Ansible CD (`deploy/ansible`)
 
-面向 `vue-admin` 的纯 CD 发布编排，统一复用仓库内现有的 [docker-compose.prd.yml](../compose/docker-compose.prd.yml) 与 [deploy/helm](../helm)，零冗余模板、零第三方 Collection 依赖（仅需 `ansible-core`）。
+Collection 依赖（仅需 `ansible-core`）。
 
 ## 目录结构
 

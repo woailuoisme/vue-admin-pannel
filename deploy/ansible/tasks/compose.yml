@@ -6,10 +6,10 @@
     state: directory
     mode: '0755'
 
-- name: 2. Sync docker-compose.prd.yml to target VPS
+- name: 2. Sync docker-compose.yml to target VPS
   ansible.builtin.copy:
-    src: '{{ playbook_dir }}/../compose/docker-compose.prd.yml'
-    dest: '{{ compose_app_dir }}/docker-compose.prd.yml'
+    src: '{{ playbook_dir }}/../compose/docker-compose.yml'
+    dest: '{{ compose_app_dir }}/docker-compose.yml'
     mode: '0644'
 
 - name: 3. Write Compose image environment file
@@ -51,7 +51,7 @@
       - -p
       - '{{ compose_project_name }}'
       - -f
-      - '{{ compose_app_dir }}/docker-compose.prd.yml'
+      - '{{ compose_app_dir }}/docker-compose.yml'
       - up
       - -d
       - --pull
