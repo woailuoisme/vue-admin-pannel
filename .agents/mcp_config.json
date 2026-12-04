@@ -11,6 +11,10 @@
     "unovis": {
       "command": "npx",
       "args": ["-y", "@unovis/mcp"]
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest", "--isolated"]
     }
   }
 }

@@ -1,14 +1,15 @@
 services:
   vue-admin:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/v1}
-        VITE_ENABLE_MOCK: ${VITE_ENABLE_MOCK:-true}
-    image: vue-admin:latest
+    image: docker.cnb.cool/ailuoga/vue-admin:latest
     container_name: vue-admin
-    pull_policy: build
+    env_file:
+      - .env.production
     ports:
-      - '${PORT:-8080}:8080'
+      - '8389:8080'
     restart: unless-stopped
+    networks:
+      - frontend
+
+networks:
+  frontend:
+    external: true
