@@ -8,7 +8,7 @@ import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Toggle } from '@/components/ui/toggle'
-import { sanitizeLinkUrl } from '@/lib/upload'
+import { sanitizeLinkUrl } from '@/lib/url'
 
 const { editor, disabled = false } = defineProps<{
   editor: Editor

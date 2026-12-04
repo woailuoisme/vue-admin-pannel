@@ -2,7 +2,7 @@ import { http as mswHttp, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type ApiError, isApiError } from '@/lib/api-error'
-import { http, registerHttpAuthHandlers } from '@/lib/http'
+import { http, httpDownload, registerHttpAuthHandlers } from '@/lib/http'
 
 const server = setupServer()
 
@@ -171,5 +171,25 @@ describe('http client (api.md §3 & §5)', () => {
     expect(postAttempts).toBe(2)
     expect(seenPostKeys[0]).toHaveLength(36)
     expect(seenPostKeys[0]).toBe(seenPostKeys[1])
+  })
+
+  it('preserves Accept: */* on httpDownload requests instead of forcing application/json', async () => {
+    let seenAccept: string | null = null
+    server.use(
+      mswHttp.get('/v1/export.csv', ({ request }) => {
+        seenAccept = request.headers.get('Accept')
+        return new HttpResponse('id,name\n1,Test', {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/csv',
+            'Content-Disposition': 'attachment; filename="orders.csv"',
+          },
+        })
+      }),
+    )
+
+    const result = await httpDownload('/export.csv')
+    expect(seenAccept).toBe('*/*')
+    expect(result.filename).toBe('orders.csv')
   })
 })

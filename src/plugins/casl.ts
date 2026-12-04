@@ -1,6 +1,6 @@
-import { shallowRef, type Plugin, type ShallowRef } from 'vue'
+import { getCurrentInstance, inject, shallowRef, type Plugin, type ShallowRef } from 'vue'
 import { createMongoAbility, subject } from '@casl/ability'
-import { abilitiesPlugin } from '@casl/vue'
+import { ABILITY_TOKEN, abilitiesPlugin } from '@casl/vue'
 import type {
   AppAbilities,
   AppAbility,
@@ -91,6 +91,11 @@ export function checkPermissionMeta(ability: AppAbility, permission: RoutePermis
     return checkPermissionAll(ability, permission.all)
   }
   return checkAbilityCan(ability, permission.action, permission.subject, undefined, permission.field)
+}
+
+/** 获取当前组件上下文中的 CASL 能力实例，脱离组件作用域或未提供时回退全局 appAbility */
+export function useCurrentAbility(): AppAbility {
+  return (getCurrentInstance() ? inject<AppAbility | null>(ABILITY_TOKEN, null) : null) ?? appAbility
 }
 
 /** 安装 `@casl/vue` 响应式能力注入（显式通过 `useAbility` / `usePermissions` 使用） */

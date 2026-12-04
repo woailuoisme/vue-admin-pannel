@@ -17,6 +17,7 @@ export interface ResourceKeysFactory {
   readonly all: readonly [string]
   readonly lists: readonly [string, 'list']
   readonly list: (params: ListQueryParams) => readonly [string, 'list', ListQueryParams]
+  readonly detail: (id: string) => readonly [string, 'detail', string]
   readonly options: (
     filter?: Record<string, FilterValue>,
     pageSize?: number,
@@ -31,6 +32,7 @@ export function createResourceKeys<TName extends string>(name: TName): ResourceK
     all: [name] as const,
     lists: [name, 'list'] as const,
     list: (params: ListQueryParams) => [name, 'list', params] as const,
+    detail: (id: string) => [name, 'detail', id] as const,
     options: (filter?: Record<string, FilterValue>, pageSize = 100) =>
       [name, 'options', { filter: filter ?? {}, pageSize }] as const,
   }

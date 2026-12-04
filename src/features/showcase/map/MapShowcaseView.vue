@@ -2,7 +2,7 @@
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { Compass, Flame, Navigation } from '@lucide/vue'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { ErrorAlert } from '@/components/feedback'
 import {
   MAP_TONE_HEX,
@@ -26,9 +26,10 @@ import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { createEnumSetter } from '@/lib/reactive'
 import { fetchShowcaseMap } from '../api'
 import { showcaseKeys } from '../keys'
 
@@ -103,11 +104,9 @@ const routeSummaries = computed(() =>
   })),
 )
 
-function handleTabChange(val: unknown) {
-  if (val === 'inspector' || val === 'routes' || val === 'picker') {
-    activeTab.value = val
-  }
-}
+const handleTabChange = createEnumSetter<MapTabKey>(['inspector', 'routes', 'picker'], (val) => {
+  activeTab.value = val
+})
 
 function handleToggleLayer(id: string, visible: boolean) {
   if (id === 'cluster') showClusters.value = visible
@@ -136,22 +135,22 @@ function handleDragMarker(coords: LngLatTuple) {
         <TabsTrigger value="picker">坐标拾取与定位卡片</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="inspector" class="mt-0">
+      <TabsContent value="inspector">
         <Card v-if="activeTab === 'inspector'">
           <CardHeader class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-col gap-1">
               <CardTitle class="text-base">MapInspectorLayout + Cluster + GeoJSON + HUD</CardTitle>
               <CardDescription>左侧网点列表检索联动飞跃，右上角实时切换底图风格与测距工具</CardDescription>
             </div>
-            <div class="flex items-center gap-2">
+            <Field orientation="horizontal" class="w-auto gap-2">
               <Flame class="text-muted-foreground size-4" />
               <Switch
                 id="showcase-map-heat"
                 :model-value="useHeatmapMode"
                 @update:model-value="useHeatmapMode = Boolean($event)"
               />
-              <Label for="showcase-map-heat" class="cursor-pointer text-sm"> 切换热力/区域图层 </Label>
-            </div>
+              <FieldLabel for="showcase-map-heat" class="cursor-pointer text-sm"> 切换热力/区域图层 </FieldLabel>
+            </Field>
           </CardHeader>
           <CardContent>
             <MapInspectorLayout v-model:selected-id="selectedHubId" :points="hubs" height-class="h-[460px]">
@@ -192,7 +191,7 @@ function handleDragMarker(coords: LngLatTuple) {
         </Card>
       </TabsContent>
 
-      <TabsContent value="routes" class="mt-0">
+      <TabsContent value="routes">
         <div v-if="activeTab === 'routes'" class="flex flex-col gap-4">
           <Card>
             <CardHeader class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -269,7 +268,7 @@ function handleDragMarker(coords: LngLatTuple) {
         </div>
       </TabsContent>
 
-      <TabsContent value="picker" class="mt-0">
+      <TabsContent value="picker">
         <div v-if="activeTab === 'picker'" class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <Card class="lg:col-span-7">
             <CardHeader>

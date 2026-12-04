@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { cloneDeep } from 'es-toolkit/object'
 import { ChevronDown, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,19 +17,21 @@ import { cn } from 'cn'
 import type { BuilderBlockConfig, BuilderFieldConfig, BuilderFieldValueItem } from '../types'
 import { useFormSchemaContext } from '../useFormSchema'
 import FormSubFieldGrid from './FormSubFieldGrid.vue'
-import SortableItemActions from './SortableItemActions.vue'
-import SortableItemRow from './SortableItemRow.vue'
-import SortableListContainer from './SortableListContainer.vue'
-import { useKeyedCollapsibleItems } from './useKeyedCollapsibleItems'
-import { useListFieldItems } from './useListFieldItems'
+import SortableItemActions from '../sortable/SortableItemActions.vue'
+import SortableItemRow from '../sortable/SortableItemRow.vue'
+import SortableListContainer from '../sortable/SortableListContainer.vue'
+import { useKeyedCollapsibleItems } from '../composables/useKeyedCollapsibleItems'
+import { useListFieldItems } from '../composables/useListFieldItems'
 
 const {
   id,
+  labelId = undefined,
   config,
   disabled = false,
   invalid = false,
 } = defineProps<{
   id: string
+  labelId?: string
   config: BuilderFieldConfig
   disabled?: boolean
   invalid?: boolean
@@ -150,7 +152,14 @@ function updateBlockField(index: number, fieldName: string, nextVal: unknown) {
 </script>
 
 <template>
-  <div :id="id" tabindex="-1" :aria-invalid="invalid ? true : undefined" class="flex flex-col gap-3 focus:outline-none">
+  <div
+    :id="id"
+    role="group"
+    tabindex="-1"
+    :aria-labelledby="labelId"
+    :aria-invalid="invalid ? true : undefined"
+    class="flex flex-col gap-3 focus:outline-none"
+  >
     <SortableListContainer :reorderable="isReorderable" :disabled="disabled" @reorder="reorderItems">
       <SortableItemRow
         v-for="entry in resolvedItems"

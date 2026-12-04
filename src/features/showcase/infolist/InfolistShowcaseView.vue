@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { Infolist } from '@/components/infolist'
-import { Label } from '@/components/ui/label'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { createEnumSetter } from '@/lib/reactive'
 import { fetchShowcaseOrder } from '../api'
 import { showcaseKeys } from '../keys'
 import type { ShowcasePreset } from '../types'
@@ -25,11 +26,9 @@ const { data, isPending, error, refetch } = useQuery({
 const currentRecord = computed(() => data.value ?? null)
 const loading = computed(() => isPending.value || loadingToggle.value)
 
-function handlePresetChange(val: unknown) {
-  if (val === 'active' || val === 'archived') {
-    preset.value = val
-  }
-}
+const handlePresetChange = createEnumSetter<ShowcasePreset>(['active', 'archived'], (val) => {
+  preset.value = val
+})
 
 function handleColumnsChange(val: unknown) {
   const num = Number(val)
@@ -70,14 +69,14 @@ function handleColumnsChange(val: unknown) {
             <ToggleGroupItem value="3">3 Cols</ToggleGroupItem>
           </ToggleGroup>
 
-          <div class="flex items-center gap-2">
+          <Field orientation="horizontal" class="w-auto gap-2">
             <Switch
               id="showcase-infolist-loading"
               :model-value="loadingToggle"
               @update:model-value="loadingToggle = Boolean($event)"
             />
-            <Label for="showcase-infolist-loading" class="cursor-pointer text-sm"> 模拟加载骨架 </Label>
-          </div>
+            <FieldLabel for="showcase-infolist-loading" class="cursor-pointer text-sm"> 模拟加载骨架 </FieldLabel>
+          </Field>
         </div>
       </template>
     </PageHeader>

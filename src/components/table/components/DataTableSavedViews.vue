@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
+import type { ColumnSort } from '@tanstack/vue-table'
 import { Bookmark, Check, Plus, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { notify } from '@/components/notification'
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
+import type { FilterValue } from '@/lib/api-types'
 import { useDataTableContext } from '../context'
 import { normalizeFilterMap } from '../filters/filter-state'
 import type { TableSavedView } from '../types'
@@ -22,8 +24,8 @@ const savedViews = computed(() => ctx.list.savedViews.value)
 
 function buildSnapshotKey(snapshot: {
   search: string
-  filters: Record<string, import('@/lib/api-types').FilterValue>
-  sorting: readonly import('@tanstack/vue-table').ColumnSort[]
+  filters: Record<string, FilterValue>
+  sorting: readonly ColumnSort[]
   grouping: readonly string[]
   groupsOnly: boolean
 }) {
@@ -46,9 +48,14 @@ const currentSnapshotKey = computed(() =>
   }),
 )
 
-function isViewActive(view: TableSavedView): boolean {
-  return buildSnapshotKey(view) === currentSnapshotKey.value
-}
+const activeViewIds = computed(() => {
+  const key = currentSnapshotKey.value
+  const ids = new Set<string>()
+  for (const view of savedViews.value) {
+    if (buildSnapshotKey(view) === key) ids.add(view.id)
+  }
+  return ids
+})
 
 function handleApplyView(view: TableSavedView) {
   ctx.list.applySavedView(view.id)
@@ -95,7 +102,7 @@ function handleSaveView() {
               class="h-8 min-w-0 flex-1 justify-start px-2 font-normal"
               @click="handleApplyView(view)"
             >
-              <Check v-if="isViewActive(view)" data-icon="inline-start" class="text-primary" />
+              <Check v-if="activeViewIds.has(view.id)" data-icon="inline-start" class="text-primary" />
               <Check v-else data-icon="inline-start" class="opacity-0" aria-hidden="true" />
               <span class="truncate">{{ view.name }}</span>
             </Button>

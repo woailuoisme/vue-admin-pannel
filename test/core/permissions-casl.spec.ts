@@ -312,6 +312,12 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
     await router.push('/combo-all')
     expect(router.currentRoute.value.path).toBe('/403')
 
+    // Authenticated visit to /login honors safe internal redirect and rejects protocol-relative URLs
+    await router.push('/login?redirect=/combo-any')
+    expect(router.currentRoute.value.path).toBe('/combo-any')
+    await router.push('/login?redirect=//evil.example.com')
+    expect(router.currentRoute.value.path).toBe('/')
+
     // Failing /v1/permissions records permissionsError and fails closed (empty ability)
     server.use(
       http.get('/v1/permissions', () => HttpResponse.json({ message: 'Permissions unavailable' }, { status: 500 })),

@@ -4,12 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { format } from 'date-fns'
 import {
+  BuilderBlock,
+  BuilderField,
   CheckboxField,
+  CheckboxListField,
   ComboboxField,
   CustomField,
   DatePickerField,
   Grid,
   NumberInput,
+  RadioField,
   RepeaterField,
   SchemaForm,
   Section,
@@ -19,6 +23,7 @@ import {
   TagsField,
   TextareaInput,
   TextInput,
+  ToggleButtonsField,
   ToggleField,
   useFormSchema,
   Wizard,
@@ -189,6 +194,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
 
     expect(wrapper.text()).toContain('标题至少 2 个字符')
     expect(wrapper.text()).not.toContain('明细列表')
+    expect(wrapper.html()).toContain('bg-destructive')
 
     // Fill title and advance to step 2
     await wrapper.find('input').setValue('春季促销方案')
@@ -196,6 +202,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('明细列表')
+    expect(wrapper.html()).not.toContain('bg-destructive')
 
     // Add one repeater row via "新增明细" button
     const addBtn = wrapper.findAll('button').find((btn) => btn.text().includes('新增明细'))
@@ -477,10 +484,185 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
       global: { plugins: [i18n] },
     })
     await flushPromises()
-    const triggerText = pickerWrapper.find('#sf-dueAt').text()
+    const triggerText = pickerWrapper.find('[id$="-dueAt"]').text()
     expect(triggerText).toContain(format(parsedUtc, 'yyyy-MM-dd'))
     expect(triggerText).toContain(format(parsedUtc, 'HH:mm'))
     expect(pickerWrapper.findAll('label').length).toBe(2)
     pickerWrapper.unmount()
+  })
+
+  it('generates unique useId-based field ids across concurrent forms and cancels debounced onValueChange on unmount', async () => {
+    vi.useFakeTimers()
+    try {
+      const onChangeSpy = vi.fn<(val: unknown) => void>()
+      const showFirstForm = shallowRef(true)
+      const DualHost = defineComponent({
+        setup() {
+          const schemaA: FormSchemaInput<FormValues>[] = [
+            TextInput.make('title')
+              .label('Title A')
+              .debounce(200)
+              .onValueChange(({ value }) => onChangeSpy(value)),
+          ]
+          const schemaB: FormSchemaInput<FormValues>[] = [TextInput.make('title').label('Title B')]
+          return () =>
+            h('div', [
+              showFirstForm.value ? h(SchemaForm, { key: 'a', schema: schemaA, defaultValues: { title: 'A' } }) : null,
+              h(SchemaForm, { key: 'b', schema: schemaB, defaultValues: { title: 'B' } }),
+            ])
+        },
+      })
+
+      const wrapper = mount(DualHost, { global: { plugins: [i18n] } })
+      await flushPromises()
+
+      const inputs = wrapper.findAll('input[id$="-title"]')
+      const labels = wrapper.findAll('label')
+      expect(inputs).toHaveLength(2)
+      const idA = inputs[0]!.attributes('id')
+      const idB = inputs[1]!.attributes('id')
+      expect(idA).toBeTruthy()
+      expect(idB).toBeTruthy()
+      expect(idA).not.toBe(idB)
+      expect(labels[0]!.attributes('for')).toBe(idA)
+      expect(labels[1]!.attributes('for')).toBe(idB)
+
+      await inputs[0]!.setValue('pending')
+      showFirstForm.value = false
+      await flushPromises()
+      vi.advanceTimersByTime(300)
+      expect(onChangeSpy).not.toHaveBeenCalled()
+
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('clears container descendants on clearOnHide and dehydrates nested Repeater/Builder subfields', async () => {
+    const onSubmit = vi.fn<(vals: FormValues) => void>()
+    const schema: FormSchemaInput<FormValues>[] = [
+      ToggleField.make('showAdvanced').label('Show Advanced'),
+      Section.make('Advanced')
+        .hidden((vals) => !vals.showAdvanced)
+        .clearOnHide()
+        .schema([
+          Grid.make(2).schema([TextInput.make('secret').label('Secret'), TextInput.make('token').label('Token')]),
+        ]),
+      RepeaterField.make('items')
+        .label('Items')
+        .defaultItem(() => ({ name: '', tempNote: '' }))
+        .schema([TextInput.make('name').label('Name'), TextInput.make('tempNote').label('Temp').dehydrated(false)]),
+      BuilderField.make('sections')
+        .label('Sections')
+        .blocks([
+          BuilderBlock.make('hero')
+            .label('Hero')
+            .schema([
+              TextInput.make('heading').label('Heading'),
+              TextInput.make('draftOnly').label('Draft').dehydrated(false),
+            ]),
+        ]),
+    ]
+
+    const wrapper = mount(SchemaForm, {
+      props: {
+        schema,
+        defaultValues: {
+          showAdvanced: true,
+          secret: 's3cr3t',
+          token: 'tok',
+          items: [{ name: 'Row1', tempNote: 'drop-me' }],
+          sections: [{ type: 'hero', data: { heading: 'Main', draftOnly: 'drop-block-temp' } }],
+        },
+        onSubmit,
+      },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    // Toggle showAdvanced off -> Section hides and clears secret & token
+    const switchBtn = wrapper.find('button[role="switch"]')
+    await switchBtn.trigger('click')
+    await flushPromises()
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    const payload = onSubmit.mock.calls[0]?.[0]
+    expect(payload?.secret).toBeUndefined()
+    expect(payload?.token).toBeUndefined()
+    expect(payload?.items).toEqual([{ name: 'Row1' }])
+    expect(payload?.sections).toEqual([{ type: 'hero', data: { heading: 'Main' } }])
+    wrapper.unmount()
+  })
+
+  it('blocks Wizard step advance on nested Repeater field validation errors and renders semantic group labels', async () => {
+    const validationSchema = z.object({
+      items: z.array(z.object({ title: z.string().trim().min(1, '子项标题必填') })),
+    })
+
+    const wrapper = mount(SchemaForm, {
+      props: {
+        schema: [
+          Wizard.make().steps([
+            WizardStep.make('s1')
+              .label('Step 1')
+              .schema([
+                RepeaterField.make('items')
+                  .label('Items')
+                  .defaultItem(() => ({ title: '' }))
+                  .schema([TextInput.make('title').label('Item Title')]),
+                SelectField.make('emptySelect').label('Empty Select').nullableLabel('None').options([]),
+                CheckboxListField.make('checks')
+                  .label('Checks')
+                  .options([{ label: 'A', value: 'a' }]),
+                RadioField.make('radios')
+                  .label('Radios')
+                  .options([{ label: 'R1', value: 'r1', description: 'desc' }]),
+                ToggleButtonsField.make('toggles')
+                  .label('Toggles')
+                  .options([{ label: 'T1', value: 't1' }]),
+              ]),
+            WizardStep.make('s2')
+              .label('Step 2')
+              .schema([TextInput.make('done').label('Done Field')]),
+          ]),
+        ],
+        defaultValues: {
+          items: [{ title: '' }],
+          emptySelect: null,
+          checks: [],
+          radios: 'r1',
+          toggles: 't1',
+          done: '',
+        },
+        validationSchema,
+      },
+      global: { plugins: [i18n] },
+    })
+
+    await flushPromises()
+
+    // Non-labelable multi-control groups must not have <label for="..."> pointing to a <div>
+    const itemsGroup = wrapper.find('[role="group"][aria-labelledby$="-items-label"]')
+    expect(itemsGroup.exists()).toBe(true)
+    expect(wrapper.find(`label[for="${itemsGroup.attributes('id')}"]`).exists()).toBe(false)
+
+    // Radio options must not nest <div> inside <label>
+    const radioLabels = wrapper.findAll('[role="radiogroup"] label')
+    expect(radioLabels).toHaveLength(1)
+    expect(radioLabels[0]!.findAll('div')).toHaveLength(0)
+
+    // Attempt to advance Wizard step while nested items[0].title is invalid -> blocked on Step 1
+    const nextButton = wrapper.findAll('button').find((btn) => btn.text().includes(i18n.global.t('form.nextStep')))
+    await nextButton!.trigger('click')
+    await flushPromises()
+    await nextTick()
+
+    expect(wrapper.text()).toContain('子项标题必填')
+    expect(wrapper.text()).not.toContain('Done Field')
+    wrapper.unmount()
   })
 })

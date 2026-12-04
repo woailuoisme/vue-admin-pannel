@@ -4,6 +4,7 @@ export { default as AppSidebar } from './AppSidebar.vue'
 export { default as AppSidebarNavItem } from './AppSidebarNavItem.vue'
 export { default as AppSidebarUserMenu } from './AppSidebarUserMenu.vue'
 export { default as AppTopbar } from './AppTopbar.vue'
+export { default as PageHeader } from './PageHeader.vue'
 export {
   collectActiveAncestorIds,
   findNavBreadcrumbTrail,
@@ -20,6 +21,6 @@ export {
   type ResolvedNavGroup,
   type ResolvedNavItem,
 } from './navigation'
-export { provideSidebarNav, SIDEBAR_NAV_KEY, useSidebarNav, type SidebarNavContext } from './nav-context'
+export { provideSidebarNav, useSidebarNav, type SidebarNavContext } from './nav-context'
 export { useAppNavigation } from './useAppNavigation'
 export { useThemeToggle } from './useThemeToggle'

@@ -12,6 +12,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { createEnumSetter } from '@/lib/reactive'
 
 type ReadFilter = 'all' | 'unread'
 type StatusFilter = 'all' | NotificationStatus
@@ -86,23 +87,6 @@ const selectAllState = computed<boolean | 'indeterminate'>(() => {
   return 'indeterminate'
 })
 
-watch(notifications, (list) => {
-  if (selectedIds.value.size === 0) return
-  const validIds = new Set(list.map((item) => item.id))
-  const next = new Set<string>()
-  let changed = false
-  for (const id of selectedIds.value) {
-    if (validIds.has(id)) {
-      next.add(id)
-    } else {
-      changed = true
-    }
-  }
-  if (changed) {
-    selectedIds.value = next
-  }
-})
-
 function onSearchInput(val: string | number) {
   const next = String(val)
   rawSearch.value = next
@@ -115,17 +99,13 @@ function clearSearch() {
   debouncedSearch.value = ''
 }
 
-function onReadFilterChange(val: unknown) {
-  if (val === 'all' || val === 'unread') {
-    readFilter.value = val
-  }
-}
+const onReadFilterChange = createEnumSetter<ReadFilter>(['all', 'unread'], (val) => {
+  readFilter.value = val
+})
 
-function onStatusFilterChange(val: unknown) {
-  if (val === 'all' || val === 'info' || val === 'success' || val === 'warning' || val === 'danger') {
-    statusFilter.value = val
-  }
-}
+const onStatusFilterChange = createEnumSetter<StatusFilter>(['all', 'info', 'success', 'warning', 'danger'], (val) => {
+  statusFilter.value = val
+})
 
 function toggleSelect(id: string, checked: boolean) {
   const next = new Set(selectedIds.value)
@@ -186,7 +166,7 @@ function confirmClearAll() {
 
 <template>
   <Card>
-    <CardContent class="flex flex-col gap-4 pt-6">
+    <CardContent class="flex flex-col gap-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <InputGroup class="md:max-w-sm">
           <InputGroupAddon>

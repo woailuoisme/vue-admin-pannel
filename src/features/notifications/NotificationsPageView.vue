@@ -2,7 +2,7 @@
 import { shallowRef } from 'vue'
 import { Bell, BellPlus, SlidersHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { notify, useNotificationCenter } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

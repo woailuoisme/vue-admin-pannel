@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import type { FilterValue } from '@/lib/api-types'
 import { useDataTableContext } from '../context'
 

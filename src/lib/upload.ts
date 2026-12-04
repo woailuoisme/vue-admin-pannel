@@ -1,8 +1,9 @@
 import Uppy, { type Body, type Meta, type UppyFile } from '@uppy/core'
 import XHRUpload, { type XhrUploadOpts } from '@uppy/xhr-upload'
 import { compact } from 'es-toolkit/array'
-import { generateRequestId, getApiBaseUrl, getAuthAccessToken } from './http'
+import { buildApiRequestHeaders, getApiBaseUrl, refreshAuthToken } from './http'
 import type { SharedFileUploadOptions, UploadedFileItem } from './upload-types'
+import { compactUrlString, sanitizeUploadedUrl } from './url'
 
 export type { SharedFileUploadOptions, UploadedFileItem } from './upload-types'
 
@@ -18,15 +19,7 @@ export interface CreateUppyOptions extends SharedFileUploadOptions {
 export type AppUppyFile<B extends Body = Record<string, never>> = UppyFile<Meta, B>
 export type AppUppyInstance<B extends Body = Record<string, never>> = Uppy<Meta, B>
 
-const SAFE_RASTER_DATA_URI_RE = /^data:image\/(png|jpe?g|gif|webp);base64,/i
-const SAFE_SVG_UTF8_DATA_URI_RE = /^data:image\/svg\+xml;charset=utf-8,([A-Za-z0-9%._~-]+)$/i
-const UNSAFE_SVG_CONTENT_RE = /<script|<foreignObject|javascript:|data:text\/html|\bon[a-z]+\s*=/i
 const SAFE_HTTP_URL_RE = /^https?:\/\//i
-const SAFE_LINK_SCHEME_RE = /^(https?:\/\/|mailto:|tel:)/i
-
-function rawApiBaseUrl(): string {
-  return getApiBaseUrl()
-}
 
 export function resolveUploadEndpoint(endpoint?: string): string {
   const raw = compactUrlString(endpoint?.trim() || '/uploads') || '/uploads'
@@ -37,7 +30,7 @@ export function resolveUploadEndpoint(endpoint?: string): string {
   if (normalized.startsWith('//')) {
     return '/uploads'
   }
-  const baseUrl = rawApiBaseUrl()
+  const baseUrl = getApiBaseUrl()
   if (!baseUrl) {
     return normalized
   }
@@ -65,59 +58,6 @@ export function isAcceptedFile(file: { name?: string | null; type?: string | nul
     if (normalized.endsWith('/*')) return fileType.startsWith(normalized.slice(0, -1))
     return fileType === normalized
   })
-}
-
-function compactUrlString(rawUrl: string): string {
-  let out = ''
-  for (const ch of rawUrl) {
-    if (ch.charCodeAt(0) > 0x20) {
-      out += ch
-    }
-  }
-  return out
-}
-
-function isSafeInlineSvgDataUri(compactUrl: string): boolean {
-  const match = SAFE_SVG_UTF8_DATA_URI_RE.exec(compactUrl)
-  if (!match) return false
-  try {
-    const decoded = decodeURIComponent(match[1] ?? '')
-    return decoded.startsWith('<svg') && !UNSAFE_SVG_CONTENT_RE.test(decoded)
-  } catch {
-    return false
-  }
-}
-
-export function sanitizeUploadedUrl(rawUrl: string, options: { allowBase64?: boolean } = {}): string {
-  const compactUrl = compactUrlString(rawUrl.trim())
-  if (!compactUrl) return ''
-  const allowBase64 = options.allowBase64 ?? true
-  if (
-    SAFE_HTTP_URL_RE.test(compactUrl) ||
-    compactUrl.toLowerCase().startsWith('blob:') ||
-    (allowBase64 && SAFE_RASTER_DATA_URI_RE.test(compactUrl)) ||
-    isSafeInlineSvgDataUri(compactUrl) ||
-    (compactUrl.startsWith('/') && !compactUrl.startsWith('//'))
-  ) {
-    return compactUrl
-  }
-  return ''
-}
-
-export function isSafeLinkUrl(rawUrl: string): boolean {
-  const compactUrl = compactUrlString(rawUrl)
-  if (!compactUrl) return false
-  return (
-    compactUrl.startsWith('#') ||
-    (compactUrl.startsWith('/') && !compactUrl.startsWith('//')) ||
-    SAFE_LINK_SCHEME_RE.test(compactUrl)
-  )
-}
-
-export function sanitizeLinkUrl(rawUrl: string): string {
-  const compactUrl = compactUrlString(rawUrl.trim())
-  if (!compactUrl) return ''
-  return isSafeLinkUrl(compactUrl) ? compactUrl : ''
 }
 
 function mergeRequestHeaders(
@@ -152,14 +92,7 @@ export function buildUppyRequestHeaders(
   fileData: unknown,
   fallbackMeta?: { name?: string | null; type?: string | null },
 ): Record<string, string> {
-  const defaults: Record<string, string> = {
-    Accept: 'application/json',
-    'x-request-id': generateRequestId(),
-  }
-  const token = getAuthAccessToken()
-  if (token) {
-    defaults.Authorization = `Bearer ${token}`
-  }
+  const defaults = Object.fromEntries(buildApiRequestHeaders().entries())
 
   let customHeaders: Record<string, string> = {}
   if (typeof headersOption === 'function') {
@@ -350,20 +283,20 @@ export function createUppyInstance<B extends Body = Record<string, never>>(
   return uppy
 }
 
-/**
- * 使用一次性 Uppy + XHRUpload 实例上传单个文件（供富文本图片粘贴/拖拽/工具栏插入复用）
- */
-export async function uploadFileWithUppy(
+async function runSingleUppyAttempt(
   file: File,
-  options: Pick<
-    CreateUppyOptions,
-    'endpoint' | 'fieldName' | 'headers' | 'withCredentials' | 'maxSizeKb' | 'accept'
-  > = {},
-): Promise<UploadedFileItem> {
+  options: Pick<CreateUppyOptions, 'endpoint' | 'fieldName' | 'headers' | 'withCredentials' | 'maxSizeKb' | 'accept'>,
+): Promise<{ item?: UploadedFileItem; unauthorized?: boolean }> {
+  let unauthorized = false
   const uppy = createUppyInstance<UploadedFileItem>({
     ...options,
     multiple: false,
     autoProceed: false,
+  })
+  uppy.on('upload-error', (_file, _err, response) => {
+    if (response && typeof response === 'object' && 'status' in response && response.status === 401) {
+      unauthorized = true
+    }
   })
 
   try {
@@ -376,6 +309,9 @@ export async function uploadFileWithUppy(
     const result = await uppy.upload()
     const failed = result?.failed?.[0]
     if (failed) {
+      if (unauthorized) {
+        return { unauthorized: true }
+      }
       throw new Error(failed.error || `Failed to upload ${file.name}`)
     }
 
@@ -387,8 +323,27 @@ export async function uploadFileWithUppy(
     if (!item.url) {
       throw new Error(`Upload succeeded without file URL for ${file.name}`)
     }
-    return item
+    return { item }
   } finally {
     uppy.destroy()
   }
+}
+
+/**
+ * 使用一次性 Uppy + XHRUpload 实例上传单个文件（支持 401 单飞刷新后自动重试一次）
+ */
+export async function uploadFileWithUppy(
+  file: File,
+  options: Pick<
+    CreateUppyOptions,
+    'endpoint' | 'fieldName' | 'headers' | 'withCredentials' | 'maxSizeKb' | 'accept'
+  > = {},
+): Promise<UploadedFileItem> {
+  const first = await runSingleUppyAttempt(file, options)
+  if (first.item) return first.item
+  if (first.unauthorized && (await refreshAuthToken())) {
+    const retried = await runSingleUppyAttempt(file, options)
+    if (retried.item) return retried.item
+  }
+  throw new Error(`Failed to upload ${file.name}`)
 }

@@ -76,6 +76,8 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
             .statusDot('success')
             .badge({ variant: 'default', label: () => '已支付' }),
           TextEntry.make('amountCents').label('金额').money(),
+          TextEntry.make('orderNo').label('图标链接订单').icon(Activity).to('/orders'),
+          TextEntry.make('amountCents').label('金额链接').money().to('/orders'),
           IconEntry.make('verified').label('核验').boolean(),
           ColorEntry.make('brandColor').label('主题色'),
           ImageEntry.make('avatar').label('头像').fallback('Z').circular(),
@@ -89,7 +91,12 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
         RepeatableEntry.make('lines')
           .label('商品明细')
           .layout('table')
-          .schema([TextEntry.make('title').label('商品名'), TextEntry.make('qty').label('数量').numeric()]),
+          .schema([
+            Grid.make(2).schema([
+              TextEntry.make('title').label('商品名'),
+              TextEntry.make('qty').label('数量').numeric(),
+            ]),
+          ]),
       ]),
       Tabs.make().tabs([
         Tab.make('cards')
@@ -130,6 +137,22 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(text).toContain('direct')
     expect(text).toContain('机械键盘')
     expect(text).toContain('{"ok":true}')
+
+    // RouterLink inside PresentedEntryView preserves icon & formatted money text instead of raw copyValue
+    const orderLinks = wrapper.findAll('a[href="/orders"]')
+    expect(orderLinks).toHaveLength(2)
+    expect(orderLinks[0]!.text()).toContain('ORD-2026-001')
+    expect(orderLinks[0]!.find('svg').exists()).toBe(true)
+    expect(orderLinks[1]!.text()).toContain('128.00')
+
+    // RepeatableEntry table mode extracts entries nested inside Grid layout nodes
+    const tables = wrapper.findAll('table')
+    expect(tables).toHaveLength(2)
+    expect(tables[1]!.findAll('th').map((th) => th.text())).toEqual(['商品名', '数量'])
+
+    // RepeatableEntry cards mode uses shadcn-vue Card shell
+    expect(wrapper.findAll('[data-slot="card"]').length).toBeGreaterThanOrEqual(2)
+
     wrapper.unmount()
   })
 
@@ -138,6 +161,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await router.push('/')
     await router.isReady()
     const pushSpy = vi.spyOn(router, 'push')
+    const clickSpy = vi.fn<() => void>()
 
     const stats: Stat[] = [
       Stat.make('总营收', '¥9,900.00')
@@ -145,6 +169,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
         .badge('本月', 'outline')
         .delta(14.5, 'vs 上期')
         .icon(DollarSign)
+        .tooltip('近30日营收总额')
         .chart(
           [
             { value: 10, label: '05/01' },
@@ -161,8 +186,11 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
         .icon(Activity, 'start')
         .chart([4, 8, 6, 12], 'bar')
         .description('较上周小幅波动')
-        .descriptionIcon(TrendingUp, 'after'),
+        .descriptionIcon(TrendingUp, 'after')
+        .onClick(clickSpy),
       Stat.make('评分', 4.5).key('rating'),
+      Stat.make('命中率', 0.1234).key('precision'),
+      Stat.make('均值', 12.3456).key('avg').maximumFractionDigits(3),
       Stat.make('退款额', null).key('blank').placeholder('暂无记录'),
     ]
 
@@ -187,15 +215,27 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(wrapper.text()).toContain('暂无记录')
     expect(wrapper.text()).toContain('42')
     expect(wrapper.text()).toContain('4.5')
+    expect(wrapper.text()).toContain('0.1234')
+    expect(wrapper.text()).toContain('12.346')
     expect(wrapper.find('svg polyline').exists()).toBe(true)
     expect(wrapper.findAll('svg rect')).toHaveLength(4)
 
-    const cardTrigger = wrapper.find('button[data-slot="stat-card-trigger"]')
-    expect(cardTrigger.exists()).toBe(true)
+    // `to` without `onClick` renders native RouterLink anchor without nesting tooltip button inside it
+    const linkTrigger = wrapper.find('a[data-slot="stat-card-trigger"]')
+    expect(linkTrigger.exists()).toBe(true)
+    expect(linkTrigger.attributes('href')).toBe('/orders')
     expect(wrapper.find('[role="button"]').exists()).toBe(false)
-    expect(cardTrigger.find('button').exists()).toBe(false)
-    await cardTrigger.trigger('click')
+    expect(linkTrigger.find('button').exists()).toBe(false)
+    expect(wrapper.find('[data-slot="card-action"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="近30日营收总额"]').exists()).toBe(true)
+    await linkTrigger.trigger('click')
     expect(pushSpy).toHaveBeenCalledWith('/orders')
+
+    // `onClick` renders button trigger
+    const buttonTrigger = wrapper.find('button[data-slot="stat-card-trigger"]')
+    expect(buttonTrigger.exists()).toBe(true)
+    await buttonTrigger.trigger('click')
+    expect(clickSpy).toHaveBeenCalledTimes(1)
 
     // Loading state renders skeletons instead of cards after anti-flicker delay (150ms)
     vi.useFakeTimers()
@@ -292,13 +332,27 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await wrapper.setProps({ data: [] })
     expect(wrapper.text()).toContain(i18n.global.t('widget.noChartData'))
 
-    // WidgetFilterPopover renders SchemaForm controls cleanly when opened
+    // WidgetFilterPopover renders SchemaForm controls cleanly when opened and resets in-place without remounting
     await wrapper.setProps({ data: sampleData })
     const filterTrigger = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('widget.filters')))
     expect(filterTrigger).toBeTruthy()
     await filterTrigger!.trigger('click')
     await flushPromises()
-    expect(document.body.querySelector('form')).toBeTruthy()
+    const formEl = document.body.querySelector('form')
+    expect(formEl).toBeTruthy()
+
+    const switchEl = formEl!.querySelector<HTMLElement>('[role="switch"]')
+    expect(switchEl).toBeTruthy()
+    switchEl!.click()
+    await flushPromises()
+
+    const resetFilterBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes(i18n.global.t('widget.reset')),
+    )
+    expect(resetFilterBtn).toBeTruthy()
+    resetFilterBtn!.click()
+    await flushPromises()
+    expect(document.body.querySelector('form')).toBe(formEl)
 
     wrapper.unmount()
   })

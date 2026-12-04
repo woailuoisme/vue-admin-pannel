@@ -4,11 +4,11 @@ import { Check, RotateCcw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RenderVNode } from '@/components/schema'
 import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import type { FilterValue } from '@/lib/api-types'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { cn } from 'cn'
 import type { TableFilterConfig } from '../types'
 import { isSelectFilter, isTernaryFilter } from './filter-state'
@@ -63,6 +63,7 @@ const deferFiltersId = useId()
           :class="inline ? 'sm:col-span-2 lg:col-span-3' : undefined"
           :filter="filter"
           :working-filters="workingFilters"
+          :defer-filters="deferFilters"
           @update:filters="(next) => emit('replace:filters', next)"
         />
 
@@ -84,16 +85,18 @@ const deferFiltersId = useId()
       <Separator />
 
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <Field orientation="horizontal" class="w-auto gap-2">
-          <Switch
-            :id="deferFiltersId"
-            :model-value="deferFilters"
-            @update:model-value="(val) => emit('update:deferFilters', Boolean(val))"
-          />
-          <FieldLabel :for="deferFiltersId" class="cursor-pointer text-xs font-normal text-muted-foreground">
-            {{ t('table.deferFilters') }}
-          </FieldLabel>
-        </Field>
+        <FieldGroup class="w-auto">
+          <Field orientation="horizontal" class="w-auto gap-2">
+            <Switch
+              :id="deferFiltersId"
+              :model-value="deferFilters"
+              @update:model-value="(val) => emit('update:deferFilters', Boolean(val))"
+            />
+            <FieldLabel :for="deferFiltersId" class="cursor-pointer text-xs font-normal text-muted-foreground">
+              {{ t('table.deferFilters') }}
+            </FieldLabel>
+          </Field>
+        </FieldGroup>
 
         <div class="flex items-center gap-2">
           <Button type="button" variant="ghost" size="sm" @click="emit('reset')">

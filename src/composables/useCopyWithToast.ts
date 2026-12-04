@@ -1,16 +1,16 @@
-import { shallowRef } from 'vue'
+import { shallowReadonly, shallowRef } from 'vue'
 import { useClipboard, useTimeoutFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { notify } from '@/components/notification/notify'
+import { notify } from '@/components/notification'
 
 /**
  * 带双通道通知反馈的剪贴板复制组合式函数。
- * 统一 Display / Form / Infolist / Map 等模块中的复制交互，优先调用 Clipboard API，
- * 不可用时回退 VueUse legacy 复制能力。
+ * 统一 Display / Form / Infolist / Map 等模块中的复制交互：优先使用标准 `navigator.clipboard.writeText`，
+ * 不可用或受限时回退至 VueUse `useClipboard({ legacy: true })`。
  */
 export function useCopyWithToast(copiedDuring = 1500) {
   const { t } = useI18n()
-  const { copy, copied: legacyCopied } = useClipboard({ copiedDuring, legacy: true })
+  const { copy: legacyCopy, copied: legacyCopied } = useClipboard({ copiedDuring, legacy: true })
   const copied = shallowRef(false)
   const { start: scheduleReset } = useTimeoutFn(
     () => {
@@ -20,23 +20,25 @@ export function useCopyWithToast(copiedDuring = 1500) {
     { immediate: false },
   )
 
+  async function writeClipboard(value: string): Promise<boolean> {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value)
+        return true
+      } catch {
+        // Fallback to legacy clipboard path when Clipboard API writeText fails or rejects
+      }
+    }
+    await legacyCopy(value)
+    return legacyCopied.value
+  }
+
   async function copyText(value: string | null | undefined, customSuccess?: string): Promise<boolean> {
     if (!value) return false
     try {
-      let wrote = false
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        try {
-          await navigator.clipboard.writeText(value)
-          wrote = true
-        } catch {
-          wrote = false
-        }
-      }
+      const wrote = await writeClipboard(value)
       if (!wrote) {
-        await copy(value)
-        if (!legacyCopied.value) {
-          throw new Error('Clipboard API unavailable')
-        }
+        throw new Error('Clipboard copy failed')
       }
       copied.value = true
       scheduleReset()
@@ -50,6 +52,6 @@ export function useCopyWithToast(copiedDuring = 1500) {
 
   return {
     copyText,
-    copied,
+    copied: shallowReadonly(copied),
   }
 }

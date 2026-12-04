@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AdaptiveOverlay, resolveOverlayOptions, type OverlayOptions } from '@/components/overlay'
+import { AdaptiveOverlay, RecordPreviewSheet, resolveOverlayOptions, type OverlayOptions } from '@/components/overlay'
 import { i18n } from '@/locales'
 
 const originalMatchMedia = window.matchMedia
@@ -205,6 +205,49 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
     await flushPromises()
 
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+    wrapper.unmount()
+  })
+
+  it('keeps DialogScrollContent close button unobstructed when stickyHeader is enabled', async () => {
+    mockMatchMedia(false)
+    const wrapper = mount(AdaptiveOverlay, {
+      props: {
+        open: true,
+        title: '长页面弹窗',
+        options: { presentation: 'dialog', scrollable: 'page', stickyHeader: true },
+      },
+      slots: {
+        default: '<div class="h-[1000px]">Body</div>',
+      },
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    const header = document.body.querySelector('[data-slot="dialog-header"]') as HTMLElement
+    const body = document.body.querySelector('[data-slot="overlay-body"]') as HTMLElement
+    expect(header.className).toContain('sticky')
+    expect(header.className).not.toContain('z-20')
+    expect(body.className).toContain('-z-10')
+    wrapper.unmount()
+  })
+
+  it('omits RecordPreviewSheet position indicator when no valid record index exists', async () => {
+    mockMatchMedia(false)
+    const wrapper = mount(RecordPreviewSheet, {
+      props: {
+        open: true,
+        title: '空列表预览',
+        canNavigate: true,
+        currentIndex: -1,
+        totalCount: 0,
+      },
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-slot="preview-record-position"]')).toBeNull()
     wrapper.unmount()
   })
 })

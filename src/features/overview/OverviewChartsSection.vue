@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { ChartConfig } from '@/components/ui/chart'
 import { ChartWidget, type ChartCurveMode, type WidgetFilterField, type WidgetFilterValues } from '@/components/widget'
 import { formatCurrencyCents } from '@/lib/format'
+import { createEnumSetter } from '@/lib/reactive'
 import type { OverviewCategoryItem, OverviewTrendPoint } from './api'
 
 const {
@@ -20,10 +21,6 @@ const {
   loading: boolean
   error?: string | Error | null
   onRefresh: () => Promise<void> | void
-}>()
-
-const emit = defineEmits<{
-  retry: []
 }>()
 
 const { t, locale } = useI18n()
@@ -92,17 +89,13 @@ const categoryFilters = computed(() => [
   { label: t('overview.chartPie'), value: 'pie' },
 ])
 
-function onTrendTypeChange(next: string) {
-  if (next === 'area' || next === 'line' || next === 'bar' || next === 'stacked-bar') {
-    trendChartType.value = next
-  }
-}
+const onTrendTypeChange = createEnumSetter(['area', 'line', 'bar', 'stacked-bar'], (next) => {
+  trendChartType.value = next
+})
 
-function onCategoryChartFilterChange(next: string) {
-  if (next === 'horizontal-bar' || next === 'bar' || next === 'donut' || next === 'pie') {
-    categoryChartType.value = next
-  }
-}
+const onCategoryChartFilterChange = createEnumSetter(['horizontal-bar', 'bar', 'donut', 'pie'], (next) => {
+  categoryChartType.value = next
+})
 </script>
 
 <template>
@@ -128,7 +121,7 @@ function onCategoryChartFilterChange(next: string) {
       :on-refresh="onRefresh"
       :loading="loading"
       :error="error"
-      @retry="emit('retry')"
+      @retry="onRefresh()"
       @update:filter="onTrendTypeChange"
       @update:filter-values="(next) => (trendFilterValues = next)"
     />
@@ -151,7 +144,7 @@ function onCategoryChartFilterChange(next: string) {
       :on-refresh="onRefresh"
       :loading="loading"
       :error="error"
-      @retry="emit('retry')"
+      @retry="onRefresh()"
       @update:filter="onCategoryChartFilterChange"
     />
   </div>

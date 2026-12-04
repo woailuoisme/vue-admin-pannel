@@ -1,4 +1,4 @@
-import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, shallowReadonly, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { hasOpenFloatingOverlay, isEditableElement } from '@/lib/dom'
 
@@ -70,7 +70,7 @@ export function useRecordPreview(options: UseRecordPreviewOptions = {}) {
 
   return {
     open,
-    recordId,
+    recordId: shallowReadonly(recordId),
     totalCount: computed(() => resolvedIds.value.length),
     currentIndex,
     canNavigate,

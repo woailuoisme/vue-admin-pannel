@@ -1,5 +1,5 @@
 import { toValue, type MaybeRefOrGetter } from 'vue'
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/vue-query'
 import { notify } from '@/components/notification'
 import { isApiError } from '@/lib/api-error'
 import type { PaginatedResponse } from '@/lib/api-types'
@@ -70,134 +70,48 @@ function defaultHandleMutationError(error: unknown, suppressValidationToast = fa
   notify.error(error.message)
 }
 
-/**
- * 统一领域 CRUD 变更 Composable（纯 http / queryKeys 驱动）：
- * 1. 基于显式 API 函数与 Query Key 工厂提供标准 create / patch / delete TanStack Mutations 与级联失效
- * 2. 提供 optimisticPatch：按 id 串行排队、跨 list/detail 缓存快照回滚与 Sonner Undo 动作
- */
-export function useCrudMutations<
-  TItem extends CrudRecord,
-  TCreatePayload = Partial<TItem>,
-  TPatchPayload extends object = Partial<TItem>,
-  TResult extends CrudRecord = TItem,
->(options: UseCrudMutationsOptions<TItem, TCreatePayload, TPatchPayload, TResult>) {
-  const queryClient = useQueryClient()
-  const optimisticQueues = new Map<string, Promise<unknown>>()
-
-  const emitSuccess = options.onSuccessMessage ?? ((msg: string) => notify.success(msg))
-  const emitError = options.onError ?? defaultHandleMutationError
-
-  async function invalidateAll() {
-    const extraKeys = toValue(options.extraInvalidateKeys) ?? []
-    const targets: (readonly unknown[])[] = [options.keys.all, ...extraKeys]
-    await Promise.all(targets.map((key) => queryClient.invalidateQueries({ queryKey: [...key] })))
+function assertConfigured<T>(fn: T | undefined, message: string): T {
+  if (!fn) {
+    throw new Error(`useCrudMutations: ${message}`)
   }
+  return fn
+}
 
-  function createDomainMutation<TVariables, TOutput>(
-    executor: (variables: TVariables) => Promise<TOutput>,
-    messageKey: keyof CrudMutationMessages,
-  ) {
-    return useMutation({
-      mutationFn: executor,
-      onSuccess: async () => {
-        await invalidateAll()
-        const msg = toValue(options.messages)?.[messageKey]
-        if (msg) {
-          emitSuccess(msg)
-        }
-      },
-      onError: (err) => {
-        emitError(err, Boolean(options.suppressValidationToast))
-      },
-    })
-  }
+function mergeRecordPatch<TRecord extends object>(record: TRecord, patch: object): TRecord {
+  return { ...record, ...patch }
+}
 
-  const createMutation = createDomainMutation<TCreatePayload, TResult>((payload) => {
-    if (!options.createFn) {
-      return Promise.reject(new Error('useCrudMutations: createFn is not configured'))
-    }
-    return options.createFn(payload)
-  }, 'created')
-
-  const patchMutation = createDomainMutation<{ id: string; data: TPatchPayload }, TResult>((vars) => {
-    if (!options.updateFn) {
-      return Promise.reject(new Error('useCrudMutations: updateFn is not configured'))
-    }
-    return options.updateFn(vars.id, vars.data)
-  }, 'updated')
-
-  const deleteMutation = createDomainMutation<string, void>((id) => {
-    if (!options.deleteFn) {
-      return Promise.reject(new Error('useCrudMutations: deleteFn is not configured'))
-    }
-    return options.deleteFn(id)
-  }, 'deleted')
-
-  const formSubmitMutation = useMutation<
-    TResult,
-    unknown,
-    { payload: TCreatePayload | TPatchPayload; editingId?: string }
-  >({
-    mutationFn: ({ payload, editingId }) => {
-      if (editingId) {
-        if (!options.updateFn) {
-          return Promise.reject(new Error('useCrudMutations: updateFn is not configured'))
-        }
-        return options.updateFn(editingId, payload as TPatchPayload)
-      }
-      if (!options.createFn) {
-        return Promise.reject(new Error('useCrudMutations: createFn is not configured'))
-      }
-      return options.createFn(payload as TCreatePayload)
-    },
-    onSuccess: async (_data, vars) => {
-      await invalidateAll()
-      const msgKey: keyof CrudMutationMessages = vars.editingId ? 'updated' : 'created'
-      const msg = toValue(options.messages)?.[msgKey]
-      if (msg) {
-        emitSuccess(msg)
-      }
-    },
-    onError: (err) => {
-      emitError(err, true)
-    },
-  })
-
-  function submitRecord(payload: TCreatePayload | TPatchPayload, editingId?: string) {
-    return formSubmitMutation.mutateAsync({ payload, editingId })
-  }
-
-  function applyCachePatch(
-    id: string,
-    listPatch: Partial<TItem>,
-    detailPatch: Record<string, unknown> = listPatch as Record<string, unknown>,
-  ) {
-    queryClient.setQueriesData<PaginatedResponse<TItem>>({ queryKey: [...options.keys.lists] }, (prev) => {
+function createOptimisticCacheManager<TItem extends CrudRecord, TResult extends CrudRecord>(
+  queryClient: QueryClient,
+  keys: CrudMutationKeys,
+) {
+  function applyCachePatch(id: string, listPatch: object, detailPatch: object = listPatch) {
+    queryClient.setQueriesData<PaginatedResponse<TItem>>({ queryKey: [...keys.lists] }, (prev) => {
       if (!prev) return prev
       return {
         ...prev,
-        items: prev.items.map((item) => (item.id === id ? { ...item, ...listPatch } : item)),
+        items: prev.items.map((item) => (item.id === id ? mergeRecordPatch(item, listPatch) : item)),
       }
     })
 
-    if (options.keys.detail) {
-      queryClient.setQueriesData<Record<string, unknown>>({ queryKey: [...options.keys.detail(id)] }, (prev) =>
-        prev ? { ...prev, ...detailPatch } : prev,
+    if (keys.detail) {
+      queryClient.setQueriesData<TResult | TItem>({ queryKey: [...keys.detail(id)] }, (prev) =>
+        prev ? mergeRecordPatch(prev, detailPatch) : prev,
       )
     }
   }
 
   function captureRecordSnapshots(id: string) {
     const listSnapshots = queryClient
-      .getQueriesData<PaginatedResponse<TItem>>({ queryKey: [...options.keys.lists] })
+      .getQueriesData<PaginatedResponse<TItem>>({ queryKey: [...keys.lists] })
       .flatMap(([key, data]) => {
         const prevItem = data?.items.find((item) => item.id === id)
         return prevItem ? [{ key, prevItem }] : []
       })
 
-    const detailSnapshots = options.keys.detail
+    const detailSnapshots = keys.detail
       ? queryClient
-          .getQueriesData<TItem>({ queryKey: [...options.keys.detail(id)] })
+          .getQueriesData<TResult | TItem>({ queryKey: [...keys.detail(id)] })
           .flatMap(([key, data]) => (data ? [{ key, prevDetail: data }] : []))
       : []
 
@@ -220,59 +134,142 @@ export function useCrudMutations<
     }
   }
 
+  return {
+    applyCachePatch,
+    captureRecordSnapshots,
+    restoreRecordSnapshots,
+  }
+}
+
+/**
+ * 统一领域 CRUD 变更 Composable（纯 http / queryKeys 驱动）：
+ * 1. 基于显式 API 函数与 Query Key 工厂提供标准 create / patch / delete TanStack Mutations 与级联失效
+ * 2. 提供 optimisticPatch：按 id 串行排队、跨 list/detail 缓存快照回滚与 Sonner Undo 动作
+ */
+export function useCrudMutations<
+  TItem extends CrudRecord,
+  TCreatePayload = Partial<TItem>,
+  TPatchPayload extends object = Partial<TItem>,
+  TResult extends CrudRecord = TItem,
+>(options: UseCrudMutationsOptions<TItem, TCreatePayload, TPatchPayload, TResult>) {
+  const queryClient = useQueryClient()
+  const optimisticQueues = new Map<string, Promise<unknown>>()
+  const cache = createOptimisticCacheManager<TItem, TResult>(queryClient, options.keys)
+
+  const emitSuccess = options.onSuccessMessage ?? ((msg: string) => notify.success(msg))
+  const emitError = options.onError ?? defaultHandleMutationError
+
+  async function invalidateAll() {
+    const extraKeys = toValue(options.extraInvalidateKeys) ?? []
+    const targets: (readonly unknown[])[] = [options.keys.all, ...extraKeys]
+    await Promise.all(targets.map((key) => queryClient.invalidateQueries({ queryKey: [...key] })))
+  }
+
+  async function invalidateAndNotify(messageKey: keyof CrudMutationMessages) {
+    await invalidateAll()
+    const msg = toValue(options.messages)?.[messageKey]
+    if (msg) {
+      emitSuccess(msg)
+    }
+  }
+
+  function createDomainMutation<TVariables, TOutput>(
+    executor: (variables: TVariables) => Promise<TOutput>,
+    resolveMessageKey: keyof CrudMutationMessages | ((variables: TVariables) => keyof CrudMutationMessages),
+    suppressValidationToast = Boolean(options.suppressValidationToast),
+  ) {
+    return useMutation({
+      mutationFn: executor,
+      onSuccess: async (_data, variables) => {
+        const messageKey = typeof resolveMessageKey === 'function' ? resolveMessageKey(variables) : resolveMessageKey
+        await invalidateAndNotify(messageKey)
+      },
+      onError: (err) => {
+        emitError(err, suppressValidationToast)
+      },
+    })
+  }
+
+  const createMutation = createDomainMutation<TCreatePayload, TResult>(
+    async (payload) => assertConfigured(options.createFn, 'createFn is not configured')(payload),
+    'created',
+  )
+
+  const patchMutation = createDomainMutation<{ id: string; data: TPatchPayload }, TResult>(
+    async (vars) => assertConfigured(options.updateFn, 'updateFn is not configured')(vars.id, vars.data),
+    'updated',
+  )
+
+  const deleteMutation = createDomainMutation<string, void>(
+    async (id) => assertConfigured(options.deleteFn, 'deleteFn is not configured')(id),
+    'deleted',
+  )
+
+  const formSubmitMutation = createDomainMutation<
+    { payload: TCreatePayload | TPatchPayload; editingId?: string },
+    TResult
+  >(
+    async ({ payload, editingId }) => {
+      if (editingId) {
+        return assertConfigured(options.updateFn, 'updateFn is not configured')(editingId, payload as TPatchPayload)
+      }
+      return assertConfigured(options.createFn, 'createFn is not configured')(payload as TCreatePayload)
+    },
+    (vars) => (vars.editingId ? 'updated' : 'created'),
+    true,
+  )
+
+  function submitRecord(payload: TCreatePayload | TPatchPayload, editingId?: string) {
+    return formSubmitMutation.mutateAsync({ payload, editingId })
+  }
+
+  function notifyOptimisticSuccess(input: OptimisticPatchInput<TItem, TPatchPayload, TResult>, isUndo: boolean) {
+    if (!input.successMessage) return
+    if (!isUndo && input.undoData) {
+      const undoPayload = input.undoData
+      notify()
+        .title(input.successMessage)
+        .success()
+        .action({
+          label: i18n.global.t('actions.undo'),
+          onClick: () => {
+            void scheduleOptimisticPatch(
+              {
+                id: input.id,
+                data: undoPayload,
+                optimisticFields: input.undoOptimisticFields,
+                mapResultToItem: input.mapResultToItem,
+                successMessage: input.undoMessage ?? i18n.global.t('actions.undoDone'),
+              },
+              true,
+            ).catch(() => {})
+          },
+        })
+        .send()
+      return
+    }
+    emitSuccess(input.successMessage)
+  }
+
   async function executeOptimisticPatch(
     input: OptimisticPatchInput<TItem, TPatchPayload, TResult>,
     isUndo = false,
   ): Promise<TResult> {
-    if (!options.updateFn) {
-      throw new Error('useCrudMutations: updateFn is required for optimisticPatch')
-    }
-
+    const updateFn = assertConfigured(options.updateFn, 'updateFn is required for optimisticPatch')
     await queryClient.cancelQueries({ queryKey: [...options.keys.all] })
 
-    const snapshots = captureRecordSnapshots(input.id)
-    const optimisticListPatch = (input.optimisticFields ?? input.data) as Partial<TItem>
-    const optimisticDetailPatch = (input.optimisticFields ?? input.data) as Record<string, unknown>
-    applyCachePatch(input.id, optimisticListPatch, optimisticDetailPatch)
+    const snapshots = cache.captureRecordSnapshots(input.id)
+    cache.applyCachePatch(input.id, input.optimisticFields ?? input.data)
 
     try {
-      const updated = await options.updateFn(input.id, input.data)
-      const listPatch = input.mapResultToItem ? input.mapResultToItem(updated) : (updated as unknown as Partial<TItem>)
-      applyCachePatch(input.id, listPatch, updated as unknown as Record<string, unknown>)
+      const updated = await updateFn(input.id, input.data)
+      const listPatch = input.mapResultToItem ? input.mapResultToItem(updated) : updated
+      cache.applyCachePatch(input.id, listPatch, updated)
       void invalidateAll()
-
-      if (!isUndo && input.successMessage) {
-        if (input.undoData) {
-          const undoPayload = input.undoData
-          notify()
-            .title(input.successMessage)
-            .success()
-            .action({
-              label: i18n.global.t('actions.undo'),
-              onClick: () => {
-                void scheduleOptimisticPatch(
-                  {
-                    id: input.id,
-                    data: undoPayload,
-                    optimisticFields: input.undoOptimisticFields,
-                    mapResultToItem: input.mapResultToItem,
-                    successMessage: input.undoMessage ?? i18n.global.t('actions.undoDone'),
-                  },
-                  true,
-                ).catch(() => {})
-              },
-            })
-            .send()
-        } else {
-          emitSuccess(input.successMessage)
-        }
-      } else if (isUndo && input.successMessage) {
-        emitSuccess(input.successMessage)
-      }
-
+      notifyOptimisticSuccess(input, isUndo)
       return updated
     } catch (error) {
-      restoreRecordSnapshots(input.id, snapshots)
+      cache.restoreRecordSnapshots(input.id, snapshots)
       if (!input.suppressErrorToast) {
         emitError(error, Boolean(options.suppressValidationToast))
       }

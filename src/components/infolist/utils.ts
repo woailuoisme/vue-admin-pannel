@@ -1,4 +1,4 @@
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import type { BaseEntryConfig } from './types'
 
 type EntryShellConfig = Pick<

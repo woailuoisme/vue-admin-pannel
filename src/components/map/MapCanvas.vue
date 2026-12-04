@@ -185,20 +185,30 @@ function handleMapLoad(map: MaplibreMap) {
     map.on('error', onMapError)
   }
 
-  if (fitCoordinates && fitCoordinates.length > 0) {
-    commands.fitPoints(fitCoordinates, { padding: fitPadding })
-  }
-
   emit('load', map)
 }
 
+const fitSignature = computed(() =>
+  fitCoordinates && fitCoordinates.length > 0
+    ? fitCoordinates.map(([lng, lat]) => `${lng.toFixed(5)},${lat.toFixed(5)}`).join(';')
+    : '',
+)
+
+let lastFittedSig = ''
+
 watch(
-  () => fitCoordinates,
-  (coords) => {
-    if (isLoaded.value && coords && coords.length > 0) {
-      commands.fitPoints(coords, { padding: fitPadding })
+  [isLoaded, fitSignature],
+  ([loaded, sig]) => {
+    if (!loaded) {
+      lastFittedSig = ''
+      return
+    }
+    if (sig && sig !== lastFittedSig && fitCoordinates && fitCoordinates.length > 0) {
+      lastFittedSig = sig
+      commands.fitPoints(fitCoordinates, { padding: fitPadding })
     }
   },
+  { flush: 'post' },
 )
 
 function handleMapClick(event: MapMouseEvent) {
@@ -287,7 +297,7 @@ defineExpose<MapCanvasExpose>({
         :dash-array="[4, 3]"
         :opacity="0.95"
       />
-      <MapMarker v-for="(pt, idx) in measurePoints" :key="`measure-pt-${idx}`" :coordinates="pt" anchor="center">
+      <MapMarker v-for="(pt, idx) in measurePoints" :key="`${pt[0]}-${pt[1]}-${idx}`" :coordinates="pt" anchor="center">
         <span
           class="flex size-3.5 items-center justify-center rounded-full border-2 border-background bg-chart-1 text-[9px] font-bold text-primary-foreground shadow-sm"
         >

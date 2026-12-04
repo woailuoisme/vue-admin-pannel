@@ -1,7 +1,7 @@
 import { computed, inject, shallowReadonly, shallowRef, type ShallowRef } from 'vue'
 import { routerKey } from 'vue-router'
 import type { FormValues } from '@/components/form'
-import { resolveActionValue, type Action } from './Action'
+import { resolveActionValue, type Action } from './builders'
 import type { ActionConfig } from './types'
 
 export interface MountedActionState<TContext = unknown> {

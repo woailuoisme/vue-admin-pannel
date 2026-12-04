@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 
@@ -8,6 +9,7 @@ const { items, limit = 3 } = defineProps<{
   limit?: number
 }>()
 
+const { t } = useI18n()
 const visible = computed(() => items.slice(0, Math.max(1, limit)))
 const overflow = computed(() => Math.max(items.length - visible.value.length, 0))
 </script>
@@ -20,7 +22,12 @@ const overflow = computed(() => Math.max(items.length - visible.value.length, 0)
 
     <HoverCard v-if="overflow > 0" :open-delay="180" :close-delay="100">
       <HoverCardTrigger as-child>
-        <button type="button" class="inline-flex rounded-4xl" :aria-label="`+${overflow}`" @click.stop>
+        <button
+          type="button"
+          class="inline-flex rounded-4xl"
+          :aria-label="t('display.moreTags', { count: overflow })"
+          @click.stop
+        >
           <Badge variant="outline">+{{ overflow }}</Badge>
         </button>
       </HoverCardTrigger>

@@ -80,7 +80,9 @@ export abstract class BaseSchemaNodeBuilder<
     return this
   }
 
-  abstract toConfig(): TOut
+  toConfig(): TOut {
+    return this.config as unknown as TOut
+  }
 }
 
 export class Grid<
@@ -102,10 +104,6 @@ export class Grid<
   schema(children: readonly SchemaNodeInput<TChild>[]): this {
     this.config.children = resolveSchemaNodes(children)
     return this
-  }
-
-  override toConfig(): SchemaGridConfig<TChild, TCtx> {
-    return this.config
   }
 }
 
@@ -165,10 +163,6 @@ export class Section<
     this.config.children = resolveSchemaNodes(children)
     return this
   }
-
-  override toConfig(): SchemaSectionConfig<TChild, TCtx> {
-    return this.config
-  }
 }
 
 export class Fieldset<
@@ -190,10 +184,6 @@ export class Fieldset<
   schema(children: readonly SchemaNodeInput<TChild>[]): this {
     this.config.children = resolveSchemaNodes(children)
     return this
-  }
-
-  override toConfig(): SchemaFieldsetConfig<TChild, TCtx> {
-    return this.config
   }
 }
 
@@ -227,10 +217,6 @@ export class Flex<
     this.config.children = resolveSchemaNodes(children)
     return this
   }
-
-  override toConfig(): SchemaFlexConfig<TChild, TCtx> {
-    return this.config
-  }
 }
 
 export class Callout<TCtx extends object = Record<string, unknown>> extends BaseSchemaNodeBuilder<
@@ -259,10 +245,6 @@ export class Callout<TCtx extends object = Record<string, unknown>> extends Base
   icon(comp: Component): this {
     this.config.icon = comp
     return this
-  }
-
-  override toConfig(): SchemaCalloutConfig<TCtx> {
-    return this.config
   }
 }
 
@@ -330,9 +312,5 @@ export class Tabs<
   tabs(items: readonly (Tab<TCtx, TChild> | SchemaTabItemConfig<TChild>)[]): this {
     this.config.tabs = items.map((t) => (t instanceof Tab ? t.toConfig() : t))
     return this
-  }
-
-  override toConfig(): SchemaTabsConfig<TChild, TCtx> {
-    return this.config
   }
 }

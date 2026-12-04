@@ -1,4 +1,4 @@
-import { sanitizeUploadedUrl } from '@/lib/upload'
+import { sanitizeUploadedUrl } from '@/lib/url'
 
 export type StatusDotTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 

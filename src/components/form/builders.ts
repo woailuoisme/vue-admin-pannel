@@ -20,7 +20,6 @@ import type {
   DatePickerPreset,
   FieldValueChangeContext,
   FileUploadFieldConfig,
-  FormFieldBuilderLike,
   FormFieldConfig,
   FormFieldInput,
   FormGridInput,
@@ -57,16 +56,15 @@ type LabelLike = string | (() => string)
 abstract class BaseFormNodeBuilder<
   TValues extends FormValues,
   TConfig extends BaseFormNode<TValues>,
-> extends BaseSchemaNodeBuilder<TValues, TConfig, FormSchemaNode<TValues>> {}
+  TOut = TConfig,
+> extends BaseSchemaNodeBuilder<TValues, TConfig, TOut> {}
 
 abstract class BaseFormFieldBuilder<
   TValues extends FormValues,
   TConfig extends BaseFormField<TValues, TValue>,
   TValue = unknown,
->
-  extends BaseFormNodeBuilder<TValues, TConfig>
-  implements FormFieldBuilderLike<TValues>
-{
+  TOut = TConfig,
+> extends BaseFormNodeBuilder<TValues, TConfig, TOut> {
   label(value: LabelLike): this {
     this.config.label = value
     return this
@@ -100,10 +98,6 @@ abstract class BaseFormFieldBuilder<
   debounce(ms: number): this {
     this.config.debounceMs = ms
     return this
-  }
-
-  override toConfig(): FormFieldConfig<TValues> {
-    return this.config as unknown as FormFieldConfig<TValues>
   }
 }
 
@@ -734,10 +728,6 @@ export class CodeField<TValues extends FormValues = FormValues> extends BaseForm
     this.config.copyable = enabled
     return this
   }
-
-  override toConfig(): CodeEditorFieldConfig<TValues> {
-    return this.config
-  }
 }
 
 export class RichEditorField<TValues extends FormValues = FormValues> extends BaseFormFieldBuilder<
@@ -787,10 +777,6 @@ export class RichEditorField<TValues extends FormValues = FormValues> extends Ba
     this.config.enableFloatingMenu = enabled
     return this
   }
-
-  override toConfig(): RichEditorFieldConfig<TValues> {
-    return this.config
-  }
 }
 
 export class MarkdownField<TValues extends FormValues = FormValues> extends BaseFormFieldBuilder<
@@ -825,10 +811,6 @@ export class MarkdownField<TValues extends FormValues = FormValues> extends Base
   defaultViewMode(mode: 'wysiwyg' | 'split' | 'source'): this {
     this.config.defaultViewMode = mode
     return this
-  }
-
-  override toConfig(): MarkdownEditorFieldConfig<TValues> {
-    return this.config
   }
 }
 
@@ -909,10 +891,6 @@ export class FileUploadField<TValues extends FormValues = FormValues> extends Ba
     this.config.onUpload = fn
     return this
   }
-
-  override toConfig(): FileUploadFieldConfig<TValues> {
-    return this.config
-  }
 }
 
 export class KeyValueField<TValues extends FormValues = FormValues> extends BaseFormFieldBuilder<
@@ -973,16 +951,12 @@ export class KeyValueField<TValues extends FormValues = FormValues> extends Base
     this.config.reorderable = enabled
     return this
   }
-
-  override toConfig(): KeyValueFieldConfig<TValues> {
-    return this.config
-  }
 }
 
 export class RepeaterField<
   TValues extends FormValues = FormValues,
   TItem extends FormValues = FormValues,
-> extends BaseFormFieldBuilder<TValues, RepeaterFieldConfig<TValues, TItem>, TItem[]> {
+> extends BaseFormFieldBuilder<TValues, RepeaterFieldConfig<TValues, TItem>, TItem[], FormFieldConfig<TValues>> {
   static make<TValues extends FormValues = FormValues, TItem extends FormValues = FormValues>(
     name: DeepKeyOf<TValues>,
   ): RepeaterField<TValues, TItem> {
@@ -995,13 +969,9 @@ export class RepeaterField<
     })
   }
 
-  fields(items: readonly FormFieldInput<TItem>[]): this {
+  schema(items: readonly FormFieldInput<TItem>[]): this {
     this.config.fields = resolveFormFields(items as readonly FormFieldInput<FormValues>[])
     return this
-  }
-
-  schema(items: readonly FormFieldInput<TItem>[]): this {
-    return this.fields(items)
   }
 
   defaultItem(factory: () => TItem): this {
@@ -1068,10 +1038,6 @@ export class RepeaterField<
     this.config.distinct = fieldName
     return this
   }
-
-  override toConfig(): FormFieldConfig<TValues> {
-    return this.config as unknown as FormFieldConfig<TValues>
-  }
 }
 
 export class BuilderBlock<TData extends FormValues = FormValues> {
@@ -1110,13 +1076,9 @@ export class BuilderBlock<TData extends FormValues = FormValues> {
     return this
   }
 
-  fields(items: readonly FormFieldInput<TData>[]): this {
+  schema(items: readonly FormFieldInput<TData>[]): this {
     this.config.fields = resolveFormFields(items as readonly FormFieldInput<FormValues>[])
     return this
-  }
-
-  schema(items: readonly FormFieldInput<TData>[]): this {
-    return this.fields(items)
   }
 
   toConfig(): BuilderBlockConfig {
@@ -1181,14 +1143,11 @@ export class BuilderField<TValues extends FormValues = FormValues> extends BaseF
 
 export class HiddenField<TValues extends FormValues = FormValues> extends BaseFormNodeBuilder<
   TValues,
-  HiddenFieldConfig<TValues>
+  HiddenFieldConfig<TValues>,
+  FormSchemaNode<TValues>
 > {
   static make<TValues extends FormValues = FormValues>(name: DeepKeyOf<TValues>): HiddenField<TValues> {
     return new HiddenField<TValues>({ kind: 'hidden', name })
-  }
-
-  override toConfig(): FormSchemaNode<TValues> {
-    return this.config
   }
 }
 
@@ -1259,7 +1218,8 @@ export class WizardStep<TValues extends FormValues = FormValues> {
 
 export class Wizard<TValues extends FormValues = FormValues> extends BaseFormNodeBuilder<
   TValues,
-  FormWizardConfig<TValues>
+  FormWizardConfig<TValues>,
+  FormSchemaNode<TValues>
 > {
   static make<TValues extends FormValues = FormValues>(
     steps: readonly (WizardStep<TValues> | FormWizardStepConfig<TValues>)[] = [],
@@ -1278,9 +1238,5 @@ export class Wizard<TValues extends FormValues = FormValues> extends BaseFormNod
   submitLabel(text: LabelLike): this {
     this.config.submitLabel = text
     return this
-  }
-
-  override toConfig(): FormSchemaNode<TValues> {
-    return this.config
   }
 }

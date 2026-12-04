@@ -1,6 +1,5 @@
 import type { Component, VNodeChild } from 'vue'
 import type { FilterValue } from '@/lib/api-types'
-import { resolveLabel } from '@/lib/layout-grid'
 import type {
   CustomFilterConfig,
   CustomFilterRenderContext,
@@ -18,12 +17,8 @@ import type {
   TernaryFilterConfig,
 } from '../types'
 
-export type FilterTextOrFn = TableTextOrFn
-export type FilterOptionInput = FilterOption
-
-export function resolveFilterText(value: TableTextOrFn | undefined): string {
-  return resolveLabel(value)
-}
+type FilterTextOrFn = TableTextOrFn
+type FilterOptionInput = FilterOption
 
 export class SelectFilter {
   private readonly keyName: string

@@ -1,5 +1,6 @@
 import { markRaw, type Component } from 'vue'
 import { toast } from 'vue-sonner'
+import { i18n } from '@/locales'
 import NotificationToastCard from './components/NotificationToastCard.vue'
 import { getNotificationPreferences } from './preferences'
 import { markNotificationAsRead, pushInboxNotification } from './store'
@@ -60,10 +61,15 @@ function dispatchNotification(
                   if (singleAction.markAsRead !== false) {
                     markNotificationAsRead(id)
                   }
-                  void singleAction.onClick?.()
-                  if (singleAction.close !== false) {
-                    toast.dismiss?.(id)
-                  }
+                  void Promise.resolve(singleAction.onClick?.())
+                    .catch((error) => {
+                      notify.error(error instanceof Error ? error.message : i18n.global.t('actions.operationFailed'))
+                    })
+                    .finally(() => {
+                      if (singleAction.close !== false) {
+                        toast.dismiss?.(id)
+                      }
+                    })
                 },
               },
             }

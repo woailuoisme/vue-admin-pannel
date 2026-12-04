@@ -18,7 +18,7 @@ import type { BadgeVariants } from '@/components/ui/badge'
 import type { DeepKeyOf } from '@/lib/path'
 import { cn } from 'cn'
 import { BaseColumn } from './base-column'
-import { renderCellShell, resolveIconComponent, resolveRowOption, resolveText, type TextOrFn } from './cell-render'
+import { renderCellShell, resolveRowOption, resolveText, type TextOrFn } from './cell-render'
 
 export interface TextColumnBadgeOptions<TData, TValue> {
   variant?: BadgeVariants['variant'] | ((value: TValue, row: TData) => BadgeVariants['variant'])
@@ -110,11 +110,18 @@ export class TextColumn<TData extends object = Record<string, unknown>, TValue =
   protected renderCell(row: TData, value: TValue): VNodeChild {
     if (Array.isArray(value)) {
       const presented = presentTextValue(value, { tagLimit: this.tagLimit })
-      return renderCellShell(row, (!presented.isEmpty ? value : null) as TValue, presented.node, this.getShellOptions())
+      return renderCellShell(
+        row,
+        (!presented.isEmpty ? value : null) as TValue,
+        presented.node,
+        this.getShellOptions(),
+        undefined,
+        presented.isEmpty,
+      )
     }
 
     const formatted = this.formatFn ? this.formatFn(value, row) : value == null ? '' : String(value)
-    const IconComp = resolveIconComponent(this.iconComp, this.iconResolver, value, row)
+    const IconComp = this.iconResolver ? this.iconResolver(value, row) : this.iconComp
     const extraClass = resolveRowOption(this.customCellClass, value, row)
 
     const badgeOpt = this.badgeOpt
@@ -138,7 +145,7 @@ export class TextColumn<TData extends object = Record<string, unknown>, TValue =
       extraClass: cn(!this.badgeOpt && this.shouldTruncate && 'truncate', extraClass) || undefined,
     })
 
-    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip)
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip, presented.isEmpty)
   }
 }
 
@@ -190,6 +197,8 @@ export class StatusColumn<
       value,
       presented.node,
       this.getShellOptions({ statusDot: this.statusDotOpt ?? presented.statusDot }),
+      undefined,
+      presented.isEmpty,
     )
   }
 }
@@ -272,7 +281,7 @@ export class BooleanColumn<TData extends object = Record<string, unknown>, TValu
       hasExplicitTooltip: Boolean(this.tooltipOpt),
     })
 
-    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip)
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip, presented.isEmpty)
   }
 }
 
@@ -335,7 +344,14 @@ export class LinkColumn<TData extends object = Record<string, unknown>, TValue =
       stripProtocol: this.shouldStripProtocol,
     })
 
-    return renderCellShell(row, (rawStr || null) as TValue, presented.node, this.getShellOptions())
+    return renderCellShell(
+      row,
+      (rawStr || null) as TValue,
+      presented.node,
+      this.getShellOptions(),
+      undefined,
+      presented.isEmpty,
+    )
   }
 }
 
@@ -403,7 +419,7 @@ export class IconColumn<TData extends object = Record<string, unknown>, TValue =
       colorScheme: 'table',
     })
 
-    return renderCellShell(row, value, presented.node, this.getShellOptions())
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), undefined, presented.isEmpty)
   }
 }
 
@@ -512,7 +528,7 @@ export class ImageColumn<
     })
 
     const normalizedRaw = (!presented.isEmpty ? (presented.copyValue ?? fallbackText) : null) as TValue
-    return renderCellShell(row, normalizedRaw, presented.node, this.getShellOptions())
+    return renderCellShell(row, normalizedRaw, presented.node, this.getShellOptions(), undefined, presented.isEmpty)
   }
 }
 
@@ -548,6 +564,8 @@ export class ColorColumn<TData extends object = Record<string, unknown>, TValue 
       (presented.isEmpty ? null : presented.copyValue) as TValue,
       presented.node,
       this.getShellOptions(),
+      undefined,
+      presented.isEmpty,
     )
   }
 }

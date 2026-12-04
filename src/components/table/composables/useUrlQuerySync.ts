@@ -2,7 +2,7 @@ import { inject, nextTick, watch, type Ref } from 'vue'
 import { watchPausable } from '@vueuse/core'
 import { routeLocationKey, routerKey, type LocationQuery, type LocationQueryRaw } from 'vue-router'
 import type { SortingState } from '@tanstack/vue-table'
-import { hasFilterOperatorPrefix } from '../filters/filter-state'
+import { areFilterMapsEqual, hasFilterOperatorPrefix } from '../filters/filter-state'
 import { compact } from 'es-toolkit/array'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
 
@@ -156,6 +156,10 @@ function areQueriesEqual(next: LocationQueryRaw, current: LocationQuery): boolea
   return nextKeys.every((key) => Object.hasOwn(current, key) && isQueryValueEqual(next[key], current[key]))
 }
 
+function areSortStatesEqual(a: SortingState, b: SortingState): boolean {
+  return a.length === b.length && a.every((item, idx) => item.id === b[idx]?.id && item.desc === b[idx]?.desc)
+}
+
 export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
   if (options.enabled === false) {
     return
@@ -166,6 +170,9 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
   if (!route || !router) {
     return
   }
+
+  const initialPath = route.path
+  const pendingSelfQueries: LocationQueryRaw[] = []
 
   const initial = parseTableQuery(route.query, {
     defaultPageSize: options.defaultPageSize,
@@ -183,6 +190,10 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
   const { pause: pauseStateSync, resume: resumeStateSync } = watchPausable(
     [options.page, options.pageSize, options.search, options.sorting, options.filters],
     () => {
+      if (route.path !== initialPath) {
+        return
+      }
+
       const nextQuery: LocationQueryRaw = {}
 
       for (const [key, val] of Object.entries(route.query)) {
@@ -219,7 +230,15 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
       }
 
       if (!areQueriesEqual(nextQuery, route.query)) {
-        void router.replace({ query: nextQuery })
+        pendingSelfQueries.push(nextQuery)
+        void router.replace({ query: nextQuery }).finally(() => {
+          void nextTick(() => {
+            const idx = pendingSelfQueries.indexOf(nextQuery)
+            if (idx !== -1) {
+              pendingSelfQueries.splice(idx, 1)
+            }
+          })
+        })
       }
     },
   )
@@ -227,6 +246,19 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
   watch(
     () => route.query,
     (nextRouteQuery) => {
+      if (route.path !== initialPath) {
+        return
+      }
+      if (pendingSelfQueries.length > 0) {
+        const matchIdx = pendingSelfQueries.findIndex((q) => areQueriesEqual(q, nextRouteQuery))
+        if (matchIdx !== -1) {
+          pendingSelfQueries.splice(0, matchIdx + 1)
+          return
+        }
+        // 新发起的自同步尚未落地时，忽略已被覆盖的中间过渡导航
+        return
+      }
+
       pauseStateSync()
       try {
         const parsed = parseTableQuery(nextRouteQuery, {
@@ -234,11 +266,21 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
           defaultSort: options.defaultSort,
           defaultFilters: options.defaultFilters,
         })
-        options.page.value = parsed.page
-        options.pageSize.value = parsed.pageSize
-        options.search.value = parsed.search
-        options.sorting.value = parsed.sorting
-        options.filters.value = parsed.filters
+        if (options.page.value !== parsed.page) {
+          options.page.value = parsed.page
+        }
+        if (options.pageSize.value !== parsed.pageSize) {
+          options.pageSize.value = parsed.pageSize
+        }
+        if (options.search.value.trim() !== parsed.search) {
+          options.search.value = parsed.search
+        }
+        if (!areSortStatesEqual(options.sorting.value, parsed.sorting)) {
+          options.sorting.value = parsed.sorting
+        }
+        if (!areFilterMapsEqual(options.filters.value, parsed.filters)) {
+          options.filters.value = parsed.filters
+        }
       } finally {
         void nextTick(() => {
           resumeStateSync()

@@ -74,11 +74,11 @@ function shouldShowFloating({
 }
 
 watch(
-  () => disabled,
-  (isDisabled) => {
+  () => [disabled, editor] as const,
+  ([isDisabled, currentEditor]) => {
     if (!isDisabled) return
     isLinkPopoverOpen.value = false
-    refreshEditorMenus(editor)
+    refreshEditorMenus(currentEditor)
   },
 )
 </script>

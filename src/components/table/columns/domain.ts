@@ -73,7 +73,7 @@ export class DateTimeColumn<TData extends object = Record<string, unknown>, TVal
       variant: 'table',
     })
 
-    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip)
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), presented.autoTooltip, presented.isEmpty)
   }
 }
 
@@ -164,7 +164,7 @@ export class NumberColumn<TData extends object = Record<string, unknown>, TValue
       ? this.getShellOptions({ prefix: undefined, suffix: undefined })
       : this.getShellOptions()
 
-    return renderCellShell(row, value, presented.node, shellOpts)
+    return renderCellShell(row, value, presented.node, shellOpts, undefined, presented.isEmpty)
   }
 }
 
@@ -237,7 +237,7 @@ export class MoneyColumn<TData extends object = Record<string, unknown>, TValue 
       currency: this.currencyCode,
       locale: this.targetLocale,
     })
-    return renderCellShell(row, value, presented.node, this.getShellOptions())
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), undefined, presented.isEmpty)
   }
 }
 
@@ -285,18 +285,19 @@ export class ProgressColumn<TData extends object = Record<string, unknown>, TVal
   }
 
   protected renderCell(row: TData, value: TValue): VNodeChild {
-    const val = typeof value === 'number' ? value : Number(value ?? 0)
+    const num = typeof value === 'number' ? value : Number(value)
+    const hasValue = value !== null && value !== undefined && value !== '' && Number.isFinite(num)
     const resolvedMax = typeof this.maxOpt === 'function' ? this.maxOpt(row) : this.maxOpt
     const safeMax = resolvedMax > 0 ? resolvedMax : 100
-    const presented = presentProgressValue(val, {
+    const presented = presentProgressValue(value, {
       max: safeMax,
       lowThreshold: this.lowThresholdVal,
       showPercent: this.showPercentFlag,
-      customLabel: this.labelFormatter?.(val, safeMax, row),
+      customLabel: hasValue ? this.labelFormatter?.(num, safeMax, row) : undefined,
       compact: true,
     })
 
-    return renderCellShell(row, value, presented.node, this.getShellOptions())
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), undefined, presented.isEmpty)
   }
 }
 
@@ -344,7 +345,7 @@ export class RatingColumn<TData extends object = Record<string, unknown>, TValue
       reviewCount: this.reviewCountResolver?.(row),
     })
 
-    return renderCellShell(row, value, presented.node, this.getShellOptions())
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), undefined, presented.isEmpty)
   }
 }
 
@@ -406,6 +407,6 @@ export class SparklineColumn<
       tone: this.toneOpt,
     })
 
-    return renderCellShell(row, value, presented.node, this.getShellOptions())
+    return renderCellShell(row, value, presented.node, this.getShellOptions(), undefined, presented.isEmpty)
   }
 }

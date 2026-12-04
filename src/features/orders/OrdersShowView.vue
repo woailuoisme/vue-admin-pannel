@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import { ActionModalHost, createDeleteAction, provideActionRunner, useActionRunner } from '@/components/action'
 import { DetailSkeleton, ErrorAlert } from '@/components/feedback'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useCrudMutations } from '@/composables/useCrudMutations'
@@ -25,7 +25,7 @@ const { t } = useI18n()
 const router = useRouter()
 const { can } = usePermissions()
 
-const detailQuery = useQuery(computed(() => ordersQueries.detail(id)))
+const detailQuery = useQuery(ordersQueries.detail(() => id))
 
 const showSkeleton = useDelayedLoading(() => detailQuery.isPending.value && !detailQuery.data.value, {
   delayMs: 150,
@@ -94,7 +94,7 @@ watch(
     </PageHeader>
 
     <Card v-if="showSkeleton">
-      <CardContent class="pt-6">
+      <CardContent>
         <DetailSkeleton with-map :rows="4" />
       </CardContent>
     </Card>

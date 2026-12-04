@@ -43,7 +43,20 @@ export function useBulkActions(options: UseBulkActionsOptions) {
   let failedIds: string[] = []
   let forbidden = false
   let errors: string[] = []
+  let disposed = false
   let resolveBatch: (() => void) | null = null
+
+  function createSummary(total: number): BulkExecutionSummary {
+    return {
+      total,
+      succeeded,
+      failed,
+      succeededIds: [...succeededIds],
+      failedIds: [...failedIds],
+      forbidden,
+      errors: [...errors],
+    }
+  }
 
   const queuer = useAsyncQueuer<QueuedBulkTask>(
     async (task) => {
@@ -54,11 +67,13 @@ export function useBulkActions(options: UseBulkActionsOptions) {
       started: false,
       throwOnError: false,
       onSuccess: (_result, task) => {
+        if (disposed) return
         succeeded += 1
         succeededIds.push(task.id)
         progress.value = { total: progress.value.total, settled: progress.value.settled + 1 }
       },
       onError: (reason, task) => {
+        if (disposed) return
         failed += 1
         failedIds.push(task.id)
         progress.value = { total: progress.value.total, settled: progress.value.settled + 1 }
@@ -77,6 +92,7 @@ export function useBulkActions(options: UseBulkActionsOptions) {
         }
       },
       onSettled: () => {
+        if (disposed) return
         const state = queuer.store.state
         if (state.items.length === 0 && state.activeItems.length === 0) {
           resolveBatch?.()
@@ -91,7 +107,7 @@ export function useBulkActions(options: UseBulkActionsOptions) {
     ids: readonly string[],
     executor: (id: string) => Promise<unknown>,
   ): Promise<BulkExecutionSummary> {
-    if (ids.length === 0 || isRunning.value) {
+    if (disposed || ids.length === 0 || isRunning.value) {
       return {
         total: 0,
         succeeded: 0,
@@ -129,6 +145,10 @@ export function useBulkActions(options: UseBulkActionsOptions) {
       queuer.start()
       await batchDone
 
+      if (disposed) {
+        return createSummary(ids.length)
+      }
+
       if (forbidden) {
         const settledSet = new Set([...succeededIds, ...failedIds])
         for (const id of ids) {
@@ -143,15 +163,11 @@ export function useBulkActions(options: UseBulkActionsOptions) {
         await options.invalidate?.()
       }
 
-      const summary: BulkExecutionSummary = {
-        total: ids.length,
-        succeeded,
-        failed,
-        succeededIds: [...succeededIds],
-        failedIds: [...failedIds],
-        forbidden,
-        errors,
+      if (disposed) {
+        return createSummary(ids.length)
       }
+
+      const summary = createSummary(ids.length)
 
       if (forbidden) {
         notify().title(t('table.bulk.forbidden')).danger().send({ inbox: true })
@@ -187,8 +203,10 @@ export function useBulkActions(options: UseBulkActionsOptions) {
   }
 
   onScopeDispose(() => {
+    disposed = true
     queuer.stop()
     queuer.clear()
+    queuer.abort()
     resolveBatch?.()
     resolveBatch = null
   })

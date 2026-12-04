@@ -1,4 +1,4 @@
-export { Action, resolveActionValue, type ActionTextOrFn } from './Action'
+export { Action, resolveActionValue, type ActionTextOrFn } from './builders'
 export {
   createBulkDeleteAction,
   createDeleteAction,

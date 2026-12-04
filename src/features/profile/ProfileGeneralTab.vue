@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SchemaForm, useFormSchema } from '@/components/form'
 import { notify } from '@/components/notification'
@@ -8,6 +9,10 @@ import { usersKeys } from '@/features/users/api'
 import { tryUseQueryClient } from '@/lib/query'
 import { useAuthStore } from '@/stores/auth'
 import { createProfileFormNodes, profileValidationSchema, type ProfileFormValues } from './schemas'
+
+const emit = defineEmits<{
+  'dirty-change': [dirty: boolean]
+}>()
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -41,8 +46,15 @@ const formContext = useFormSchema<ProfileFormValues>({
   },
 })
 
+watch(
+  formContext.isDirty,
+  (dirty) => {
+    emit('dirty-change', dirty)
+  },
+  { immediate: true },
+)
+
 defineExpose({
-  isDirty: formContext.isDirty,
   reset: () => formContext.reset(),
 })
 </script>

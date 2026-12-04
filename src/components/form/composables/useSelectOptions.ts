@@ -1,6 +1,6 @@
-import { computed, onScopeDispose, shallowRef, watch, type MaybeRefOrGetter, toValue } from 'vue'
+import { computed, onScopeDispose, shallowReadonly, shallowRef, watch, type MaybeRefOrGetter, toValue } from 'vue'
 import { Check, X } from '@lucide/vue'
-import { resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
+import { resolveLabel, resolveReactiveOpt } from '@/lib/reactive'
 import { i18n } from '@/locales'
 import type { AsyncOptionsFetcher, FormValues, ReactiveOpt, SelectOption } from '../types'
 
@@ -64,7 +64,7 @@ export function useSelectOptions(input: UseSelectOptionsInput) {
   }
 
   watch(
-    [() => toValue(input.asyncOptions), () => toValue(input.searchQuery) ?? '', () => toValue(input.values)],
+    [() => toValue(input.asyncOptions), () => toValue(input.searchQuery) ?? ''],
     ([fetcher, q]) => {
       if (!fetcher) return
       cleanupPending()
@@ -101,7 +101,7 @@ export function useSelectOptions(input: UseSelectOptionsInput) {
 
   return {
     options: resolvedOptions,
-    loading,
+    loading: shallowReadonly(loading),
     refetch: () => runFetch(toValue(input.searchQuery) ?? ''),
   }
 }

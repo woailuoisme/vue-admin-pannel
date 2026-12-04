@@ -6,7 +6,7 @@ import { SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button, type ButtonVariants } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { resolveActionValue, type Action } from './Action'
+import { resolveActionValue, type Action } from './builders'
 import ActionModalHost from './ActionModalHost.vue'
 import { useScopedActionRunner } from './context'
 import type { ActionRunner } from './useActionRunner'
@@ -28,23 +28,22 @@ const {
 const { runner: activeRunner, ownsHost } = useScopedActionRunner<TContext>(runner)
 const [DefineButtonContent, ReuseButtonContent] = createReusableTemplate()
 
-const ctx = computed(() => context as TContext)
 const cfg = computed(() => action.toConfig())
-const isVisible = computed(() => resolveActionValue(cfg.value.visible, ctx.value) ?? true)
-const isDisabled = computed(
-  () => Boolean(resolveActionValue(cfg.value.disabled, ctx.value)) || activeRunner.pendingKey.value === cfg.value.key,
-)
+const isVisible = computed(() => resolveActionValue(cfg.value.visible, context as TContext) ?? true)
 const isPending = computed(() => activeRunner.pendingKey.value === cfg.value.key)
-const labelText = computed(() => resolveActionValue(cfg.value.label, ctx.value) ?? '')
-const tooltipText = computed(() => resolveActionValue(cfg.value.tooltip, ctx.value))
-const badgeText = computed(() => resolveActionValue(cfg.value.badge, ctx.value))
-const iconComp = computed(() => resolveActionValue(cfg.value.resolveIcon, ctx.value) ?? cfg.value.icon)
-const routeTarget = computed(() => resolveActionValue(cfg.value.to, ctx.value))
+const isDisabled = computed(
+  () => Boolean(resolveActionValue(cfg.value.disabled, context as TContext)) || isPending.value,
+)
+const labelText = computed(() => resolveActionValue(cfg.value.label, context as TContext) ?? '')
+const tooltipText = computed(() => resolveActionValue(cfg.value.tooltip, context as TContext))
+const badgeText = computed(() => resolveActionValue(cfg.value.badge, context as TContext))
+const iconComp = computed(() => resolveActionValue(cfg.value.resolveIcon, context as TContext) ?? cfg.value.icon)
+const routeTarget = computed(() => resolveActionValue(cfg.value.to, context as TContext))
 const resolvedVariant = computed(() => cfg.value.variant ?? defaultVariant)
 const resolvedSize = computed(() => cfg.value.size ?? defaultSize)
 
 function handleTrigger() {
-  void activeRunner.triggerSafe(action, ctx.value)
+  void activeRunner.triggerSafe(action, context as TContext)
 }
 </script>
 

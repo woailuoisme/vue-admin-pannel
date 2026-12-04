@@ -1,3 +1,5 @@
+import { triggerBlobDownload } from './download'
+
 const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/
 const NUMERIC_STRING_RE = /^-?\d+(?:\.\d+)?$/
 
@@ -24,16 +26,6 @@ export function escapeCsvCell(value: unknown): string {
 
 /** 触发浏览器下载 UTF-8 BOM CSV 文件 */
 export function downloadCsvText(filename: string, csvContent: string): void {
-  if (typeof document === 'undefined') {
-    return
-  }
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename.endsWith('.csv') ? filename : `${filename}.csv`
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
+  triggerBlobDownload(blob, filename.endsWith('.csv') ? filename : `${filename}.csv`)
 }

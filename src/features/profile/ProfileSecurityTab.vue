@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import { SchemaForm } from '@/components/form'
@@ -7,6 +7,10 @@ import { notify } from '@/components/notification'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuthStore } from '@/stores/auth'
 import { createPasswordFormNodes, passwordValidationSchema, type PasswordFormValues } from './schemas'
+
+const emit = defineEmits<{
+  'dirty-change': [dirty: boolean]
+}>()
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -33,8 +37,17 @@ async function handleUpdatePassword(values: PasswordFormValues) {
     .send({ inbox: true })
 }
 
+const isDirty = computed(() => Boolean(formRef.value?.isDirty))
+
+watch(
+  isDirty,
+  (dirty) => {
+    emit('dirty-change', dirty)
+  },
+  { immediate: true },
+)
+
 defineExpose({
-  isDirty: computed(() => Boolean(formRef.value?.isDirty)),
   reset: () => formRef.value?.reset(),
 })
 </script>

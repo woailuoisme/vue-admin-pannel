@@ -4,8 +4,8 @@ import { Sigma } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { useDataTableContext } from '../context'
-import type { TableColumnMeta, TableSummarizerConfig } from '../types'
-import { formatSummaryValue, resolveColumnLabel, resolveColumnRawValue } from '../utils/summary'
+import type { SummaryType } from '../types'
+import { collectColumnSummaries } from '../utils/summary'
 
 const ctx = useDataTableContext()
 const { t } = useI18n()
@@ -13,7 +13,7 @@ const { t } = useI18n()
 const visibleColumns = computed(() => ctx.list.table.getVisibleLeafColumns())
 const rows = computed(() => ctx.list.items.value)
 
-function defaultLabel(type: TableSummarizerConfig['type']): string {
+function defaultLabel(type: SummaryType): string {
   switch (type) {
     case 'sum':
       return t('table.summaries.sum')
@@ -33,29 +33,14 @@ interface SummaryMetricItem {
   value: string
 }
 
-const summaryMetrics = computed<readonly SummaryMetricItem[]>(() => {
-  if (rows.value.length === 0) return []
-  const items: SummaryMetricItem[] = []
-  for (const col of visibleColumns.value) {
-    const meta = col.columnDef.meta as TableColumnMeta | undefined
-    const summarizers = (meta?.summarizers ?? []) as readonly TableSummarizerConfig[]
-    if (summarizers.length === 0) continue
-    const columnLabel = resolveColumnLabel(col)
-    for (const item of summarizers) {
-      const value = formatSummaryValue(rows.value, item, (row) => {
-        const raw = resolveColumnRawValue(col, row)
-        return typeof raw === 'number' ? raw : Number(raw)
-      })
-      items.push({
-        key: `${col.id}-${item.id}`,
-        columnLabel,
-        metricLabel: item.label || defaultLabel(item.type),
-        value,
-      })
-    }
-  }
-  return items
-})
+const summaryMetrics = computed<readonly SummaryMetricItem[]>(() =>
+  collectColumnSummaries(rows.value, visibleColumns.value).map((entry) => ({
+    key: entry.key,
+    columnLabel: entry.columnLabel,
+    metricLabel: entry.summarizerLabel || defaultLabel(entry.type),
+    value: entry.value,
+  })),
+)
 </script>
 
 <template>

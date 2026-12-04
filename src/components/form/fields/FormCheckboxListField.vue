@@ -3,22 +3,25 @@ import { computed, shallowRef } from 'vue'
 import { Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
-import { resolveGridColumnsClass, resolveLabel } from '@/lib/layout-grid'
+import { resolveGridColumnsClass } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { cn } from 'cn'
 import type { CheckboxListFieldConfig, FormValues } from '../types'
-import { useSelectOptions } from './useSelectOptions'
+import { useSelectOptions } from '../composables/useSelectOptions'
 
 const {
   id,
+  labelId = undefined,
   values,
   config,
   disabled = false,
   invalid = false,
 } = defineProps<{
   id: string
+  labelId?: string
   values: FormValues
   config: CheckboxListFieldConfig
   disabled?: boolean
@@ -113,6 +116,7 @@ function toggleAll() {
       :id="id"
       role="group"
       tabindex="-1"
+      :aria-labelledby="labelId"
       :aria-invalid="invalid ? true : undefined"
       :class="cn('grid gap-2.5 focus:outline-none', gridClass)"
     >

@@ -5,8 +5,8 @@ import { ConfirmDialog } from '@/components/feedback'
 import FormOverlay from '@/components/form/FormOverlay.vue'
 import type { FormValues } from '@/components/form/types'
 import { resolveOverlayOptions, type ResolvedOverlayOptions } from '@/components/overlay'
-import { resolveActionValue } from './Action'
-import type { ActionRunner } from './useActionRunner'
+import { resolveActionValue } from './builders'
+import type { ActionRunner, MountedActionState } from './useActionRunner'
 
 const { runner } = defineProps<{
   runner: ActionRunner<TContext>
@@ -14,8 +14,24 @@ const { runner } = defineProps<{
 
 const { t } = useI18n()
 
-const confirmAction = computed(() => runner.confirmState.value?.action ?? null)
-const confirmCtx = computed(() => runner.confirmState.value?.context as TContext)
+/** 仅保留最近一次非空状态快照，使关闭退场动画期间弹窗文案稳定不闪烁，同时允许 computed 响应语言切换 */
+function useLastNonNull<T>(source: () => T | null) {
+  const snapshot = shallowRef<T | null>(null)
+  watch(
+    source,
+    (value) => {
+      if (value !== null) {
+        snapshot.value = value
+      }
+    },
+    { immediate: true },
+  )
+  return computed(() => source() ?? snapshot.value)
+}
+
+const activeConfirm = useLastNonNull<MountedActionState<TContext>>(() => runner.confirmState.value)
+const confirmAction = computed(() => activeConfirm.value?.action ?? null)
+const confirmCtx = computed(() => activeConfirm.value?.context as TContext)
 const isDestructiveConfirm = computed(() => confirmAction.value?.variant === 'destructive')
 
 const confirmTitleText = computed(() => {
@@ -43,32 +59,28 @@ const confirmButtonLabel = computed(() => {
   )
 })
 
-const modalMounted = computed(() => runner.modalState.value)
-const modalConfig = computed(() => modalMounted.value?.action.modal ?? null)
-const modalCtx = computed(() => modalMounted.value?.context as TContext)
+const activeModal = useLastNonNull<MountedActionState<TContext>>(() => runner.modalState.value)
+const modalConfig = computed(() => activeModal.value?.action.modal ?? null)
+const modalCtx = computed(() => activeModal.value?.context as TContext)
 const modalDefaultValues = computed<FormValues>(() => {
-  if (!modalConfig.value?.defaultValues || !modalMounted.value) return {}
+  if (!modalConfig.value?.defaultValues || !runner.modalState.value) return {}
   return modalConfig.value.defaultValues(modalCtx.value)
 })
-// Keep container options and header copy stable while closing animations run after modalState resets
-const cachedOverlayOptions = shallowRef<ResolvedOverlayOptions | undefined>(undefined)
-const cachedTitle = shallowRef('')
-const cachedDescription = shallowRef<string | undefined>(undefined)
-const cachedBadgeText = shallowRef<string | undefined>(undefined)
-const cachedSubmitLabel = shallowRef<string | undefined>(undefined)
 
-watch(
-  [modalConfig, modalCtx, modalMounted],
-  ([cfg, ctx, mounted]) => {
-    if (cfg && mounted) {
-      cachedOverlayOptions.value = resolveOverlayOptions(cfg)
-      cachedTitle.value = resolveActionValue(cfg.title, ctx) ?? ''
-      cachedDescription.value = cfg.description ? resolveActionValue(cfg.description, ctx) : undefined
-      cachedBadgeText.value = resolveActionValue(mounted.action.badge, ctx)
-      cachedSubmitLabel.value = resolveActionValue(cfg.submitLabel, ctx)
-    }
-  },
-  { immediate: true },
+const modalOverlayOptions = computed<ResolvedOverlayOptions | undefined>(() =>
+  modalConfig.value ? resolveOverlayOptions(modalConfig.value) : undefined,
+)
+const modalTitle = computed(() =>
+  modalConfig.value ? (resolveActionValue(modalConfig.value.title, modalCtx.value) ?? '') : '',
+)
+const modalDescription = computed(() =>
+  modalConfig.value?.description ? resolveActionValue(modalConfig.value.description, modalCtx.value) : undefined,
+)
+const modalBadgeText = computed(() =>
+  activeModal.value ? resolveActionValue(activeModal.value.action.badge, modalCtx.value) : undefined,
+)
+const modalSubmitLabel = computed(() =>
+  modalConfig.value ? resolveActionValue(modalConfig.value.submitLabel, modalCtx.value) : undefined,
 )
 
 async function handleConfirmClick() {
@@ -94,15 +106,17 @@ async function handleConfirmClick() {
 
   <FormOverlay
     :open="runner.modalOpen.value"
-    :form-key="modalMounted ? `${modalMounted.action.key}-${runner.modalInstanceKey.value}` : undefined"
-    :title="cachedTitle"
-    :description="cachedDescription"
-    :badge="cachedBadgeText"
-    :options="cachedOverlayOptions"
+    :form-key="
+      runner.modalState.value ? `${runner.modalState.value.action.key}-${runner.modalInstanceKey.value}` : undefined
+    "
+    :title="modalTitle"
+    :description="modalDescription"
+    :badge="modalBadgeText"
+    :options="modalOverlayOptions"
     :schema="modalConfig?.schema ?? []"
     :validation-schema="modalConfig?.validationSchema"
     :default-values="modalDefaultValues"
-    :submit-label="cachedSubmitLabel"
+    :submit-label="modalSubmitLabel"
     :busy="runner.isModalPending.value"
     :on-submit="(values) => runner.submitModal(values)"
     @update:open="(val) => (runner.modalOpen.value = val)"

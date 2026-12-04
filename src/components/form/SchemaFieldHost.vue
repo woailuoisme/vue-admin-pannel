@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onScopeDispose, useId } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { RenderVNode } from '@/components/schema'
-import { resolveLabel, resolveReactiveOpt, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveSpanClass } from '@/lib/layout-grid'
 import { cn } from 'cn'
 import FormFieldShell from './FormFieldShell.vue'
 import FieldControlSwitch from './fields/FieldControlSwitch.vue'
+import { resolveFormFieldMeta } from './schema-utils'
 import type { BaseFormField, FieldValueChangeContext, FormFieldConfig } from './types'
 import { useFormFieldSlotResolver, useFormSchemaContext } from './useFormSchema'
 
@@ -16,51 +17,55 @@ const { config } = defineProps<{
 const ctx = useFormSchemaContext()
 const resolveSlot = useFormFieldSlotResolver()
 const values = ctx.values
+const uid = useId()
 
-const isDisabled = computed(
-  () => ctx.operation.value === 'view' || Boolean(config.disabled && resolveReactiveOpt(config.disabled, values.value)),
-)
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
-const fieldId = computed(() => `sf-${config.name}`)
+const fieldId = computed(() => `sf-${uid}-${config.name}`)
 
 const regularField = computed<BaseFormField | null>(() =>
   config.kind === 'hidden' ? null : (config as unknown as BaseFormField),
 )
 
-const isRequired = computed(() => {
-  if (!regularField.value) return false
-  if (regularField.value.required !== undefined) return regularField.value.required
-  return ctx.requiredFieldPaths.value.has(config.name)
-})
+const fieldMeta = computed(() =>
+  resolveFormFieldMeta({
+    config,
+    values: values.value,
+    operation: ctx.operation.value,
+    requiredFieldPaths: ctx.requiredFieldPaths.value,
+    lookupPaths: [config.name],
+  }),
+)
 
-const labelText = computed(() => resolveLabel(regularField.value?.label))
-const descriptionText = computed(() => resolveLabel(regularField.value?.description))
-const hintText = computed(() => resolveLabel(regularField.value?.hint))
 const customSlot = computed(() => resolveSlot?.(config.name))
 
 const changeDebouncer = useDebouncer(
-  (handler: (payload: FieldValueChangeContext) => void, payload: FieldValueChangeContext) => {
-    handler(payload)
+  (handler: (payload: FieldValueChangeContext) => void, nextVal: unknown) => {
+    handler({
+      value: nextVal,
+      values: values.value,
+      setFieldValue: ctx.setFieldValue,
+    })
   },
   () => ({
     wait: Math.max(0, regularField.value?.debounceMs ?? 0),
   }),
 )
 
+onScopeDispose(() => changeDebouncer.cancel())
+
 function emitValueChange(val: unknown) {
   const handler = regularField.value?.onValueChange
   if (!handler) return
-  const payload: FieldValueChangeContext = {
-    value: val,
-    values: values.value,
-    setFieldValue: ctx.setFieldValue,
-  }
   const delay = regularField.value?.debounceMs
   if (typeof delay === 'number' && delay > 0) {
-    changeDebouncer.maybeExecute(handler, payload)
+    changeDebouncer.maybeExecute(handler, val)
   } else {
     changeDebouncer.cancel()
-    handler(payload)
+    handler({
+      value: val,
+      values: values.value,
+      setFieldValue: ctx.setFieldValue,
+    })
   }
 }
 </script>
@@ -78,16 +83,16 @@ function emitValueChange(val: unknown) {
         <FormFieldShell
           :id="fieldId"
           :name="config.name"
-          :label="labelText"
-          :description="descriptionText"
-          :hint="hintText"
-          :required="isRequired"
-          :disabled="isDisabled"
+          :label="fieldMeta.label"
+          :description="fieldMeta.description"
+          :hint="fieldMeta.hint"
+          :required="fieldMeta.required"
+          :disabled="fieldMeta.disabled"
           :inline-label="regularField.inlineLabel ?? ctx.inlineLabels.value"
-          :omit-label-for="(config.kind === 'switch' || config.kind === 'checkbox') && Boolean(config.inlineLabelText)"
+          :omit-label-for="fieldMeta.omitLabelFor"
           :errors="ctx.getFieldErrors(config.name, field.state.meta.errors, field.state.meta.isTouched)"
         >
-          <template #default="{ id, invalid }">
+          <template #default="{ id, invalid, labelId }">
             <RenderVNode
               v-if="customSlot"
               :vnode="
@@ -98,7 +103,7 @@ function emitValueChange(val: unknown) {
                     field,
                     value: field.state.value,
                     values,
-                    disabled: isDisabled,
+                    disabled: fieldMeta.disabled,
                     invalid,
                     setValue: (next: unknown) => {
                       ctx.clearFieldError(config.name)
@@ -112,10 +117,11 @@ function emitValueChange(val: unknown) {
             <FieldControlSwitch
               v-else
               :id="id"
+              :label-id="labelId"
               :model-value="field.state.value"
               :values="values"
               :config="config"
-              :disabled="isDisabled"
+              :disabled="fieldMeta.disabled"
               :invalid="invalid"
               @update:model-value="
                 (val) => {

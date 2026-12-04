@@ -15,7 +15,7 @@ import type { AdminTableFeatures } from '../features'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta } from '../types'
 import { handleTableRowActivation } from '../utils/row-click'
-import { formatSummaryValue, resolveColumnLabel, resolveColumnRawValue } from '../utils/summary'
+import { collectColumnSummaries } from '../utils/summary'
 import DataTableColumnHeader from './DataTableColumnHeader.vue'
 import DataTableEmptyState from './DataTableEmptyState.vue'
 import DataTablePagination from './DataTablePagination.vue'
@@ -206,19 +206,9 @@ function getGroupLabel(row: Row<AdminTableFeatures, Record<string, unknown>>): s
 
 function getGroupSummaryText(row: Row<AdminTableFeatures, Record<string, unknown>>): string[] {
   const originals = row.subRows.map((sub) => sub.original)
-  const badges: string[] = []
-  for (const col of visibleColumns.value) {
-    const meta = col.columnDef.meta as TableColumnMeta | undefined
-    const summarizers = meta?.summarizers
-    if (!summarizers?.length) continue
-    const first = summarizers[0]!
-    const formatted = formatSummaryValue(originals, first, (r) => {
-      const raw = resolveColumnRawValue(col, r)
-      return typeof raw === 'number' ? raw : Number(raw)
-    })
-    badges.push(`${first.label ?? resolveColumnLabel(col)}: ${formatted}`)
-  }
-  return badges
+  return collectColumnSummaries(originals, visibleColumns.value, { onlyFirst: true }).map(
+    (entry) => `${entry.summarizerLabel ?? entry.columnLabel}: ${entry.value}`,
+  )
 }
 
 const groupSummariesByRowId = computed(() => {

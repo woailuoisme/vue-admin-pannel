@@ -8,6 +8,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from 'cn'
+import { createEnumSetter } from '@/lib/reactive'
 import { formatLngLat, MAP_TONE_CLASSES } from './geo'
 import MapCanvas from './MapCanvas.vue'
 import MapRichMarker from './MapRichMarker.vue'
@@ -70,16 +71,14 @@ function selectPoint(point: MapPointFeature) {
   mobileView.value = 'map'
 }
 
-function onMobileViewChange(val: unknown) {
-  if (val === 'map' || val === 'list') {
-    mobileView.value = val
-    if (val === 'map') {
-      void nextTick(() => {
-        canvasRef.value?.resize()
-      })
-    }
+const onMobileViewChange = createEnumSetter(['map', 'list'], (val) => {
+  mobileView.value = val
+  if (val === 'map') {
+    void nextTick(() => {
+      canvasRef.value?.resize()
+    })
   }
-}
+})
 
 defineExpose({
   fitAll: () => canvasRef.value?.fitPoints(fitCoords.value),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RenderVNode } from '@/components/schema'
-import { resolveReactiveOpt } from '@/lib/layout-grid'
+import { resolveReactiveOpt } from '@/lib/reactive'
 import type { FormFieldConfig, FormValues } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
 import { FormCodeField, FormFileUploadField, FormMarkdownField, FormRichEditorField } from './async-fields'
@@ -26,12 +26,14 @@ import { toKeyValueRecord } from './string-record'
 
 const {
   id,
+  labelId = undefined,
   values,
   config,
   disabled = false,
   invalid = false,
 } = defineProps<{
   id: string
+  labelId?: string
   values: FormValues
   config: FormFieldConfig
   disabled?: boolean
@@ -90,15 +92,29 @@ const normalizedModelValue = computed(() => {
   return current
 })
 
-const needsValuesProp = computed(
-  () =>
-    config.kind === 'text' ||
-    config.kind === 'select' ||
-    config.kind === 'combobox' ||
-    config.kind === 'checkbox-list' ||
-    config.kind === 'radio' ||
-    config.kind === 'toggle-buttons',
-)
+const KINDS_REQUIRING_VALUES = new Set<FormFieldConfig['kind']>([
+  'text',
+  'select',
+  'combobox',
+  'checkbox-list',
+  'radio',
+  'toggle-buttons',
+])
+
+const KINDS_ACCEPTING_LABEL_ID = new Set<FormFieldConfig['kind']>([
+  'checkbox-list',
+  'radio',
+  'toggle-buttons',
+  'key-value',
+  'repeater',
+  'builder',
+])
+
+const needsValuesProp = computed(() => KINDS_REQUIRING_VALUES.has(config.kind))
+const extraFieldProps = computed(() => ({
+  ...(needsValuesProp.value ? { values } : {}),
+  ...(labelId && KINDS_ACCEPTING_LABEL_ID.has(config.kind) ? { labelId } : {}),
+}))
 
 function forwardUpdate(val: unknown) {
   modelValue.value = val
@@ -125,7 +141,7 @@ function forwardUpdate(val: unknown) {
     v-else-if="activeFieldComponent"
     :id="id"
     :model-value="normalizedModelValue"
-    v-bind="needsValuesProp ? { values } : {}"
+    v-bind="extraFieldProps"
     :config="config"
     :disabled="isDisabled"
     :invalid="invalid"

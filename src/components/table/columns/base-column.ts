@@ -1,11 +1,10 @@
 import type { VNodeChild } from 'vue'
 import type { CellContext, ColumnDef } from '@tanstack/vue-table'
 import { resolvePathValue } from '@/lib/path'
-import type { CopyableMode, StatusDotTone } from '@/components/display'
+import { isEmptyDisplayValue, type CopyableMode, type StatusDotTone } from '@/components/display'
 import { createAppColumnHelper, type AdminTableFeatures } from '../features'
 import type { ColumnBuilderLike, TableColumnInput, TableColumnMeta, TableSummarizerConfig } from '../types'
 import {
-  isEmptyCellValue,
   resolveText,
   type CellShellOptions,
   type CopyableOption,
@@ -208,7 +207,7 @@ export abstract class BaseColumn<TData extends object, TValue = unknown> impleme
       ? this.customAccessorFn(row)
       : ((this.fieldKey ? resolvePathValue(row, this.fieldKey) : undefined) as TValue)
 
-    if (this.hasDefault && isEmptyCellValue(raw)) {
+    if (this.hasDefault && isEmptyDisplayValue(raw)) {
       return typeof this.defaultVal === 'function'
         ? (this.defaultVal as (r: TData) => TValue)(row)
         : (this.defaultVal as TValue)

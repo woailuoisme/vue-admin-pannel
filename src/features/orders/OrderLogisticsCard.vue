@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { computeRouteDistanceKm, MapCanvas, MapLocationCard, MapRouteLayer } from '@/components/map'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { resolveOrderLogisticsTrace } from './logistics-geo'
 import type { OrderDetail } from './api'
 
@@ -29,14 +29,12 @@ const routeDistanceKm = computed(() => computeRouteDistanceKm(logisticsTrace.val
   />
 
   <Card v-else class="overflow-hidden">
-    <CardHeader class="flex flex-wrap items-start justify-between gap-2 pb-3">
-      <div class="flex flex-col gap-0.5">
-        <CardTitle class="text-sm">{{ t('orders.detail.logisticsTitle') }}</CardTitle>
-        <CardDescription class="text-xs">
-          {{ t('orders.detail.logisticsDesc') }}
-        </CardDescription>
-      </div>
-      <div class="flex flex-wrap items-center gap-1.5">
+    <CardHeader class="pb-3">
+      <CardTitle class="text-sm">{{ t('orders.detail.logisticsTitle') }}</CardTitle>
+      <CardDescription class="text-xs">
+        {{ t('orders.detail.logisticsDesc') }}
+      </CardDescription>
+      <CardAction class="flex flex-wrap items-center gap-1.5">
         <Badge variant="outline" class="font-mono text-[11px] tabular-nums">
           {{ t('orders.detail.logisticsDistance', { km: routeDistanceKm.toFixed(1) }) }}
         </Badge>
@@ -47,7 +45,7 @@ const routeDistanceKm = computed(() => computeRouteDistanceKm(logisticsTrace.val
             })
           }}
         </Badge>
-      </div>
+      </CardAction>
     </CardHeader>
     <CardContent class="p-0">
       <MapCanvas

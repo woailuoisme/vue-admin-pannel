@@ -3,10 +3,22 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, NavigationFailureType } from 'vue-router'
 import { BackToTop, NetworkStatusBanner } from '@/components/feedback'
-import { AppCommandPalette, AppSidebar, AppSidebarUserMenu, AppTopbar, provideSidebarNav } from '@/components/layout'
-import { flattenNavLeafItems, resolveNavigationTree, type AppNavigationSchema } from '@/components/layout'
+import {
+  AppCommandPalette,
+  AppSidebar,
+  AppSidebarUserMenu,
+  AppTopbar,
+  findNavBreadcrumbTrail,
+  flattenNavLeafItems,
+  isNavRouteActive,
+  provideSidebarNav,
+  resolveNavigationTree,
+  useAppNavigation,
+  type AppNavigationSchema,
+} from '@/components/layout'
+import { notify } from '@/components/notification'
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import DefaultLayout from '@/layouts/default.vue'
 import { defineResourceMeta } from '@/lib/resource-meta'
@@ -730,5 +742,200 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       }
       vi.restoreAllMocks()
     }
+  })
+
+  it('reactively updates AppCommandPalette searchResources, renders shadcn Empty state, and keeps duplicate item values distinct', async () => {
+    vi.useFakeTimers()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/products', component: { template: '<div />' } },
+        { path: '/orders', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/')
+    await router.isReady()
+
+    updateAbilityRules([{ action: 'list', subject: 'products' }])
+    const searchSpy = vi.fn<
+      (query: string, limit: number, signal?: AbortSignal) => Promise<Array<{ id: string; name: string }>>
+    >(async (q) => (q.includes('Updated') ? [{ id: 'p9', name: 'Updated Resource Match' }] : []))
+    const resource = createSampleResource(searchSpy)
+
+    let isOpen = true
+    const wrapper = mount(AppCommandPalette, {
+      props: {
+        open: isOpen,
+        'onUpdate:open': (val: boolean) => {
+          isOpen = val
+          void wrapper.setProps({ open: val })
+        },
+        navItems: [
+          { id: 'dup-1', title: '同名页面', to: '/products', icon: Package, order: 0 },
+          { id: 'dup-2', title: '同名页面', to: '/orders', icon: Package, order: 1 },
+        ],
+        searchResources: [],
+      },
+      attachTo: document.body,
+      global: {
+        plugins: [i18n, router, caslPlugin],
+      },
+    })
+    await flushPromises()
+
+    // Selecting the second item with an identical visible label should navigate to /orders, not /products
+    const commandItems = Array.from(document.body.querySelectorAll('[data-slot="command-item"]')) as HTMLElement[]
+    const secondDup = commandItems.find((el) => el.textContent?.includes('同名页面') && el !== commandItems[0])
+    expect(secondDup).toBeTruthy()
+    secondDup!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/orders')
+    expect(isOpen).toBe(false)
+
+    // Reopen and update :search-resources dynamically
+    await wrapper.setProps({ open: true, searchResources: [resource] })
+    await flushPromises()
+
+    const input = document.body.querySelector('[cmdk-input], input') as HTMLInputElement | null
+    expect(input).toBeTruthy()
+    input!.value = 'Updated'
+    input!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(180)
+    await flushPromises()
+
+    expect(searchSpy).toHaveBeenCalledWith('Updated', 4, expect.any(AbortSignal))
+    expect(document.body.textContent).toContain('Updated Resource Match')
+
+    // Query with no matches renders shadcn-vue Empty primitive
+    input!.value = 'zzzz-non-matching-query'
+    input!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(180)
+    await flushPromises()
+
+    const emptyRoot = document.body.querySelector('[data-slot="command-empty"]')
+    expect(emptyRoot).toBeTruthy()
+    expect(emptyRoot?.getAttribute('data-slot')).toBe('command-empty')
+    expect(emptyRoot?.querySelector('[data-slot="empty-title"]')?.textContent).toContain(
+      i18n.global.t('nav.commandEmpty'),
+    )
+
+    await wrapper.setProps({ open: false })
+    await flushPromises()
+    wrapper.unmount()
+  })
+
+  it('strips query/hash in isNavRouteActive, avoids false actions.view fallback on non-detail subpages, and surfaces signOut navigation failures', async () => {
+    expect(isNavRouteActive('/products', '/products?status=active#top')).toBe(true)
+    expect(isNavRouteActive('/products/123', '/products?status=active')).toBe(true)
+    expect(isNavRouteActive('/', '/?tab=overview')).toBe(true)
+    expect(isNavRouteActive('/products', '/?tab=overview')).toBe(false)
+    expect(isNavRouteActive('/legacy/123', '/orders', ['/legacy?foo=1'])).toBe(true)
+
+    const schema: AppNavigationSchema = {
+      groups: [
+        {
+          key: 'sales',
+          items: [{ id: 'orders', title: '订单管理', to: '/orders?tab=all', icon: Package }],
+        },
+      ],
+    }
+    const tree = resolveNavigationTree(schema, [], () => true)
+    expect(findNavBreadcrumbTrail(tree.groups, [], '/orders', '查看').map((b) => b.title)).toEqual(['订单管理'])
+    expect(findNavBreadcrumbTrail(tree.groups, [], '/orders/ord_1', 'ord_1').map((b) => b.title)).toEqual([
+      '订单管理',
+      'ord_1',
+    ])
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/orders', component: { template: '<div />' } },
+        { path: '/orders/create', component: { template: '<div />' } },
+        { path: '/orders/:id', component: { template: '<div />' } },
+        { path: '/login', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/orders/create')
+    await router.isReady()
+
+    let nav!: ReturnType<typeof useAppNavigation>
+    const NavProbe = {
+      template: '<div />',
+      setup() {
+        nav = useAppNavigation({
+          schema: {
+            groups: [
+              {
+                key: 'sales',
+                items: [{ id: 'orders', title: '订单管理', to: '/orders', icon: Package }],
+              },
+            ],
+          },
+          resources: [],
+          can: () => true,
+        })
+        return {}
+      },
+    }
+    const navWrapper = mount(NavProbe, {
+      global: { plugins: [i18n, router] },
+    })
+    expect(nav.breadcrumbs.value.map((b) => b.title)).toEqual(['订单管理'])
+    expect(nav.activeSectionTitle.value).toBe('订单管理')
+
+    await router.push('/orders/ord-77')
+    await flushPromises()
+    expect(nav.breadcrumbs.value.map((b) => b.title)).toEqual(['订单管理', 'ord-77'])
+    navWrapper.unmount()
+
+    // AppSidebarUserMenu reports non-ignored NavigationFailure from router.push('/login')
+    const authStore = useAuthStore()
+    authStore.user = {
+      id: 'u1',
+      name: 'Alice Admin',
+      email: 'alice@example.com',
+      role: 'admin',
+      status: 'active',
+      emailVerified: true,
+      lastLoginAt: null,
+      createdAt: '2026-01-01T00:00:00Z',
+    }
+    vi.spyOn(authStore, 'signOut').mockResolvedValue()
+    const notifyErrorSpy = vi.spyOn(notify, 'error').mockImplementation(() => '')
+    const pushError = Object.assign(new Error('Guard blocked'), {
+      type: NavigationFailureType.aborted << 4,
+      from: router.currentRoute.value,
+      to: router.resolve('/login'),
+    })
+    vi.spyOn(router, 'push').mockResolvedValueOnce(pushError as never)
+
+    const menuWrapper = mount(
+      {
+        components: { SidebarProvider, AppSidebarUserMenu },
+        template: '<SidebarProvider><AppSidebarUserMenu /></SidebarProvider>',
+      },
+      {
+        attachTo: document.body,
+        global: {
+          plugins: [i18n, router, [VueQueryPlugin, { queryClient: new QueryClient() }]],
+        },
+      },
+    )
+    await menuWrapper.find('[data-sidebar="menu-button"]').trigger('click')
+    await flushPromises()
+
+    const signOutItem = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((el) =>
+      el.textContent?.includes('退出'),
+    ) as HTMLElement | undefined
+    expect(signOutItem).toBeTruthy()
+    signOutItem!.click()
+    await vi.waitFor(() => {
+      expect(notifyErrorSpy).toHaveBeenCalledWith('Guard blocked')
+    })
+    menuWrapper.unmount()
   })
 })

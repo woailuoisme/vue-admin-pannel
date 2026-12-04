@@ -1,13 +1,12 @@
 import { h, type VNodeChild } from 'vue'
 import { CheckCircle2, ExternalLink, Mail, Phone, Star, TrendingDown, TrendingUp, XCircle } from '@lucide/vue'
-import { compact } from 'es-toolkit/array'
 import { clamp } from 'es-toolkit/math'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { parseSafeDate } from '@/lib/date'
-import { formatCurrencyCents, formatNumber, formatRelativeTime, formatUtcDateTime } from '@/lib/format'
-import { resolveLabel } from '@/lib/layout-grid'
-import { sanitizeLinkUrl } from '@/lib/upload'
+import { formatRelativeTime, formatUtcDateTime, parseSafeDate } from '@/lib/date'
+import { formatCurrencyCents, formatNumber } from '@/lib/format'
+import { resolveLabel } from '@/lib/reactive'
+import { sanitizeLinkUrl } from '@/lib/url'
 import { i18n } from '@/locales'
 import { cn } from 'cn'
 import ColorSwatch from '../ColorSwatch.vue'
@@ -43,7 +42,7 @@ export function isEmptyDisplayValue(value: unknown): boolean {
 
 export function presentTextValue(value: unknown, opts: TextPresentOptions = {}): PresentedNodeResult {
   if (Array.isArray(value)) {
-    const items = compact(value.map(String))
+    const items = value.filter((v) => v != null && v !== '').map(String)
     const node = items.length > 0 ? h(TagList, { items, limit: opts.tagLimit ?? 3 }) : null
     return {
       node,
@@ -264,6 +263,16 @@ export function presentIconValue(value: unknown, opts: IconPresentOptions = {}):
   }
 }
 
+function resolveImageShape(
+  opts: ImagePresentOptions,
+  isMultiple: boolean,
+  layout: ImageDisplayLayout,
+): ImageDisplayShape {
+  if (opts.shape) return opts.shape
+  if (opts.circular !== undefined) return opts.circular ? 'circle' : 'rounded'
+  return isMultiple && layout === 'stacked' ? 'circle' : 'rounded'
+}
+
 export function presentImageValue(value: unknown, opts: ImagePresentOptions = {}): PresentedNodeResult {
   const isMultiple = Array.isArray(value)
   const items = normalizeDisplayImages(value as never, opts.alt ?? '')
@@ -274,15 +283,7 @@ export function presentImageValue(value: unknown, opts: ImagePresentOptions = {}
   }
 
   const resolvedLayout: ImageDisplayLayout = opts.layout ?? (opts.stacked === false ? 'strip' : 'stacked')
-  const resolvedShape: ImageDisplayShape =
-    opts.shape ??
-    (opts.circular === true
-      ? 'circle'
-      : opts.circular === false
-        ? 'rounded'
-        : isMultiple && resolvedLayout === 'stacked'
-          ? 'circle'
-          : 'rounded')
+  const resolvedShape = resolveImageShape(opts, isMultiple, resolvedLayout)
   const resolvedSize: ImageDisplaySize = opts.thumbSize ?? (isMultiple ? 'sm' : 'default')
 
   const node = h(ImageGallery, {
@@ -301,7 +302,7 @@ export function presentImageValue(value: unknown, opts: ImagePresentOptions = {}
 
   return {
     node,
-    isEmpty: items.length === 0 && !fallback,
+    isEmpty: false,
     copyValue: items[0]?.src,
   }
 }
@@ -348,6 +349,11 @@ export function presentDateTimeValue(value: unknown, opts: DateTimePresentOption
   }
 }
 
+const NUMBER_DELTA_STYLES = {
+  positive: { icon: TrendingUp, className: 'text-primary' },
+  negative: { icon: TrendingDown, className: 'text-destructive' },
+} as const
+
 export function presentNumberValue(value: unknown, opts: NumberPresentOptions = {}): PresentedNodeResult {
   const num = typeof value === 'number' ? value : Number(value)
   if (value === null || value === undefined || value === '' || !Number.isFinite(num)) {
@@ -366,20 +372,15 @@ export function presentNumberValue(value: unknown, opts: NumberPresentOptions = 
     suppressAffix = Boolean(opts.prefix || opts.suffix)
   }
 
-  const isPositive = Boolean(opts.delta && num > 0)
-  const isNegative = Boolean(opts.delta && num < 0)
-  const TrendIcon = isPositive ? TrendingUp : isNegative ? TrendingDown : null
+  const trendKey = opts.delta && num !== 0 ? (num > 0 ? 'positive' : 'negative') : null
+  const trendStyle = trendKey ? NUMBER_DELTA_STYLES[trendKey] : null
 
   const node = h(
     'span',
     {
-      class: cn(
-        'inline-flex items-center gap-1 font-medium tabular-nums',
-        isPositive && 'text-primary',
-        isNegative && 'text-destructive',
-      ),
+      class: cn('inline-flex items-center gap-1 font-medium tabular-nums', trendStyle?.className),
     },
-    [TrendIcon ? h(TrendIcon, { class: 'size-3.5 shrink-0' }) : null, formatted],
+    [trendStyle ? h(trendStyle.icon, { class: 'size-3.5 shrink-0' }) : null, formatted],
   )
 
   return {
@@ -409,7 +410,7 @@ export function presentMoneyValue(value: unknown, opts: MoneyPresentOptions = {}
 
 export function presentProgressValue(value: unknown, opts: ProgressPresentOptions = {}): PresentedNodeResult {
   const val = typeof value === 'number' ? value : Number(value)
-  if (value === null || value === undefined || !Number.isFinite(val)) {
+  if (value === null || value === undefined || value === '' || !Number.isFinite(val)) {
     return { node: null, isEmpty: true }
   }
 
@@ -418,33 +419,26 @@ export function presentProgressValue(value: unknown, opts: ProgressPresentOption
   const isLow = typeof opts.lowThreshold === 'number' && val <= opts.lowThreshold
   const labelText = opts.customLabel ?? (opts.showPercent ? `${pct}%` : `${val} / ${safeMax}`)
 
-  const node = opts.compact
-    ? h('div', { class: 'flex min-w-28 items-center gap-2' }, [
-        h(Progress, { modelValue: pct, class: 'h-1.5 w-16 shrink-0' }),
-        h(
-          'span',
-          {
-            class: cn(
-              'text-xs whitespace-nowrap tabular-nums',
-              isLow ? 'font-medium text-destructive' : 'text-muted-foreground',
-            ),
-          },
-          labelText,
+  const node = h('div', { class: cn('flex items-center', opts.compact ? 'min-w-28 gap-2' : 'min-w-36 gap-2.5') }, [
+    h(Progress, {
+      modelValue: pct,
+      class: cn(
+        opts.compact ? 'h-1.5 w-16 shrink-0' : 'flex-1',
+        isLow && '**:data-[slot=progress-indicator]:bg-destructive',
+      ),
+    }),
+    h(
+      'span',
+      {
+        class: cn(
+          'text-xs tabular-nums',
+          opts.compact ? (isLow ? 'font-medium whitespace-nowrap' : 'whitespace-nowrap') : 'font-medium',
+          isLow ? 'text-destructive' : 'text-muted-foreground',
         ),
-      ])
-    : h('div', { class: 'flex min-w-36 items-center gap-2.5' }, [
-        h(Progress, {
-          modelValue: pct,
-          class: cn('flex-1', isLow && '**:data-[slot=progress-indicator]:bg-destructive'),
-        }),
-        h(
-          'span',
-          {
-            class: cn('text-xs font-medium tabular-nums', isLow ? 'text-destructive' : 'text-muted-foreground'),
-          },
-          labelText,
-        ),
-      ])
+      },
+      labelText,
+    ),
+  ])
 
   return {
     node,
@@ -455,7 +449,7 @@ export function presentProgressValue(value: unknown, opts: ProgressPresentOption
 
 export function presentRatingValue(value: unknown, opts: RatingPresentOptions = {}): PresentedNodeResult {
   const num = typeof value === 'number' ? value : Number(value)
-  if (value === null || value === undefined || !Number.isFinite(num)) {
+  if (value === null || value === undefined || value === '' || !Number.isFinite(num)) {
     return { node: null, isEmpty: true }
   }
 
@@ -470,9 +464,15 @@ export function presentRatingValue(value: unknown, opts: RatingPresentOptions = 
     }),
   )
 
+  const formattedScore = clamped.toFixed(1)
+  const scoreNode =
+    opts.showValue !== false
+      ? h('span', { class: 'text-xs font-medium tabular-nums' }, formattedScore)
+      : h('span', { class: 'sr-only' }, i18n.global.t('display.ratingAria', { value: formattedScore, max: maxStars }))
+
   const node = h('span', { class: 'inline-flex items-center gap-1.5' }, [
     h('span', { class: 'inline-flex items-center gap-0.5' }, stars),
-    opts.showValue !== false ? h('span', { class: 'text-xs font-medium tabular-nums' }, clamped.toFixed(1)) : null,
+    scoreNode,
     typeof opts.reviewCount === 'number'
       ? h('span', { class: 'text-xs text-muted-foreground tabular-nums' }, `(${opts.reviewCount})`)
       : null,
@@ -481,12 +481,17 @@ export function presentRatingValue(value: unknown, opts: RatingPresentOptions = 
   return {
     node,
     isEmpty: false,
-    copyValue: clamped.toFixed(1),
+    copyValue: formattedScore,
   }
 }
 
 export function presentSparklineValue(value: unknown, opts: SparklinePresentOptions = {}): PresentedNodeResult {
-  const values = Array.isArray(value) ? value.map((item) => Number(item)) : []
+  const values = Array.isArray(value)
+    ? value
+        .filter((item) => item != null && item !== '')
+        .map((item) => Number(item))
+        .filter(Number.isFinite)
+    : []
   const node = h(SparklineChart, {
     values,
     showLatest: opts.showLatest ?? true,

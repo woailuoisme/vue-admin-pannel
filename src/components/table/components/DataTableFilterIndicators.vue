@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { useDataTableContext } from '../context'
 import {
   hasNonEmptyFilterValue,

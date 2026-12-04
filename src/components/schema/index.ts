@@ -10,7 +10,7 @@ export {
   useSchemaDefaultColumns,
   type SchemaNodeRenderFn,
 } from './context'
-export { RenderVNode } from './RenderVNode'
+export { RenderVNode } from './render-vnode'
 export { default as SchemaLayoutNodeRenderer } from './SchemaLayoutNodeRenderer.vue'
 export { default as SchemaCallout } from './layouts/SchemaCallout.vue'
 export { default as SchemaFieldset } from './layouts/SchemaFieldset.vue'

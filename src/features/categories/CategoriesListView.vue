@@ -12,7 +12,7 @@ import {
   useActionRunner,
 } from '@/components/action'
 import { FormOverlay, type FormValues } from '@/components/form'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import {
   ActionsColumn,
   DataTableRoot,
@@ -205,7 +205,7 @@ const bulk = useBulkActions({
   },
 })
 
-const tabs = computed(() => [
+const tabs = [
   TableTab.make('all').label(() => t('categories.tabs.all')),
   TableTab.make('active')
     .label(() => t('categories.tabs.active'))
@@ -213,9 +213,9 @@ const tabs = computed(() => [
   TableTab.make('inactive')
     .label(() => t('categories.tabs.inactive'))
     .filter('isActive', 'false'),
-])
+]
 
-const filters = computed(() => [
+const filters = [
   TernaryFilter.make('isActive')
     .label(() => t('categories.facets.isActive'))
     .trueLabel(() => t('categories.facets.active'))
@@ -225,7 +225,7 @@ const filters = computed(() => [
     .nullable()
     .trueLabel(() => t('categories.facets.childOnly'))
     .falseLabel(() => t('categories.facets.rootOnly')),
-])
+]
 
 const emptyState = computed<TableEmptyStateConfig>(() => ({
   actions: canCreate.value
@@ -245,7 +245,7 @@ const availableParents = computed(() =>
   (parentOptionsQuery.data.value ?? []).filter((cat) => cat.id !== editingRecord.value?.id),
 )
 
-const formSchema = computed(() => buildCategoryFormSchema(t, availableParents))
+const formSchema = buildCategoryFormSchema(t, availableParents)
 const formDefaultValues = computed(() => toCategoryFormValues(editingRecord.value))
 const formTitle = computed(() =>
   editingRecord.value

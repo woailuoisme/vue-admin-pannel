@@ -1,8 +1,10 @@
 import type { z } from 'zod'
 import type { InfolistEntryConfig } from '@/components/infolist'
-import { isSchemaBuilder, isSchemaLayoutKind, isSchemaNodeVisible, resolveSchemaNodes } from '@/components/schema'
-import { resolveReactiveOpt } from '@/lib/layout-grid'
+import { isSchemaLayoutKind, isSchemaNodeVisible, resolveSchemaNodes } from '@/components/schema'
+import { toAlternateArrayPaths } from '@/lib/form-errors'
+import { resolveLabel, resolveReactiveOpt } from '@/lib/reactive'
 import type {
+  BaseFormField,
   BaseFormNode,
   FormFieldConfig,
   FormFieldInput,
@@ -21,7 +23,7 @@ export function resolveFormNodes<TValues extends FormValues = FormValues>(
 export function resolveFormFields<TValues extends FormValues = FormValues>(
   items: readonly FormFieldInput<TValues>[],
 ): FormFieldConfig<TValues>[] {
-  return items.map((item) => (isSchemaBuilder(item) ? item.toConfig() : item))
+  return resolveSchemaNodes(items)
 }
 
 export function isFormInfolistEntry<TValues extends FormValues = FormValues>(
@@ -50,22 +52,117 @@ export function isFormNodeVisible<TValues extends FormValues = FormValues>(
   return isSchemaNodeVisible(node, values, operation)
 }
 
+function parsePathSegments(path: string): string[] {
+  return path
+    .replace(/\[(\d+)\]/g, '.$1')
+    .split('.')
+    .filter(Boolean)
+}
+
+function getPathValue(obj: FormValues, path: string): unknown {
+  const parts = parsePathSegments(path)
+  let cur: unknown = obj
+  for (const part of parts) {
+    if (!cur || typeof cur !== 'object') return undefined
+    cur = (cur as Record<string, unknown>)[part]
+  }
+  return cur
+}
+
+interface WalkFormNodeState<TValues extends FormValues> {
+  hidden: boolean
+  clearOnHide: boolean
+  pathPrefix: string
+  scopeValues?: TValues
+}
+
+interface WalkFormNodesOptions<TValues extends FormValues> {
+  rootValues?: TValues
+  includeNestedItems?: boolean
+}
+
 function walkFormNodes<TValues extends FormValues = FormValues>(
   nodes: readonly FormSchemaNode<TValues>[],
-  visitor: (node: FormSchemaNode<TValues>, hidden: boolean) => boolean | void,
-  parentHidden = false,
+  visitor: (node: FormSchemaNode<TValues>, state: WalkFormNodeState<TValues>, fullPath: string) => boolean | void,
+  state: WalkFormNodeState<TValues> = { hidden: false, clearOnHide: false, pathPrefix: '' },
+  options: WalkFormNodesOptions<TValues> = {},
 ): void {
+  const scopeValues = state.scopeValues ?? options.rootValues
   for (const node of nodes) {
-    const nodeHidden = visitor(node, parentHidden) ?? parentHidden
+    const fullPath =
+      isFormFieldNode(node) && state.pathPrefix
+        ? `${state.pathPrefix}.${node.name}`
+        : isFormFieldNode(node)
+          ? node.name
+          : state.pathPrefix
+    const nodeHidden = visitor(node, { ...state, scopeValues }, fullPath) ?? state.hidden
+    const nextClearOnHide = state.clearOnHide || Boolean(node.clearOnHide)
+    const childBaseState: WalkFormNodeState<TValues> = {
+      hidden: nodeHidden,
+      clearOnHide: nextClearOnHide,
+      pathPrefix: state.pathPrefix,
+      scopeValues,
+    }
+
     if (node.kind === 'grid' || node.kind === 'section' || node.kind === 'fieldset' || node.kind === 'flex') {
-      walkFormNodes(node.children as readonly FormSchemaNode<TValues>[], visitor, nodeHidden)
+      walkFormNodes(node.children as readonly FormSchemaNode<TValues>[], visitor, childBaseState, options)
     } else if (node.kind === 'tabs') {
       for (const tab of node.tabs) {
-        walkFormNodes(tab.children as readonly FormSchemaNode<TValues>[], visitor, nodeHidden)
+        walkFormNodes(tab.children as readonly FormSchemaNode<TValues>[], visitor, childBaseState, options)
       }
     } else if (node.kind === 'wizard') {
       for (const step of node.steps) {
-        walkFormNodes(step.children, visitor, nodeHidden)
+        walkFormNodes(step.children, visitor, childBaseState, options)
+      }
+    } else if (options.includeNestedItems && options.rootValues && node.kind === 'repeater') {
+      const list = getPathValue(options.rootValues, fullPath)
+      if (Array.isArray(list)) {
+        for (let idx = 0; idx < list.length; idx += 1) {
+          const row = list[idx]
+          const rowScope = (
+            row && typeof row === 'object' ? { ...options.rootValues, ...(row as FormValues) } : options.rootValues
+          ) as TValues
+          walkFormNodes(
+            node.fields as readonly FormSchemaNode<TValues>[],
+            visitor,
+            {
+              hidden: nodeHidden,
+              clearOnHide: nextClearOnHide,
+              pathPrefix: `${fullPath}[${idx}]`,
+              scopeValues: rowScope,
+            },
+            options,
+          )
+        }
+      }
+    } else if (options.includeNestedItems && options.rootValues && node.kind === 'builder') {
+      const list = getPathValue(options.rootValues, fullPath)
+      if (Array.isArray(list)) {
+        const blockMap = new Map(node.blocks.map((block) => [block.type, block]))
+        for (let idx = 0; idx < list.length; idx += 1) {
+          const entry = list[idx]
+          if (!entry || typeof entry !== 'object') continue
+          const blockType = String((entry as { type?: unknown }).type ?? '')
+          const block = blockMap.get(blockType)
+          if (!block) continue
+          const blockData = (entry as { data?: unknown }).data
+          const rowScope = (
+            blockData && typeof blockData === 'object'
+              ? { ...options.rootValues, ...(blockData as FormValues) }
+              : options.rootValues
+          ) as TValues
+          walkFormNodes(
+            block.fields as readonly FormSchemaNode<TValues>[],
+            visitor,
+            {
+              hidden: nodeHidden,
+              clearOnHide: nextClearOnHide,
+              pathPrefix: `${fullPath}[${idx}].data`,
+              scopeValues: rowScope,
+            },
+            options,
+          )
+        }
       }
     }
   }
@@ -90,23 +187,31 @@ export function collectExcludedFieldPaths<TValues extends FormValues = FormValue
   operation: FormOperation,
 ): Set<string> {
   const excluded = new Set<string>()
-  walkFormNodes(nodes, (node, parentHidden) => {
-    const nodeVisible = !parentHidden && isFormNodeVisible(node, values, operation)
-    if (isFormFieldNode(node)) {
-      const dehydratedOpt = node.dehydrated !== undefined ? resolveReactiveOpt(node.dehydrated, values) : true
-      const shouldExclude =
-        dehydratedOpt === false || (!nodeVisible && Boolean(node.clearOnHide || node.dehydrated !== undefined))
-      if (shouldExclude) {
-        excluded.add(node.name)
+  walkFormNodes(
+    nodes,
+    (node, state, fullPath) => {
+      const scope = state.scopeValues ?? values
+      const nodeVisible = !state.hidden && isFormNodeVisible(node, scope, operation)
+      const effectiveClearOnHide = state.clearOnHide || Boolean(node.clearOnHide)
+      if (isFormFieldNode(node)) {
+        const dehydratedOpt = node.dehydrated !== undefined ? resolveReactiveOpt(node.dehydrated, scope) : true
+        const shouldExclude =
+          dehydratedOpt === false || (!nodeVisible && Boolean(effectiveClearOnHide || node.dehydrated !== undefined))
+        if (shouldExclude) {
+          excluded.add(fullPath)
+        }
       }
-    }
-    return !nodeVisible
-  })
+      return !nodeVisible
+    },
+    undefined,
+    { rootValues: values, includeNestedItems: true },
+  )
   return excluded
 }
 
 function unsetPath(obj: FormValues, path: string) {
-  const parts = path.split('.')
+  const parts = parsePathSegments(path)
+  if (parts.length === 0) return
   let cur: unknown = obj
   for (let i = 0; i < parts.length - 1; i += 1) {
     if (!cur || typeof cur !== 'object') return
@@ -144,6 +249,73 @@ export function collectFieldConfigs<TValues extends FormValues = FormValues>(
     }
   })
   return list
+}
+
+const NON_LABELABLE_FIELD_KINDS = new Set<FormFieldConfig['kind']>([
+  'checkbox-list',
+  'radio',
+  'toggle-buttons',
+  'key-value',
+  'repeater',
+  'builder',
+  'slider',
+  'file-upload',
+  'rich-editor',
+  'markdown',
+  'tags',
+  'otp',
+  'custom',
+])
+
+export function shouldOmitFieldLabelFor(config: FormFieldConfig): boolean {
+  if (config.kind === 'switch' || config.kind === 'checkbox') {
+    return Boolean(config.inlineLabelText)
+  }
+  return NON_LABELABLE_FIELD_KINDS.has(config.kind)
+}
+
+export interface ResolvedFormFieldMeta {
+  label?: string
+  description?: string
+  hint?: string
+  required: boolean
+  disabled: boolean
+  omitLabelFor: boolean
+}
+
+export function resolveFormFieldMeta(options: {
+  config: FormFieldConfig
+  values: FormValues
+  operation: FormOperation
+  requiredFieldPaths: ReadonlySet<string>
+  lookupPaths: readonly string[]
+  parentDisabled?: boolean
+}): ResolvedFormFieldMeta {
+  const { config, values, operation, requiredFieldPaths, lookupPaths, parentDisabled = false } = options
+  const regular = config.kind === 'hidden' ? null : (config as BaseFormField)
+  const disabled =
+    parentDisabled || operation === 'view' || Boolean(config.disabled && resolveReactiveOpt(config.disabled, values))
+  const required = !regular
+    ? false
+    : regular.required !== undefined
+      ? Boolean(regular.required)
+      : lookupPaths.some((path) => requiredFieldPaths.has(path))
+
+  return {
+    label: resolveLabel(regular?.label),
+    description: resolveLabel(regular?.description),
+    hint: resolveLabel(regular?.hint),
+    required,
+    disabled,
+    omitLabelFor: shouldOmitFieldLabelFor(config),
+  }
+}
+
+export function matchesFieldPath(targetName: string, candidatePath: string): boolean {
+  return toAlternateArrayPaths(targetName).some(
+    (prefix) =>
+      candidatePath === prefix || candidatePath.startsWith(`${prefix}.`) || candidatePath.startsWith(`${prefix}[`),
+  )
 }
 
 interface ZodDefLike {

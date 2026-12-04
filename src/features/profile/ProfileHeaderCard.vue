@@ -35,7 +35,7 @@ const metaSchema = [
 
 <template>
   <Card>
-    <CardContent class="flex flex-col gap-4 pt-6 lg:flex-row lg:items-center lg:justify-between">
+    <CardContent class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div class="flex items-center gap-4">
         <Avatar size="lg">
           <AvatarFallback class="text-base font-semibold">

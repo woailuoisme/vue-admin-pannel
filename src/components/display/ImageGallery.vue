@@ -4,7 +4,7 @@ import { clamp } from 'es-toolkit/math'
 import { ChevronLeft, ChevronRight, ExternalLink, ImageOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
-import { sanitizeLinkUrl } from '@/lib/upload'
+import { sanitizeLinkUrl } from '@/lib/url'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -48,8 +48,6 @@ const {
 
 const { t } = useI18n()
 
-const SHAPE_CLASSES = IMAGE_SHAPE_CLASSES
-
 const COUNT_SIZE_CLASSES: Record<ImageDisplaySize, string> = {
   sm: 'h-6 min-w-6 px-1 text-xs',
   default: 'h-8 min-w-8 px-1.5 text-xs',
@@ -86,10 +84,30 @@ watch(
   },
 )
 
+watch(lightboxOpen, (isOpen) => {
+  if (isOpen) {
+    stageError.value = false
+  }
+})
+
+watch(
+  () => items.length,
+  (len) => {
+    if (len === 0) {
+      activeIndex.value = 0
+      lightboxOpen.value = false
+      return
+    }
+    if (activeIndex.value >= len) {
+      activeIndex.value = len - 1
+    }
+  },
+)
+
 function openAt(index: number) {
   if (!previewEnabled.value || items.length === 0) return
-  const clamped = clamp(index, 0, items.length - 1)
-  activeIndex.value = clamped
+  activeIndex.value = clamp(index, 0, items.length - 1)
+  stageError.value = false
   lightboxOpen.value = true
 }
 
@@ -119,7 +137,7 @@ const countBadgeClass = computed(() =>
     'relative inline-flex shrink-0 items-center justify-center border border-border/60 bg-muted font-medium text-muted-foreground select-none',
     COUNT_SIZE_CLASSES[size],
     aspect === 'square' && 'aspect-square',
-    SHAPE_CLASSES[shape],
+    IMAGE_SHAPE_CLASSES[shape],
     layout === 'stacked' && 'ring-2 ring-background',
     previewEnabled.value && 'cursor-pointer transition-colors hover:bg-accent hover:text-accent-foreground',
   ),

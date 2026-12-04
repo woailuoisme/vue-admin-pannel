@@ -64,6 +64,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const hasValidPosition = computed(() => totalCount > 0 && currentIndex >= 0 && currentIndex < totalCount)
+
 const resolvedOverlayOptions = computed(() =>
   resolveOverlayOptions(overlayOptions, undefined, {
     presentation: 'sheet',
@@ -108,7 +110,11 @@ const resolvedOverlayOptions = computed(() =>
             <span>{{ t('actions.prevRecord') }}</span>
             <Kbd class="hidden sm:inline-flex">K</Kbd>
           </Button>
-          <span class="px-1 text-xs text-muted-foreground tabular-nums" data-slot="preview-record-position">
+          <span
+            v-if="hasValidPosition"
+            class="px-1 text-xs text-muted-foreground tabular-nums"
+            data-slot="preview-record-position"
+          >
             {{ currentIndex + 1 }} / {{ totalCount }}
           </span>
           <Button

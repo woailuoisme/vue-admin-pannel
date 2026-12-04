@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { CopyButton } from '@/components/display'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Badge } from '@/components/ui/badge'
 import { highlightCode, type HighlightedToken } from '@/components/ui/code-block/highlighter'
 import { cn } from 'cn'

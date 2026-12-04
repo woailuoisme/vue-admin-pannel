@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { cn } from 'cn'
 
 const {
   id = undefined,
+  name,
   label = undefined,
   description = undefined,
   hint = undefined,
@@ -30,6 +31,8 @@ const {
 
 const errorList = computed(() => [...(errors ?? [])])
 const isInvalid = computed(() => errorList.value.length > 0)
+const resolvedId = computed(() => id || name)
+const titleId = computed(() => (omitLabelFor && label ? `${resolvedId.value}-label` : undefined))
 </script>
 
 <template>
@@ -50,15 +53,19 @@ const isInvalid = computed(() => errorList.value.length > 0)
         )
       "
     >
-      <FieldLabel v-if="label" :for="omitLabelFor ? undefined : id">
+      <FieldTitle v-if="label && omitLabelFor" :id="titleId">
         <span>{{ label }}</span>
-        <span v-if="required" class="ml-0.5 text-destructive" aria-hidden="true">*</span>
+        <span v-if="required" class="text-destructive" aria-hidden="true">*</span>
+      </FieldTitle>
+      <FieldLabel v-else-if="label" :for="resolvedId">
+        <span>{{ label }}</span>
+        <span v-if="required" class="text-destructive" aria-hidden="true">*</span>
       </FieldLabel>
       <span v-if="hint" class="text-xs text-muted-foreground">{{ hint }}</span>
     </div>
 
     <FieldContent :class="cn(inlineLabel && '@[420px]:col-span-8')">
-      <slot :id="id || name" :invalid="isInvalid" />
+      <slot :id="resolvedId" :invalid="isInvalid" :label-id="titleId" />
       <FieldDescription v-if="description">{{ description }}</FieldDescription>
       <FieldError v-if="errorList.length > 0" :errors="errorList" />
     </FieldContent>

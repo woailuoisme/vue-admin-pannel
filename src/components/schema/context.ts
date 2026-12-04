@@ -1,5 +1,6 @@
 import { defineComponent, inject, provide, type InjectionKey, type PropType, type VNodeChild } from 'vue'
-import { resolveReactiveOpt, type LayoutGridColumns } from '@/lib/layout-grid'
+import type { LayoutGridColumns } from '@/lib/layout-grid'
+import { resolveReactiveOpt } from '@/lib/reactive'
 import type { BaseSchemaNode, SchemaNodeBuilderLike, SchemaNodeInput, SchemaOperation } from './types'
 
 export type SchemaNodeRenderFn = (node: unknown) => VNodeChild

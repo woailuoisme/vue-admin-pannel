@@ -66,5 +66,3 @@ export function decimalStringToCents(raw: string | number): number {
   const cents = Number(wholePart) * 100 + Number(fracPart.padEnd(2, '0'))
   return negative && cents !== 0 ? -cents : cents
 }
-
-export { formatRelativeTime, formatUtcDateTime } from './date'

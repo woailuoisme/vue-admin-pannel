@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { Plus } from '@lucide/vue'
 import { compact } from 'es-toolkit/array'
 import { Button } from '@/components/ui/button'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import {
   TagsInput,
   TagsInputInput,

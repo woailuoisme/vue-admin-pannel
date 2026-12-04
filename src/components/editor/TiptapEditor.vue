@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from 'cn'
+import { createEnumSetter } from '@/lib/reactive'
 import TiptapMenus from './TiptapMenus.vue'
 import TiptapToolbar from './TiptapToolbar.vue'
 import { useTiptapEditor, type EditorOutputFormat } from './useTiptapEditor'
@@ -108,8 +109,10 @@ watch(
     docRevision.value += 1
     if (!instance) return
 
-    const sync = () => {
-      docRevision.value += 1
+    const sync = ({ transaction }: { transaction: { docChanged: boolean } }) => {
+      if (transaction.docChanged) {
+        docRevision.value += 1
+      }
     }
     instance.on('transaction', sync)
     onCleanup(() => {
@@ -127,11 +130,9 @@ const characterCount = computed(() => {
   return typeof modelValue.value === 'string' ? modelValue.value.length : 0
 })
 
-function onViewModeChange(next: unknown) {
-  if (next === 'wysiwyg' || next === 'split' || next === 'source') {
-    viewMode.value = next
-  }
-}
+const onViewModeChange = createEnumSetter<MarkdownViewMode>(['wysiwyg', 'split', 'source'], (next) => {
+  viewMode.value = next
+})
 
 function handleSourceInput(val: unknown) {
   if (disabled) return

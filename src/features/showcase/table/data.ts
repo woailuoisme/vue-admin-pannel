@@ -301,7 +301,6 @@ export function createShowcaseBulkActions(
       .icon(CheckCircle2)
       .handler(async (ids) => {
         await onBulkUpdate(ids, { enabled: true })
-        notify.success(`已启用 ${ids.length} 个服务节点`)
       }),
     Action.make<readonly string[]>('delete')
       .label('批量移出')
@@ -312,7 +311,6 @@ export function createShowcaseBulkActions(
       .confirmDescription('将从当前演练数据集中移除已选节点，点击右上角「重置演示状态」可随时恢复。')
       .handler(async (ids) => {
         await onBulkDelete(ids)
-        notify.warning(`已移出 ${ids.length} 条记录`)
       }),
   ]
 }

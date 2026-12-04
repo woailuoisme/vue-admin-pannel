@@ -8,7 +8,7 @@ export interface SidebarNavContext {
   setNodeOpen: (id: string, open: boolean) => void
 }
 
-export const SIDEBAR_NAV_KEY: InjectionKey<SidebarNavContext> = Symbol('sidebar-nav-context')
+const SIDEBAR_NAV_KEY: InjectionKey<SidebarNavContext> = Symbol('sidebar-nav-context')
 
 export function provideSidebarNav(context: SidebarNavContext) {
   provide(SIDEBAR_NAV_KEY, context)

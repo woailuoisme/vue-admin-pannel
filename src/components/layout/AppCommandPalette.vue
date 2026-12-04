@@ -4,18 +4,21 @@ import { useMagicKeys } from '@vueuse/core'
 import { Languages, Moon, Search, Sun } from '@lucide/vue'
 import { ListboxFilter } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
-import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { navigateSafely } from '@/router/navigation'
 import { notify } from '@/components/notification'
 import { useGlobalSearch } from '@/composables/useGlobalSearch'
 import { Badge } from '@/components/ui/badge'
 import { Command, CommandGroup, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import type { ResourceMetaEntry } from '@/lib/resource-meta'
 import { toggleAppLocale } from '@/locales'
+import { appResources } from '@/resources'
 import type { NavFlatLeafItem } from './navigation'
 import { useThemeToggle } from './useThemeToggle'
 
@@ -46,7 +49,7 @@ const { navItems, searchResources } = defineProps<{
 const router = useRouter()
 const { t } = useI18n()
 const { isDark: isDarkMode, toggleTheme } = useThemeToggle()
-const commandSearch = useGlobalSearch({ resources: searchResources })
+const commandSearch = useGlobalSearch({ resources: () => searchResources ?? appResources })
 
 watch(open, (isOpen) => {
   if (!isOpen) {
@@ -173,20 +176,7 @@ const isSearching = computed(() => commandSearch.state.value.isPending || comman
 
 async function navigateTo(to: string) {
   open.value = false
-  try {
-    const failure = await router.push(to)
-    if (
-      failure &&
-      !isNavigationFailure(
-        failure,
-        NavigationFailureType.duplicated | NavigationFailureType.cancelled | NavigationFailureType.aborted,
-      )
-    ) {
-      notify.error(failure.message)
-    }
-  } catch (err) {
-    notify.error(err instanceof Error ? err.message : t('actions.operationFailed'))
-  }
+  await navigateSafely(router, to, notify.error, t('actions.operationFailed'))
 }
 
 function handleToggleTheme() {
@@ -231,13 +221,15 @@ function handleToggleLocale() {
         </div>
 
         <CommandList class="min-h-0 max-h-[calc(100dvh-11rem)] flex-1 sm:max-h-[min(56dvh,26rem)]">
-          <div
-            v-if="orderedGroups.length === 0"
-            data-slot="command-empty"
-            class="py-6 text-center text-sm text-muted-foreground"
-          >
-            {{ isSearching ? t('nav.commandSearching') : t('nav.commandEmpty') }}
-          </div>
+          <Empty v-if="orderedGroups.length === 0" data-slot="command-empty" class="py-8">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Spinner v-if="isSearching" />
+                <Search v-else />
+              </EmptyMedia>
+              <EmptyTitle>{{ isSearching ? t('nav.commandSearching') : t('nav.commandEmpty') }}</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
 
           <template v-for="(group, index) in orderedGroups" :key="group.key">
             <CommandSeparator v-if="index > 0" />
@@ -250,7 +242,12 @@ function handleToggleLocale() {
                 <span class="tabular-nums text-muted-foreground/80">{{ group.items.length }}</span>
               </div>
 
-              <CommandItem v-for="entry in group.items" :key="entry.key" :value="entry.value" @select="entry.onSelect">
+              <CommandItem
+                v-for="entry in group.items"
+                :key="entry.key"
+                :value="`${entry.key}::${entry.value}`"
+                @select="entry.onSelect"
+              >
                 <component :is="entry.icon" />
                 <span :class="cn('min-w-0 truncate', entry.monoLabel && 'font-mono')">
                   {{ entry.label }}

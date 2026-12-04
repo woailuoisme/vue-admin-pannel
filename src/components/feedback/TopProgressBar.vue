@@ -1,29 +1,31 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef } from 'vue'
+import { computed, inject, onScopeDispose, shallowRef } from 'vue'
 import { useIsFetching } from '@tanstack/vue-query'
-import { useRouter } from 'vue-router'
+import { routerKey } from 'vue-router'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import IndeterminateBar from './IndeterminateBar.vue'
 
-const router = useRouter()
+const router = inject(routerKey, null)
 const activeFetchingCount = useIsFetching()
 const isNavigating = shallowRef(false)
 
-const removeBeforeHook = router.beforeEach(() => {
-  isNavigating.value = true
-})
-const removeAfterHook = router.afterEach(() => {
-  isNavigating.value = false
-})
-const removeErrorHook = router.onError(() => {
-  isNavigating.value = false
-})
+if (router) {
+  const removeBeforeHook = router.beforeEach(() => {
+    isNavigating.value = true
+  })
+  const removeAfterHook = router.afterEach(() => {
+    isNavigating.value = false
+  })
+  const removeErrorHook = router.onError(() => {
+    isNavigating.value = false
+  })
 
-onScopeDispose(() => {
-  removeBeforeHook()
-  removeAfterHook()
-  removeErrorHook()
-})
+  onScopeDispose(() => {
+    removeBeforeHook()
+    removeAfterHook()
+    removeErrorHook()
+  })
+}
 
 const isBusy = computed(() => isNavigating.value || activeFetchingCount.value > 0)
 const showBar = useDelayedLoading(isBusy, { delayMs: 120, minDurationMs: 220 })

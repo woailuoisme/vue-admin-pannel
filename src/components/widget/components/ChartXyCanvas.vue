@@ -18,10 +18,11 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
+import { createChartTooltipTemplate, getStableFnId, hashTooltipParts, resolveChartConfigColor } from '@/lib/chart'
+import { i18n } from '@/locales'
 import { cn } from 'cn'
 import type { ChartCurveMode, ChartReferenceLineConfig, ChartWidgetSelectPayload, ChartWidgetType } from '../types'
-import { resolveChartConfigColor, resolveUnovisCurveType } from '../utils'
-import { createChartTooltipTemplate } from '../utils/chart-tooltip'
+import { resolveUnovisCurveType } from '../utils'
 
 const {
   type,
@@ -135,6 +136,18 @@ function resolveAdaptiveCategoryTick(index: number): string {
 
 const tooltipInstanceId = useId()
 
+const xyDataSignature = computed(() => {
+  const parts: (string | number)[] = [mutableData.value.length]
+  for (const row of mutableData.value) {
+    const rec = row as Record<string, unknown>
+    parts.push(String(rec[labelKey] ?? ''))
+    for (const key of visibleKeys) {
+      parts.push(String(rec[key] ?? ''))
+    }
+  }
+  return hashTooltipParts(parts)
+})
+
 const tooltipTemplate = computed(() =>
   createChartTooltipTemplate(config, ChartTooltipContent, {
     instanceId: tooltipInstanceId,
@@ -147,7 +160,14 @@ const tooltipTemplate = computed(() =>
       }
       return resolveCategoryLabel(Number(x))
     },
-    version: `${type}:${visibleKeys.join(',')}:${mutableData.value.length}`,
+    version: [
+      type,
+      visibleKeys.join(','),
+      labelKey,
+      xTickFormat ? getStableFnId(xTickFormat) : 'default',
+      i18n.global.locale.value,
+      xyDataSignature.value,
+    ].join('|'),
   }),
 )
 

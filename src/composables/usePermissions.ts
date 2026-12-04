@@ -1,15 +1,13 @@
-import { getCurrentInstance, inject } from 'vue'
 import { storeToRefs } from 'pinia'
-import { ABILITY_TOKEN } from '@casl/vue'
-import { appAbility, checkAbilityCan, checkPermissionAll, checkPermissionAny } from '@/plugins/casl'
+import { checkAbilityCan, checkPermissionAll, checkPermissionAny, useCurrentAbility } from '@/plugins/casl'
 import { useAuthStore } from '@/stores/auth'
-import type { AppAbility, PermissionAction, PermissionSubjectName, RoutePermissionRule } from '@/types/permission'
+import type { PermissionAction, PermissionSubjectName, RoutePermissionRule } from '@/types/permission'
 
 /**
  * 统一业务权限与角色判断 Composable（基于 CASL v7 Ability 与 Auth 会话）。
  */
 export function usePermissions() {
-  const ability = (getCurrentInstance() ? inject<AppAbility | null>(ABILITY_TOKEN, null) : null) ?? appAbility
+  const ability = useCurrentAbility()
   const authStore = useAuthStore()
 
   function can(action: PermissionAction, subjectName: PermissionSubjectName, record?: unknown): boolean {

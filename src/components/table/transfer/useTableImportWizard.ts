@@ -248,7 +248,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
     }
   }
 
-  async function refreshAfterCompletion(progress: TableImportJobProgress) {
+  async function refreshAfterCompletion(progress: TableImportJobProgress, gen: number) {
     try {
       const onCompleted = options.getConfig()?.onCompleted
       if (onCompleted) {
@@ -257,23 +257,27 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
         await options.onTableRefresh()
       }
     } catch (error) {
+      if (gen !== operationGen) return
       errorMessage.value = extractErrorMessage(error, i18n.global.t('table.import.errors.pollFailed'))
     }
   }
 
   async function pollJobOnce(jobId: string, gen: number): Promise<void> {
     if (!polling.value || gen !== operationGen) return
-    activeAbortController = new AbortController()
+    const controller = new AbortController()
+    activeAbortController = controller
     try {
-      const progress = await fetchServerImportJob(jobId, activeAbortController.signal)
-      activeAbortController = null
+      const progress = await fetchServerImportJob(jobId, controller.signal)
+      if (activeAbortController === controller) {
+        activeAbortController = null
+      }
       if (gen !== operationGen) return
       jobProgress.value = progress
 
       if (progress.status === 'completed' || progress.status === 'failed') {
         polling.value = false
         if (progress.status === 'completed') {
-          await refreshAfterCompletion(progress)
+          await refreshAfterCompletion(progress, gen)
         } else if (progress.errorMessage) {
           errorMessage.value = progress.errorMessage
         }
@@ -284,7 +288,9 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
         void pollJobOnce(jobId, gen)
       }, POLL_INTERVAL_MS)
     } catch (error) {
-      activeAbortController = null
+      if (activeAbortController === controller) {
+        activeAbortController = null
+      }
       if (gen !== operationGen || isAbort(error)) {
         return
       }

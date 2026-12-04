@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
+import { resolveLabel, resolveReactiveOpt } from '@/lib/reactive'
 import {
   Select,
   SelectContent,
@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import type { FormValues, SelectFieldConfig, SelectOption, SelectOptionGroup } from '../types'
-import { useSelectOptions } from './useSelectOptions'
+import { useSelectOptions } from '../composables/useSelectOptions'
 
 const NULL_SENTINEL = '__form_null__'
 
@@ -67,6 +67,12 @@ const normalizedGroups = computed<SelectOptionGroup[]>(() => {
 
 const nullableText = computed(() => resolveLabel(config.nullableLabel))
 const placeholderText = computed(() => resolveLabel(config.placeholder))
+const displayGroups = computed<SelectOptionGroup[]>(() => {
+  if (normalizedGroups.value.length === 0 && nullableText.value && !config.multiple) {
+    return [{ label: '', options: [] }]
+  }
+  return normalizedGroups.value
+})
 
 const normalizedModel = computed(() => {
   if (config.multiple) {
@@ -99,10 +105,10 @@ function onUpdate(val: unknown) {
   >
     <SelectTrigger :id="id" :aria-invalid="invalid ? true : undefined">
       <SelectValue :placeholder="placeholderText" />
-      <Spinner v-if="asyncLoading" class="ml-auto" data-icon="inline-end" />
+      <Spinner v-if="asyncLoading" class="ml-auto" />
     </SelectTrigger>
     <SelectContent>
-      <SelectGroup v-for="(grp, gIdx) in normalizedGroups" :key="grp.label || gIdx">
+      <SelectGroup v-for="(grp, gIdx) in displayGroups" :key="grp.label || gIdx">
         <SelectLabel v-if="grp.label">{{ grp.label }}</SelectLabel>
         <SelectItem v-if="gIdx === 0 && nullableText && !config.multiple" :value="NULL_SENTINEL">
           {{ nullableText }}

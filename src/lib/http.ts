@@ -19,9 +19,32 @@ export function registerHttpAuthHandlers(handlers: HttpAuthHandlers): void {
   authHandlers = handlers
 }
 
-/** 读取当前鉴权令牌，供上传等非 ofetch 请求复用同一鉴权来源 */
-export function getAuthAccessToken(): string | null {
-  return authHandlers?.getAccessToken() ?? null
+/** 构造统一鉴权与追踪请求头，供 ofetch 与 Uppy 上传共享 */
+export function buildApiRequestHeaders(
+  options: { customHeaders?: HeadersInit; idempotencyKey?: string; skipAuth?: boolean } = {},
+): Headers {
+  const headers = new Headers(options.customHeaders)
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json')
+  }
+  if (!headers.has('x-request-id')) {
+    headers.set('x-request-id', generateRequestId())
+  }
+  if (options.idempotencyKey && !headers.has('Idempotency-Key')) {
+    headers.set('Idempotency-Key', options.idempotencyKey)
+  }
+  if (!options.skipAuth) {
+    const token = authHandlers?.getAccessToken()
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+  }
+  return headers
+}
+
+/** 单飞刷新访问令牌，供 HTTP 重试与文件上传共享 */
+export function refreshAuthToken(): Promise<string | null> {
+  return runSingleFlightRefresh()
 }
 
 export interface RequestOptions<R extends 'json' | 'blob' = 'json'> extends Omit<
@@ -125,7 +148,9 @@ const apiFetch = ofetch.create({
   retryStatusCodes: [408, 425, 429, 500, 502, 503, 504],
   onRequest({ options }) {
     const headers = new Headers(options.headers)
-    headers.set('Accept', 'application/json')
+    if (!headers.has('Accept')) {
+      headers.set('Accept', 'application/json')
+    }
     if (!headers.has('x-request-id')) {
       headers.set('x-request-id', generateRequestId())
     }
@@ -149,6 +174,14 @@ function computeRetryDelay(attempt: number, retryAfterHeader: string | null): nu
   return base + jitter
 }
 
+function handleTerminalApiError(error: ApiError, allowAuthFailure: boolean): void {
+  if (allowAuthFailure && error.isUnauthorized) {
+    authHandlers?.onAuthFailure()
+  } else if (error.isForbidden) {
+    authHandlers?.onForbidden?.(error)
+  }
+}
+
 async function executeWithAuthAndRetry<T, R extends 'json' | 'blob' = 'json'>(
   runner: (headers: Headers) => Promise<T>,
   options: Pick<RequestOptions<R>, 'method' | 'idempotencyKey' | 'skipAuth' | 'skipAuthRefresh' | 'headers'>,
@@ -156,19 +189,12 @@ async function executeWithAuthAndRetry<T, R extends 'json' | 'blob' = 'json'>(
   const { method = 'GET', idempotencyKey, skipAuth = false, skipAuthRefresh = false, headers: customHeaders } = options
   const stableIdempotencyKey = idempotencyKey ?? (MUTATION_METHODS.has(method) ? crypto.randomUUID() : undefined)
 
-  const buildAuthHeaders = (): Headers => {
-    const headers = new Headers(customHeaders)
-    if (stableIdempotencyKey && !headers.has('Idempotency-Key')) {
-      headers.set('Idempotency-Key', stableIdempotencyKey)
-    }
-    if (!skipAuth) {
-      const token = authHandlers?.getAccessToken()
-      if (token) {
-        headers.set('Authorization', `Bearer ${token}`)
-      }
-    }
-    return headers
-  }
+  const buildAuthHeaders = (): Headers =>
+    buildApiRequestHeaders({
+      customHeaders,
+      idempotencyKey: stableIdempotencyKey,
+      skipAuth,
+    })
 
   try {
     return await runner(buildAuthHeaders())
@@ -191,19 +217,13 @@ async function executeWithAuthAndRetry<T, R extends 'json' | 'blob' = 'json'>(
             throw retryAbort
           }
           const finalError = await toApiError(retryError)
-          if (finalError.isUnauthorized) {
-            authHandlers.onAuthFailure()
-          } else if (finalError.isForbidden) {
-            authHandlers.onForbidden?.(finalError)
-          }
+          handleTerminalApiError(finalError, true)
           throw finalError
         }
       }
       authHandlers.onAuthFailure()
-    }
-
-    if (initialError.isForbidden) {
-      authHandlers?.onForbidden?.(initialError)
+    } else {
+      handleTerminalApiError(initialError, false)
     }
 
     throw initialError
@@ -265,7 +285,7 @@ export async function httpDownload(path: string, options: RequestOptions<'blob'>
 
   return executeWithAuthAndRetry(async (headers) => {
     headers.set('Accept', '*/*')
-    let responseHeaders: Headers | null = null
+    let contentDisposition: string | null = null
     const callerOnResponse = restOptions.onResponse
     const blob = await apiFetch<Blob, 'blob'>(url, {
       ...buildRetryOptions(method),
@@ -275,7 +295,7 @@ export async function httpDownload(path: string, options: RequestOptions<'blob'>
       headers,
       responseType: 'blob',
       onResponse(ctx) {
-        responseHeaders = ctx.response.headers
+        contentDisposition = ctx.response.headers.get('content-disposition')
         if (typeof callerOnResponse === 'function') {
           return callerOnResponse(ctx)
         }
@@ -285,10 +305,9 @@ export async function httpDownload(path: string, options: RequestOptions<'blob'>
         return undefined
       },
     })
-    const resolvedHeaders = responseHeaders as Headers | null
     return {
       blob,
-      filename: parseContentDispositionFilename(resolvedHeaders?.get('content-disposition') ?? null),
+      filename: parseContentDispositionFilename(contentDisposition),
     }
   }, authOptions)
 }

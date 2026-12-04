@@ -2,6 +2,7 @@
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import { Check, Copy, LocateFixed, MapPin, RotateCcw, Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -179,27 +180,22 @@ function handleCopyCoords() {
 
       <template #hud-top-right>
         <div class="flex items-center gap-1 rounded-md border bg-popover/90 p-1 shadow-sm backdrop-blur-md">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            :title="t('map.centerPin')"
-            :aria-label="t('map.centerPin')"
-            @click="canvasRef?.flyTo(activeCoords, 13)"
-          >
-            <LocateFixed />
-          </Button>
-          <Button
-            v-if="modelValue && isInteractive"
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            :title="t('map.reset')"
-            :aria-label="t('map.reset')"
-            @click="handleReset"
-          >
-            <RotateCcw />
-          </Button>
+          <SafeTooltip :content="t('map.centerPin')">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              :aria-label="t('map.centerPin')"
+              @click="canvasRef?.flyTo(activeCoords, 13)"
+            >
+              <LocateFixed />
+            </Button>
+          </SafeTooltip>
+          <SafeTooltip v-if="modelValue && isInteractive" :content="t('map.reset')">
+            <Button type="button" variant="ghost" size="icon-xs" :aria-label="t('map.reset')" @click="handleReset">
+              <RotateCcw />
+            </Button>
+          </SafeTooltip>
         </div>
       </template>
     </MapCanvas>
@@ -222,17 +218,18 @@ function handleCopyCoords() {
         <Badge variant="outline" class="font-mono text-xs tabular-nums">
           {{ formatLngLat([modelValue.lng, modelValue.lat], 4) }}
         </Badge>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          :title="t('map.copyCoords')"
-          :aria-label="t('map.copyCoords')"
-          @click="handleCopyCoords"
-        >
-          <Check v-if="copied" class="text-chart-2" />
-          <Copy v-else />
-        </Button>
+        <SafeTooltip :content="t('map.copyCoords')">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="t('map.copyCoords')"
+            @click="handleCopyCoords"
+          >
+            <Check v-if="copied" class="text-chart-2" />
+            <Copy v-else />
+          </Button>
+        </SafeTooltip>
       </div>
     </div>
   </div>

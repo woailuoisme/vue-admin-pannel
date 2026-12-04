@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { RotateCcw } from '@lucide/vue'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { SchemaForm, useFormSchema, type FormOperation } from '@/components/form'
 import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { createEnumSetter } from '@/lib/reactive'
 import { submitShowcaseProduct } from '../api'
 import {
   buildAdvancedFormSchema,
@@ -60,11 +61,9 @@ const formContext = useFormSchema<FormShowcaseValues>({
 
 const liveJsonSnapshot = computed(() => JSON.stringify(formContext.values.value ?? defaultValues, null, 2))
 
-function handleTabChange(val: unknown) {
-  if (val === 'basic' || val === 'advanced' || val === 'layouts' || val === 'reactive') {
-    activeTab.value = val
-  }
-}
+const handleTabChange = createEnumSetter<FormTabKey>(['basic', 'advanced', 'layouts', 'reactive'], (val) => {
+  activeTab.value = val
+})
 
 function handleReset() {
   formContext.reset(createDefaultFormShowcaseValues())
@@ -80,22 +79,22 @@ function handleReset() {
     >
       <template #actions>
         <div class="flex flex-wrap items-center gap-4">
-          <div class="flex items-center gap-2">
+          <Field orientation="horizontal" class="w-auto gap-2">
             <Switch
               id="showcase-form-readonly"
               :model-value="readOnlyMode"
               @update:model-value="readOnlyMode = Boolean($event)"
             />
-            <Label for="showcase-form-readonly" class="cursor-pointer text-sm"> 只读预览模式 </Label>
-          </div>
-          <div class="flex items-center gap-2">
+            <FieldLabel for="showcase-form-readonly" class="cursor-pointer text-sm"> 只读预览模式 </FieldLabel>
+          </Field>
+          <Field orientation="horizontal" class="w-auto gap-2">
             <Switch
               id="showcase-form-inline"
               :model-value="inlineLabels"
               @update:model-value="inlineLabels = Boolean($event)"
             />
-            <Label for="showcase-form-inline" class="cursor-pointer text-sm"> 行内横向标签 </Label>
-          </div>
+            <FieldLabel for="showcase-form-inline" class="cursor-pointer text-sm"> 行内横向标签 </FieldLabel>
+          </Field>
           <Button type="button" variant="outline" size="sm" @click="handleReset">
             <RotateCcw data-icon="inline-start" />
             重置演示状态
@@ -111,8 +110,8 @@ function handleReset() {
 
       <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         <Card class="xl:col-span-8">
-          <CardContent class="pt-6">
-            <TabsContent v-for="tab in formTabs" :key="tab.key" :value="tab.key" class="mt-0">
+          <CardContent>
+            <TabsContent v-for="tab in formTabs" :key="tab.key" :value="tab.key">
               <SchemaForm
                 v-if="activeTab === tab.key"
                 :schema="tabSchemas[tab.key]"
@@ -126,14 +125,14 @@ function handleReset() {
         </Card>
 
         <Card class="xl:sticky xl:top-20 xl:col-span-4">
-          <CardHeader class="flex flex-row items-center justify-between gap-2">
-            <div class="flex flex-col gap-1">
-              <CardTitle class="text-base">实时状态快照</CardTitle>
-              <CardDescription class="text-xs">TanStack Form Reactive Store</CardDescription>
-            </div>
-            <Badge :variant="formContext.isDirty.value ? 'default' : 'secondary'">
-              {{ formContext.isDirty.value ? '已修改' : '未变更' }}
-            </Badge>
+          <CardHeader>
+            <CardTitle class="text-base">实时状态快照</CardTitle>
+            <CardDescription class="text-xs">TanStack Form Reactive Store</CardDescription>
+            <CardAction>
+              <Badge :variant="formContext.isDirty.value ? 'default' : 'secondary'">
+                {{ formContext.isDirty.value ? '已修改' : '未变更' }}
+              </Badge>
+            </CardAction>
           </CardHeader>
           <CardContent>
             <pre

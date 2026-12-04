@@ -79,6 +79,7 @@ async function startEditing() {
 }
 
 async function commit() {
+  if (disabled || pending.value) return
   const raw = String(draft.value ?? '').trim()
   const original = String(value ?? '').trim()
   if (raw === original) {
@@ -112,6 +113,7 @@ async function commit() {
 }
 
 function revert() {
+  if (pending.value) return
   draft.value = String(value ?? '')
   errorMessage.value = null
   if (editMode === 'click') {

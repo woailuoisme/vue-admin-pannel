@@ -1,4 +1,5 @@
 import type { ChartConfig } from '@/components/ui/chart'
+import { CHART_PALETTE, resolveChartConfigColor } from '@/lib/chart'
 import { downloadCsvText, escapeCsvCell } from '@/lib/csv'
 import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import type {
@@ -9,13 +10,8 @@ import type {
   WidgetColorTone,
 } from './types'
 
-export const WIDGET_PALETTE = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-] as const
+export const WIDGET_PALETTE = CHART_PALETTE
+export { resolveChartConfigColor }
 
 export const TONE_ACCENT_CLASS_MAP: Record<WidgetColorTone, string> = {
   primary: 'text-primary',
@@ -58,21 +54,6 @@ export function normalizeSparklinePoints(
 ): StatSparklinePoint[] {
   if (!series || series.length === 0) return []
   return series.map((item) => (typeof item === 'number' ? { value: Number.isFinite(item) ? item : 0 } : item))
-}
-
-const CSS_IDENT_RE = /^[a-zA-Z0-9_-]+$/
-
-export function resolveChartConfigColor(config: ChartConfig, key: string | null | undefined, idx = 0): string {
-  const entry = key ? config[key] : undefined
-  if (key && entry && (('color' in entry && entry.color) || ('theme' in entry && entry.theme))) {
-    if (CSS_IDENT_RE.test(key)) return `var(--color-${key})`
-    return (
-      ('color' in entry ? entry.color : undefined) ??
-      ('theme' in entry ? (entry.theme?.light ?? entry.theme?.dark) : undefined) ??
-      WIDGET_PALETTE[idx % WIDGET_PALETTE.length]!
-    )
-  }
-  return WIDGET_PALETTE[idx % WIDGET_PALETTE.length]!
 }
 
 export function resolveUnovisCurveType(mode: ChartCurveMode = 'monotone'): string {

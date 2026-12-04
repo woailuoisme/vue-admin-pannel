@@ -57,6 +57,9 @@ onScopeDispose(() => {
 watch(
   () => ctx.list.search.value,
   (val) => {
+    if (searchDebouncer.state.value.isPending && val !== '' && val === localSearch.value.trim()) {
+      return
+    }
     if (val !== localSearch.value) {
       searchDebouncer.cancel()
       localSearch.value = val

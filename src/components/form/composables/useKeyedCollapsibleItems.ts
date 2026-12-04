@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { shallowRef, toRaw } from 'vue'
 
 export interface UseKeyedCollapsibleItemsOptions {
   keyPrefix: string
@@ -15,21 +15,22 @@ export function useKeyedCollapsibleItems<T extends object>(options: UseKeyedColl
   let nextSeq = 0
 
   function getKey(item: T): string {
-    const existing = keys.get(item)
+    const raw = toRaw(item)
+    const existing = keys.get(raw)
     if (existing) return existing
     const generated = `${options.keyPrefix}-${++nextSeq}`
-    keys.set(item, generated)
+    keys.set(raw, generated)
     return generated
   }
 
   function bindReplacementKey(prev: T, next: T): T {
-    keys.set(next, getKey(prev))
+    keys.set(toRaw(next), getKey(prev))
     return next
   }
 
   function clearCollapseState(item: T | undefined) {
     if (!item) return
-    const existingKey = keys.get(item)
+    const existingKey = keys.get(toRaw(item))
     if (existingKey && toggledSet.value.has(existingKey)) {
       const next = new Set(toggledSet.value)
       next.delete(existingKey)

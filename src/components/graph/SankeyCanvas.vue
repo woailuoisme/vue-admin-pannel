@@ -5,13 +5,14 @@ import { VisSankey, VisSingleContainer } from '@unovis/vue'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
 import { cn } from 'cn'
 import type { RelationGraphData, RelationNode } from './types'
-import { createNodeClickEvents, positiveLinkValue, useRelationGraph } from './utils'
+import { createNodeClickEvents, useRelationGraph } from './utils'
 
 const {
   data,
   config,
   nodeLabelKey = 'label',
   nodeGroupKey = 'group',
+  nodeValueKey = 'value',
   linkValueKey = 'value',
   heightClass = 'h-96',
 } = defineProps<{
@@ -19,6 +20,7 @@ const {
   config: ChartConfig
   nodeLabelKey?: string
   nodeGroupKey?: string
+  nodeValueKey?: string
   linkValueKey?: string
   heightClass?: string
 }>()
@@ -27,21 +29,14 @@ const emit = defineEmits<{
   nodeClick: [node: RelationNode]
 }>()
 
-const { chartData, nodeIndex, labelOf, nodeColor, linkSourceColor, createTooltip } = useRelationGraph({
+const { chartData, nodeIndex, labelOf, nodeColor, linkColor, linkValue, createTooltip } = useRelationGraph({
   getData: () => data,
   getConfig: () => config,
   getNodeLabelKey: () => nodeLabelKey,
   getNodeGroupKey: () => nodeGroupKey,
-  getNodeValueKey: () => linkValueKey,
+  getNodeValueKey: () => nodeValueKey,
+  getLinkValueKey: () => linkValueKey,
 })
-
-function linkColor(link: unknown): string {
-  return linkSourceColor(link, 45)
-}
-
-function linkValue(link: unknown): number {
-  return positiveLinkValue(link, linkValueKey)
-}
 
 const events = computed(() =>
   createNodeClickEvents(

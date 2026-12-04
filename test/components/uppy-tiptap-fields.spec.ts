@@ -10,6 +10,7 @@ import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vu
 import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
 import FormRichEditorField from '@/components/form/fields/FormRichEditorField.vue'
 import { i18n } from '@/locales'
+import { registerHttpAuthHandlers } from '@/lib/http'
 import { uploadFileWithUppy } from '@/lib/upload'
 import { handlers } from '@/mocks/handlers'
 import { MAX_MOCK_UPLOAD_BYTES } from '@/mocks/handlers/uploads'
@@ -278,6 +279,50 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     })
 
     await expect(uploadFileWithUppy(oversized, { endpoint: '/uploads' })).rejects.toThrow(String(MAX_MOCK_UPLOAD_BYTES))
+  })
+
+  it('refreshes access token once on 401 and retries uploadFileWithUppy cleanly', async () => {
+    let token = 'expired_token'
+    const refreshSpy = vi.fn<() => Promise<string | null>>(async () => {
+      token = 'fresh_token'
+      return token
+    })
+    registerHttpAuthHandlers({
+      getAccessToken: () => token,
+      refreshToken: refreshSpy,
+      onAuthFailure: () => {},
+    })
+
+    server.use(
+      http.post('/v1/uploads', ({ request }) => {
+        if (request.headers.get('Authorization') !== 'Bearer fresh_token') {
+          return HttpResponse.json({ code: 'AUTH_TOKEN_INVALID', message: 'Expired' }, { status: 401 })
+        }
+        return HttpResponse.json(
+          {
+            id: 'upl_refreshed',
+            name: 'avatar.png',
+            size: 12,
+            type: 'image/png',
+            url: '/mock-uploads/upl_refreshed/avatar.png',
+          },
+          { status: 201 },
+        )
+      }),
+    )
+
+    try {
+      const file = new File(['img'], 'avatar.png', { type: 'image/png' })
+      const uploaded = await uploadFileWithUppy(file, { endpoint: '/uploads' })
+      expect(uploaded.url).toBe('/mock-uploads/upl_refreshed/avatar.png')
+      expect(refreshSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      registerHttpAuthHandlers({
+        getAccessToken: () => null,
+        refreshToken: async () => null,
+        onAuthFailure: () => {},
+      })
+    }
   })
 
   it('commits URLs returned by a custom onUpload implementation instead of XHR upload', async () => {

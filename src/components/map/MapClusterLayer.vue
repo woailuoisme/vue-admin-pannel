@@ -2,7 +2,7 @@
 import { computed, useId } from 'vue'
 import { VLayerMaplibreCluster } from '@geoql/v-maplibre'
 import type { DataDrivenPropertyValueSpecification, GeoJSONSourceSpecification } from 'maplibre-gl'
-import { pointsToGeoJson } from './geo'
+import { MAP_CLUSTER_COLORS, MAP_CONTRAST_LIGHT_HEX, MAP_TONE_HEX, pointsToGeoJson } from './geo'
 import type { LngLatTuple, MapPointFeature } from './types'
 import { tryUseMapContext } from './useMapContext'
 
@@ -30,7 +30,7 @@ const {
   visible = true,
   clusterRadius = 48,
   clusterMaxZoom = 13,
-  clusterColors = ['#38bdf8', '#0284c7', '#0369a1'],
+  clusterColors = MAP_CLUSTER_COLORS,
   clusterRadii = [18, 24, 30],
   clusterThresholds = [10, 50],
   pointColor = undefined,
@@ -60,7 +60,7 @@ const resolvedSource = computed<GeoJSONSourceSpecification>(() => {
 })
 
 const resolvedPointColor = computed<DataDrivenPropertyValueSpecification<string>>(
-  () => pointColor ?? ['coalesce', ['get', 'toneColor'], '#0ea5e9'],
+  () => pointColor ?? ['coalesce', ['get', 'toneColor'], MAP_TONE_HEX.primary],
 )
 
 async function handleClusterClick(event: { features: GeoJSON.Feature[]; coordinates: { lng: number; lat: number } }) {
@@ -116,7 +116,7 @@ function handlePointClick(event: { features: GeoJSON.Feature[]; coordinates: { l
       radius: pointRadius,
     }"
     :text-paint="{
-      color: '#ffffff',
+      color: MAP_CONTRAST_LIGHT_HEX,
       size: 12,
     }"
     @cluster-click="handleClusterClick"

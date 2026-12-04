@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import { StatusDot, type StatusDotTone } from '@/components/display'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import type { FilterOption } from '../types'
 
 const {
@@ -69,6 +69,7 @@ function onOpenChange(nextOpen: boolean) {
 }
 
 async function handleSelect(nextVal: unknown) {
+  if (disabled || pending.value) return
   if (typeof nextVal !== 'string' || nextVal === value) {
     if (editMode === 'click') editing.value = false
     return

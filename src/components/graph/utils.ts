@@ -1,14 +1,9 @@
 import { computed, useId } from 'vue'
 import { ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
-import { WIDGET_PALETTE } from '@/components/widget'
-import { resolveChartConfigColor } from '@/components/widget/utils'
-import { createChartTooltipTemplate } from '@/components/widget/utils/chart-tooltip'
+import { createChartTooltipTemplate, hashTooltipParts, resolveChartConfigColor } from '@/lib/chart'
 import { formatNumber } from '@/lib/format'
 import { i18n } from '@/locales'
 import type { RelationGraphData, RelationNode } from './types'
-
-/** 主题调色板回落顺序，直接复用 Widget 统一调色板 */
-export const RELATION_PALETTE = WIDGET_PALETTE
 
 /** 复用 Widget 统一样式解析函数（兼容 color、theme 与 var(--color-*)） */
 export const resolveRelationColor = resolveChartConfigColor
@@ -134,18 +129,52 @@ export function createNodeClickEvents(
   }
 }
 
-/** 统一创建节点 Tooltip 触发器（复用 Widget ChartTooltipContent + 卸载安全模板） */
+function buildRelationDataSignature(
+  data: RelationGraphData,
+  nodeLabelKey: string,
+  nodeGroupKey: string,
+  nodeValueKey: string,
+): string {
+  const parts: (string | number)[] = [data.nodes.length, data.links.length]
+  for (const node of data.nodes) {
+    parts.push(
+      String(node.id),
+      String(fieldOf(node, nodeLabelKey) ?? ''),
+      String(fieldOf(node, nodeGroupKey) ?? ''),
+      String(fieldOf(node, nodeValueKey) ?? ''),
+    )
+  }
+  for (const link of data.links) {
+    parts.push(String(link.source), String(link.target), String(link.value ?? ''))
+  }
+  return `${data.nodes.length}:${data.links.length}:${hashTooltipParts(parts)}`
+}
+
+/** 统一创建节点 Tooltip 触发器（复用 Widget ChartTooltipContent + 不可变配置与卸载安全模板） */
 export function createNodeTooltipTriggers(options: {
   selector: string
   getConfig: () => ChartConfig
   getNodeValueKey: () => string
   getSourceById: () => ReadonlyMap<string, RelationNode>
+  getGroups?: () => readonly string[]
   groupOf: (datum: unknown) => string | undefined
   labelOf: (datum: unknown) => string
   instanceId?: string
   version?: string | number
 }) {
   const config = options.getConfig()
+
+  function resolveNodeMeta(raw: unknown) {
+    const node = unwrapRelationNode(raw, options.getSourceById())
+    if (!node) return null
+    const group = options.groupOf(node)
+    const nodeLabel = options.labelOf(node)
+    const nodeId = fieldOf(node, 'id')
+    const fallbackId = nodeLabel || String(fieldOf(node, 'key') ?? 'unnamed')
+    const entryKey = group ?? `__node:${nodeId !== undefined && nodeId !== null ? String(nodeId) : fallbackId}`
+    return { node, group, nodeLabel, entryKey }
+  }
+
   const tpl = createChartTooltipTemplate(config, ChartTooltipContent, {
     instanceId: options.instanceId,
     version: options.version,
@@ -153,21 +182,28 @@ export function createNodeTooltipTriggers(options: {
       const node = unwrapRelationNode(datum, options.getSourceById())
       return node ? options.labelOf(node) : ''
     },
-    transformPayload: (raw) => {
-      const node = unwrapRelationNode(raw, options.getSourceById())
-      if (!node) return null
-      const group = options.groupOf(node)
-      const value = fieldOf(node, options.getNodeValueKey())
-      const key = group ?? 'relation-node'
-      const displayVal = typeof value === 'number' ? formatRelationValue(value) : resolveGroupLabel(config, group)
-      if (!config[key] && group) {
-        config[key] = { label: resolveGroupLabel(config, group) }
+    resolveConfig: (raw, _extracted, baseConfig) => {
+      const meta = resolveNodeMeta(raw)
+      if (!meta) return baseConfig
+      if (meta.group && baseConfig[meta.entryKey]) {
+        return baseConfig
       }
-      if (!group) {
-        config[key] = { label: options.labelOf(node) }
-      }
+      const color = options.getGroups
+        ? resolveGroupColor(baseConfig, meta.group, options.getGroups())
+        : resolveRelationColor(baseConfig, meta.group, 0)
+      const label = meta.group ? resolveGroupLabel(baseConfig, meta.group) : meta.nodeLabel
       return {
-        [key]: displayVal || options.labelOf(node),
+        ...baseConfig,
+        [meta.entryKey]: { label, color },
+      }
+    },
+    transformPayload: (raw) => {
+      const meta = resolveNodeMeta(raw)
+      if (!meta) return null
+      const value = fieldOf(meta.node, options.getNodeValueKey())
+      const displayVal = typeof value === 'number' ? formatRelationValue(value) : resolveGroupLabel(config, meta.group)
+      return {
+        [meta.entryKey]: displayVal || meta.nodeLabel,
       }
     },
   })
@@ -181,6 +217,8 @@ export function useRelationGraph(options: {
   getNodeLabelKey: () => string
   getNodeGroupKey: () => string
   getNodeValueKey?: () => string
+  getLinkValueKey?: () => string
+  getLinkOpacity?: () => number
 }) {
   const tooltipInstanceId = useId()
   const chartData = computed(() => cloneRelationData(options.getData()))
@@ -202,19 +240,40 @@ export function useRelationGraph(options: {
     return `color-mix(in srgb, ${color} ${opacityPercent}%, transparent)`
   }
 
+  function linkColor(link: unknown): string {
+    return linkSourceColor(link, options.getLinkOpacity?.() ?? 45)
+  }
+
+  function linkValue(link: unknown): number {
+    return positiveLinkValue(link, options.getLinkValueKey?.() ?? 'value')
+  }
+
   function createTooltip(selector: string) {
-    return computed(() =>
-      createNodeTooltipTriggers({
+    return computed(() => {
+      const data = options.getData()
+      const nodeLabelKey = options.getNodeLabelKey()
+      const nodeGroupKey = options.getNodeGroupKey()
+      const nodeValueKey = (options.getNodeValueKey ?? (() => 'value'))()
+      const version = [
+        buildRelationDataSignature(data, nodeLabelKey, nodeGroupKey, nodeValueKey),
+        nodeLabelKey,
+        nodeGroupKey,
+        nodeValueKey,
+        i18n.global.locale.value,
+      ].join('|')
+
+      return createNodeTooltipTriggers({
         selector,
-        getConfig: () => ({ ...options.getConfig() }),
-        getNodeValueKey: options.getNodeValueKey ?? (() => 'value'),
+        getConfig: options.getConfig,
+        getNodeValueKey: () => nodeValueKey,
         getSourceById: () => nodeIndex.value,
+        getGroups: () => groups.value,
         groupOf,
         labelOf,
         instanceId: tooltipInstanceId,
-        version: `${chartData.value.nodes.length}:${chartData.value.links.length}`,
-      }),
-    )
+        version,
+      })
+    })
   }
 
   return {
@@ -225,6 +284,8 @@ export function useRelationGraph(options: {
     labelOf,
     nodeColor,
     linkSourceColor,
+    linkColor,
+    linkValue,
     createTooltip,
   }
 }

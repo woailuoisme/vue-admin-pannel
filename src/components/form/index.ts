@@ -82,7 +82,8 @@ export {
   resolveFormNodes,
 } from './schema-utils'
 
-export { resolveGridColumnsClass, resolveLabel, resolveReactiveOpt, resolveSpanClass } from '@/lib/layout-grid'
+export { resolveGridColumnsClass, resolveSpanClass } from '@/lib/layout-grid'
+export { resolveLabel, resolveReactiveOpt } from '@/lib/reactive'
 
 export type {
   AsyncOptionsFetcher,

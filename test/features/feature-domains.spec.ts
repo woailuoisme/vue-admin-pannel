@@ -1,4 +1,4 @@
-import { computed, defineComponent, h } from 'vue'
+import { computed, defineComponent, h, shallowRef, toValue } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { setupServer } from 'msw/node'
@@ -11,12 +11,14 @@ import CategoriesListView from '@/features/categories/CategoriesListView.vue'
 import { categoryFormSchema, toCategoryPayload } from '@/features/categories/schemas'
 import OrdersListView from '@/features/orders/OrdersListView.vue'
 import OrdersShowView from '@/features/orders/OrdersShowView.vue'
+import { ordersQueries } from '@/features/orders/api'
 import { createOrderSchema } from '@/features/orders/schemas'
 import { ORDER_STATUS_CATALOG } from '@/features/orders/status'
 import ProductsListView from '@/features/products/ProductsListView.vue'
 import { productFormSchema, toProductPayload } from '@/features/products/schemas'
 import UsersListView from '@/features/users/UsersListView.vue'
 import { defineEnumCatalog } from '@/lib/enum-catalog'
+import { createEnumSetter } from '@/lib/reactive'
 import { i18n } from '@/locales'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
@@ -182,6 +184,23 @@ describe('Modular feature views (categories, products, orders, users)', () => {
         notes: '',
       }).success,
     ).toBe(true)
+
+    const orderIdRef = shallowRef<string | null>(null)
+    const detailOpts = ordersQueries.detail(orderIdRef)
+    expect(toValue(detailOpts.queryKey)).toEqual(['orders', 'detail', ''])
+    expect((detailOpts.enabled as () => boolean)()).toBe(false)
+    orderIdRef.value = 'ord_99'
+    expect(toValue(detailOpts.queryKey)).toEqual(['orders', 'detail', 'ord_99'])
+    expect((detailOpts.enabled as () => boolean)()).toBe(true)
+
+    let mode: 'a' | 'b' = 'a'
+    const setMode = createEnumSetter(['a', 'b'], (next) => {
+      mode = next
+    })
+    setMode('b')
+    expect(mode).toBe('b')
+    setMode('invalid')
+    expect(mode).toBe('b')
   })
 
   it('respects CASL permissions and supports selection + bulk actions in CategoriesListView', async () => {

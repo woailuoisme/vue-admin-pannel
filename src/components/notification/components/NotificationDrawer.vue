@@ -3,13 +3,16 @@ import { computed, shallowRef } from 'vue'
 import { ArrowRight, BellOff, CheckCheck, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { navigateSafely } from '@/router/navigation'
 import { EmptyState } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { createEnumSetter } from '@/lib/reactive'
+import { notify } from '../notify'
 import { useNotificationCenter } from '../store'
 import NotificationItem from './NotificationItem.vue'
 
@@ -21,17 +24,16 @@ const { notifications, unreadNotifications, unreadCount, markAsRead, markAsUnrea
   useNotificationCenter()
 
 const activeTab = shallowRef<'all' | 'unread'>('all')
+const onTabChange = createEnumSetter(['all', 'unread'], (next) => {
+  activeTab.value = next
+})
 
 const visibleItems = computed(() => (activeTab.value === 'unread' ? unreadNotifications.value : notifications.value))
 
 async function handleViewAll() {
   open.value = false
   if (router) {
-    try {
-      await router.push('/notifications')
-    } catch {
-      // 忽略冗余/中止导航异常
-    }
+    await navigateSafely(router, '/notifications', notify.error, t('actions.operationFailed'))
   }
 }
 </script>
@@ -50,15 +52,19 @@ async function handleViewAll() {
       </SheetHeader>
 
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
-        <Tabs v-model="activeTab">
-          <TabsList>
-            <TabsTrigger value="all">{{ t('notification.tabAll') }}</TabsTrigger>
-            <TabsTrigger value="unread">
-              {{ t('notification.tabUnread') }}
-              <span v-if="unreadCount > 0" class="ml-1 text-xs text-muted-foreground"> ({{ unreadCount }}) </span>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          :model-value="activeTab"
+          @update:model-value="onTabChange"
+        >
+          <ToggleGroupItem value="all">{{ t('notification.tabAll') }}</ToggleGroupItem>
+          <ToggleGroupItem value="unread">
+            {{ t('notification.tabUnread') }}
+            <span v-if="unreadCount > 0" class="ml-1 text-xs text-muted-foreground"> ({{ unreadCount }}) </span>
+          </ToggleGroupItem>
+        </ToggleGroup>
 
         <div class="flex items-center gap-1">
           <Button type="button" variant="ghost" size="sm" :disabled="unreadCount === 0" @click="markAllAsRead">

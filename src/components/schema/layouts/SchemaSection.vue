@@ -4,7 +4,8 @@ import { createReusableTemplate } from '@vueuse/core'
 import { ChevronDown } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { ActionGroup } from '@/components/action'
-import { resolveGridColumnsClass, resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveGridColumnsClass, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -24,8 +25,8 @@ const [DefineSectionBody, ReuseSectionBody] = createReusableTemplate()
 
 watch(
   () => config.defaultOpen,
-  (next) => {
-    if (next !== undefined) {
+  (next, prev) => {
+    if (next !== undefined && next !== prev) {
       open.value = next
     }
   },
@@ -67,7 +68,7 @@ const toggleAriaLabel = computed(() => t(open.value ? 'table.grouping.collapseGr
         <ActionGroup v-if="hasHeaderActions" :actions="config.headerActions!" :context="actionContext" />
         <CollapsibleTrigger v-if="config.collapsible" as-child>
           <Button type="button" variant="ghost" size="icon-sm" :aria-label="toggleAriaLabel">
-            <ChevronDown class="transition-transform" :class="{ '-rotate-90': !open }" />
+            <ChevronDown :class="cn('transition-transform', !open && '-rotate-90')" />
           </Button>
         </CollapsibleTrigger>
       </div>

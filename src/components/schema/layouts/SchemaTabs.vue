@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
-import { resolveGridColumnsClass, resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveGridColumnsClass, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from 'cn'

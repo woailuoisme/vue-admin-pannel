@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { ActionModalHost, resolveActionValue, useScopedActionRunner, type Action } from '@/components/action'
 import { SafeTooltip } from '@/components/feedback'
 import { useCopyWithToast } from '@/composables/useCopyWithToast'
-import { resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
+import { resolveLabel, resolveReactiveOpt } from '@/lib/reactive'
 import { Input } from '@/components/ui/input'
 import {
   InputGroup,
@@ -152,6 +152,7 @@ function handleClear() {
       <InputGroupAddon v-if="hasPrefix" align="inline-start">
         <SafeTooltip v-if="prefixActionResolved" :content="prefixActionResolved.tooltip || undefined">
           <InputGroupButton
+            :size="prefixActionResolved.label ? 'xs' : 'icon-xs'"
             :disabled="prefixActionResolved.disabled"
             :aria-label="prefixActionResolved.tooltip || undefined"
             @click="prefixActionResolved.trigger"
@@ -183,23 +184,30 @@ function handleClear() {
       />
 
       <InputGroupAddon v-if="hasSuffix" align="inline-end">
-        <InputGroupButton v-if="showClearBtn" :aria-label="t('actions.clear')" @click="handleClear">
+        <InputGroupButton v-if="showClearBtn" size="icon-xs" :aria-label="t('actions.clear')" @click="handleClear">
           <X />
         </InputGroupButton>
         <InputGroupButton
           v-if="showPasswordToggle"
+          size="icon-xs"
           :aria-label="revealed ? t('form.hidePassword') : t('form.showPassword')"
           @click="revealed = !revealed"
         >
           <EyeOff v-if="revealed" />
           <Eye v-else />
         </InputGroupButton>
-        <InputGroupButton v-if="showCopyBtn" :aria-label="t('table.copyable.copyTooltip')" @click="handleCopy">
+        <InputGroupButton
+          v-if="showCopyBtn"
+          size="icon-xs"
+          :aria-label="t('table.copyable.copyTooltip')"
+          @click="handleCopy"
+        >
           <Check v-if="copied" />
           <Copy v-else />
         </InputGroupButton>
         <SafeTooltip v-if="suffixActionResolved" :content="suffixActionResolved.tooltip || undefined">
           <InputGroupButton
+            :size="suffixActionResolved.label ? 'xs' : 'icon-xs'"
             :disabled="suffixActionResolved.disabled"
             :aria-label="suffixActionResolved.tooltip || undefined"
             @click="suffixActionResolved.trigger"

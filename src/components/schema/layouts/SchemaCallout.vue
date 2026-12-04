@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { AlertCircle, Info } from '@lucide/vue'
-import { resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveSpanClass } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { cn } from 'cn'
 import type { SchemaCalloutConfig } from '../types'

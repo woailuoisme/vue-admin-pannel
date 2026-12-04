@@ -1,10 +1,18 @@
 import { h, type Component, type VNodeChild } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CopyButton, ImageThumb, StatusDot, type CopyableMode, type StatusDotTone } from '@/components/display'
-import { resolveLabel } from '@/lib/layout-grid'
+import {
+  CopyButton,
+  ImageThumb,
+  isEmptyDisplayValue,
+  StatusDot,
+  type CopyableMode,
+  type StatusDotTone,
+} from '@/components/display'
+import { resolveLabel } from '@/lib/reactive'
 import { resolvePathValue } from '@/lib/path'
 import { cn } from 'cn'
 import type { SummaryType, TableSummarizerConfig } from '../types'
+import { toSummaryNumber } from '../utils/summary'
 import CellOverlay from './CellOverlay.vue'
 
 export type TextOrFn = string | (() => string)
@@ -53,19 +61,7 @@ export function resolveRowOption<TValue, TData, TResult>(
   return typeof option === 'function' ? (option as (v: TValue, r: TData) => TResult)(value, row) : option
 }
 
-export function resolveIconComponent<TArgs extends unknown[]>(
-  icon: Component | undefined,
-  resolveIcon: ((...args: TArgs) => Component | undefined) | undefined,
-  ...args: TArgs
-): Component | undefined {
-  return resolveIcon ? resolveIcon(...args) : icon
-}
-
-export function isEmptyCellValue(value: unknown): boolean {
-  return value === null || value === undefined || value === ''
-}
-
-export function renderStatusDot(tone: StatusDotTone | undefined): VNodeChild {
+function renderStatusDot(tone: StatusDotTone | undefined): VNodeChild {
   if (!tone) return null
   return h(StatusDot, { tone })
 }
@@ -92,9 +88,9 @@ export function buildFormattedSummarizers<TData extends object>(
   if (!types?.length) return undefined
 
   const numericAccessor = options.accessorFn
-    ? (row: TData) => Number(options.accessorFn!(row))
+    ? (row: TData) => toSummaryNumber(options.accessorFn!(row))
     : options.accessorKey
-      ? (row: TData) => Number(resolvePathValue(row, options.accessorKey!))
+      ? (row: TData) => toSummaryNumber(resolvePathValue(row, options.accessorKey!))
       : undefined
 
   return types.map((type) => ({
@@ -187,6 +183,12 @@ function resolveAffixedNode<TData extends object, TValue>(
     : content
 }
 
+const ALIGN_CLASSES: Record<'start' | 'center' | 'end', { inline: string; stack: string }> = {
+  start: { inline: 'justify-start text-left', stack: 'items-start text-left' },
+  center: { inline: 'justify-center text-center', stack: 'items-center text-center' },
+  end: { inline: 'justify-end text-right', stack: 'items-end text-right' },
+}
+
 /**
  * 轻量单元格外壳协调器：仅在存在附属装饰、描述行、浮层或前置头像时追加包装节点，
  * 避免对高频纯文本/数值单元格造成冗余组件或 DOM 嵌套开销。
@@ -197,8 +199,9 @@ export function renderCellShell<TData extends object, TValue = unknown>(
   coreNode: VNodeChild,
   options: CellShellOptions<TData, TValue>,
   autoTooltip?: string,
+  isEmptyOverride?: boolean,
 ): VNodeChild {
-  const isEmpty = isEmptyCellValue(rawValue)
+  const isEmpty = isEmptyOverride ?? isEmptyDisplayValue(rawValue)
   const mainNode = resolveAffixedNode(row, rawValue, coreNode, options, isEmpty)
   const tone = resolveRowOption(options.statusDot, rawValue, row)
   const statusDotNode = renderStatusDot(tone)
@@ -215,12 +218,8 @@ export function renderCellShell<TData extends object, TValue = unknown>(
     return mainNode
   }
 
-  const alignClass =
-    options.align === 'end'
-      ? 'justify-end text-right'
-      : options.align === 'center'
-        ? 'justify-center text-center'
-        : 'justify-start text-left'
+  const alignTokens = ALIGN_CLASSES[options.align ?? 'start']
+  const alignClass = alignTokens.inline
 
   const inlineRow = h(
     'div',
@@ -247,12 +246,7 @@ export function renderCellShell<TData extends object, TValue = unknown>(
         )
       : inlineRow
 
-  const colAlignClass =
-    options.align === 'end'
-      ? 'items-end text-right'
-      : options.align === 'center'
-        ? 'items-center text-center'
-        : 'items-start text-left'
+  const colAlignClass = alignTokens.stack
 
   const descPosition = typeof descOpt === 'object' ? (descOpt.position ?? 'below') : 'below'
   const stackedBody: VNodeChild = descText

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group'
 import {
   NumberField,
@@ -74,7 +74,6 @@ function onUpdate(val: number | string | undefined) {
 
   <NumberField
     v-else
-    :id="id"
     :model-value="numericValue"
     :min="config.min"
     :max="config.max"
@@ -85,6 +84,7 @@ function onUpdate(val: number | string | undefined) {
     <NumberFieldContent>
       <NumberFieldDecrement v-if="showStepper" />
       <NumberFieldInput
+        :id="id"
         :placeholder="placeholderText"
         :aria-invalid="invalid ? true : undefined"
         @blur="emit('blur')"

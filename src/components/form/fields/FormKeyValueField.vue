@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import { compact, countBy } from 'es-toolkit/array'
+import { isEqual } from 'es-toolkit/predicate'
 import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError } from '@/components/ui/field'
+import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import type { KeyValueFieldConfig } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
-import SortableItemActions from './SortableItemActions.vue'
-import SortableItemRow from './SortableItemRow.vue'
-import SortableListContainer from './SortableListContainer.vue'
-import { moveArrayItem, reorderArrayItem } from './sortable-utils'
+import SortableItemActions from '../sortable/SortableItemActions.vue'
+import SortableItemRow from '../sortable/SortableItemRow.vue'
+import SortableListContainer from '../sortable/SortableListContainer.vue'
+import { moveArrayItem, reorderArrayItem } from '../sortable/sortable-utils'
 import { toKeyValueRecord } from './string-record'
 
 interface KeyValueEntryRow {
@@ -24,11 +25,13 @@ interface KeyValueEntryRow {
 
 const {
   id,
+  labelId = undefined,
   config,
   disabled = false,
   invalid = false,
 } = defineProps<{
   id: string
+  labelId?: string
   config: KeyValueFieldConfig
   disabled?: boolean
   invalid?: boolean
@@ -45,6 +48,8 @@ const formCtx = tryUseFormSchemaContext()
 
 let nextRowId = 1
 const rows = shallowRef<readonly KeyValueEntryRow[]>([])
+let isInternalCommit = false
+let lastCommittedRecord: Record<string, string> = {}
 
 function objectToRows(record: Record<string, string>): KeyValueEntryRow[] {
   return Object.entries(record).map(([k, v]) => ({
@@ -66,20 +71,23 @@ function rowsToObject(list: readonly KeyValueEntryRow[]): Record<string, string>
 }
 
 function isSameRecord(currentList: readonly KeyValueEntryRow[], external: Record<string, string>): boolean {
-  const currentObj = rowsToObject(currentList)
-  const currentKeys = Object.keys(currentObj)
-  const externalKeys = Object.keys(external)
-  if (currentKeys.length !== externalKeys.length) return false
-  return currentKeys.every((k) => currentObj[k] === external[k])
+  return isEqual(rowsToObject(currentList), external)
 }
 
 watch(
   () => modelValue.value,
   (external) => {
     const normalized = toKeyValueRecord(external) ?? {}
-    if (!isSameRecord(rows.value, normalized)) {
-      rows.value = objectToRows(normalized)
+    if (isInternalCommit && isEqual(normalized, lastCommittedRecord)) {
+      isInternalCommit = false
+      return
     }
+    isInternalCommit = false
+    if (computeDuplicateKeys(rows.value).size === 0 && isSameRecord(rows.value, normalized)) {
+      return
+    }
+    rows.value = objectToRows(normalized)
+    formCtx?.setKeyValueDuplicate(config.name, false)
   },
   { immediate: true },
 )
@@ -114,8 +122,14 @@ const addButtonLabel = computed(() => resolveLabel(config.addLabel) || t('form.a
 
 function commitRows(nextRows: readonly KeyValueEntryRow[], commitBlur = false) {
   rows.value = nextRows
+  const nextRecord = rowsToObject(nextRows)
+  lastCommittedRecord = nextRecord
+  isInternalCommit = true
+  modelValue.value = nextRecord
+  void nextTick(() => {
+    isInternalCommit = false
+  })
   formCtx?.setKeyValueDuplicate(config.name, computeDuplicateKeys(nextRows).size > 0)
-  modelValue.value = rowsToObject(nextRows)
   if (commitBlur) {
     emit('blur')
   }
@@ -156,11 +170,12 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
 </script>
 
 <template>
-  <Field
+  <div
     :id="id"
+    role="group"
     tabindex="-1"
-    :data-invalid="(!formCtx && duplicateKeys.size > 0) || invalid || undefined"
-    :aria-invalid="invalid ? true : undefined"
+    :aria-labelledby="labelId"
+    :aria-invalid="invalid || (!formCtx && duplicateKeys.size > 0) ? true : undefined"
     class="flex flex-col gap-2 focus:outline-none"
   >
     <div class="overflow-hidden rounded-lg border bg-card">
@@ -240,5 +255,5 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
         {{ addButtonLabel }}
       </Button>
     </div>
-  </Field>
+  </div>
 </template>

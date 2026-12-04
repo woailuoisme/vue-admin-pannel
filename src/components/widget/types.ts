@@ -24,6 +24,7 @@ export interface StatItemConfig {
   key?: string
   label: string
   value: string | number | null | undefined
+  maximumFractionDigits?: number
   placeholder?: string
   badge?: StatBadgeConfig
   deltaPct?: number

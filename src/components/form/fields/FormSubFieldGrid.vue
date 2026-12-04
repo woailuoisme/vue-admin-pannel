@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, type HTMLAttributes } from 'vue'
-import { useDebouncer } from '@tanstack/vue-pacer'
-import { resolveGridColumnsClass, resolveLabel, resolveReactiveOpt } from '@/lib/layout-grid'
+import { computed, onScopeDispose, watch, type HTMLAttributes } from 'vue'
+import { Debouncer } from '@tanstack/vue-pacer'
+import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import { cn } from 'cn'
 import FormFieldShell from '../FormFieldShell.vue'
-import { isFormNodeVisible } from '../schema-utils'
-import type { BaseFormField, FieldValueChangeContext, FormFieldConfig, FormValues } from '../types'
+import { isFormNodeVisible, resolveFormFieldMeta } from '../schema-utils'
+import type { FieldValueChangeContext, FormFieldConfig, FormValues } from '../types'
 import { useFormSchemaContext } from '../useFormSchema'
 import FieldControlSwitch from './FieldControlSwitch.vue'
 
@@ -18,6 +18,7 @@ interface ResolvedSubField {
   hint?: string
   required: boolean
   disabled: boolean
+  omitLabelFor: boolean
   visible: boolean
 }
 
@@ -48,48 +49,33 @@ const formCtx = useFormSchemaContext()
 const gridClass = computed(() => resolveGridColumnsClass(columns))
 const wildcardPrefix = computed(() => fieldPathPrefix.replace(/\[\d+\]\.data$/g, '[]').replace(/\[\d+\]/g, '[]'))
 
-const resolvedFields = computed<readonly ResolvedSubField[]>(() =>
-  fields.map((subField) => {
-    const isHidden = subField.kind === 'hidden'
+const resolvedFields = computed<readonly ResolvedSubField[]>(() => {
+  const mergedContext = { ...formCtx.values.value, ...rowValues }
+  return fields.map((subField) => {
     const fullPath = `${fieldPathPrefix}.${subField.name}`
     const wildcardPath = `${wildcardPrefix.value}.${subField.name}`
-    const mergedContext = { ...formCtx.values.value, ...rowValues }
     const subVisible = isFormNodeVisible(subField, mergedContext, formCtx.operation.value)
-    const subDisabled =
-      disabled ||
-      formCtx.operation.value === 'view' ||
-      Boolean(subField.disabled && resolveReactiveOpt(subField.disabled, mergedContext))
+    const meta = resolveFormFieldMeta({
+      config: subField,
+      values: mergedContext,
+      operation: formCtx.operation.value,
+      requiredFieldPaths: formCtx.requiredFieldPaths.value,
+      lookupPaths: [fullPath, wildcardPath],
+      parentDisabled: disabled,
+    })
 
-    const regular = isHidden ? null : (subField as BaseFormField<FormValues>)
-    const isRequired =
-      regular?.required !== undefined
-        ? Boolean(regular.required)
-        : formCtx.requiredFieldPaths.value.has(fullPath) || formCtx.requiredFieldPaths.value.has(wildcardPath)
     return {
       config: subField,
       name: subField.name,
       fullPath,
-      label: resolveLabel(regular?.label),
-      description: resolveLabel(regular?.description),
-      hint: resolveLabel(regular?.hint),
-      required: isRequired,
-      disabled: subDisabled,
+      ...meta,
       visible: subVisible,
     }
-  }),
-)
+  })
+})
 
-const changeDebouncers = new Map<
-  string,
-  ReturnType<
-    typeof useDebouncer<
-      (
-        handler: (payload: FieldValueChangeContext<FormValues, unknown>) => void,
-        payload: FieldValueChangeContext<FormValues, unknown>,
-      ) => void
-    >
-  >
->()
+const changeDebouncers = new Map<string, Debouncer<(nextVal: unknown) => void>>()
+
 onScopeDispose(() => {
   for (const debouncer of changeDebouncers.values()) {
     debouncer.cancel()
@@ -97,9 +83,33 @@ onScopeDispose(() => {
   changeDebouncers.clear()
 })
 
-function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unknown) {
-  if (subConfig.kind === 'hidden' || !subConfig.onValueChange) return
-  const payload: FieldValueChangeContext<FormValues, unknown> = {
+watch(
+  [
+    () => fieldPathPrefix,
+    () =>
+      resolvedFields.value.map((sub) => ({
+        name: sub.name,
+        fullPath: sub.fullPath,
+        visible: sub.visible,
+        clearOnHide: Boolean(sub.config.clearOnHide),
+      })),
+  ],
+  ([nextPrefix, nextList], [prevPrefix, prevList]) => {
+    if (!prevList || nextPrefix !== prevPrefix) return
+    const prevByName = new Map(prevList.map((item) => [item.name, item]))
+    for (const nextItem of nextList) {
+      const prevItem = prevByName.get(nextItem.name)
+      if (prevItem?.visible && !nextItem.visible && nextItem.clearOnHide) {
+        changeDebouncers.get(nextItem.name)?.cancel()
+        formCtx.clearFieldError(nextItem.fullPath)
+        emit('update-field', nextItem.name, undefined)
+      }
+    }
+  },
+)
+
+function buildSubChangePayload(nextVal: unknown): FieldValueChangeContext<FormValues, unknown> {
+  return {
     value: nextVal,
     values: rowValues,
     setFieldValue: (targetName, val) => {
@@ -110,17 +120,36 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
       }
     },
   }
-  const handler = subConfig.onValueChange as (ctx: FieldValueChangeContext<FormValues, unknown>) => void
-  const waitMs = subConfig.debounceMs ?? 0
-  if (waitMs > 0) {
-    let debouncer = changeDebouncers.get(subConfig.name)
-    if (!debouncer) {
-      debouncer = useDebouncer((fn, arg) => fn(arg), { wait: waitMs })
-      changeDebouncers.set(subConfig.name, debouncer)
-    }
-    debouncer.maybeExecute(handler, payload)
+}
+
+function getOrCreateSubDebouncer(subName: string, waitMs: number): Debouncer<(nextVal: unknown) => void> {
+  let debouncer = changeDebouncers.get(subName)
+  if (!debouncer) {
+    debouncer = new Debouncer(
+      (latestVal: unknown) => {
+        const currentConfig = fields.find((item) => item.name === subName)
+        if (!currentConfig || currentConfig.kind === 'hidden' || !currentConfig.onValueChange) return
+        const handler = currentConfig.onValueChange as (ctx: FieldValueChangeContext<FormValues, unknown>) => void
+        handler(buildSubChangePayload(latestVal))
+      },
+      { wait: waitMs },
+    )
+    changeDebouncers.set(subName, debouncer)
   } else {
-    handler(payload)
+    debouncer.setOptions({ wait: waitMs })
+  }
+  return debouncer
+}
+
+function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unknown) {
+  if (subConfig.kind === 'hidden' || !subConfig.onValueChange) return
+  const handler = subConfig.onValueChange as (ctx: FieldValueChangeContext<FormValues, unknown>) => void
+  const waitMs = Math.max(0, subConfig.debounceMs ?? 0)
+  if (waitMs > 0) {
+    getOrCreateSubDebouncer(subConfig.name, waitMs).maybeExecute(nextVal)
+  } else {
+    changeDebouncers.get(subConfig.name)?.cancel()
+    handler(buildSubChangePayload(nextVal))
   }
 }
 </script>
@@ -147,15 +176,13 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
                 :hint="sub.hint"
                 :required="sub.required"
                 :disabled="sub.disabled"
-                :omit-label-for="
-                  (sub.config.kind === 'switch' || sub.config.kind === 'checkbox') &&
-                  Boolean(sub.config.inlineLabelText)
-                "
+                :omit-label-for="sub.omitLabelFor"
                 :errors="formCtx.getFieldErrors(sub.fullPath, field.state.meta.errors, field.state.meta.isTouched)"
               >
-                <template #default="{ id: subId, invalid: subInvalid }">
+                <template #default="{ id: subId, invalid: subInvalid, labelId: subLabelId }">
                   <FieldControlSwitch
                     :id="subId"
+                    :label-id="subLabelId"
                     :model-value="field.state.value !== undefined ? field.state.value : rowValues[sub.name]"
                     :values="rowValues"
                     :config="sub.config"
@@ -164,7 +191,6 @@ function emitSubValueChange(subConfig: FormFieldConfig<FormValues>, nextVal: unk
                     @update:model-value="
                       (val) => {
                         formCtx.clearFieldError(sub.fullPath)
-                        field.handleChange(val)
                         emit('update-field', sub.name, val)
                         emitSubValueChange(sub.config, val)
                       }

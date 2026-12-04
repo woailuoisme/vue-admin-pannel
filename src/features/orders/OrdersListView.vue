@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, useTemplateRef, watch } from 'vue'
+import { computed, onScopeDispose } from 'vue'
 import { Ban, ExternalLink, Eye, Plus, Trash2 } from '@lucide/vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -14,7 +14,7 @@ import {
 } from '@/components/action'
 import { FormOverlay, type FormValues } from '@/components/form'
 import { RecordPreviewSheet } from '@/components/overlay'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import {
   ActionsColumn,
   DataTableRoot,
@@ -71,7 +71,6 @@ const { t, locale } = useI18n()
 const { can } = usePermissions()
 const queryClient = useQueryClient()
 
-const formOverlayRef = useTemplateRef('formOverlayRef')
 const canCreate = computed(() => can('create', 'orders'))
 const {
   open: formOpen,
@@ -215,9 +214,9 @@ onScopeDispose(() => {
   hoverPrefetchDebouncer.cancel()
 })
 
-const tabs = computed(() => ORDER_STATUS_CATALOG.toTabs('status', () => t('orders.tabs.all')))
+const tabs = ORDER_STATUS_CATALOG.toTabs('status', () => t('orders.tabs.all'))
 
-const filters = computed(() => [
+const filters = [
   SelectFilter.make('status')
     .label(() => t('orders.facets.status'))
     .options(ORDER_STATUS_CATALOG.toLazyFilterOptions()),
@@ -237,7 +236,7 @@ const filters = computed(() => [
       NumberConstraint.make('totalCents').label(() => t('orders.columns.totalCents')),
       NumberConstraint.make('itemCount').label(() => t('orders.columns.itemCount')),
     ]),
-])
+]
 
 const groupingOptions = computed(() => [
   { columnId: 'status', label: t('orders.columns.status') },
@@ -262,28 +261,8 @@ const productsOptionsQuery = useQuery(productsQueries.select({ filter: { status:
 const activeUsers = computed(() => usersOptionsQuery.data.value ?? [])
 const activeProducts = computed(() => productsOptionsQuery.data.value ?? [])
 
-const formSchema = computed(() => buildOrderCreateFormSchema(t, locale, activeUsers, activeProducts))
+const formSchema = buildOrderCreateFormSchema(t, locale, activeUsers, activeProducts)
 const formDefaultValues = computed(() => toOrderCreateFormValues(activeUsers.value, activeProducts.value))
-
-watch(
-  [activeUsers, activeProducts, formOpen],
-  ([users, products, isOpen]) => {
-    if (!isOpen || !formOverlayRef.value) return
-    const current = formOverlayRef.value.values as OrderCreateFormValues | undefined
-    if (users.length > 0 && !current?.userId) {
-      formOverlayRef.value.setFieldValue('userId', users[0]!.id)
-    }
-    if (
-      products.length > 0 &&
-      Array.isArray(current?.items) &&
-      current.items.length > 0 &&
-      !current.items[0]?.productId
-    ) {
-      formOverlayRef.value.setFieldValue('items[0].productId', products[0]!.id)
-    }
-  },
-  { flush: 'post' },
-)
 
 async function handleFormSubmit(values: FormValues) {
   const payload = toCreateOrderPayload(values as OrderCreateFormValues)
@@ -295,9 +274,7 @@ const preview = useRecordPreview({
   recordIds: () => list.items.value.map((row) => row.id),
 })
 
-const previewDetailQuery = useQuery(
-  computed(() => ordersQueries.detail(preview.recordId.value, { enabled: preview.open.value })),
-)
+const previewDetailQuery = useQuery(ordersQueries.detail(preview.recordId, { enabled: preview.open }))
 
 const previewShowSkeleton = useDelayedLoading(
   () => (previewDetailQuery.isPending.value || previewDetailQuery.isFetching.value) && !previewDetailQuery.data.value,
@@ -345,7 +322,6 @@ function handlePreviewDelete() {
     />
 
     <FormOverlay
-      ref="formOverlayRef"
       v-model:open="formOpen"
       form-key="create"
       operation="create"

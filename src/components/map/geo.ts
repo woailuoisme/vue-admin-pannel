@@ -52,6 +52,26 @@ export const MAP_TONE_HEX: Record<MapTone, string> = {
   neutral: '#64748b',
 }
 
+/** 聚合气泡分段色阶、高亮路线色与热力图色带（供 MapLibre Canvas 表达式统一引用） */
+export const MAP_CLUSTER_COLORS: [string, string, string] = ['#38bdf8', '#0284c7', '#0369a1']
+export const MAP_ROUTE_ACTIVE_HEX = '#0284c7'
+export const MAP_CONTRAST_LIGHT_HEX = '#ffffff'
+export const MAP_HEATMAP_COLOR_RAMP = [
+  'interpolate',
+  ['linear'],
+  ['heatmap-density'],
+  0,
+  'rgba(14,165,233,0)',
+  0.25,
+  'rgba(56,189,248,0.45)',
+  0.5,
+  'rgba(14,165,233,0.7)',
+  0.75,
+  'rgba(245,158,11,0.85)',
+  1,
+  'rgba(239,68,68,0.95)',
+] as const
+
 /** 语义色到 Tailwind 样式类的映射（用于 HTML DOM 标注与 HUD） */
 export const MAP_TONE_CLASSES: Record<MapTone, { dot: string; ring: string; badge: string; softBg: string }> = {
   primary: {

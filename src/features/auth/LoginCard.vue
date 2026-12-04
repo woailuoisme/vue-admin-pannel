@@ -9,10 +9,10 @@ import { z } from 'zod'
 import { SchemaForm, TextInput, useFormSchema, type FormSchemaInput } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { isApiError } from '@/lib/api-error'
 import { createEmailSchema, zMsg } from '@/lib/validation'
+import { resolveSafeRedirect } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
 
 type LoginFormValues = {
@@ -42,10 +42,8 @@ const formContext = useFormSchema<LoginFormValues>({
     try {
       const user = await authStore.signIn(values)
       notify.success(t('auth.welcomeBack', { name: user.name }))
-      const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-      const redirect =
-        rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && rawRedirect !== '/login' ? rawRedirect : '/'
-      await router.push(redirect)
+      const redirect = resolveSafeRedirect(route.query.redirect, '/')
+      await router.replace(redirect)
     } catch (error) {
       if (isApiError(error) || error instanceof Error) {
         throw error
@@ -127,14 +125,12 @@ function fillDemo(role: 'admin' | 'viewer') {
           </motion.div>
         </CardContent>
 
-        <Separator />
-
         <motion.div
           :initial="{ opacity: 0, y: 8 }"
           :animate="{ opacity: 1, y: 0 }"
           :transition="{ duration: 0.4, delay: 0.2, ease: EASE_OUT }"
         >
-          <CardFooter class="flex flex-col items-stretch gap-3 pt-4">
+          <CardFooter class="flex flex-col items-stretch gap-3">
             <p class="text-xs font-medium text-muted-foreground">
               {{ t('auth.demoSection') }}
             </p>

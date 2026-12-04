@@ -50,4 +50,5 @@ export interface NotificationProvider {
   removeMany?: (ids: readonly string[]) => Promise<void>
   clear?: () => Promise<void>
   pollingMs?: number | null
+  onError?: (error: unknown, operation: string) => void
 }

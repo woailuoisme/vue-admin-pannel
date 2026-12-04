@@ -1,7 +1,10 @@
-import { defineComponent, effectScope, shallowRef } from 'vue'
+import { defineComponent, effectScope, nextTick, reactive, shallowRef } from 'vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ChartConfig } from '@/components/ui/chart'
 import {
+  clearChartTooltipCache,
+  createChartTooltipTemplate,
   exportChartDataToCsv,
   parsePollingIntervalMs,
   resolveStatsGridClass,
@@ -161,5 +164,82 @@ describe('Widget Composables & Pure Utilities', () => {
       URL.createObjectURL = originalCreateObjectUrl
       URL.revokeObjectURL = originalRevokeObjectUrl
     }
+  })
+
+  it('deep-syncs reactive modelValue mutations and validates options in useWidgetFilters', async () => {
+    const modelVal = reactive<WidgetFilterValues>({ region: 'all', compare: false })
+    const fields: WidgetFilterField[] = [
+      {
+        key: 'region',
+        kind: 'select',
+        label: 'Region',
+        defaultValue: 'all',
+        options: [
+          { label: 'All', value: 'all' },
+          { label: 'East', value: 'east' },
+        ],
+      },
+      {
+        key: 'compare',
+        kind: 'switch',
+        label: 'Compare',
+        defaultValue: false,
+      },
+    ]
+
+    const scope = effectScope()
+    try {
+      const filterState = scope.run(() =>
+        useWidgetFilters({
+          fields: () => fields,
+          modelValue: () => modelVal,
+          deferred: () => true,
+          onApply: (next) => Object.assign(modelVal, next),
+        }),
+      )!
+
+      // Mutating property in place triggers deep watch sync
+      modelVal.region = 'east'
+      await nextTick()
+      expect(filterState.draft.value.region).toBe('east')
+      expect(filterState.activeFilterCount.value).toBe(1)
+
+      // Invalid option value falls back to field defaultValue
+      modelVal.region = 'unknown-region'
+      await nextTick()
+      expect(filterState.draft.value.region).toBe('all')
+      expect(filterState.activeFilterCount.value).toBe(0)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('isolates tooltip cache by resolved label and dynamic config without mutating base config', () => {
+    clearChartTooltipCache()
+    const baseConfig: ChartConfig = {}
+    const DummyContent = defineComponent({
+      props: ['config', 'payload', 'x', 'labelFormatter'],
+      template:
+        '<div data-test="tip">{{ labelFormatter ? labelFormatter(x) : x }}:{{ JSON.stringify(payload) }}:{{ JSON.stringify(config) }}</div>',
+    })
+
+    const tpl = createChartTooltipTemplate(baseConfig, DummyContent, {
+      instanceId: 'test-tpl',
+      labelFormatter: (_x, datum) => String(datum?.title ?? ''),
+      resolveConfig: (_raw, extracted, cfg) => ({
+        ...cfg,
+        series: { label: String(extracted.title ?? '') },
+      }),
+      transformPayload: () => ({ series: '10' }),
+    })
+
+    const htmlA = tpl!({ title: 'Node A' }, 0)
+    const htmlB = tpl!({ title: 'Node B' }, 0)
+
+    expect(htmlA).toContain('Node A')
+    expect(htmlA).not.toContain('Node B')
+    expect(htmlB).toContain('Node B')
+    expect(htmlB).not.toContain('Node A')
+    expect(Object.keys(baseConfig)).toEqual([])
   })
 })

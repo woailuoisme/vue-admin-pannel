@@ -1,5 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
-import { moveArrayItem, reorderArrayItem } from './sortable-utils'
+import { moveArrayItem, reorderArrayItem } from '../sortable/sortable-utils'
 
 export interface UseListFieldItemsOptions<T> {
   /** 当前列表快照（响应式来源） */

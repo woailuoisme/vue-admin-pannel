@@ -261,4 +261,59 @@ describe('useCrudMutations & createDeleteAction', () => {
     await config.handler?.(row)
     expect(onDelete).toHaveBeenCalledWith(row)
   })
+
+  it('rejects unconfigured handlers cleanly and executes standard create/patch/delete mutations', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    let unconfigured!: ReturnType<typeof useCrudMutations<TestRecord>>
+    const EmptyHost = defineComponent({
+      setup() {
+        unconfigured = useCrudMutations({ keys: demoKeys })
+        return {}
+      },
+      template: '<div />',
+    })
+    const emptyWrapper = mount(EmptyHost, {
+      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+    })
+
+    await expect(unconfigured.createMutation.mutateAsync({ name: 'x' })).rejects.toThrow('createFn is not configured')
+    await expect(unconfigured.patchMutation.mutateAsync({ id: '1', data: { name: 'x' } })).rejects.toThrow(
+      'updateFn is not configured',
+    )
+    await expect(unconfigured.deleteMutation.mutateAsync('1')).rejects.toThrow('deleteFn is not configured')
+    await expect(unconfigured.optimisticPatch({ id: '1', data: { name: 'x' } })).rejects.toThrow(
+      'updateFn is required for optimisticPatch',
+    )
+    emptyWrapper.unmount()
+
+    const deleteFn = vi.fn<(id: string) => Promise<void>>(async () => {})
+    let configured!: ReturnType<typeof useCrudMutations<TestRecord>>
+    const FullHost = defineComponent({
+      setup() {
+        configured = useCrudMutations({
+          keys: demoKeys,
+          createFn: async (payload) => ({ id: 'c1', name: payload.name ?? 'N', status: 'active' }),
+          updateFn: async (id, data) => ({ id, name: data.name ?? 'U', status: data.status ?? 'active' }),
+          deleteFn,
+          messages: { created: 'C', updated: 'U', deleted: 'D' },
+        })
+        return {}
+      },
+      template: '<div />',
+    })
+    const fullWrapper = mount(FullHost, {
+      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+    })
+
+    await configured.createMutation.mutateAsync({ name: 'One' })
+    expect(mockToastSuccess).toHaveBeenLastCalledWith('C')
+
+    await configured.patchMutation.mutateAsync({ id: 'c1', data: { name: 'Two' } })
+    expect(mockToastSuccess).toHaveBeenLastCalledWith('U')
+
+    await configured.deleteMutation.mutateAsync('c1')
+    expect(deleteFn).toHaveBeenCalledWith('c1')
+    expect(mockToastSuccess).toHaveBeenLastCalledWith('D')
+    fullWrapper.unmount()
+  })
 })

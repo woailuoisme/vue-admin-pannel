@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { Check, ChevronsUpDown, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
-import type { ComboboxFieldConfig, FormValues } from '../types'
-import { useSelectOptions } from './useSelectOptions'
+import type { ComboboxFieldConfig, FormValues, SelectOption } from '../types'
+import { useSelectOptions } from '../composables/useSelectOptions'
 
 const {
   id,
@@ -57,7 +57,27 @@ const selectedValues = computed<string[]>(() => {
 })
 
 const selectedSet = computed(() => new Set(selectedValues.value))
-const selectedOptions = computed(() => options.value.filter((opt) => selectedSet.value.has(opt.value)))
+const optionCache = shallowRef<Record<string, SelectOption>>({})
+
+watch(
+  [options, selectedSet],
+  ([currentOptions, currentSelected]) => {
+    const next: Record<string, SelectOption> = {}
+    for (const key of currentSelected) {
+      const cached = optionCache.value[key]
+      if (cached) next[key] = cached
+    }
+    for (const opt of currentOptions) {
+      next[opt.value] = opt
+    }
+    optionCache.value = next
+  },
+  { immediate: true },
+)
+
+const selectedOptions = computed(() =>
+  selectedValues.value.map((val) => optionCache.value[val] ?? { value: val, label: val }),
+)
 
 function selectOption(nextValue: string) {
   if (config.multiple) {

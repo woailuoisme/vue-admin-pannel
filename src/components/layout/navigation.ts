@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import { Folder } from '@lucide/vue'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import type { ResourceMetaEntry } from '@/lib/resource-meta'
 import type { ResourceAction } from '@/types/permission'
 
@@ -197,15 +197,31 @@ export function flattenNavLeafItems(
   return result
 }
 
+function normalizeNavPath(target: string): string {
+  const withoutHash = target.split('#', 1)[0] ?? target
+  const withoutQuery = withoutHash.split('?', 1)[0] ?? withoutHash
+  return withoutQuery || '/'
+}
+
 export function isNavRouteActive(currentPath: string, targetTo?: string, matchPaths?: readonly string[]): boolean {
   if (!targetTo) return false
-  if (targetTo === '/') {
-    return currentPath === '/'
+  const normalizedCurrent = normalizeNavPath(currentPath)
+  const normalizedTarget = normalizeNavPath(targetTo)
+  if (normalizedTarget === '/') {
+    return normalizedCurrent === '/'
   }
-  if (currentPath === targetTo || currentPath.startsWith(`${targetTo}/`)) {
+  if (normalizedCurrent === normalizedTarget || normalizedCurrent.startsWith(`${normalizedTarget}/`)) {
     return true
   }
-  return Boolean(matchPaths?.some((prefix) => currentPath === prefix || currentPath.startsWith(`${prefix}/`)))
+  return Boolean(
+    matchPaths?.some((prefix) => {
+      const normalizedPrefix = normalizeNavPath(prefix)
+      if (normalizedPrefix === '/') {
+        return normalizedCurrent === '/'
+      }
+      return normalizedCurrent === normalizedPrefix || normalizedCurrent.startsWith(`${normalizedPrefix}/`)
+    }),
+  )
 }
 
 export function hasActiveNavDescendant(item: ResolvedNavItem, currentPath: string): boolean {
@@ -222,19 +238,24 @@ export function findNavBreadcrumbTrail(
   currentPath: string,
   detailTitle?: string,
 ): NavBreadcrumbItem[] {
+  const normalizedCurrent = normalizeNavPath(currentPath)
   let bestTrail: NavBreadcrumbItem[] = []
   let bestScore = -1
-  let bestMatchedTo: string | undefined
+  let bestMatchedPrefixes: string[] = []
 
   const visit = (items: readonly ResolvedNavItem[], trail: NavBreadcrumbItem[]) => {
     for (const item of items) {
       const nextTrail: NavBreadcrumbItem[] = [...trail, { id: item.id, title: item.title, to: item.to }]
-      if (isNavRouteActive(currentPath, item.to, item.matchPaths)) {
-        const score = item.to?.length ?? 0
+      if (isNavRouteActive(normalizedCurrent, item.to, item.matchPaths)) {
+        const normalizedTo = item.to ? normalizeNavPath(item.to) : undefined
+        const score = normalizedTo?.length ?? 0
         if (score > bestScore) {
           bestScore = score
           bestTrail = nextTrail
-          bestMatchedTo = item.to
+          bestMatchedPrefixes = [
+            ...(normalizedTo ? [normalizedTo] : []),
+            ...(item.matchPaths?.map(normalizeNavPath) ?? []),
+          ]
         }
       }
       if (item.children.length > 0) {
@@ -248,13 +269,11 @@ export function findNavBreadcrumbTrail(
   }
   visit(extraRoutes, [])
 
-  if (
-    detailTitle &&
-    bestMatchedTo &&
-    bestMatchedTo !== '/' &&
-    currentPath.startsWith(`${bestMatchedTo}/`) &&
-    currentPath !== bestMatchedTo
-  ) {
+  const isSubPath = bestMatchedPrefixes.some(
+    (prefix) => prefix !== '/' && normalizedCurrent !== prefix && normalizedCurrent.startsWith(`${prefix}/`),
+  )
+
+  if (detailTitle && isSubPath) {
     return [...bestTrail, { id: `${bestTrail.at(-1)?.id ?? 'page'}__detail`, title: detailTitle }]
   }
 

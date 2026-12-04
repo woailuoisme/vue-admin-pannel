@@ -1,22 +1,15 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
-import { ArrowLeft, ArrowRight, Check } from '@lucide/vue'
+import { ArrowLeft, ArrowRight } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { resolveGridColumnsClass, resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveGridColumnsClass, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
+import { StepTimeline, type StepTimelineItem, type StepTimelineStatus } from '@/components/stepper'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
-import {
-  Stepper,
-  StepperDescription,
-  StepperIndicator,
-  StepperItem,
-  StepperSeparator,
-  StepperTitle,
-  StepperTrigger,
-} from '@/components/ui/stepper'
 import { cn } from 'cn'
-import { collectFieldNames } from '../schema-utils'
+import { collectFieldNames, matchesFieldPath } from '../schema-utils'
 import type { FormWizardConfig } from '../types'
 import SchemaNodeRenderer from '../SchemaNodeRenderer.vue'
 import { useFormSchemaContext } from '../useFormSchema'
@@ -33,6 +26,11 @@ const maxUnlockedStep = shallowRef(1)
 const direction = shallowRef<1 | -1>(1)
 /** 步骤切换过渡期间的导航锁，避免旧步骤尚未卸载时再次提交校验而跳过新步骤 */
 const isTransitioning = shallowRef(false)
+/** 记录触发过校验尝试的步骤编号，避免未触达步骤提前暴露错误状态 */
+const attemptedSteps = shallowRef<ReadonlySet<number>>(new Set())
+const fieldMetaStore = ctx.form.useStore(
+  (state) => state.fieldMeta as Record<string, { errors?: readonly unknown[] } | undefined>,
+)
 let transitionTimer: ReturnType<typeof setTimeout> | undefined
 
 const resolvedSteps = computed(() =>
@@ -43,6 +41,7 @@ const resolvedSteps = computed(() =>
     description: resolveLabel(step.description),
     gridClass: resolveGridColumnsClass(step.columns ?? 1),
     children: step.children,
+    targetFields: step.validateFields ?? collectFieldNames(step.children),
   })),
 )
 
@@ -71,18 +70,73 @@ watch(currentStep, (next, prev) => {
   }
 })
 
+function findStepErrorPaths(
+  targetFields: readonly string[],
+  fieldMetaMap: Record<string, { errors?: readonly unknown[] } | undefined> = ctx.form.state.fieldMeta as Record<
+    string,
+    { errors?: readonly unknown[] } | undefined
+  >,
+): string[] {
+  if (targetFields.length === 0) return []
+  const candidatePaths = new Set<string>([
+    ...targetFields,
+    ...Object.keys(fieldMetaMap),
+    ...Object.keys(ctx.serverErrors.value),
+    ...Object.keys(ctx.structureErrors.value),
+  ])
+
+  const erroredPaths: string[] = []
+  for (const candidate of candidatePaths) {
+    if (!targetFields.some((target) => matchesFieldPath(target, candidate))) continue
+    const meta = fieldMetaMap[candidate]
+    if (ctx.getFieldErrors(candidate, meta?.errors ?? [], true).length > 0) {
+      erroredPaths.push(candidate)
+    }
+  }
+  return erroredPaths
+}
+
+const timelineSteps = computed<StepTimelineItem[]>(() => {
+  const hasGlobalErrors =
+    ctx.submissionAttempts.value > 0 ||
+    Object.keys(ctx.serverErrors.value).length > 0 ||
+    Object.keys(ctx.structureErrors.value).length > 0
+  const metaMap = fieldMetaStore.value
+
+  return resolvedSteps.value.map((step, idx) => {
+    const stepNum = idx + 1
+    const shouldCheckError = hasGlobalErrors || attemptedSteps.value.has(stepNum)
+    const hasError = shouldCheckError && findStepErrorPaths(step.targetFields, metaMap).length > 0
+
+    let status: StepTimelineStatus
+    if (hasError) {
+      status = 'error'
+    } else if (stepNum < currentStep.value) {
+      status = 'completed'
+    } else if (stepNum === currentStep.value) {
+      status = 'active'
+    } else {
+      status = 'pending'
+    }
+
+    return {
+      key: step.key,
+      label: step.label,
+      description: step.description,
+      status,
+      disabled: stepNum > maxUnlockedStep.value,
+    }
+  })
+})
+
 watch([() => ctx.submissionAttempts.value, () => ctx.serverErrors.value], () => {
   if (ctx.submissionAttempts.value === 0 && Object.keys(ctx.serverErrors.value).length === 0) return
   for (let idx = 0; idx < resolvedSteps.value.length; idx += 1) {
     const step = resolvedSteps.value[idx]!
-    const targetFields = step.raw.validateFields ?? collectFieldNames(step.raw.children)
-    const hasErr = targetFields.some((name) => {
-      const meta = ctx.form.getFieldMeta(name)
-      return ctx.getFieldErrors(name, meta?.errors ?? [], true).length > 0
-    })
-    if (hasErr) {
+    const erroredPaths = findStepErrorPaths(step.targetFields)
+    if (erroredPaths.length > 0) {
       if (idx + 1 !== currentStep.value) {
-        ctx.revealFields(targetFields)
+        ctx.revealFields([...step.targetFields, ...erroredPaths])
         currentStep.value = idx + 1
       }
       break
@@ -92,26 +146,30 @@ watch([() => ctx.submissionAttempts.value, () => ctx.serverErrors.value], () => 
 
 onScopeDispose(() => clearTimeout(transitionTimer))
 
+function finishTransition() {
+  clearTimeout(transitionTimer)
+  transitionTimer = undefined
+  isTransitioning.value = false
+}
+
 function beginTransition() {
   isTransitioning.value = true
   clearTimeout(transitionTimer)
-  transitionTimer = setTimeout(() => {
-    isTransitioning.value = false
-  }, TRANSITION_GUARD_MS)
+  transitionTimer = setTimeout(finishTransition, TRANSITION_GUARD_MS)
 }
 
 async function validateStepFields(stepIndex: number): Promise<boolean> {
   const step = resolvedSteps.value[stepIndex]
   if (!step) return true
-  const targetFields = step.raw.validateFields ?? collectFieldNames(step.raw.children)
+  const { targetFields } = step
   if (targetFields.length === 0) return true
   await ctx.form.validate('submit')
-  const hasStepError = targetFields.some((name) => {
-    const meta = ctx.form.getFieldMeta(name)
-    return ctx.getFieldErrors(name, meta?.errors ?? [], true).length > 0
-  })
-  if (hasStepError) {
-    ctx.revealFields(targetFields)
+  const erroredPaths = findStepErrorPaths(targetFields)
+  if (erroredPaths.length > 0) {
+    if (!attemptedSteps.value.has(stepIndex + 1)) {
+      attemptedSteps.value = new Set(attemptedSteps.value).add(stepIndex + 1)
+    }
+    ctx.revealFields([...targetFields, ...erroredPaths])
     return false
   }
   return true
@@ -144,32 +202,12 @@ async function handleStepUpdate(next: number | undefined) {
 
 <template>
   <div :class="cn('@container col-span-full flex flex-col gap-5', spanClass)">
-    <Stepper :model-value="currentStep" class="w-full" @update:model-value="handleStepUpdate">
-      <StepperItem
-        v-for="(step, idx) in resolvedSteps"
-        :key="step.key"
-        :step="idx + 1"
-        :disabled="idx + 1 > maxUnlockedStep"
-        class="relative flex w-full flex-col items-center justify-center"
-      >
-        <StepperSeparator
-          v-if="idx < resolvedSteps.length - 1"
-          class="absolute top-5 left-[calc(50%+20px)] right-[calc(-50%+10px)]"
-        />
-        <StepperTrigger class="flex flex-col items-center gap-1.5 text-center">
-          <StepperIndicator>
-            <Check v-if="currentStep > idx + 1" class="size-4" />
-            <span v-else>{{ idx + 1 }}</span>
-          </StepperIndicator>
-          <div class="flex flex-col gap-0.5">
-            <StepperTitle class="text-xs font-medium">{{ step.label }}</StepperTitle>
-            <StepperDescription v-if="step.description" class="text-xs text-muted-foreground">
-              {{ step.description }}
-            </StepperDescription>
-          </div>
-        </StepperTrigger>
-      </StepperItem>
-    </Stepper>
+    <StepTimeline
+      :model-value="currentStep"
+      :steps="timelineSteps"
+      :linear="false"
+      @update:model-value="handleStepUpdate"
+    />
 
     <Transition
       mode="out-in"
@@ -179,7 +217,7 @@ async function handleStepUpdate(next: number | undefined) {
       leave-from-class="translate-x-0 opacity-100"
       :leave-to-class="stepLeaveToClass"
       :leave-active-class="stepActiveClass"
-      @after-enter="isTransitioning = false"
+      @after-enter="finishTransition"
     >
       <div v-if="activeStep" :key="activeStep.key" :class="cn('grid gap-4', activeStep.gridClass)">
         <SchemaNodeRenderer

@@ -7,6 +7,7 @@ import {
   NotificationBell,
   notify,
   pushInboxNotification,
+  registerNotificationProvider,
   resetInboxNotifications,
   resetNotificationPreferences,
   setNotificationPreference,
@@ -100,6 +101,7 @@ describe('Filament 5 Notification Engine (src/components/notification)', () => {
 
     const { notifications } = useNotificationCenter()
     expect(notifications.value[0]?.id).toBe('batch-1')
+    expect(notifications.value[0]?.actions?.map((a) => a.label)).toEqual(['查看订单'])
 
     // Silent inbox write does not fire Sonner toast
     notify().id('silent-1').title('后台归档').info().sendToInbox()
@@ -164,12 +166,12 @@ describe('Filament 5 Notification Engine (src/components/notification)', () => {
     expect(document.body.textContent).toContain('通知中心')
     expect(document.body.textContent).toContain('新订单待处理')
 
-    // Filter by Unread tab
-    const unreadTab = Array.from(document.body.querySelectorAll('[role="tab"]')).find((el) =>
+    // Filter by Unread toggle
+    const unreadBtn = Array.from(document.body.querySelectorAll('button')).find((el) =>
       el.textContent?.includes('未读'),
     ) as HTMLElement | undefined
-    expect(unreadTab).toBeTruthy()
-    unreadTab!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    expect(unreadBtn).toBeTruthy()
+    unreadBtn!.click()
     await flushPromises()
     expect(document.body.textContent).not.toContain('欢迎使用通知中心')
 
@@ -201,5 +203,29 @@ describe('Filament 5 Notification Engine (src/components/notification)', () => {
     expect(document.body.textContent).toContain('全部已读')
 
     wrapper.unmount()
+  })
+
+  it('drops stale provider sync results if a local inbox mutation occurred while fetching', async () => {
+    let resolveFetch!: (items: []) => void
+    const fetchList = vi.fn<() => Promise<[]>>(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve
+        }),
+    )
+    try {
+      registerNotificationProvider({ fetchList })
+
+      await flushPromises()
+      pushInboxNotification({ id: 'local-new', title: '并发本地通知' })
+
+      resolveFetch([])
+      await flushPromises()
+
+      const { notifications } = useNotificationCenter()
+      expect(notifications.value.some((n) => n.id === 'local-new')).toBe(true)
+    } finally {
+      registerNotificationProvider(null)
+    }
   })
 })

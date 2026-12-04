@@ -1,7 +1,9 @@
-import { defineComponent, effectScope, ref } from 'vue'
+import { defineComponent, effectScope, nextTick, ref } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { notify } from '@/components/notification'
 import {
   computeSummaryValue,
   executeClientQuery,
@@ -10,14 +12,18 @@ import {
   parseTernaryChoice,
   serializeTernaryChoice,
   useBulkActions,
+  useResourceTable,
   useTablePreferences,
+  TextColumn,
 } from '@/components/table'
+import { toSummaryNumber } from '@/components/table/utils/summary'
 import { ApiError } from '@/lib/api-error'
 import { escapeCsvCell } from '@/lib/csv'
-import { formatUtcDateTime } from '@/lib/format'
+import { formatUtcDateTime } from '@/lib/date'
 import { i18n } from '@/locales'
 
 const readAmount = (r: { amount: number }) => r.amount
+const readNullableVal = (r: { val: number | string | null | undefined }) => toSummaryNumber(r.val)
 
 describe('DataTable composables, client engine, summaries & export utilities', () => {
   afterEach(() => {
@@ -247,5 +253,130 @@ describe('DataTable composables, client engine, summaries & export utilities', (
     expect(forbiddenResult.succeededIds).toEqual([])
     expect(spy).toHaveBeenCalledTimes(2)
     hostWrapper.unmount()
+  })
+
+  it('prevents invalidate, notify, and onCompleted side effects when useBulkActions scope is disposed', async () => {
+    const queryClient = new QueryClient()
+    const invalidateSpy = vi.fn<() => Promise<void>>(async () => {})
+    const onCompletedSpy = vi.fn<() => void>()
+    const notifySuccessSpy = vi.spyOn(notify, 'success').mockImplementation(() => '')
+
+    let batchRunner!: ReturnType<typeof useBulkActions>
+    const Host = defineComponent({
+      setup() {
+        batchRunner = useBulkActions({
+          resource: 'orders',
+          concurrency: 1,
+          invalidate: invalidateSpy,
+          onCompleted: onCompletedSpy,
+        })
+        return {}
+      },
+      template: '<div />',
+    })
+
+    const hostWrapper = mount(Host, {
+      global: {
+        plugins: [[VueQueryPlugin, { queryClient }], i18n],
+      },
+    })
+
+    let resolveTask!: () => void
+    const pendingPromise = batchRunner.runBatch('archive', ['1', '2'], async () => {
+      await new Promise<void>((resolve) => {
+        resolveTask = resolve
+      })
+    })
+
+    await nextTick()
+    hostWrapper.unmount()
+    resolveTask()
+
+    const summary = await pendingPromise
+    expect(summary.total).toBe(2)
+    expect(invalidateSpy).not.toHaveBeenCalled()
+    expect(onCompletedSpy).not.toHaveBeenCalled()
+    expect(notifySuccessSpy).not.toHaveBeenCalled()
+  })
+
+  it('preserves trailing search spaces, avoids sorting/filters cascade on self router.replace, and guards route.path', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/orders', component: { template: '<div />' } },
+        { path: '/other', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/orders')
+    await router.isReady()
+
+    let tableApi!: ReturnType<typeof useResourceTable<{ id: string; name: string }>>
+    const Host = defineComponent({
+      setup() {
+        tableApi = useResourceTable({
+          resource: 'orders-url-sync',
+          columns: [TextColumn.make<{ id: string; name: string }, string>('name').label('Name')],
+          data: [{ id: '1', name: 'Keyboard' }],
+          syncUrl: true,
+          initialSort: [{ id: 'name', desc: false }],
+          initialFilters: { status: 'active' },
+        })
+        return { tableApi }
+      },
+      template: '<div />',
+    })
+
+    const wrapper = mount(Host, {
+      global: { plugins: [i18n, router] },
+    })
+    await flushPromises()
+
+    const initialSortingRef = tableApi.sorting.value
+    const initialFiltersRef = tableApi.filters.value
+
+    // 1. Typing search with trailing space updates URL with trimmed value while keeping trailing space in state
+    tableApi.setSearch('aura ')
+    await flushPromises()
+    expect(router.currentRoute.value.query.search).toBe('aura')
+    expect(tableApi.search.value).toBe('aura ')
+
+    // 2. Self-triggered URL update must not recreate sorting/filters refs
+    expect(tableApi.sorting.value).toBe(initialSortingRef)
+    expect(tableApi.filters.value).toBe(initialFiltersRef)
+
+    // 3. Navigating to another route does not overwrite this table state (KeepAlive / route switch guard)
+    await router.push('/other?page=9&search=foreign&filter[status]=archived')
+    await flushPromises()
+    expect(tableApi.page.value).toBe(1)
+    expect(tableApi.search.value).toBe('aura ')
+    expect(tableApi.filters.value).toEqual({ status: 'active' })
+
+    // 4. Back-to-back mutations on the synced route queue self URLs cleanly without reverting latest search/page
+    await router.push('/orders')
+    await flushPromises()
+    tableApi.setPage(2)
+    tableApi.setSearch('nova')
+    await flushPromises()
+    expect(tableApi.search.value).toBe('nova')
+    expect(tableApi.page.value).toBe(1)
+    expect(router.currentRoute.value.query.search).toBe('nova')
+
+    wrapper.unmount()
+  })
+
+  it('does not coerce null, undefined, or empty string to 0 in toSummaryNumber and summaries', () => {
+    expect(toSummaryNumber(null)).toBeNull()
+    expect(toSummaryNumber(undefined)).toBeNull()
+    expect(toSummaryNumber('')).toBeNull()
+    expect(toSummaryNumber('   ')).toBeNull()
+    expect(toSummaryNumber(0)).toBe(0)
+    expect(toSummaryNumber('42.5')).toBe(42.5)
+
+    const rows = [{ val: 10 }, { val: null }, { val: undefined }, { val: '' }, { val: 20 }]
+
+    expect(computeSummaryValue(rows, 'sum', readNullableVal)).toBe(30)
+    expect(computeSummaryValue(rows, 'average', readNullableVal)).toBe(15)
+    expect(computeSummaryValue(rows, 'range', readNullableVal)).toEqual({ min: 10, max: 20 })
+    expect(computeSummaryValue([{ val: null }, { val: '' }], 'average', readNullableVal)).toBeNull()
   })
 })

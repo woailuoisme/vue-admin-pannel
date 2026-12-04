@@ -134,8 +134,12 @@ provideDataTableContext<TData>({
   emptyTitle: () => emptyTitle,
   emptyDescription: () => emptyDescription,
   emptyState: () => emptyState,
-  recordUrl: recordUrl ? (row) => recordUrl(row) : undefined,
-  onRowClick: onRowClick ? (row) => onRowClick(row) : undefined,
+  get recordUrl() {
+    return recordUrl
+  },
+  get onRowClick() {
+    return onRowClick
+  },
   onRowHover: (row) => onRowHover?.(row),
   onRowLeave: () => onRowLeave?.(),
 })

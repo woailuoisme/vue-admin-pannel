@@ -2,11 +2,13 @@
 import { computed, inject } from 'vue'
 import { routerKey } from 'vue-router'
 import { FlexRender } from '@tanstack/vue-table'
+import { useI18n } from 'vue-i18n'
 import { RenderVNode } from '@/components/schema'
 import { ErrorAlert } from '@/components/feedback'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import { cn } from 'cn'
 import { useDataTableContext } from '../context'
@@ -16,8 +18,10 @@ import DataTablePagination from './DataTablePagination.vue'
 
 const ctx = useDataTableContext()
 const router = inject(routerKey, null)
+const { t } = useI18n()
 
 const loading = computed(() => ctx.list.query.isPending.value)
+const showLoadingSkeleton = useDelayedLoading(loading, { delayMs: 150, minDurationMs: 250 })
 const fetching = computed(() => ctx.list.query.isFetching.value)
 const isError = computed(() => ctx.list.query.isError.value)
 const errorMessage = computed(() => {
@@ -63,7 +67,7 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
   <div class="flex flex-col gap-4">
     <ErrorAlert v-if="isError" :description="errorMessage" :retrying="fetching" @retry="ctx.list.refetch()" />
 
-    <div v-if="loading" :class="gridClass">
+    <div v-if="showLoadingSkeleton" :class="gridClass">
       <div v-for="n in 6" :key="n" class="flex flex-col gap-3 rounded-lg border bg-card p-4">
         <Skeleton class="h-5 w-2/3" />
         <Skeleton class="h-4 w-1/2" />
@@ -90,6 +94,7 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
               <div v-if="row.getCanSelect()" class="pt-0.5" @click.stop>
                 <Checkbox
                   :model-value="row.getIsSelected()"
+                  :aria-label="t('table.selectRow')"
                   @update:model-value="(val) => row.toggleSelected(Boolean(val))"
                 />
               </div>

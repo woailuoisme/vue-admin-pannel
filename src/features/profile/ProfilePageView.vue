@@ -3,7 +3,7 @@ import { shallowRef, useTemplateRef } from 'vue'
 import { KeyRound, SlidersHorizontal, User } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { ConfirmDialog } from '@/components/feedback'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuthStore } from '@/stores/auth'
 import ProfileGeneralTab from './ProfileGeneralTab.vue'
@@ -18,8 +18,14 @@ const authStore = useAuthStore()
 
 const activeTab = shallowRef<ProfileTab>('general')
 const pendingTab = shallowRef<ProfileTab | null>(null)
+const dirtyTabs = shallowRef<Partial<Record<ProfileTab, boolean>>>({})
 const generalTabRef = useTemplateRef<InstanceType<typeof ProfileGeneralTab>>('generalTabRef')
 const securityTabRef = useTemplateRef<InstanceType<typeof ProfileSecurityTab>>('securityTabRef')
+
+function setTabDirty(tab: ProfileTab, dirty: boolean) {
+  if (Boolean(dirtyTabs.value[tab]) === dirty) return
+  dirtyTabs.value = { ...dirtyTabs.value, [tab]: dirty }
+}
 
 function resetActiveTabForm() {
   if (activeTab.value === 'general') {
@@ -32,10 +38,7 @@ function resetActiveTabForm() {
 function handleTabChange(nextVal: string | number) {
   const next = String(nextVal) as ProfileTab
   if (next === activeTab.value) return
-  const isCurrentDirty =
-    (activeTab.value === 'general' && Boolean(generalTabRef.value?.isDirty)) ||
-    (activeTab.value === 'security' && Boolean(securityTabRef.value?.isDirty))
-  if (isCurrentDirty) {
+  if (dirtyTabs.value[activeTab.value]) {
     pendingTab.value = next
     return
   }
@@ -74,11 +77,11 @@ function handleConfirmDiscard() {
       </TabsList>
 
       <TabsContent value="general">
-        <ProfileGeneralTab ref="generalTabRef" />
+        <ProfileGeneralTab ref="generalTabRef" @dirty-change="setTabDirty('general', $event)" />
       </TabsContent>
 
       <TabsContent value="security">
-        <ProfileSecurityTab ref="securityTabRef" />
+        <ProfileSecurityTab ref="securityTabRef" @dirty-change="setTabDirty('security', $event)" />
       </TabsContent>
 
       <TabsContent value="preferences">

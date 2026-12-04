@@ -8,6 +8,7 @@ import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { setAppLocale, type AppLocale } from '@/locales'
+import { createEnumSetter } from '@/lib/reactive'
 
 const { t, locale } = useI18n()
 const { mode: colorMode, setThemeMode } = useThemeToggle()
@@ -23,17 +24,13 @@ const languageOptions = computed<readonly { value: AppLocale; label: string }[]>
   { value: 'en-US', label: t('profile.languageEn') },
 ])
 
-function onThemeChange(next: unknown) {
-  if (next === 'light' || next === 'dark' || next === 'auto') {
-    setThemeMode(next)
-  }
-}
+const onThemeChange = createEnumSetter<ThemeMode>(['light', 'dark', 'auto'], (next) => {
+  setThemeMode(next)
+})
 
-function onLocaleChange(next: unknown) {
-  if (next === 'zh-CN' || next === 'en-US') {
-    setAppLocale(next)
-  }
-}
+const onLocaleChange = createEnumSetter<AppLocale>(['zh-CN', 'en-US'], (next) => {
+  setAppLocale(next)
+})
 </script>
 
 <template>

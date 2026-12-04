@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { RotateCcw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { notify, useNotificationPreferences, type NotificationPreferences } from '@/components/notification'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 
 const { t } = useI18n()
+const idPrefix = useId()
 const { preferences, setPreference, resetPreferences } = useNotificationPreferences()
 
 const preferenceRows = computed<readonly { key: keyof NotificationPreferences; title: string; description: string }[]>(
@@ -50,15 +51,15 @@ function handleReset() {
 
 <template>
   <Card>
-    <CardHeader class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-col gap-1">
-        <CardTitle>{{ t('notificationsPage.prefsTitle') }}</CardTitle>
-        <CardDescription>{{ t('notificationsPage.prefsDescription') }}</CardDescription>
-      </div>
-      <Button type="button" variant="outline" size="sm" @click="handleReset">
-        <RotateCcw data-icon="inline-start" />
-        {{ t('notificationsPage.prefsReset') }}
-      </Button>
+    <CardHeader>
+      <CardTitle>{{ t('notificationsPage.prefsTitle') }}</CardTitle>
+      <CardDescription>{{ t('notificationsPage.prefsDescription') }}</CardDescription>
+      <CardAction>
+        <Button type="button" variant="outline" size="sm" @click="handleReset">
+          <RotateCcw data-icon="inline-start" />
+          {{ t('notificationsPage.prefsReset') }}
+        </Button>
+      </CardAction>
     </CardHeader>
 
     <CardContent class="flex flex-col gap-0">
@@ -66,11 +67,11 @@ function handleReset() {
         <Separator v-if="index > 0" />
         <Field orientation="horizontal" class="py-4">
           <FieldContent>
-            <FieldLabel :for="`notif-pref-${row.key}`">{{ row.title }}</FieldLabel>
+            <FieldLabel :for="`${idPrefix}-${row.key}`">{{ row.title }}</FieldLabel>
             <FieldDescription>{{ row.description }}</FieldDescription>
           </FieldContent>
           <Switch
-            :id="`notif-pref-${row.key}`"
+            :id="`${idPrefix}-${row.key}`"
             :model-value="preferences[row.key]"
             :aria-label="row.title"
             @update:model-value="(val) => setPreference(row.key, Boolean(val))"

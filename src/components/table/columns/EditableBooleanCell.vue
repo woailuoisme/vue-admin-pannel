@@ -17,6 +17,13 @@ const {
 const emit = defineEmits<{
   toggle: [nextValue: boolean]
 }>()
+
+function handleToggle(val: unknown) {
+  if (disabled) return
+  const next = Boolean(val)
+  if (next === modelValue) return
+  emit('toggle', next)
+}
 </script>
 
 <template>
@@ -26,14 +33,14 @@ const emit = defineEmits<{
       :model-value="modelValue"
       :disabled="disabled"
       :aria-label="ariaLabel"
-      @update:model-value="(val) => emit('toggle', Boolean(val))"
+      @update:model-value="handleToggle"
     />
     <Checkbox
       v-else
       :model-value="modelValue"
       :disabled="disabled"
       :aria-label="ariaLabel"
-      @update:model-value="(val) => emit('toggle', Boolean(val))"
+      @update:model-value="handleToggle"
     />
   </div>
 </template>

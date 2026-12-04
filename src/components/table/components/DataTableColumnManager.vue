@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Columns3 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
@@ -56,7 +56,7 @@ function togglePinActionsEnd(pinned: boolean) {
           </Button>
         </div>
         <Separator />
-        <div class="flex flex-col gap-1">
+        <FieldGroup class="gap-1">
           <div
             v-for="(column, index) in manageableColumns"
             :key="column.id"
@@ -94,20 +94,22 @@ function togglePinActionsEnd(pinned: boolean) {
               </Button>
             </div>
           </div>
-        </div>
+        </FieldGroup>
         <template v-if="actionsColumnRef?.getCanPin()">
           <Separator />
-          <Field orientation="horizontal" class="justify-between gap-2">
-            <FieldLabel :for="pinActionsId" class="cursor-pointer text-sm font-normal">
-              {{ t('table.pinActions') }}
-            </FieldLabel>
-            <Switch
-              :id="pinActionsId"
-              :model-value="isActionsPinnedEnd"
-              :aria-label="t('table.pinActions')"
-              @update:model-value="togglePinActionsEnd"
-            />
-          </Field>
+          <FieldGroup>
+            <Field orientation="horizontal" class="justify-between gap-2">
+              <FieldLabel :for="pinActionsId" class="cursor-pointer text-sm font-normal">
+                {{ t('table.pinActions') }}
+              </FieldLabel>
+              <Switch
+                :id="pinActionsId"
+                :model-value="isActionsPinnedEnd"
+                :aria-label="t('table.pinActions')"
+                @update:model-value="togglePinActionsEnd"
+              />
+            </Field>
+          </FieldGroup>
         </template>
       </div>
     </PopoverContent>

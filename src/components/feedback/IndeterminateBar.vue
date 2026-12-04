@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { HTMLAttributes } from 'vue'
 import { cn } from 'cn'
 
-const { class: className } = defineProps<{
-  class?: string
+const { class: className = undefined } = defineProps<{
+  class?: HTMLAttributes['class']
 }>()
 </script>
 

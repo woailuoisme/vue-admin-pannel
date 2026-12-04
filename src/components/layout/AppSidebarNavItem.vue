@@ -43,7 +43,7 @@ function handleLeafClick(to?: string) {
   if (!to) return
   const resolved = router.resolve(to)
   scrollPageTopIfSamePath(resolved.fullPath, route.fullPath, Boolean(resolved.hash))
-  if (isMobile.value) {
+  if (isMobile.value && resolved.fullPath === route.fullPath) {
     setOpenMobile(false)
   }
 }

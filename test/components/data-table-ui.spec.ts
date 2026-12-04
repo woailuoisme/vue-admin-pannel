@@ -708,4 +708,93 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     mockMenu.remove()
     guardWrapper.unmount()
   })
+
+  it('keeps trailing space in DataTableToolbar search input across URL sync and reacts to recordUrl/onRowClick changes after mount', async () => {
+    vi.useFakeTimers()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/reactive-rows', component: { template: '<div />' } },
+        { path: '/reactive-rows/:id', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/reactive-rows')
+    await router.isReady()
+
+    const rowClickHandler = ref<((row: DemoRow) => void) | undefined>(undefined)
+    const recordUrlGetter = ref<((row: DemoRow) => string | undefined) | undefined>(undefined)
+
+    const Host = defineComponent({
+      components: { DataTableRoot },
+      setup() {
+        const list = useResourceTable<DemoRow>({
+          resource: 'reactive-row-url',
+          columns: [TextColumn.make<DemoRow, string>('name').label('Name')],
+          fetcher: async (params) => {
+            const q = (params.search ?? '').toLowerCase()
+            const filtered = ALL_ROWS.filter((r) => !q || r.name.toLowerCase().includes(q))
+            return {
+              items: filtered,
+              meta: { page: 1, pageSize: 10, total: filtered.length, totalPages: 1 },
+            }
+          },
+          syncUrl: true,
+        })
+        return { list, rowClickHandler, recordUrlGetter }
+      },
+      template: '<DataTableRoot :list="list" :on-row-click="rowClickHandler" :record-url="recordUrlGetter" />',
+    })
+
+    const wrapper = mount(Host, {
+      global: {
+        plugins: [
+          [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
+          i18n,
+          router,
+        ],
+      },
+    })
+    await flushPromises()
+
+    try {
+      // 1. Trailing whitespace in DataTableToolbar search stays intact after debounce + URL sync
+      const searchInput = wrapper.find(`input[placeholder="${i18n.global.t('table.searchPlaceholder')}"]`)
+      expect(searchInput.exists()).toBe(true)
+      await searchInput.setValue('Aura ')
+      vi.advanceTimersByTime(260)
+      await flushPromises()
+
+      expect((searchInput.element as HTMLInputElement).value).toBe('Aura ')
+      expect(router.currentRoute.value.query.search).toBe('Aura')
+
+      // 2. Initially neither onRowClick nor recordUrl is set -> rows are not clickable
+      const firstRow = () => wrapper.findAll('tbody tr')[0]!
+      expect(firstRow().classes()).not.toContain('cursor-pointer')
+
+      // 3. Dynamically assign onRowClick after mount -> rows become clickable and invoke handler
+      const clickSpy = vi.fn<(row: DemoRow) => void>()
+      rowClickHandler.value = clickSpy
+      await flushPromises()
+      expect(firstRow().classes()).toContain('cursor-pointer')
+      await firstRow().trigger('click')
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+
+      // 4. Switch from onRowClick to recordUrl after mount -> clicking navigates
+      rowClickHandler.value = undefined
+      recordUrlGetter.value = (row) => `/reactive-rows/${row.id}`
+      await flushPromises()
+      expect(firstRow().classes()).toContain('cursor-pointer')
+      await firstRow().trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/reactive-rows/r1')
+
+      // 5. Clear recordUrl -> cursor-pointer removed
+      recordUrlGetter.value = undefined
+      await flushPromises()
+      expect(firstRow().classes()).not.toContain('cursor-pointer')
+    } finally {
+      vi.useRealTimers()
+      wrapper.unmount()
+    }
+  })
 })

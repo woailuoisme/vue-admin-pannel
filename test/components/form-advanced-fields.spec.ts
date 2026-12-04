@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Sparkles, Type } from '@lucide/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -6,7 +6,7 @@ import {
   readSortableReorder,
   reorderArrayItem,
   type SortableDragEndEvent,
-} from '@/components/form/fields/sortable-utils'
+} from '@/components/form/sortable/sortable-utils'
 import {
   BuilderBlock,
   BuilderField,
@@ -14,13 +14,16 @@ import {
   CheckboxListField,
   CodeField,
   ColorPickerField,
+  ComboboxField,
   DatePickerField,
   Fieldset,
   FileUploadField,
   Flex,
   FormBuilderField,
+  FormComboboxField,
   FormKeyValueField,
   FormRepeaterField,
+  FormSelectField,
   HiddenField,
   KeyValueField,
   MarkdownField,
@@ -28,12 +31,16 @@ import {
   RepeaterField,
   RichEditorField,
   SchemaForm,
+  SelectField,
   SliderField,
   TextInput,
   ToggleButtonsField,
+  ToggleField,
   type FormSchemaInput,
   type FormValues,
 } from '@/components/form'
+import SortableItemRow from '@/components/form/sortable/SortableItemRow.vue'
+import SortableListContainer from '@/components/form/sortable/SortableListContainer.vue'
 import FormCodeField from '@/components/form/fields/FormCodeField.vue'
 import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
 import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
@@ -416,5 +423,196 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit.mock.calls[0]?.[0]?.ingredients).toEqual([{ name: 'Beta' }, { name: 'Alpha' }])
     compactWrapper.unmount()
+  })
+
+  it('keeps KeyValue blank/duplicate rows and structure errors inside SchemaForm without nested Field', async () => {
+    const onSubmit = vi.fn<(vals: FormValues) => void>()
+    const wrapper = mount(SchemaForm, {
+      props: {
+        schema: [KeyValueField.make('meta').label('Meta')],
+        defaultValues: { meta: { env: 'prod' } },
+        onSubmit,
+      },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    const kvComp = wrapper.findComponent(FormKeyValueField)
+    // Only FormFieldShell owns <div data-slot="field"> — FormKeyValueField must not nest another <Field>
+    expect(wrapper.findAll('[data-slot="field"]')).toHaveLength(1)
+
+    const addRowBtn = kvComp.findAll('button').find((b) => b.text().includes(i18n.global.t('form.addRow')))
+    await addRowBtn!.trigger('click')
+    await flushPromises()
+
+    // Blank row survives & typing duplicate key surfaces a single error from FormFieldShell
+    const inputs = kvComp.findAll('input')
+    expect(inputs).toHaveLength(4)
+    await inputs[2]!.setValue('env')
+    await flushPromises()
+
+    expect(kvComp.findAll('input')).toHaveLength(4)
+    expect(wrapper.findAll('[data-slot="field-error"]')).toHaveLength(1)
+    expect(wrapper.text()).toContain(i18n.global.t('form.duplicateKeyError'))
+
+    // Submitting while duplicate key exists must be blocked
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // Resolving duplicate key clears error
+    await inputs[2]!.setValue('region')
+    await flushPromises()
+    expect(wrapper.findAll('[data-slot="field-error"]')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('supports FormSubFieldGrid debounced onValueChange with latest rowValues, subfield clearOnHide, dynamic SortableItemRow reorderable, empty Select nullableLabel, and Combobox async option cache', async () => {
+    vi.useFakeTimers()
+    try {
+      const capturedRowSnapshots: FormValues[] = []
+      const onSubmit = vi.fn<(vals: FormValues) => void>()
+
+      const wrapper = mount(SchemaForm, {
+        props: {
+          schema: [
+            RepeaterField.make('lines')
+              .label('Lines')
+              .defaultItem(() => ({ qty: 1, note: '', showNote: true, summary: '' }))
+              .schema([
+                TextInput.make('qty')
+                  .label('Qty')
+                  .debounce(150)
+                  .onValueChange(({ values, setFieldValue }) => {
+                    capturedRowSnapshots.push({ ...values })
+                    setFieldValue('summary', `${values.qty}x${values.tag}`)
+                  }),
+                TextInput.make('tag').label('Tag'),
+                ToggleField.make('showNote').label('Show Note'),
+                TextInput.make('note')
+                  .label('Note')
+                  .hidden((vals) => !vals.showNote)
+                  .clearOnHide(),
+                TextInput.make('summary').label('Summary'),
+              ]),
+          ],
+          defaultValues: {
+            lines: [{ qty: '2', tag: 'init', showNote: true, note: 'keep-until-hidden', summary: '' }],
+          },
+          onSubmit,
+        },
+        global: { plugins: [i18n] },
+      })
+      await flushPromises()
+
+      const qtyInput = wrapper.find('input[id$="-lines-0-qty"]')
+      const tagInput = wrapper.find('input[id$="-lines-0-tag"]')
+      await qtyInput.setValue('5')
+      await tagInput.setValue('updated')
+      vi.advanceTimersByTime(160)
+      await flushPromises()
+
+      expect(capturedRowSnapshots).toHaveLength(1)
+      expect(capturedRowSnapshots[0]?.tag).toBe('updated')
+      expect((wrapper.find('input[id$="-lines-0-summary"]').element as HTMLInputElement).value).toBe('5xupdated')
+
+      // Toggle showNote off -> note clears via clearOnHide
+      const toggleBtn = wrapper.find('button[role="switch"]')
+      await toggleBtn.trigger('click')
+      await flushPromises()
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+      const submittedLines = onSubmit.mock.calls[0]?.[0]?.lines as FormValues[] | undefined
+      expect(submittedLines?.[0]?.note).toBeUndefined()
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+
+    // Dynamic reorderable toggle on SortableListContainer + SortableItemRow
+    const reorderableRef = shallowRef(false)
+    const sortableWrapper = mount(
+      {
+        components: { SortableListContainer, SortableItemRow },
+        setup: () => ({ reorderableRef }),
+        template: `
+          <SortableListContainer :reorderable="reorderableRef">
+            <SortableItemRow item-id="row-1" :index="0" :can-drag="reorderableRef">
+              <div>Row 1</div>
+            </SortableItemRow>
+          </SortableListContainer>
+        `,
+      },
+      { global: { plugins: [i18n] } },
+    )
+    expect(sortableWrapper.find(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`).exists()).toBe(false)
+    reorderableRef.value = true
+    await nextTick()
+    expect(sortableWrapper.find(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`).exists()).toBe(true)
+    reorderableRef.value = false
+    await nextTick()
+    expect(sortableWrapper.find(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`).exists()).toBe(false)
+    sortableWrapper.unmount()
+
+    // SelectField renders nullableLabel even when options array is empty
+    const emptySelectWrapper = mount(FormSelectField, {
+      attachTo: document.body,
+      props: {
+        id: 'empty-sel',
+        modelValue: null,
+        values: {},
+        config: SelectField.make('empty').label('Empty').nullableLabel('Clear Choice').options([]).toConfig(),
+      },
+      global: { plugins: [i18n] },
+    })
+    await emptySelectWrapper.find('button[role="combobox"]').trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('Clear Choice')
+    emptySelectWrapper.unmount()
+
+    // ComboboxField caches selected option label when async query changes
+    const allUsers = [
+      { value: 'u1', label: 'Alice Chen' },
+      { value: 'u2', label: 'Bob Wang' },
+    ]
+    const fetchSpy = vi.fn<(query: string) => Promise<typeof allUsers>>(async (query) => {
+      const q = query.trim().toLowerCase()
+      return q ? allUsers.filter((u) => u.label.toLowerCase().includes(q)) : allUsers
+    })
+    const comboWrapper = mount(FormComboboxField, {
+      attachTo: document.body,
+      props: {
+        id: 'async-combo',
+        modelValue: 'u1',
+        values: { otherField: 'initial' },
+        config: ComboboxField.make('assignee').label('Assignee').asyncOptions(fetchSpy).toConfig(),
+      },
+      global: { plugins: [i18n] },
+    })
+    await vi.waitFor(() => {
+      expect(comboWrapper.find('button[role="combobox"]').text()).toContain('Alice Chen')
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+    // Mutating unrelated fields in form values must NOT cancel or re-trigger asyncOptions
+    await comboWrapper.setProps({ values: { otherField: 'changed' } })
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 250))
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+    await comboWrapper.find('button[role="combobox"]').trigger('click')
+    await flushPromises()
+    const cmdInput = document.body.querySelector('input') as HTMLInputElement | null
+    expect(cmdInput).not.toBeNull()
+    cmdInput!.value = 'Bob'
+    cmdInput!.dispatchEvent(new Event('input'))
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 250))
+    await flushPromises()
+
+    // Even though current asyncOptions result only contains Bob Wang, trigger keeps cached "Alice Chen"
+    expect(comboWrapper.find('button[role="combobox"]').text()).toContain('Alice Chen')
+    comboWrapper.unmount()
   })
 })

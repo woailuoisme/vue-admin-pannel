@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { Radio } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { StatusDot, type StatusDotTone } from '@/components/display'
 import { SafeTooltip } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,6 @@ const STATE_META: Record<RealtimeConnectionState, { tone: StatusDotTone; labelKe
   idle: { tone: 'neutral', labelKey: 'realtime.status.idle' },
 }
 
-const router = useRouter()
 const { t } = useI18n()
 const { state, endpoint, clientId } = useCentrifuge()
 
@@ -26,26 +25,16 @@ const tooltipText = computed(() => {
   const detail = endpoint.value ? `${statusLabel.value} (${endpoint.value})` : statusLabel.value
   return clientId.value ? `${detail} · ${clientId.value}` : detail
 })
-
-function openRealtimeShowcase() {
-  void router.push('/showcase/realtime')
-}
 </script>
 
 <template>
   <SafeTooltip :content="tooltipText">
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      class="gap-2 px-2"
-      :aria-label="tooltipText"
-      data-test="realtime-status-badge"
-      @click="openRealtimeShowcase"
-    >
-      <StatusDot :tone="meta.tone" />
-      <Radio data-icon="inline-start" class="text-muted-foreground lg:hidden" />
-      <span class="hidden text-xs text-muted-foreground lg:inline">{{ statusLabel }}</span>
+    <Button variant="ghost" size="sm" as-child :aria-label="tooltipText" data-test="realtime-status-badge">
+      <RouterLink to="/showcase/realtime">
+        <Radio class="text-muted-foreground lg:hidden" />
+        <StatusDot :tone="meta.tone" />
+        <span class="hidden text-xs text-muted-foreground lg:inline">{{ statusLabel }}</span>
+      </RouterLink>
     </Button>
   </SafeTooltip>
 </template>

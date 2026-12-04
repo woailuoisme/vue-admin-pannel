@@ -6,7 +6,8 @@ import { useRouter } from 'vue-router'
 import { cn } from 'cn'
 import { StatusDot } from '@/components/display'
 import { Button } from '@/components/ui/button'
-import { formatRelativeTime } from '@/lib/format'
+import { formatRelativeTime } from '@/lib/date'
+import { executeNotificationAction } from '../actions'
 import { NOTIFICATION_STATUS_META } from '../status'
 import type { InboxNotification, NotificationAction } from '../types'
 
@@ -28,19 +29,15 @@ const isUnread = computed(() => item.readAt === null)
 const statusMeta = computed(() => NOTIFICATION_STATUS_META[item.status])
 const relativeTime = computed(() => formatRelativeTime(item.createdAt, locale.value))
 
-async function handleAction(action: NotificationAction) {
-  if (action.markAsRead !== false && isUnread.value) {
-    emit('read', item.id)
-  }
-  try {
-    await action.onClick?.()
-    if (action.to && router) {
-      await router.push(action.to)
-      emit('navigated')
-    }
-  } catch {
-    // 动作执行或导航中止时不抛未捕获 rejection
-  }
+function handleAction(action: NotificationAction) {
+  void executeNotificationAction(action, {
+    notificationId: item.id,
+    router,
+    markRead: (id) => {
+      if (isUnread.value) emit('read', id)
+    },
+    onNavigated: () => emit('navigated'),
+  })
 }
 </script>
 

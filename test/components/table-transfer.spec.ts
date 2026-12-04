@@ -4,6 +4,7 @@ import { setupServer } from 'msw/node'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { notify } from '@/components/notification'
 import { useTableImportWizard } from '@/components/table/transfer/useTableImportWizard'
 import ProductsListView from '@/features/products/ProductsListView.vue'
 import { ApiError } from '@/lib/api-error'
@@ -258,8 +259,8 @@ describe('Server-driven table Excel/CSV export & import', () => {
         createOnlyToggle!.click()
         await flushPromises()
 
-        const dryRunBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
-          b.textContent?.includes(i18n.global.t('table.import.runDryRun')),
+        const dryRunBtn = Array.from(dialog.querySelectorAll('button')).find(
+          (b) => !b.hasAttribute('disabled') && b.textContent?.trim() === i18n.global.t('table.import.runDryRun'),
         )!
         dryRunBtn.click()
 
@@ -268,19 +269,24 @@ describe('Server-driven table Excel/CSV export & import', () => {
         })
         expect(dialog.textContent).toContain('#5')
 
-        // Go back to mapping and switch back to upsert mode
-        const backBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
-          b.textContent?.includes(i18n.global.t('table.import.backStep')),
-        )!
-        backBtn.click()
+        // Go back to mapping by clicking the completed step trigger in StepTimeline
+        const mappingStepBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
+          b.textContent?.includes(i18n.global.t('table.import.steps.mapping')),
+        )
+        expect(mappingStepBtn).toBeDefined()
+        expect(mappingStepBtn?.hasAttribute('disabled')).toBe(false)
+        mappingStepBtn!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
         await flushPromises()
+        expect(dialog.textContent).toContain(i18n.global.t('table.import.mappingTargetCol'))
 
         const upsertToggle = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent?.includes('SKU'))!
         upsertToggle.click()
         await flushPromises()
 
         Array.from(dialog.querySelectorAll('button'))
-          .find((b) => b.textContent?.includes(i18n.global.t('table.import.runDryRun')))!
+          .find(
+            (b) => !b.hasAttribute('disabled') && b.textContent?.trim() === i18n.global.t('table.import.runDryRun'),
+          )!
           .click()
 
         await vi.waitFor(() => {
@@ -350,5 +356,53 @@ describe('Server-driven table Excel/CSV export & import', () => {
     } finally {
       URL.createObjectURL = originalCreateObjectUrl
     }
+  })
+
+  it('aborts in-flight template download and suppresses notify.error when DataTableImportDialog unmounts', async () => {
+    const router = createProductsRouter()
+    await router.push('/products')
+    await router.isReady()
+
+    const authStore = useAuthStore()
+    await authStore.signIn({ email: 'admin@example.com', password: 'Admin123!' })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    const notifyErrorSpy = vi.spyOn(notify, 'error').mockImplementation(() => '')
+    let capturedSignal: AbortSignal | undefined
+    const downloadSpy = vi.spyOn(http, 'download').mockImplementation((_path, opts) => {
+      capturedSignal = opts?.signal as AbortSignal | undefined
+      return new Promise((_resolve, reject) => {
+        capturedSignal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'))
+        })
+      })
+    })
+
+    const wrapper = mount(ProductsListView, {
+      attachTo: document.body,
+      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+    })
+
+    await waitForUi()
+    const importTrigger = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('actions.import')))
+    expect(importTrigger).toBeDefined()
+    await importTrigger!.trigger('click')
+    await flushPromises()
+
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    const templateBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes(i18n.global.t('table.import.downloadXlsxTemplate')),
+    )!
+    templateBtn.click()
+    await flushPromises()
+
+    expect(downloadSpy).toHaveBeenCalledTimes(1)
+    expect(capturedSignal?.aborted).toBe(false)
+
+    wrapper.unmount()
+    await flushPromises()
+
+    expect(capturedSignal?.aborted).toBe(true)
+    expect(notifyErrorSpy).not.toHaveBeenCalled()
   })
 })

@@ -25,12 +25,27 @@ const {
 const recordObj = computed(() => record as Record<string, unknown>)
 const isVisible = computed(() => isSchemaNodeVisible(node, recordObj.value, 'view'))
 const spanClass = computed(() => resolveSpanClass(node.columnSpan))
+const entryNode = computed<InfolistEntryConfig | null>(() => (isInfolistEntryNode(node) ? node : null))
 
-function getEntryValue(entry: InfolistEntryConfig): unknown {
+const entryValue = computed(() => {
+  const entry = entryNode.value
+  if (!entry) return undefined
   if (entry.getState) {
     return entry.getState(recordObj.value)
   }
   return resolvePathValue(recordObj.value, entry.name)
+})
+
+const customShellProps = computed(() => {
+  const entry = entryNode.value
+  if (!entry || entry.kind !== 'custom') return undefined
+  return resolveEntryShellProps(entry, recordObj.value, entryValue.value, hideLabel)
+})
+
+function renderCustomNode() {
+  const entry = entryNode.value
+  if (!entry || entry.kind !== 'custom') return null
+  return entry.render(recordObj.value, entryValue.value)
 }
 </script>
 
@@ -38,41 +53,32 @@ function getEntryValue(entry: InfolistEntryConfig): unknown {
   <template v-if="isVisible">
     <SchemaLayoutNodeRenderer v-if="isSchemaLayoutNode(node)" :node="node" />
 
-    <div v-else-if="isInfolistEntryNode(node)" :class="cn('min-w-0', spanClass)">
-      <InfolistEntryShell
-        v-if="node.kind === 'custom'"
-        v-bind="resolveEntryShellProps(node, recordObj, getEntryValue(node), hideLabel)"
-      >
-        <RenderVNode :vnode="() => node.render(recordObj, getEntryValue(node))" />
+    <div v-else-if="entryNode" :class="cn('min-w-0', spanClass)">
+      <InfolistEntryShell v-if="entryNode.kind === 'custom'" v-bind="customShellProps">
+        <RenderVNode :vnode="renderCustomNode" />
       </InfolistEntryShell>
       <CodeEntryView
-        v-else-if="node.kind === 'code'"
-        :config="node"
-        :value="getEntryValue(node)"
+        v-else-if="entryNode.kind === 'code'"
+        :config="entryNode"
+        :value="entryValue"
         :record="recordObj"
         :hide-label="hideLabel"
       />
       <KeyValueEntryView
-        v-else-if="node.kind === 'key-value'"
-        :config="node"
-        :value="getEntryValue(node)"
+        v-else-if="entryNode.kind === 'key-value'"
+        :config="entryNode"
+        :value="entryValue"
         :record="recordObj"
         :hide-label="hideLabel"
       />
       <RepeatableEntryView
-        v-else-if="node.kind === 'repeatable'"
-        :config="node"
-        :value="getEntryValue(node)"
+        v-else-if="entryNode.kind === 'repeatable'"
+        :config="entryNode"
+        :value="entryValue"
         :record="recordObj"
         :hide-label="hideLabel"
       />
-      <PresentedEntryView
-        v-else
-        :config="node"
-        :value="getEntryValue(node)"
-        :record="recordObj"
-        :hide-label="hideLabel"
-      />
+      <PresentedEntryView v-else :config="entryNode" :value="entryValue" :record="recordObj" :hide-label="hideLabel" />
     </div>
   </template>
 </template>

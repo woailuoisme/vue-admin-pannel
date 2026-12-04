@@ -1,7 +1,8 @@
-import { computed, watch } from 'vue'
+import { computed, onScopeDispose, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { notify } from '@/components/notification'
 import type { NotificationCategory, NotificationStatus } from '@/components/notification/types'
+import { createResourceKeys } from '@/lib/query'
 import { useAuthStore } from '@/stores/auth'
 import type {
   RealtimeDomainEvent,
@@ -92,7 +93,7 @@ export function useRealtimeBridge() {
     }
 
     void queryClient.invalidateQueries({
-      queryKey: [event.resource],
+      queryKey: createResourceKeys(event.resource).all,
     })
   }
 
@@ -102,5 +103,11 @@ export function useRealtimeBridge() {
 
   useChannelSubscription(broadcastChannel, handleEnvelope, {
     enabled: () => authStore.isAuthenticated && centrifuge.isConfigured.value,
+  })
+
+  onScopeDispose(() => {
+    if (centrifuge.isConnected.value || centrifuge.isConnecting.value) {
+      centrifuge.disconnect()
+    }
   })
 }

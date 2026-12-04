@@ -19,7 +19,7 @@ import {
   type PresentedNodeResult,
 } from '@/components/display'
 import { RenderVNode } from '@/components/schema'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { cn } from 'cn'
 import type {
   ColorEntryConfig,
@@ -75,139 +75,164 @@ const dotTone = computed(() => {
   return typeof config.statusDot === 'function' ? config.statusDot(value, record) : config.statusDot
 })
 
-const presented = computed<PresentedNodeResult>(() => {
-  if (config.kind === 'icon') {
-    const colorClass = typeof config.color === 'function' ? config.color(value, record) : config.color
-    const valueLabel = config.valueLabel?.(value, record)
-    if (config.boolean && !config.icon && !config.resolveIcon && !valueLabel && !colorClass) {
-      return presentBooleanValue(value, { variant: 'icon' })
+type PresentableKind = PresentableEntryConfig['kind']
+type NonTextKind = Exclude<PresentableKind, 'text'>
+type KindPresenterFn = (
+  cfg: PresentableEntryConfig,
+  val: unknown,
+  rec: Record<string, unknown>,
+  placeholder: string,
+) => PresentedNodeResult
+
+function defineKindPresenter<K extends NonTextKind>(
+  fn: (
+    cfg: Extract<PresentableEntryConfig, { kind: K }>,
+    val: unknown,
+    rec: Record<string, unknown>,
+    placeholder: string,
+  ) => PresentedNodeResult,
+): KindPresenterFn {
+  return fn as KindPresenterFn
+}
+
+const KIND_PRESENTERS: Record<NonTextKind, KindPresenterFn> = {
+  icon: defineKindPresenter<'icon'>((cfg, val, rec, placeholder) => {
+    const colorClass = typeof cfg.color === 'function' ? cfg.color(val, rec) : cfg.color
+    const valueLabel = cfg.valueLabel?.(val, rec)
+    if (cfg.boolean && !cfg.icon && !cfg.resolveIcon && !valueLabel && !colorClass) {
+      return presentBooleanValue(val, { variant: 'icon' })
     }
-    return presentIconValue(value, {
-      boolean: config.boolean,
-      icon: config.resolveIcon?.(value, record) ?? config.icon,
+    return presentIconValue(val, {
+      boolean: cfg.boolean,
+      icon: cfg.resolveIcon?.(val, rec) ?? cfg.icon,
       colorClass,
       valueLabel,
-      placeholder: placeholderText.value,
+      placeholder,
       colorScheme: 'entry',
     })
-  }
-
-  if (config.kind === 'image') {
-    return presentImageValue(value, {
-      alt: typeof config.alt === 'function' ? config.alt(record) : config.alt,
-      fallback: typeof config.fallback === 'function' ? config.fallback(record) : config.fallback,
-      shape: config.shape,
-      aspect: config.aspect,
-      thumbSize: config.thumbSize,
-      layout: config.layout,
-      preview: config.preview,
-      circular: config.circular,
-      stacked: config.stacked,
-      ring: config.ring,
-      limit: config.limit,
-      title: resolveLabel(config.label),
-    })
-  }
-
-  if (config.kind === 'color') {
-    return presentColorValue(value, { showLabel: config.showLabel })
-  }
-
-  if (config.kind === 'progress') {
-    const safeMax = typeof config.max === 'function' ? config.max(record) : (config.max ?? 100)
-    const num = typeof value === 'number' ? value : Number(value)
-    return presentProgressValue(value, {
+  }),
+  image: defineKindPresenter<'image'>((cfg, val, rec) =>
+    presentImageValue(val, {
+      alt: typeof cfg.alt === 'function' ? cfg.alt(rec) : cfg.alt,
+      fallback: typeof cfg.fallback === 'function' ? cfg.fallback(rec) : cfg.fallback,
+      shape: cfg.shape,
+      aspect: cfg.aspect,
+      thumbSize: cfg.thumbSize,
+      layout: cfg.layout,
+      preview: cfg.preview,
+      circular: cfg.circular,
+      stacked: cfg.stacked,
+      ring: cfg.ring,
+      limit: cfg.limit,
+      title: resolveLabel(cfg.label),
+    }),
+  ),
+  color: defineKindPresenter<'color'>((cfg, val) => presentColorValue(val, { showLabel: cfg.showLabel })),
+  progress: defineKindPresenter<'progress'>((cfg, val, rec) => {
+    const safeMax = typeof cfg.max === 'function' ? cfg.max(rec) : (cfg.max ?? 100)
+    const num = typeof val === 'number' ? val : Number(val)
+    const hasValue = val !== null && val !== undefined && val !== '' && Number.isFinite(num)
+    return presentProgressValue(val, {
       max: safeMax,
-      lowThreshold: config.lowThreshold,
-      showPercent: config.showPercent,
-      customLabel: config.formatLabel && Number.isFinite(num) ? config.formatLabel(num, safeMax, record) : undefined,
+      lowThreshold: cfg.lowThreshold,
+      showPercent: cfg.showPercent,
+      customLabel: cfg.formatLabel && hasValue ? cfg.formatLabel(num, safeMax, rec) : undefined,
     })
-  }
-
-  if (config.kind === 'rating') {
-    return presentRatingValue(value, {
-      max: config.max,
-      showValue: config.showValue,
-      reviewCount: config.reviewCount?.(record),
-    })
-  }
-
-  if (config.kind === 'sparkline') {
-    const values = Array.isArray(value) ? value.map(Number) : []
+  }),
+  rating: defineKindPresenter<'rating'>((cfg, val, rec) =>
+    presentRatingValue(val, {
+      max: cfg.max,
+      showValue: cfg.showValue,
+      reviewCount: cfg.reviewCount?.(rec),
+    }),
+  ),
+  sparkline: defineKindPresenter<'sparkline'>((cfg, val, rec) => {
+    const values = Array.isArray(val) ? val.map(Number) : []
     const latest = values.length > 0 ? values[values.length - 1] : undefined
-    return presentSparklineValue(value, {
-      showLatest: config.showLatest,
-      showDelta: config.showDelta,
-      formattedLatest: latest !== undefined && config.formatValue ? config.formatValue(latest, record) : undefined,
-      tone: config.tone,
+    return presentSparklineValue(val, {
+      showLatest: cfg.showLatest,
+      showDelta: cfg.showDelta,
+      formattedLatest: latest !== undefined && cfg.formatValue ? cfg.formatValue(latest, rec) : undefined,
+      tone: cfg.tone,
+    })
+  }),
+}
+
+function hasTextDecoration(cfg: TextEntryConfig): boolean {
+  return Boolean(cfg.badge || cfg.limit || cfg.limitList || cfg.mono || cfg.icon || cfg.resolveIcon)
+}
+
+function resolveTextBadge(cfg: TextEntryConfig, val: unknown, rec: Record<string, unknown>) {
+  if (typeof cfg.badge !== 'object') return cfg.badge
+  return {
+    variant: typeof cfg.badge.variant === 'function' ? cfg.badge.variant(val, rec) : cfg.badge.variant,
+    label: cfg.badge.label?.(val, rec),
+  }
+}
+
+function presentTextEntry(
+  cfg: TextEntryConfig,
+  val: unknown,
+  rec: Record<string, unknown>,
+  currentLocale: string,
+  customFormat: string | undefined,
+): PresentedNodeResult {
+  if (cfg.link) {
+    return presentLinkValue(val, {
+      kind: cfg.link.kind,
+      href: cfg.link.href?.(val, rec),
+      label: cfg.link.label?.(val, rec),
+      external: cfg.link.external,
+      stripProtocol: cfg.link.stripProtocol,
     })
   }
 
-  if (config.link) {
-    return presentLinkValue(value, {
-      kind: config.link.kind,
-      href: config.link.href?.(value, record),
-      label: config.link.label?.(value, record),
-      external: config.link.external,
-      stripProtocol: config.link.stripProtocol,
-    })
-  }
-
-  if (config.money && !textCustomFormat.value) {
-    const moneyCfg = typeof config.money === 'object' ? config.money : {}
-    return presentMoneyValue(value, {
+  if (cfg.money && !customFormat) {
+    const moneyCfg = typeof cfg.money === 'object' ? cfg.money : {}
+    return presentMoneyValue(val, {
       cents: moneyCfg.cents,
       currency: moneyCfg.currency,
-      locale: moneyCfg.locale ?? locale.value,
+      locale: moneyCfg.locale ?? currentLocale,
     })
   }
 
-  if ((config.since || config.dateTime) && !textCustomFormat.value) {
-    return presentDateTimeValue(value, {
-      since: config.since,
-      locale: locale.value,
-      pattern: config.dateTimePattern,
+  if (cfg.since || cfg.dateTime) {
+    return presentDateTimeValue(val, {
+      since: cfg.since,
+      locale: currentLocale,
+      pattern: cfg.dateTimePattern,
+      customText: customFormat,
       variant: 'entry',
     })
   }
 
-  if (
-    config.number &&
-    !config.badge &&
-    !config.limit &&
-    !config.limitList &&
-    !config.mono &&
-    !config.icon &&
-    !config.resolveIcon
-  ) {
-    const numCfg = typeof config.number === 'object' ? config.number : undefined
-    return presentNumberValue(value, {
+  if (cfg.number && !hasTextDecoration(cfg)) {
+    const numCfg = typeof cfg.number === 'object' ? cfg.number : undefined
+    return presentNumberValue(val, {
       decimals: numCfg?.decimals,
-      locale: numCfg?.locale ?? locale.value,
+      locale: numCfg?.locale ?? currentLocale,
       delta: numCfg?.trend,
-      customText: textCustomFormat.value,
+      customText: customFormat,
     })
   }
 
-  const badgeCfg =
-    typeof config.badge === 'object'
-      ? {
-          variant:
-            typeof config.badge.variant === 'function' ? config.badge.variant(value, record) : config.badge.variant,
-          label: config.badge.label?.(value, record),
-        }
-      : config.badge
-
-  return presentTextValue(value, {
-    formattedText: textCustomFormat.value,
-    charLimit: config.limit,
-    tagLimit: config.limitList,
-    badge: badgeCfg,
-    icon: config.resolveIcon?.(value, record) ?? config.icon,
-    mono: config.mono,
-    numeric: config.numeric || Boolean(config.number),
-    extraClass: config.money ? 'font-medium' : undefined,
+  return presentTextValue(val, {
+    formattedText: customFormat,
+    charLimit: cfg.limit,
+    tagLimit: cfg.limitList,
+    badge: resolveTextBadge(cfg, val, rec),
+    icon: cfg.resolveIcon?.(val, rec) ?? cfg.icon,
+    mono: cfg.mono,
+    numeric: cfg.numeric || Boolean(cfg.number),
+    extraClass: cfg.money ? 'font-medium' : undefined,
   })
+}
+
+const presented = computed<PresentedNodeResult>(() => {
+  if (config.kind === 'text') {
+    return presentTextEntry(config, value, record, locale.value, textCustomFormat.value)
+  }
+  return KIND_PRESENTERS[config.kind](config, value, record, placeholderText.value)
 })
 
 type EntryAffixResolver = string | ((val: unknown, rec: Record<string, unknown>) => string | undefined)
@@ -249,13 +274,13 @@ const shellProps = computed(() =>
         :to="routeTarget"
         :class="
           cn(
-            'font-medium text-foreground underline-offset-4 hover:underline',
+            'inline-flex items-center gap-1.5 font-medium text-foreground underline-offset-4 hover:underline',
             config.mono && 'font-mono text-xs',
             config.numeric && 'tabular-nums',
           )
         "
       >
-        {{ presented.copyValue }}
+        <RenderVNode :vnode="presented.node" />
       </RouterLink>
       <RenderVNode v-else :vnode="presented.node" />
     </span>

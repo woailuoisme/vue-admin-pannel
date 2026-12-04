@@ -1,13 +1,13 @@
 <script setup lang="ts" generic="TDatum extends object">
-import { computed, shallowRef, useId } from 'vue'
+import { computed, shallowRef, useId, watch } from 'vue'
 import { Donut } from '@unovis/ts'
 import { VisDonut, VisSingleContainer } from '@unovis/vue'
 import { Button } from '@/components/ui/button'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { createChartTooltipTemplate, getStableFnId, resolveChartConfigColor } from '@/lib/chart'
+import { i18n } from '@/locales'
 import { cn } from 'cn'
 import type { ChartWidgetSelectPayload } from '../types'
-import { resolveChartConfigColor } from '../utils'
-import { createChartTooltipTemplate } from '../utils/chart-tooltip'
 
 interface RadialSlice<T extends object> {
   idx: number
@@ -48,6 +48,14 @@ const emit = defineEmits<{
 
 const hiddenIndices = shallowRef<Set<number>>(new Set())
 const hoveredIndex = shallowRef<number | null>(null)
+
+watch(
+  () => [data, labelKey] as const,
+  () => {
+    hiddenIndices.value = new Set()
+    hoveredIndex.value = null
+  },
+)
 
 const indexedItems = computed<RadialSlice<TDatum>[]>(() =>
   data.map((datum, idx) => {
@@ -119,7 +127,14 @@ const radialTooltipTriggers = computed(() => {
   const tpl = createChartTooltipTemplate(radialTooltipConfig.value, ChartTooltipContent, {
     instanceId: tooltipInstanceId,
     hideLabel: true,
-    version: `${activeItems.value.length}:${totalValue.value}`,
+    version: [
+      activeItems.value.length,
+      totalValue.value,
+      labelKey,
+      valueKey,
+      yTickFormat ? getStableFnId(yTickFormat) : 'default',
+      i18n.global.locale.value,
+    ].join('|'),
     transformPayload: (_raw, extracted) => {
       const slice = extracted as unknown as RadialSlice<TDatum>
       if (!slice?.label) return null

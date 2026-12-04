@@ -3,7 +3,6 @@ import { i18n } from '@/locales'
 import {
   createUppyInstance,
   isAcceptedFile,
-  sanitizeUploadedUrl,
   syncUppyInstanceOptions,
   toUploadedFileItem,
   type AppUppyFile,
@@ -11,8 +10,9 @@ import {
   type CreateUppyOptions,
   type UploadedFileItem,
 } from '@/lib/upload'
+import { sanitizeUploadedUrl } from '@/lib/url'
 import type { FileUploadFieldConfig } from '../types'
-import { moveArrayItem, reorderArrayItem } from './sortable-utils'
+import { moveArrayItem, reorderArrayItem } from '../sortable/sortable-utils'
 
 export interface QueueFileItem {
   id: string
@@ -30,7 +30,7 @@ export interface PersistedFileView extends UploadedFileItem {
   showPreview: boolean
 }
 
-export interface UseUppyFileFieldOptions {
+export interface UseFileUploadFieldOptions {
   id: MaybeRefOrGetter<string>
   modelValue: MaybeRefOrGetter<unknown>
   config: MaybeRefOrGetter<FileUploadFieldConfig>
@@ -82,10 +82,16 @@ function normalizePersistedItem(raw: unknown, idx: number): UploadedFileItem | n
   return null
 }
 
+function resolveQueueFileStatus(file: AppUppyFile): QueueFileItem['status'] {
+  if (file.error) return 'error'
+  if (file.progress?.uploadStarted != null) return 'uploading'
+  return 'idle'
+}
+
 /**
  * 封装 Uppy v6 上传队列管理、限制提示、预览缓存、并发批次合并与持久化排序操作。
  */
-export function useUppyFileField(options: UseUppyFileFieldOptions) {
+export function useFileUploadField(options: UseFileUploadFieldOptions) {
   const t = i18n.global.t
   const localError = shallowRef<string | null>(null)
   const queueFiles = shallowRef<readonly QueueFileItem[]>([])
@@ -145,7 +151,11 @@ export function useUppyFileField(options: UseUppyFileFieldOptions) {
     const useUrlMode = toValue(options.config).valueMode === 'url'
     if (!isMultiple.value) {
       const first = normalized[0] ?? null
-      options.onCommit(first ? (useUrlMode ? first.url : first) : null)
+      if (!first) {
+        options.onCommit(null)
+        return
+      }
+      options.onCommit(useUrlMode ? first.url : first)
     } else {
       options.onCommit(useUrlMode ? normalized.map((item) => item.url) : normalized)
     }
@@ -158,11 +168,7 @@ export function useUppyFileField(options: UseUppyFileFieldOptions) {
       if (file.progress?.uploadComplete && !file.error) {
         continue
       }
-      const status: QueueFileItem['status'] = file.error
-        ? 'error'
-        : file.progress?.uploadStarted != null
-          ? 'uploading'
-          : 'idle'
+      const status = resolveQueueFileStatus(file)
       const previewUrl = getOrCreatePreviewUrl(file)
       next.push({
         id: file.id,
@@ -334,11 +340,25 @@ export function useUppyFileField(options: UseUppyFileFieldOptions) {
     uppy.value.destroy()
   })
 
-  function prepareForIncomingFiles() {
-    if (toValue(options.disabled) || isMultiple.value) return
-    const existingIds = uppy.value.getFiles().map((f) => f.id)
-    if (existingIds.length > 0) {
-      uppy.value.removeFiles(existingIds)
+  function addIncomingFiles(files: File[]) {
+    if (toValue(options.disabled) || files.length === 0) return
+    if (!isMultiple.value) {
+      const existingIds = uppy.value.getFiles().map((f) => f.id)
+      if (existingIds.length > 0) {
+        uppy.value.removeFiles(existingIds)
+      }
+    }
+    try {
+      uppy.value.addFiles(
+        files.map((file) => ({
+          source: 'drag-drop',
+          name: file.name,
+          type: file.type,
+          data: file,
+        })),
+      )
+    } catch {
+      // onBeforeFileAdded / restriction-failed 已写入结构化 localError
     }
   }
 
@@ -385,7 +405,7 @@ export function useUppyFileField(options: UseUppyFileFieldOptions) {
     canDragSort,
     hasIdleFiles,
     isUploading,
-    prepareForIncomingFiles,
+    addIncomingFiles,
     startUpload,
     retryUpload,
     cancelUpload,

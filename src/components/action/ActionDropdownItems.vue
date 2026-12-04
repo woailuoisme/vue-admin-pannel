@@ -1,8 +1,8 @@
 <script setup lang="ts" generic="TContext = void">
-import type { Component } from 'vue'
+import { computed, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
-import type { Action } from './Action'
+import type { Action } from './builders'
 
 export interface ResolvedDropdownActionItem<T> {
   action: Action<T>
@@ -11,7 +11,6 @@ export interface ResolvedDropdownActionItem<T> {
   icon?: Component
   to?: string
   disabled: boolean
-  variant?: 'default' | 'destructive'
 }
 
 const { regularItems, destructiveItems } = defineProps<{
@@ -22,38 +21,38 @@ const { regularItems, destructiveItems } = defineProps<{
 const emit = defineEmits<{
   trigger: [action: Action<TContext>]
 }>()
+
+const groups = computed(() =>
+  (
+    [
+      { key: 'regular', variant: 'default', items: regularItems },
+      { key: 'destructive', variant: 'destructive', items: destructiveItems },
+    ] as const
+  ).filter((group) => group.items.length > 0),
+)
 </script>
 
 <template>
-  <DropdownMenuGroup v-if="regularItems.length > 0">
-    <template v-for="item in regularItems" :key="item.key">
-      <DropdownMenuItem v-if="item.to && !item.disabled" as-child>
-        <RouterLink :to="item.to" class="flex w-full items-center gap-2">
+  <template v-for="(group, index) in groups" :key="group.key">
+    <DropdownMenuSeparator v-if="index > 0" />
+    <DropdownMenuGroup>
+      <template v-for="item in group.items" :key="item.key">
+        <DropdownMenuItem v-if="item.to && !item.disabled" as-child :variant="group.variant">
+          <RouterLink :to="item.to" class="flex w-full items-center">
+            <component :is="item.icon" v-if="item.icon" />
+            <span>{{ item.label }}</span>
+          </RouterLink>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          v-else
+          :disabled="item.disabled"
+          :variant="group.variant"
+          @click="emit('trigger', item.action)"
+        >
           <component :is="item.icon" v-if="item.icon" />
           <span>{{ item.label }}</span>
-        </RouterLink>
-      </DropdownMenuItem>
-      <DropdownMenuItem v-else :disabled="item.disabled" @click="emit('trigger', item.action)">
-        <component :is="item.icon" v-if="item.icon" />
-        <span>{{ item.label }}</span>
-      </DropdownMenuItem>
-    </template>
-  </DropdownMenuGroup>
-
-  <DropdownMenuSeparator v-if="regularItems.length > 0 && destructiveItems.length > 0" />
-
-  <DropdownMenuGroup v-if="destructiveItems.length > 0">
-    <template v-for="item in destructiveItems" :key="item.key">
-      <DropdownMenuItem v-if="item.to && !item.disabled" as-child variant="destructive">
-        <RouterLink :to="item.to" class="flex w-full items-center gap-2">
-          <component :is="item.icon" v-if="item.icon" />
-          <span>{{ item.label }}</span>
-        </RouterLink>
-      </DropdownMenuItem>
-      <DropdownMenuItem v-else :disabled="item.disabled" variant="destructive" @click="emit('trigger', item.action)">
-        <component :is="item.icon" v-if="item.icon" />
-        <span>{{ item.label }}</span>
-      </DropdownMenuItem>
-    </template>
-  </DropdownMenuGroup>
+        </DropdownMenuItem>
+      </template>
+    </DropdownMenuGroup>
+  </template>
 </template>

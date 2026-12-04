@@ -7,13 +7,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { FilterValue } from '@/lib/api-types'
-import { resolveLabel } from '@/lib/layout-grid'
-import type { QueryBuilderConstraint, QueryBuilderFilterConfig, QueryBuilderRule } from '../types'
+import { resolveLabel } from '@/lib/reactive'
+import type { QueryBuilderConstraint, QueryBuilderFilterConfig, QueryBuilderRule, QueryConstraintType } from '../types'
 import { applyQueryBuilderRules, extractQueryBuilderRules, getOperatorsForConstraint } from './filter-state'
 
-const { filter, workingFilters } = defineProps<{
+const {
+  filter,
+  workingFilters,
+  deferFilters = false,
+} = defineProps<{
   filter: QueryBuilderFilterConfig
   workingFilters: Record<string, FilterValue>
+  deferFilters?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -65,8 +70,23 @@ function commitRules(nextRules: QueryBuilderRule[]) {
   emitRules(nextRules)
 }
 
+const INPUT_TYPE_BY_CONSTRAINT: Partial<Record<QueryConstraintType, 'number' | 'date' | 'text'>> = {
+  number: 'number',
+  date: 'date',
+}
+
 function getConstraint(field: string): QueryBuilderConstraint | undefined {
   return constraintMap.value.get(field)
+}
+
+function getRuleFieldLabel(field: string): string {
+  const constraint = getConstraint(field)
+  return constraint ? resolveLabel(constraint.label) : filterLabel.value
+}
+
+function resolveInputType(field: string): 'number' | 'date' | 'text' {
+  const type = getConstraint(field)?.type
+  return (type && INPUT_TYPE_BY_CONSTRAINT[type]) ?? 'text'
 }
 
 function getDefaultOperator(type: QueryBuilderConstraint['type']): string {
@@ -130,13 +150,30 @@ function updateRuleValue(index: number, nextValue: string, immediate = false) {
     operator: existing.operator,
     value: nextValue,
   }
-  if (immediate) {
+  // 延迟应用模式下外层仅更新草稿而不发请求，必须立即同步以免用户点击「应用」时丢失输入
+  if (immediate || deferFilters) {
     commitRules(nextRules)
     return
   }
   localRules.value = nextRules
   commitDebouncer.maybeExecute(nextRules)
 }
+
+const resolvedRuleRows = computed(() =>
+  localRules.value.map((rule) => {
+    const constraint = getConstraint(rule.field)
+    const type = constraint?.type ?? 'text'
+    return {
+      rule,
+      fieldLabel: constraint ? resolveLabel(constraint.label) : filterLabel.value,
+      operators: getOperatorsForConstraint(type),
+      isUnary: isUnaryOperator(rule.operator),
+      constraintType: type,
+      selectOptions: constraint?.options ?? [],
+      inputType: resolveInputType(rule.field),
+    }
+  }),
+)
 
 function removeRule(index: number) {
   const nextRules = localRules.value.filter((_, idx) => idx !== index)
@@ -158,13 +195,18 @@ function isUnaryOperator(op: string): boolean {
       </Button>
     </div>
 
-    <div v-if="localRules.length === 0" class="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+    <div
+      v-if="resolvedRuleRows.length === 0"
+      class="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground"
+    >
       {{ t('table.queryBuilder.emptyHint') }}
     </div>
 
     <div v-else class="flex flex-col gap-2">
       <div
-        v-for="(rule, index) in localRules"
+        v-for="(
+          { rule, fieldLabel, operators, isUnary, constraintType, selectOptions, inputType }, index
+        ) in resolvedRuleRows"
         :key="rule.id"
         class="flex flex-wrap items-center gap-1.5 rounded-md border bg-muted/20 p-1.5"
       >
@@ -172,7 +214,7 @@ function isUnaryOperator(op: string): boolean {
           :model-value="rule.field"
           @update:model-value="(val) => typeof val === 'string' && updateRuleField(index, val)"
         >
-          <SelectTrigger class="h-8 w-32 text-xs">
+          <SelectTrigger class="h-8 w-32 text-xs" :aria-label="`${filterLabel} #${index + 1}`">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -188,34 +230,33 @@ function isUnaryOperator(op: string): boolean {
           :model-value="rule.operator"
           @update:model-value="(val) => typeof val === 'string' && updateRuleOperator(index, val)"
         >
-          <SelectTrigger class="h-8 w-28 text-xs">
+          <SelectTrigger class="h-8 w-28 text-xs" :aria-label="`${fieldLabel} ${t('table.filter')}`">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem
-                v-for="op in getOperatorsForConstraint(getConstraint(rule.field)?.type ?? 'text')"
-                :key="op.op"
-                :value="op.op"
-              >
+              <SelectItem v-for="op in operators" :key="op.op" :value="op.op">
                 {{ t(op.labelKey) }}
               </SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
 
-        <template v-if="!isUnaryOperator(rule.operator)">
+        <template v-if="!isUnary">
           <Select
-            v-if="getConstraint(rule.field)?.type === 'select'"
+            v-if="constraintType === 'select'"
             :model-value="rule.value"
             @update:model-value="(val) => typeof val === 'string' && updateRuleValue(index, val, true)"
           >
-            <SelectTrigger class="h-8 min-w-28 flex-1 text-xs">
+            <SelectTrigger
+              class="h-8 min-w-28 flex-1 text-xs"
+              :aria-label="`${fieldLabel} ${t('table.queryBuilder.valuePlaceholder')}`"
+            >
               <SelectValue :placeholder="t('table.queryBuilder.valuePlaceholder')" />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem v-for="opt in getConstraint(rule.field)?.options ?? []" :key="opt.value" :value="opt.value">
+                <SelectItem v-for="opt in selectOptions" :key="opt.value" :value="opt.value">
                   {{ resolveLabel(opt.label) }}
                 </SelectItem>
               </SelectGroup>
@@ -223,11 +264,14 @@ function isUnaryOperator(op: string): boolean {
           </Select>
 
           <Select
-            v-else-if="getConstraint(rule.field)?.type === 'boolean'"
+            v-else-if="constraintType === 'boolean'"
             :model-value="rule.value"
             @update:model-value="(val) => typeof val === 'string' && updateRuleValue(index, val, true)"
           >
-            <SelectTrigger class="h-8 min-w-24 flex-1 text-xs">
+            <SelectTrigger
+              class="h-8 min-w-24 flex-1 text-xs"
+              :aria-label="`${fieldLabel} ${t('table.queryBuilder.valuePlaceholder')}`"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -240,14 +284,9 @@ function isUnaryOperator(op: string): boolean {
 
           <Input
             v-else
-            :type="
-              getConstraint(rule.field)?.type === 'number'
-                ? 'number'
-                : getConstraint(rule.field)?.type === 'date'
-                  ? 'date'
-                  : 'text'
-            "
+            :type="inputType"
             :model-value="rule.value"
+            :aria-label="`${fieldLabel} ${t('table.queryBuilder.valuePlaceholder')}`"
             :placeholder="t('table.queryBuilder.valuePlaceholder')"
             class="h-8 min-w-24 flex-1 text-xs"
             @update:model-value="(val) => updateRuleValue(index, String(val))"

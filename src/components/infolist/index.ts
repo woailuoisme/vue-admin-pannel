@@ -35,8 +35,6 @@ export {
   type StatusEntryMapItem,
 } from './builders'
 
-export { resolvePathValue } from '@/lib/path'
-
 export { isInfolistEntryNode } from './types'
 export type {
   BaseEntryConfig,

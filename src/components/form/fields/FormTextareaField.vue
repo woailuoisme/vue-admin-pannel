@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { clamp } from 'es-toolkit/math'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Textarea } from '@/components/ui/textarea'
 import type { TextareaFieldConfig } from '../types'
 

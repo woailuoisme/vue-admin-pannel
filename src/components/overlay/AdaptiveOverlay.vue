@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch, type Component } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import { Maximize2, Minimize2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -89,18 +89,49 @@ const bodyScrollClass = computed(() => {
   if (useMobileDrawer.value || resolved.value.scrollMode === 'body' || isFullscreen.value) {
     return 'min-h-0 flex-1 overflow-y-auto px-6 py-4'
   }
-  return 'px-6 py-4'
+  return isPageScrollDialog.value ? 'relative -z-10 px-6 py-4' : 'px-6 py-4'
 })
 
 const dialogClass = computed(() => buildDialogContentClass(resolved.value, isFullscreen.value))
 const sheetClass = computed(() => buildSheetContentClass(resolved.value, isFullscreen.value))
 
+type OverlayKind = 'dialog' | 'sheet' | 'drawer'
+
+const OVERLAY_PARTS: Record<
+  OverlayKind,
+  {
+    Header: Component
+    Title: Component
+    Description: Component
+    Footer: Component
+  }
+> = {
+  dialog: {
+    Header: DialogHeader,
+    Title: DialogTitle,
+    Description: DialogDescription,
+    Footer: DialogFooter,
+  },
+  sheet: {
+    Header: SheetHeader,
+    Title: SheetTitle,
+    Description: SheetDescription,
+    Footer: SheetFooter,
+  },
+  drawer: {
+    Header: DrawerHeader,
+    Title: DrawerTitle,
+    Description: DrawerDescription,
+    Footer: DrawerFooter,
+  },
+}
+
 const [DefineHeaderBar, ReuseHeaderBar] = createReusableTemplate<{
-  kind: 'dialog' | 'sheet' | 'drawer'
+  kind: OverlayKind
 }>()
 const [DefineBody, ReuseBody] = createReusableTemplate()
 const [DefineFooterBar, ReuseFooterBar] = createReusableTemplate<{
-  kind: 'dialog' | 'sheet' | 'drawer'
+  kind: OverlayKind
 }>()
 
 function toggleFullscreen() {
@@ -132,12 +163,16 @@ function confirmDiscard() {
   emit('close')
 }
 
-function hasActiveAlertDialog(): boolean {
-  return typeof document !== 'undefined' && Boolean(document.body.querySelector('[role="alertdialog"]'))
+/** Reka UI DismissableLayer 会将传送到 body 的外部 AlertDialog 交互与 Esc 视为底层覆盖层的外部关闭事件，需拦截放行 */
+function isDismissGuarded(): boolean {
+  return (
+    discardConfirmOpen.value ||
+    (typeof document !== 'undefined' && Boolean(document.body.querySelector('[role="alertdialog"]')))
+  )
 }
 
 function handleEscapeKeyDown(event: Event) {
-  if (discardConfirmOpen.value || hasActiveAlertDialog()) {
+  if (isDismissGuarded()) {
     event.preventDefault()
     return
   }
@@ -153,7 +188,7 @@ function handleEscapeKeyDown(event: Event) {
 }
 
 function handlePointerDownOutside(event: Event) {
-  if (discardConfirmOpen.value || hasActiveAlertDialog() || !resolved.value.closeOnClickOutside) {
+  if (isDismissGuarded() || !resolved.value.closeOnClickOutside) {
     event.preventDefault()
     return
   }
@@ -174,29 +209,23 @@ defineExpose({
 <template>
   <DefineHeaderBar v-slot="{ kind }">
     <component
-      :is="kind === 'sheet' ? SheetHeader : kind === 'drawer' ? DrawerHeader : DialogHeader"
+      :is="OVERLAY_PARTS[kind].Header"
       :class="
         cn(
           'shrink-0 border-b bg-popover px-6 py-4 text-left',
           kind !== 'drawer' && 'pr-10',
-          isPageScrollDialog && resolved.stickyHeader && 'sticky top-0 z-20',
+          isPageScrollDialog && resolved.stickyHeader && 'sticky top-0',
         )
       "
     >
       <div class="flex items-start justify-between gap-2">
         <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <component
-            :is="kind === 'sheet' ? SheetTitle : kind === 'drawer' ? DrawerTitle : DialogTitle"
-            class="flex items-center gap-2 text-base"
-          >
+          <component :is="OVERLAY_PARTS[kind].Title" class="flex items-center gap-2 text-base">
             <span class="truncate">{{ title }}</span>
             <Badge v-if="badge" variant="secondary" class="shrink-0">{{ badge }}</Badge>
           </component>
 
-          <component
-            :is="kind === 'sheet' ? SheetDescription : kind === 'drawer' ? DrawerDescription : DialogDescription"
-            :class="cn('text-xs', !description && 'sr-only')"
-          >
+          <component :is="OVERLAY_PARTS[kind].Description" :class="cn('text-xs', !description && 'sr-only')">
             {{ description || title }}
           </component>
         </div>
@@ -230,13 +259,13 @@ defineExpose({
 
   <DefineFooterBar v-slot="{ kind }">
     <component
-      :is="kind === 'sheet' ? SheetFooter : kind === 'drawer' ? DrawerFooter : DialogFooter"
+      :is="OVERLAY_PARTS[kind].Footer"
       v-if="$slots.footer"
       :class="
         cn(
           'mx-0 mt-0 mb-0 shrink-0 flex-col-reverse gap-2 border-t bg-muted px-6 py-3.5 sm:flex-row sm:justify-end',
           kind === 'dialog' && (isFullscreen ? 'rounded-none' : 'rounded-b-xl'),
-          isPageScrollDialog && resolved.stickyFooter && 'sticky bottom-0 z-20',
+          isPageScrollDialog && resolved.stickyFooter && 'sticky bottom-0',
         )
       "
     >

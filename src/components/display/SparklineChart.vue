@@ -65,20 +65,19 @@ const resolvedTone = computed<'primary' | 'success' | 'warning' | 'destructive' 
   return 'neutral'
 })
 
-const strokeColor = computed(() => {
-  switch (resolvedTone.value) {
-    case 'destructive':
-      return 'var(--destructive)'
-    case 'success':
-      return 'var(--chart-2)'
-    case 'warning':
-      return 'var(--chart-1)'
-    case 'neutral':
-      return 'var(--muted-foreground)'
-    default:
-      return 'var(--primary)'
-  }
-})
+const TONE_STYLES: Record<
+  'primary' | 'success' | 'warning' | 'destructive' | 'neutral',
+  { stroke: string; textClass: string }
+> = {
+  primary: { stroke: 'var(--primary)', textClass: 'text-primary' },
+  success: { stroke: 'var(--chart-2)', textClass: 'text-chart-2' },
+  warning: { stroke: 'var(--chart-1)', textClass: 'text-chart-1' },
+  destructive: { stroke: 'var(--destructive)', textClass: 'text-destructive' },
+  neutral: { stroke: 'var(--muted-foreground)', textClass: 'text-muted-foreground' },
+}
+
+const strokeColor = computed(() => TONE_STYLES[resolvedTone.value].stroke)
+const deltaTextClass = computed(() => TONE_STYLES[resolvedTone.value].textClass)
 
 const metrics = computed(() => {
   const pts = normalizedPoints.value
@@ -225,18 +224,7 @@ function onPointerLeave() {
       <span v-if="showLatest" class="text-xs font-medium text-foreground tabular-nums">
         {{ formattedLatest ?? latestVal.toLocaleString() }}
       </span>
-      <span
-        v-if="showDelta && deltaPercent !== null"
-        :class="
-          cn(
-            'text-xs font-medium tabular-nums',
-            resolvedTone === 'destructive' && 'text-destructive',
-            (resolvedTone === 'primary' || resolvedTone === 'success') && 'text-primary',
-            resolvedTone === 'warning' && 'text-foreground',
-            resolvedTone === 'neutral' && 'text-muted-foreground',
-          )
-        "
-      >
+      <span v-if="showDelta && deltaPercent !== null" :class="cn('text-xs font-medium tabular-nums', deltaTextClass)">
         {{ `${deltaPercent > 0 ? '+' : ''}${deltaPercent.toFixed(1)}%` }}
       </span>
     </span>

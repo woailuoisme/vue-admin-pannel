@@ -1,5 +1,6 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="TValues extends FormValues = FormValues">
 import { computed, useTemplateRef } from 'vue'
+import type { ComponentExposed } from 'vue-component-type-helpers'
 import { useI18n } from 'vue-i18n'
 import { AdaptiveOverlay, type OverlayOptions, type ResolvedOverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
@@ -31,30 +32,22 @@ const {
   badge?: string
   options?: OverlayOptions | ResolvedOverlayOptions
   operation?: FormOperation
-  // eslint-disable-next-line typescript/no-explicit-any
-  schema: readonly FormSchemaInput<any>[]
+  schema: readonly FormSchemaInput<TValues>[]
   validationSchema?: z.ZodType<unknown>
-  defaultValues?: FormValues
+  defaultValues?: TValues
   submitLabel?: string
   busy?: boolean
-  onSubmit: (values: FormValues) => Promise<void> | void
+  onSubmit: (values: TValues) => Promise<void> | void
 }>()
 
 const { t } = useI18n()
 
-const formRef = useTemplateRef<{
-  submit: () => Promise<void>
-  reset: (next?: FormValues) => void
-  setFieldValue: (name: string, val: unknown) => void
-  isDirty: boolean
-  isSubmitting: boolean
-  hasActiveUploads: boolean
-  values: FormValues
-}>('schemaFormRef')
+type SchemaFormExposed = ComponentExposed<typeof SchemaForm<TValues>>
+const formRef = useTemplateRef<SchemaFormExposed>('schemaFormRef')
 
 defineExpose({
   submit: () => formRef.value?.submit(),
-  reset: (next?: FormValues) => formRef.value?.reset(next),
+  reset: (next?: TValues) => formRef.value?.reset(next),
   setFieldValue: (name: string, val: unknown) => formRef.value?.setFieldValue(name, val),
   values: computed(() => formRef.value?.values),
 })

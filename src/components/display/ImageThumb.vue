@@ -41,8 +41,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const SHAPE_CLASSES = IMAGE_SHAPE_CLASSES
-
 const SIZE_CLASSES: Record<ImageDisplaySize, string> = {
   sm: 'h-6',
   default: 'h-8',
@@ -74,7 +72,7 @@ const containerClass = computed(() =>
     'group/thumb relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border/60 bg-muted select-none',
     SIZE_CLASSES[size],
     ASPECT_CLASSES[aspect],
-    SHAPE_CLASSES[shape],
+    IMAGE_SHAPE_CLASSES[shape],
     ring && 'ring-2 ring-background',
     interactive &&
       'cursor-zoom-in transition-transform duration-150 hover:z-10 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

@@ -63,17 +63,22 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     },
   }
 
+  const validateModeValidators: Record<
+    FormValidateMode,
+    Partial<Record<'onChange' | 'onBlur', FormValidateOrFn<TValues>>>
+  > = {
+    change: { onChange: dynamicStandardSchema },
+    blur: { onBlur: dynamicStandardSchema },
+    submit: {},
+  }
+
   const form = useForm({
     defaultValues: initialDefaults,
     ...(options.schema !== undefined
       ? {
           validators: {
             onSubmit: dynamicStandardSchema,
-            ...(validateOn === 'change'
-              ? { onChange: dynamicStandardSchema }
-              : validateOn === 'blur'
-                ? { onBlur: dynamicStandardSchema }
-                : {}),
+            ...validateModeValidators[validateOn],
           },
         }
       : {}),
@@ -240,6 +245,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     hasActiveUploads,
     requiredFieldPaths,
     serverErrors: readonly(serverErrors),
+    structureErrors: readonly(structureErrors),
     submitError: readonly(submitError),
     setFieldValue,
     clearFieldError,

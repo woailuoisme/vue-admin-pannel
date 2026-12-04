@@ -33,6 +33,11 @@ export class Stat {
     return this
   }
 
+  maximumFractionDigits(digits: number): this {
+    this.config.maximumFractionDigits = digits
+    return this
+  }
+
   badge(label: string, variant?: BadgeVariants['variant']): this
   badge(config: StatBadgeConfig): this
   badge(labelOrCfg: string | StatBadgeConfig, variant?: BadgeVariants['variant']): this {

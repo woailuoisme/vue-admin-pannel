@@ -3,11 +3,11 @@ import { computed, onScopeDispose, shallowRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
 import { Activity, AlertCircle, Cpu, DollarSign, RefreshCw, Users } from '@lucide/vue'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { notify } from '@/components/notification'
 import { Button } from '@/components/ui/button'
 import type { ChartConfig } from '@/components/ui/chart'
-import { Label } from '@/components/ui/label'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -20,6 +20,7 @@ import {
 } from '@/components/widget'
 import { extractErrorMessage } from '@/lib/api-error'
 import { formatNumber } from '@/lib/format'
+import { createEnumSetter } from '@/lib/reactive'
 import { fetchShowcaseMetrics } from '../api'
 import { showcaseKeys } from '../keys'
 
@@ -33,15 +34,15 @@ const trafficFilters = shallowRef<WidgetFilterValues>({
 })
 const channelChartType = shallowRef<'donut' | 'pie' | 'horizontal-bar' | 'bar'>('donut')
 
-const refreshSeq = shallowRef(0)
+let refreshSeq = 0
 let isMounted = true
 onScopeDispose(() => {
   isMounted = false
 })
 
 const { data, isPending, error, refetch } = useQuery({
-  queryKey: computed(() => showcaseKeys.metrics(refreshSeq.value)),
-  queryFn: ({ signal }) => fetchShowcaseMetrics(refreshSeq.value, signal),
+  queryKey: showcaseKeys.metrics(),
+  queryFn: ({ signal }) => fetchShowcaseMetrics(refreshSeq, signal),
 })
 
 const { isFetching: isSimulatingSlowQuery, refetch: triggerSlowQuery } = useQuery({
@@ -186,7 +187,7 @@ const curveMode = computed<ChartCurveMode>(() => {
 })
 
 async function refreshMetrics(silent = false) {
-  refreshSeq.value += 1
+  refreshSeq += 1
   const result = await refetch()
   if (result.error) {
     if (!silent) {
@@ -207,17 +208,13 @@ async function handleSilentPollingRefresh() {
   await refreshMetrics(true)
 }
 
-function onTrafficTypeChange(val: string) {
-  if (val === 'area' || val === 'stacked-area' || val === 'line' || val === 'bar' || val === 'stacked-bar') {
-    trafficChartType.value = val
-  }
-}
+const onTrafficTypeChange = createEnumSetter(['area', 'stacked-area', 'line', 'bar', 'stacked-bar'], (val) => {
+  trafficChartType.value = val
+})
 
-function onChannelTypeChange(val: string) {
-  if (val === 'donut' || val === 'pie' || val === 'horizontal-bar' || val === 'bar') {
-    channelChartType.value = val
-  }
-}
+const onChannelTypeChange = createEnumSetter(['donut', 'pie', 'horizontal-bar', 'bar'], (val) => {
+  channelChartType.value = val
+})
 </script>
 
 <template>
@@ -228,22 +225,22 @@ function onChannelTypeChange(val: string) {
     >
       <template #actions>
         <div class="flex flex-wrap items-center gap-4">
-          <div class="flex items-center gap-2">
+          <Field orientation="horizontal" class="w-auto gap-2">
             <Switch
               id="showcase-widget-loading"
               :model-value="loading"
               @update:model-value="loading = Boolean($event)"
             />
-            <Label for="showcase-widget-loading" class="cursor-pointer text-sm"> 模拟加载骨架 </Label>
-          </div>
-          <div class="flex items-center gap-2">
+            <FieldLabel for="showcase-widget-loading" class="cursor-pointer text-sm"> 模拟加载骨架 </FieldLabel>
+          </Field>
+          <Field orientation="horizontal" class="w-auto gap-2">
             <Switch
               id="showcase-widget-polling"
               :model-value="pollingEnabled"
               @update:model-value="pollingEnabled = Boolean($event)"
             />
-            <Label for="showcase-widget-polling" class="cursor-pointer text-sm"> 5 秒自动轮询 </Label>
-          </div>
+            <FieldLabel for="showcase-widget-polling" class="cursor-pointer text-sm"> 5 秒自动轮询 </FieldLabel>
+          </Field>
           <Button
             type="button"
             variant="outline"

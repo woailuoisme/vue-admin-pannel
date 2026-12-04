@@ -13,7 +13,7 @@ import {
 } from '@/components/action'
 import { FormOverlay, type FormValues } from '@/components/form'
 import { resolveOverlayOptions } from '@/components/overlay'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import {
   ActionsColumn,
   DataTableRoot,
@@ -236,7 +236,7 @@ const bulk = useBulkActions({
   },
 })
 
-const tabs = computed(() => PRODUCT_STATUS_CATALOG.toTabs('status', () => t('products.tabs.all')))
+const tabs = PRODUCT_STATUS_CATALOG.toTabs('status', () => t('products.tabs.all'))
 
 const filters = computed(() => [
   SelectFilter.make('categoryId')

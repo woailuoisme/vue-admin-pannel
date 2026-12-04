@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { Layers, LocateFixed, Palette, Ruler, Search, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from 'cn'
+import { createEnumSetter } from '@/lib/reactive'
 import type { LngLatTuple, MapLayerToggleItem, MapThemePreset } from './types'
 import { tryUseMapContext } from './useMapContext'
 
@@ -43,6 +46,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const layerSwitchPrefix = useId()
 const mapContext = tryUseMapContext()
 
 const THEME_PRESETS: readonly MapThemePreset[] = ['auto', 'positron', 'dark-matter', 'voyager', 'osm-raster']
@@ -51,13 +55,10 @@ const currentPreset = computed(() => mapContext?.activePreset.value ?? 'auto')
 const isMeasuring = computed(() => mapContext?.measuring.value ?? false)
 const visibleLayerCount = computed(() => layers.filter((l) => l.visible).length)
 
-function selectPreset(preset: unknown) {
-  if (typeof preset !== 'string') return
-  const target = THEME_PRESETS.find((item) => item === preset)
-  if (!target) return
+const selectPreset = createEnumSetter(THEME_PRESETS, (target) => {
   mapContext?.setPreset(target)
   emit('presetChange', target)
-}
+})
 
 function handleFitClick() {
   if (mapContext && fitTargets.length > 0) {
@@ -96,32 +97,34 @@ function handleFitClick() {
     </InputGroup>
 
     <!-- 一键拟合视野 -->
-    <Button
-      v-if="showFitBounds"
-      type="button"
-      size="sm"
-      variant="ghost"
-      class="px-2 text-xs"
-      :title="t('map.fitBounds')"
-      @click="handleFitClick"
-    >
-      <LocateFixed data-icon="inline-start" />
-      <span class="hidden @[520px]:inline">{{ t('map.fitBounds') }}</span>
-    </Button>
+    <SafeTooltip v-if="showFitBounds" :content="t('map.fitBounds')">
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        class="px-2 text-xs"
+        :aria-label="t('map.fitBounds')"
+        @click="handleFitClick"
+      >
+        <LocateFixed data-icon="inline-start" />
+        <span class="hidden @[520px]:inline">{{ t('map.fitBounds') }}</span>
+      </Button>
+    </SafeTooltip>
 
     <!-- 交互测距 -->
-    <Button
-      v-if="showMeasure && mapContext"
-      type="button"
-      size="sm"
-      :variant="isMeasuring ? 'secondary' : 'ghost'"
-      class="px-2 text-xs"
-      :title="t('map.measure')"
-      @click="mapContext.toggleMeasure()"
-    >
-      <Ruler data-icon="inline-start" />
-      <span class="hidden @[600px]:inline">{{ t('map.measure') }}</span>
-    </Button>
+    <SafeTooltip v-if="showMeasure && mapContext" :content="t('map.measure')">
+      <Button
+        type="button"
+        size="sm"
+        :variant="isMeasuring ? 'secondary' : 'ghost'"
+        class="px-2 text-xs"
+        :aria-label="t('map.measure')"
+        @click="mapContext.toggleMeasure()"
+      >
+        <Ruler data-icon="inline-start" />
+        <span class="hidden @[600px]:inline">{{ t('map.measure') }}</span>
+      </Button>
+    </SafeTooltip>
 
     <!-- 图层管理开关 -->
     <Popover v-if="layers.length > 0">
@@ -137,8 +140,16 @@ function handleFitClick() {
       <PopoverContent align="end" class="w-56 p-3">
         <div class="flex flex-col gap-2.5">
           <p class="text-xs font-semibold text-muted-foreground">{{ t('map.layerControl') }}</p>
-          <div v-for="layer in layers" :key="layer.id" class="flex items-center justify-between gap-2">
-            <div class="flex min-w-0 items-center gap-2">
+          <Field
+            v-for="layer in layers"
+            :key="layer.id"
+            orientation="horizontal"
+            class="items-center justify-between gap-2"
+          >
+            <FieldLabel
+              :for="`${layerSwitchPrefix}-${layer.id}`"
+              class="flex min-w-0 cursor-pointer items-center gap-2"
+            >
               <span
                 v-if="layer.color"
                 class="size-2.5 shrink-0 rounded-full"
@@ -148,12 +159,13 @@ function handleFitClick() {
               <span v-if="layer.count !== undefined" class="text-[11px] text-muted-foreground tabular-nums">
                 ({{ layer.count }})
               </span>
-            </div>
+            </FieldLabel>
             <Switch
+              :id="`${layerSwitchPrefix}-${layer.id}`"
               :model-value="layer.visible"
               @update:model-value="(val) => emit('toggleLayer', layer.id, Boolean(val))"
             />
-          </div>
+          </Field>
         </div>
       </PopoverContent>
     </Popover>

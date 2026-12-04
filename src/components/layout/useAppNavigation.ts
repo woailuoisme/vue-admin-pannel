@@ -1,13 +1,12 @@
-import { computed, getCurrentInstance, inject, watch } from 'vue'
-import { ABILITY_TOKEN } from '@casl/vue'
+import { computed, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import type { ResourceMetaEntry } from '@/lib/resource-meta'
 import { appNavigation } from '@/navigation'
-import { appAbility, checkAbilityCan } from '@/plugins/casl'
+import { checkAbilityCan, useCurrentAbility } from '@/plugins/casl'
 import { appResources } from '@/resources'
-import type { AppAbility, PermissionSubjectName, ResourceAction } from '@/types/permission'
+import type { PermissionSubjectName, ResourceAction } from '@/types/permission'
 import {
   collectActiveAncestorIds,
   findNavBreadcrumbTrail,
@@ -43,7 +42,7 @@ export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNa
   const schema = opts.schema ?? appNavigation
   const resources = opts.resources ?? appResources
 
-  const ability = (getCurrentInstance() ? inject<AppAbility | null>(ABILITY_TOKEN, null) : null) ?? appAbility
+  const ability = useCurrentAbility()
   const can: NavPermissionChecker =
     opts.can ??
     ((resource: string, action: ResourceAction) => checkAbilityCan(ability, action, resource as PermissionSubjectName))
@@ -54,10 +53,11 @@ export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNa
 
   const allNavItems = computed<NavFlatLeafItem[]>(() => flattenNavLeafItems(navGroups.value, extraRoutes.value))
 
-  const detailTitle = computed(() => {
+  const detailTitle = computed<string | undefined>(() => {
     const rawId = (route.params as Record<string, unknown>).id
-    if (typeof rawId === 'string' && rawId) return rawId
-    return t('actions.view')
+    if (typeof rawId === 'string' && rawId.trim()) return rawId.trim()
+    const isDetailRoute = route.matched?.some((record) => /\/:id(?:[/?*+]|$)/.test(record.path)) ?? false
+    return isDetailRoute ? t('actions.view') : undefined
   })
 
   const breadcrumbs = computed<NavBreadcrumbItem[]>(() =>

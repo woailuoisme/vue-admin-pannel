@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { normalizeDisplayImages } from '@/components/display'
-import { escapeCsvCell } from '@/lib/csv'
+import { escapeCsvCell, downloadCsvText } from '@/lib/csv'
 import { toAlternateArrayPaths } from '@/lib/form-errors'
 import { http } from '@/lib/http'
-import { resolveUploadEndpoint, sanitizeLinkUrl, sanitizeUploadedUrl } from '@/lib/upload'
+import { resolveUploadEndpoint } from '@/lib/upload'
+import { sanitizeLinkUrl, sanitizeUploadedUrl } from '@/lib/url'
 import enUS from '@/locales/en-US'
 import zhCN from '@/locales/zh-CN'
+import { resolveSafeRedirect } from '@/router/permission'
 
 function collectLeafKeys(node: unknown, prefix = ''): string[] {
   if (typeof node !== 'object' || node === null) {
@@ -78,5 +80,33 @@ describe('Core lib security, error handling, and locale parity', () => {
       { src: '/uploads/banner.png', alt: '' },
       { src: 'https://cdn.example.com/a.webp', alt: 'Banner' },
     ])
+  })
+
+  it('hardens resolveSafeRedirect against control chars, backslashes, and /login loops', () => {
+    expect(resolveSafeRedirect('/orders?page=2')).toBe('/orders?page=2')
+    expect(resolveSafeRedirect('/\t/evil.com')).toBe('/')
+    expect(resolveSafeRedirect('/\\evil.com')).toBe('/')
+    expect(resolveSafeRedirect('/login?redirect=/orders')).toBe('/')
+    expect(resolveSafeRedirect('/login#hash')).toBe('/')
+  })
+
+  it('defers URL.revokeObjectURL during CSV downloads to support Safari cancellation', () => {
+    vi.useFakeTimers()
+    try {
+      const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-csv')
+      const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+      downloadCsvText('report.csv', 'a,b\n1,2')
+      expect(createSpy).toHaveBeenCalledTimes(1)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      expect(revokeSpy).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(1000)
+      expect(revokeSpy).toHaveBeenCalledWith('blob:mock-csv')
+    } finally {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    }
   })
 })

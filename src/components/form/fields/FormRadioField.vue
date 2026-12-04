@@ -4,16 +4,18 @@ import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { cn } from 'cn'
 import type { FormValues, RadioFieldConfig } from '../types'
-import { useSelectOptions } from './useSelectOptions'
+import { useSelectOptions } from '../composables/useSelectOptions'
 
 const {
   id,
+  labelId = undefined,
   values,
   config,
   disabled = false,
   invalid = false,
 } = defineProps<{
   id: string
+  labelId?: string
   values: FormValues
   config: RadioFieldConfig
   disabled?: boolean
@@ -58,6 +60,7 @@ function onUpdate(val: unknown) {
       :id="id"
       :model-value="currentStringValue"
       :disabled="disabled"
+      :aria-labelledby="labelId"
       :aria-invalid="invalid ? true : undefined"
       :class="containerClass"
       @update:model-value="onUpdate"
@@ -82,15 +85,15 @@ function onUpdate(val: unknown) {
           :aria-invalid="invalid ? true : undefined"
           class="mt-0.5"
         />
-        <div class="flex min-w-0 flex-col gap-0.5">
-          <div class="flex items-center gap-1.5">
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <span class="flex items-center gap-1.5">
             <component :is="opt.icon" v-if="opt.icon" class="size-4 text-muted-foreground" />
             <span class="text-sm font-medium leading-tight">{{ opt.label }}</span>
-          </div>
+          </span>
           <span v-if="opt.description" class="text-xs text-muted-foreground">
             {{ opt.description }}
           </span>
-        </div>
+        </span>
       </label>
     </RadioGroup>
   </div>

@@ -2,7 +2,7 @@
 import { computed, useId } from 'vue'
 import { VLayerMaplibreGeojson } from '@geoql/v-maplibre'
 import type { GeoJSONSourceSpecification, LayerSpecification } from 'maplibre-gl'
-import { MAP_TONE_HEX } from './geo'
+import { MAP_CONTRAST_LIGHT_HEX, MAP_HEATMAP_COLOR_RAMP, MAP_TONE_HEX } from './geo'
 import type { LngLatTuple, MapGeoJsonRenderMode } from './types'
 
 export interface MapGeoJsonLayerProps {
@@ -78,21 +78,7 @@ const layerSpec = computed<LayerSpecification>(() => {
         'heatmap-intensity': heatmapIntensity,
         'heatmap-radius': heatmapRadius,
         'heatmap-opacity': Math.min(1, Math.max(0.25, opacity + 0.45)),
-        'heatmap-color': [
-          'interpolate',
-          ['linear'],
-          ['heatmap-density'],
-          0,
-          'rgba(14,165,233,0)',
-          0.25,
-          'rgba(56,189,248,0.45)',
-          0.5,
-          'rgba(14,165,233,0.7)',
-          0.75,
-          'rgba(245,158,11,0.85)',
-          1,
-          'rgba(239,68,68,0.95)',
-        ],
+        'heatmap-color': [...MAP_HEATMAP_COLOR_RAMP],
       },
       'heatmap',
     )
@@ -116,7 +102,7 @@ const layerSpec = computed<LayerSpecification>(() => {
       {
         'circle-color': color,
         'circle-radius': circleRadius,
-        'circle-stroke-color': '#ffffff',
+        'circle-stroke-color': MAP_CONTRAST_LIGHT_HEX,
         'circle-stroke-width': 1.5,
         'circle-opacity': Math.min(1, opacity + 0.55),
       },

@@ -1,19 +1,19 @@
 import {
-  getCurrentInstance,
-  inject,
+  computed,
   onScopeDispose,
   shallowReadonly,
   shallowRef,
+  toValue,
   watch,
   type Component,
+  type MaybeRefOrGetter,
   type ShallowRef,
 } from 'vue'
-import { ABILITY_TOKEN } from '@casl/vue'
 import { useAsyncDebouncer } from '@tanstack/vue-pacer'
 import type { GlobalSearchNormalizedItem, ResourceMetaEntry } from '@/lib/resource-meta'
-import { appAbility, checkAbilityCan } from '@/plugins/casl'
+import { checkAbilityCan, useCurrentAbility } from '@/plugins/casl'
 import { appResources } from '@/resources'
-import type { AppAbility, PermissionSubjectName } from '@/types/permission'
+import type { PermissionSubjectName } from '@/types/permission'
 
 export interface GlobalSearchItemResult {
   id: string
@@ -32,7 +32,7 @@ export interface GlobalSearchGroupResult {
 }
 
 export interface UseGlobalSearchOptions {
-  resources?: readonly ResourceMetaEntry[]
+  resources?: MaybeRefOrGetter<readonly ResourceMetaEntry[]>
   canList?: (subject: string) => boolean
 }
 
@@ -40,8 +40,8 @@ export interface UseGlobalSearchOptions {
  * 基于轻量 ResourceMeta 注册表与 CASL 权限自动聚合可检索域，结合 Vue Pacer + AbortController 实现 ⌘K 并行检索
  */
 export function useGlobalSearch(options: UseGlobalSearchOptions = {}) {
-  const resources = options.resources ?? appResources
-  const ability = (getCurrentInstance() ? inject<AppAbility | null>(ABILITY_TOKEN, null) : null) ?? appAbility
+  const resolvedResources = computed(() => toValue(options.resources) ?? appResources)
+  const ability = useCurrentAbility()
   const canList =
     options.canList ?? ((subject: string) => checkAbilityCan(ability, 'list', subject as PermissionSubjectName))
 
@@ -64,7 +64,7 @@ export function useGlobalSearch(options: UseGlobalSearchOptions = {}) {
         return []
       }
 
-      const searchable = resources.filter((res) => Boolean(res.globalSearch) && canList(res.name))
+      const searchable = resolvedResources.value.filter((res) => Boolean(res.globalSearch) && canList(res.name))
       if (searchable.length === 0) {
         groups.value = []
         return []
@@ -125,7 +125,7 @@ export function useGlobalSearch(options: UseGlobalSearchOptions = {}) {
     }),
   )
 
-  watch(keyword, (next) => {
+  watch([keyword, resolvedResources], ([next]) => {
     if (!next.trim()) {
       searchDebouncer.cancel()
       abortInFlight()

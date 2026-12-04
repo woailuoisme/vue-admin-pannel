@@ -1,4 +1,4 @@
-import { toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { queryOptions } from '@tanstack/vue-query'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { http } from '@/lib/http'
@@ -55,14 +55,7 @@ export interface PatchOrderPayload {
   notes?: string | null
 }
 
-const baseOrderKeys = createResourceKeys('orders')
-
-export const ordersKeys = {
-  all: baseOrderKeys.all,
-  lists: baseOrderKeys.lists,
-  list: baseOrderKeys.list,
-  detail: (id: string) => ['orders', 'detail', id] as const,
-}
+export const ordersKeys = createResourceKeys('orders')
 
 export function fetchOrders(params: ListQueryParams, signal?: AbortSignal) {
   return http.get<PaginatedResponse<OrderListItem>>('/orders', {
@@ -91,13 +84,11 @@ export const ordersQueries = {
   detail: (
     id: MaybeRefOrGetter<string | null | undefined>,
     extra?: { staleTime?: number; enabled?: MaybeRefOrGetter<boolean> },
-  ) => {
-    const resolvedId = toValue(id) ?? ''
-    return queryOptions({
-      queryKey: ordersKeys.detail(resolvedId),
-      queryFn: ({ signal }) => fetchOrder(resolvedId, signal),
-      enabled: () => Boolean(resolvedId) && (extra?.enabled === undefined || Boolean(toValue(extra.enabled))),
+  ) =>
+    queryOptions({
+      queryKey: computed(() => ordersKeys.detail(toValue(id) ?? '')),
+      queryFn: ({ signal }) => fetchOrder(toValue(id) ?? '', signal),
+      enabled: () => Boolean(toValue(id)) && (extra?.enabled === undefined || Boolean(toValue(extra.enabled))),
       ...(extra?.staleTime !== undefined ? { staleTime: extra.staleTime } : {}),
-    })
-  },
+    }),
 }

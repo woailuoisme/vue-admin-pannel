@@ -2,7 +2,9 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
-import { resolveGridColumnsClass, resolveLabel } from '@/lib/layout-grid'
+import { Card, CardContent } from '@/components/ui/card'
+import { resolveGridColumnsClass } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { resolvePathValue } from '@/lib/path'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from 'cn'
@@ -11,6 +13,7 @@ import InfolistRecordScope from './InfolistRecordScope.vue'
 import {
   isInfolistEntryNode,
   type InfolistEntryConfig,
+  type InfolistNode,
   type RepeatableEntryConfig,
   type RepeatableTableColumn,
 } from '../types'
@@ -45,9 +48,25 @@ const emptyText = computed(() => resolveLabel(config.emptyText) || t('table.empt
 const shellProps = computed(() => resolveEntryShellProps(config, record, value, hideLabel))
 const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? 2))
 
-const tableEntries = computed<InfolistEntryConfig[]>(() =>
-  config.schema.filter((node): node is InfolistEntryConfig => isInfolistEntryNode(node)),
-)
+function flattenInfolistEntries(nodes: readonly InfolistNode[]): InfolistEntryConfig[] {
+  const result: InfolistEntryConfig[] = []
+  for (const node of nodes) {
+    if (isInfolistEntryNode(node)) {
+      result.push(node)
+      continue
+    }
+    if ('children' in node && Array.isArray(node.children)) {
+      result.push(...flattenInfolistEntries(node.children as readonly InfolistNode[]))
+    } else if (node.kind === 'tabs' && 'tabs' in node && Array.isArray(node.tabs)) {
+      for (const tab of node.tabs) {
+        result.push(...flattenInfolistEntries(tab.children as readonly InfolistNode[]))
+      }
+    }
+  }
+  return result
+}
+
+const tableEntries = computed<InfolistEntryConfig[]>(() => flattenInfolistEntries(config.schema))
 
 const tableEntryMap = computed(() => new Map(tableEntries.value.map((entry) => [entry.name, entry] as const)))
 
@@ -120,20 +139,18 @@ function formatFallbackCell(item: Record<string, unknown>, key: string): string 
 
       <div v-else class="@container">
         <div :class="cn('grid gap-3', gridClass)">
-          <div
-            v-for="(item, rowIdx) in items"
-            :key="String(item.id ?? rowIdx)"
-            class="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3"
-          >
-            <InfolistRecordScope :record="item">
-              <InfolistNodeRenderer
-                v-for="(child, idx) in config.schema"
-                :key="child.key ?? idx"
-                :node="child"
-                :record="item"
-              />
-            </InfolistRecordScope>
-          </div>
+          <Card v-for="(item, rowIdx) in items" :key="String(item.id ?? rowIdx)" size="sm" class="bg-muted/20">
+            <CardContent class="flex flex-col gap-3">
+              <InfolistRecordScope :record="item">
+                <InfolistNodeRenderer
+                  v-for="(child, idx) in config.schema"
+                  :key="child.key ?? idx"
+                  :node="child"
+                  :record="item"
+                />
+              </InfolistRecordScope>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

@@ -5,7 +5,7 @@ import { VisChordDiagram, VisSingleContainer } from '@unovis/vue'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
 import { cn } from 'cn'
 import type { RelationGraphData } from './types'
-import { collectGroups, fieldOf, positiveLinkValue, resolveRelationColor, useRelationGraph } from './utils'
+import { collectGroups, fieldOf, resolveRelationColor, useRelationGraph } from './utils'
 
 const {
   data,
@@ -13,6 +13,7 @@ const {
   nodeLevels = undefined,
   nodeLabelKey = 'label',
   nodeGroupKey = 'group',
+  nodeValueKey = 'value',
   linkValueKey = 'value',
   linkOpacity = 55,
   heightClass = 'h-96',
@@ -22,6 +23,7 @@ const {
   nodeLevels?: string[]
   nodeLabelKey?: string
   nodeGroupKey?: string
+  nodeValueKey?: string
   linkValueKey?: string
   linkOpacity?: number
   heightClass?: string
@@ -31,14 +33,17 @@ const {
   chartData,
   labelOf: leafLabelOf,
   nodeColor: leafNodeColor,
-  linkSourceColor,
+  linkColor,
+  linkValue,
   createTooltip,
 } = useRelationGraph({
   getData: () => data,
   getConfig: () => config,
   getNodeLabelKey: () => nodeLabelKey,
   getNodeGroupKey: () => nodeGroupKey,
-  getNodeValueKey: () => linkValueKey,
+  getNodeValueKey: () => nodeValueKey,
+  getLinkValueKey: () => linkValueKey,
+  getLinkOpacity: () => linkOpacity,
 })
 
 const hierarchyKeys = computed(() => {
@@ -67,14 +72,6 @@ function nodeColor(datum: unknown): string {
     return resolveRelationColor(config, null, 0)
   }
   return leafNodeColor(datum)
-}
-
-function linkColor(link: unknown): string {
-  return linkSourceColor(link, linkOpacity)
-}
-
-function linkValue(link: unknown): number {
-  return positiveLinkValue(link, linkValueKey)
 }
 
 const tooltipTriggers = createTooltip(ChordDiagram.selectors.node)

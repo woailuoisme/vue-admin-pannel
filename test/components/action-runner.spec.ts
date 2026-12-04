@@ -361,4 +361,111 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     expect(runner.modalOpen.value).toBe(false)
     wrapper.unmount()
   })
+
+  it('updates confirm/modal copy reactively on locale change and preserves last snapshot while closing', async () => {
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const confirmAction = Action.make<DemoRecord>('archive')
+      .label(() => i18n.global.t('actions.confirm'))
+      .requiresConfirmation()
+      .confirmTitle((ctx) => `${i18n.global.t('actions.confirmAction')}: ${ctx.name}`)
+      .handler(vi.fn<() => void>())
+
+    const modalAction = Action.make<DemoRecord>('edit')
+      .label('Edit')
+      .modal({
+        title: () => i18n.global.t('actions.edit'),
+        submitLabel: () => i18n.global.t('actions.save'),
+        schema: [TextInput.make('name').label('Name')],
+      })
+      .handler(vi.fn<() => void>())
+
+    let runner!: ReturnType<typeof useActionRunner<DemoRecord>>
+    const Host = defineComponent({
+      components: { ActionModalHost },
+      setup() {
+        runner = useActionRunner<DemoRecord>()
+        return { runner }
+      },
+      template: '<ActionModalHost :runner="runner" />',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n, router] },
+    })
+
+    const record: DemoRecord = { id: '1', name: 'Alpha', locked: false }
+    await runner.trigger(confirmAction, record)
+    await flushPromises()
+    expect(document.body.textContent).toContain('确认执行操作: Alpha')
+
+    i18n.global.locale.value = 'en-US'
+    await flushPromises()
+    expect(document.body.textContent).toContain('Confirm Action: Alpha')
+
+    // Closing confirm retains last snapshot title on ConfirmDialog prop (no empty flash)
+    runner.confirmOpen.value = false
+    await flushPromises()
+    const confirmDialog = wrapper.findComponent({ name: 'ConfirmDialog' })
+    expect(confirmDialog.props('title')).toBe('Confirm Action: Alpha')
+
+    i18n.global.locale.value = 'zh-CN'
+    await runner.trigger(modalAction, record)
+    await flushPromises()
+    expect(document.body.textContent).toContain('编辑')
+    expect(document.body.textContent).toContain('保存')
+
+    i18n.global.locale.value = 'en-US'
+    await flushPromises()
+    expect(document.body.textContent).toContain('Edit')
+    expect(document.body.textContent).toContain('Save')
+
+    runner.modalOpen.value = false
+    await flushPromises()
+    const formOverlay = wrapper.findComponent({ name: 'FormOverlay' })
+    expect(formOverlay.props('title')).toBe('Edit')
+    wrapper.unmount()
+  })
+
+  it('renders grouped regular and destructive dropdown actions with separator and clean router links', async () => {
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const actions: Action<DemoRecord>[] = [
+      Action.make<DemoRecord>('detail')
+        .label('详情页')
+        .grouped()
+        .to((ctx) => `/items/${ctx.id}`),
+      Action.make<DemoRecord>('remove').label('移除').grouped().variant('destructive').handler(vi.fn<() => void>()),
+    ]
+
+    const record: DemoRecord = { id: '88', name: 'Row 88', locked: false }
+    const Host = defineComponent({
+      components: { ActionGroup },
+      setup() {
+        return { actions, record }
+      },
+      template: '<ActionGroup :actions="actions" :context="record" />',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n, router] },
+    })
+
+    const trigger = wrapper.find('button')
+    await trigger.trigger('pointerdown', { button: 0 })
+    await trigger.trigger('click')
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-slot="dropdown-menu-separator"]')).toBeTruthy()
+    const link = document.body.querySelector('a[href="/items/88"]') as HTMLElement | null
+    expect(link).toBeTruthy()
+    expect(link?.className).not.toContain('gap-2')
+    wrapper.unmount()
+  })
 })

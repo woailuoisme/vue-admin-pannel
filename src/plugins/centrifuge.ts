@@ -166,13 +166,16 @@ export function setRealtimeEndpointOverride(url: string | null): void {
   endpointOverride.value = url?.trim() || null
   const next = resolveCentrifugeEndpoint()
   configuredEndpoint.value = next
-  if (client && activeClientEndpoint !== next) {
+  const hadClient = Boolean(client && activeClientEndpoint !== next)
+  if (hadClient) {
     teardownClient()
   }
   if (!next) {
     connectionState.value = 'idle'
   }
-  clientEpoch.value += 1
+  if (!hadClient) {
+    clientEpoch.value += 1
+  }
 }
 
 export function isRealtimeConfigured(): boolean {
@@ -341,7 +344,7 @@ if (import.meta.hot) {
   })
 }
 
-const readonlyRealtimeState = {
+export const realtimeState = {
   connectionState: shallowReadonly(connectionState) as Readonly<ShallowRef<RealtimeConnectionState>>,
   clientError: shallowReadonly(clientError) as Readonly<ShallowRef<string | null>>,
   clientId: shallowReadonly(clientId) as Readonly<ShallowRef<string | null>>,
@@ -350,7 +353,3 @@ const readonlyRealtimeState = {
   configuredEndpoint: shallowReadonly(configuredEndpoint) as Readonly<ShallowRef<string | null>>,
   clientEpoch: shallowReadonly(clientEpoch) as Readonly<ShallowRef<number>>,
 } as const
-
-export function useRealtimeState() {
-  return readonlyRealtimeState
-}

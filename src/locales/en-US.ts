@@ -1059,4 +1059,8 @@ export default {
     restored: 'Connection restored',
     refreshNow: 'Refresh now',
   },
+  display: {
+    moreTags: 'View {count} more tags',
+    ratingAria: '{value} out of {max} stars',
+  },
 } as const

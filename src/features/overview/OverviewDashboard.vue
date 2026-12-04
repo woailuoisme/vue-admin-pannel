@@ -3,10 +3,11 @@ import { computed, shallowRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { Activity, CheckCircle2, DollarSign, Package, ShoppingBag, Users } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Stat, StatsOverviewWidget } from '@/components/widget'
 import { formatCurrencyCents } from '@/lib/format'
+import { createEnumSetter } from '@/lib/reactive'
 import { fetchOverview, type OverviewCategoryItem, type OverviewRange, type OverviewTrendPoint } from './api'
 import { overviewKeys } from './keys'
 import OverviewChartsSection from './OverviewChartsSection.vue'
@@ -75,11 +76,9 @@ const stats = computed<Stat[]>(() => {
   ]
 })
 
-function onRangeChange(val: unknown) {
-  if (val === '7d' || val === '30d' || val === '90d') {
-    range.value = val
-  }
-}
+const onRangeChange = createEnumSetter<OverviewRange>(['7d', '30d', '90d'], (val) => {
+  range.value = val
+})
 
 async function handleOverviewRefresh() {
   await refetch()
@@ -117,7 +116,6 @@ async function handleOverviewRefresh() {
       :loading="isPending"
       :error="error"
       :on-refresh="handleOverviewRefresh"
-      @retry="handleOverviewRefresh"
     />
 
     <OverviewFulfillmentMapCard />

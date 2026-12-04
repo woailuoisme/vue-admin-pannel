@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, useId, useTemplateRef, watch, type ShallowRef } from 'vue'
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, FileSpreadsheet, Upload } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { ErrorAlert } from '@/components/feedback'
@@ -9,19 +9,12 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Field, FieldDescription, FieldTitle } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldTitle } from '@/components/ui/field'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import {
-  Stepper,
-  StepperIndicator,
-  StepperItem,
-  StepperSeparator,
-  StepperTitle,
-  StepperTrigger,
-} from '@/components/ui/stepper'
+import { StepTimeline, type StepTimelineItem, type StepTimelineStatus } from '@/components/stepper'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { extractErrorMessage } from '@/lib/api-error'
@@ -43,6 +36,16 @@ const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
 const dragActive = shallowRef(false)
 const downloadingTemplate = shallowRef(false)
 const downloadingFailures = shallowRef(false)
+let downloadAbortController: AbortController | null = null
+
+function abortInFlightDownload() {
+  if (downloadAbortController) {
+    downloadAbortController.abort()
+    downloadAbortController = null
+  }
+}
+
+onScopeDispose(abortInFlightDownload)
 
 const importConfig = computed(() => ctx.serverImport())
 const resourceName = computed(() => importConfig.value?.resource || ctx.list.resource)
@@ -55,7 +58,10 @@ const wizard = useTableImportWizard({
 
 watch(
   open,
-  () => {
+  (isOpen) => {
+    if (!isOpen) {
+      abortInFlightDownload()
+    }
     wizard.reset()
     dragActive.value = false
   },
@@ -63,6 +69,49 @@ watch(
 )
 
 const currentStepNumber = computed(() => Math.max(1, STEP_ORDER.indexOf(wizard.step.value) + 1))
+const wizardSteps = computed<StepTimelineItem[]>(() =>
+  STEP_ORDER.map((stepKey, idx) => {
+    const stepNum = idx + 1
+    const isCurrent = stepNum === currentStepNumber.value
+    const canClickBack = !wizard.isBusy.value && wizard.step.value !== 'progress' && stepNum < currentStepNumber.value
+
+    let status: StepTimelineStatus
+    if (stepNum < currentStepNumber.value) {
+      status = 'completed'
+    } else if (isCurrent) {
+      if (wizard.inspecting.value || wizard.dryRunning.value || wizard.starting.value || wizard.isJobRunning.value) {
+        status = 'loading'
+      } else if (
+        (stepKey === 'progress' && progressData.value?.status === 'failed') ||
+        (stepKey !== 'progress' && Boolean(wizard.errorMessage.value))
+      ) {
+        status = 'error'
+      } else if (stepKey === 'progress' && progressData.value?.status === 'completed') {
+        status = 'completed'
+      } else {
+        status = 'active'
+      }
+    } else {
+      status = 'pending'
+    }
+
+    return {
+      key: stepKey,
+      label: t(`table.import.steps.${stepKey}`),
+      status,
+      disabled: !canClickBack && !isCurrent,
+    }
+  }),
+)
+
+function handleStepSelect(nextStep: number | undefined) {
+  if (nextStep === undefined || wizard.isBusy.value || wizard.step.value === 'progress') return
+  if (nextStep < 1 || nextStep >= currentStepNumber.value) return
+  const targetKey = STEP_ORDER[nextStep - 1]
+  if (targetKey) {
+    wizard.goToStep(targetKey)
+  }
+}
 const acceptAttr = computed(() => (importConfig.value?.accept ?? ['.xlsx', '.csv']).join(','))
 const supportedModes = computed<readonly TableImportMode[]>(() => importConfig.value?.modes ?? ['upsert', 'create'])
 const fields = computed(() => importConfig.value?.fields ?? [])
@@ -102,30 +151,43 @@ function handleDrop(event: DragEvent) {
   }
 }
 
-async function handleDownloadTemplate(format: TableExportFormat) {
-  if (downloadingTemplate.value) return
-  downloadingTemplate.value = true
+async function runDownloadTask(
+  pendingFlag: ShallowRef<boolean>,
+  fallbackErrorKey: string,
+  task: (signal: AbortSignal) => Promise<void>,
+) {
+  if (pendingFlag.value) return
+  abortInFlightDownload()
+  const controller = new AbortController()
+  downloadAbortController = controller
+  const { signal } = controller
+  pendingFlag.value = true
   try {
-    await downloadServerImportTemplate(resourceName.value, format, resourceName.value)
+    await task(signal)
   } catch (error) {
-    notify.error(extractErrorMessage(error, t('table.import.errors.templateFailed')))
+    if (signal.aborted || (error as { name?: unknown })?.name === 'AbortError') return
+    notify.error(extractErrorMessage(error, t(fallbackErrorKey)))
   } finally {
-    downloadingTemplate.value = false
+    if (downloadAbortController === controller) {
+      downloadAbortController = null
+    }
+    pendingFlag.value = false
   }
 }
 
-async function handleDownloadFailures() {
+function handleDownloadTemplate(format: TableExportFormat) {
+  void runDownloadTask(downloadingTemplate, 'table.import.errors.templateFailed', (signal) =>
+    downloadServerImportTemplate(resourceName.value, format, resourceName.value, signal),
+  )
+}
+
+function handleDownloadFailures() {
   const jobId = progressData.value?.jobId
-  if (!jobId || downloadingFailures.value) return
-  downloadingFailures.value = true
-  try {
-    const fallbackName = progressData.value?.failureReportFilename || `${resourceName.value}-import-failures.xlsx`
-    await downloadServerImportFailures(jobId, 'xlsx', fallbackName)
-  } catch (error) {
-    notify.error(extractErrorMessage(error, t('table.import.errors.failureReportFailed')))
-  } finally {
-    downloadingFailures.value = false
-  }
+  if (!jobId) return
+  const fallbackName = progressData.value?.failureReportFilename || `${resourceName.value}-import-failures.xlsx`
+  void runDownloadTask(downloadingFailures, 'table.import.errors.failureReportFailed', (signal) =>
+    downloadServerImportFailures(jobId, 'xlsx', fallbackName, signal),
+  )
 }
 
 function onModeChange(value: unknown) {
@@ -160,24 +222,12 @@ function getSampleValue(fieldKey: string): string {
     :busy="wizard.isBusy.value"
   >
     <div class="flex flex-col gap-5">
-      <Stepper :model-value="currentStepNumber" class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <StepperItem
-          v-for="(stepKey, idx) in STEP_ORDER"
-          :key="stepKey"
-          :step="idx + 1"
-          class="flex items-center gap-2"
-        >
-          <StepperTrigger as-child :disabled="true">
-            <div class="flex items-center gap-2">
-              <StepperIndicator>{{ idx + 1 }}</StepperIndicator>
-              <StepperTitle class="text-xs font-medium">
-                {{ t(`table.import.steps.${stepKey}`) }}
-              </StepperTitle>
-            </div>
-          </StepperTrigger>
-          <StepperSeparator v-if="idx < STEP_ORDER.length - 1" class="hidden sm:block" />
-        </StepperItem>
-      </Stepper>
+      <StepTimeline
+        :model-value="currentStepNumber"
+        :steps="wizardSteps"
+        :linear="false"
+        @update:model-value="handleStepSelect"
+      />
 
       <ErrorAlert
         v-if="wizard.errorMessage.value"
@@ -262,26 +312,28 @@ function getSampleValue(fieldKey: string): string {
           </Button>
         </div>
 
-        <Field v-if="supportedModes.length > 1">
-          <FieldTitle :id="`${idPrefix}-mode-label`">{{ t('table.import.modeLabel') }}</FieldTitle>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            :aria-labelledby="`${idPrefix}-mode-label`"
-            :model-value="wizard.mode.value"
-            @update:model-value="onModeChange"
-          >
-            <ToggleGroupItem v-for="m in supportedModes" :key="m" :value="m">
-              {{
-                m === 'upsert'
-                  ? t('table.import.modeUpsert', { key: importConfig?.upsertKeyLabel?.() ?? 'ID' })
-                  : t('table.import.modeCreate')
-              }}
-            </ToggleGroupItem>
-          </ToggleGroup>
-          <FieldDescription>{{ t('table.import.modeDesc') }}</FieldDescription>
-        </Field>
+        <FieldGroup v-if="supportedModes.length > 1">
+          <Field>
+            <FieldTitle :id="`${idPrefix}-mode-label`">{{ t('table.import.modeLabel') }}</FieldTitle>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              :aria-labelledby="`${idPrefix}-mode-label`"
+              :model-value="wizard.mode.value"
+              @update:model-value="onModeChange"
+            >
+              <ToggleGroupItem v-for="m in supportedModes" :key="m" :value="m">
+                {{
+                  m === 'upsert'
+                    ? t('table.import.modeUpsert', { key: importConfig?.upsertKeyLabel?.() ?? 'ID' })
+                    : t('table.import.modeCreate')
+                }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <FieldDescription>{{ t('table.import.modeDesc') }}</FieldDescription>
+          </Field>
+        </FieldGroup>
 
         <Alert v-if="wizard.missingRequiredFields.value.length > 0">
           <AlertTriangle />

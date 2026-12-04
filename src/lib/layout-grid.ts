@@ -143,12 +143,3 @@ export function resolveSpanClass(span?: LayoutColumnSpan): string {
       return ''
   }
 }
-
-export function resolveLabel(value: string | (() => string) | undefined): string {
-  if (!value) return ''
-  return typeof value === 'function' ? value() : value
-}
-
-export function resolveReactiveOpt<T, TContext>(opt: T | ((ctx: TContext) => T), ctx: TContext): T {
-  return typeof opt === 'function' ? (opt as (c: TContext) => T)(ctx) : opt
-}

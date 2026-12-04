@@ -374,7 +374,13 @@ describe('Centrifuge WSS realtime integration', () => {
       global: { plugins: [i18n, router] },
     })
     expect(badgeWrapper.text()).toContain('实时未启用')
-    await badgeWrapper.find('button').trigger('click')
+    const badgeLink = badgeWrapper.find('a[data-test="realtime-status-badge"]')
+    expect(badgeLink.exists()).toBe(true)
+    expect(badgeLink.attributes('href')).toBe('/showcase/realtime')
+    expect(badgeLink.classes()).not.toContain('gap-2')
+    expect(badgeLink.classes()).not.toContain('px-2')
+    expect(badgeLink.find('svg').attributes('data-icon')).toBeUndefined()
+    await badgeLink.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/showcase/realtime')
     badgeWrapper.unmount()
@@ -507,7 +513,11 @@ describe('Centrifuge WSS realtime integration', () => {
     expect(created).toBeDefined()
     expect(created?.status).toBe('info')
 
+    // Unmounting active bridge while connected disconnects Centrifuge cleanly
+    const client = fakeEnv.instances[0]!
+    const disconnectBefore = client.disconnectCount
     wrapper.unmount()
+    expect(client.disconnectCount).toBe(disconnectBefore + 1)
   })
 
   it('drives RealtimeShowcaseView end-to-end (endpoint connect, channel switch, publish presets, clear, disconnect)', async () => {

@@ -5,6 +5,7 @@ import { Bell, ChevronUp, LogOut, RotateCcw, User } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
+import { navigateSafely } from '@/router/navigation'
 import { notify, useNotificationCenter } from '@/components/notification'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -17,7 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
+import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
 
 const { onResetMock = undefined } = defineProps<{
@@ -30,7 +31,6 @@ const { user, isAdmin } = storeToRefs(authStore)
 const queryClient = useQueryClient()
 const { t } = useI18n()
 const { unreadCount } = useNotificationCenter()
-const { isMobile, setOpenMobile } = useSidebar()
 
 const resettingMock = shallowRef(false)
 
@@ -39,19 +39,12 @@ const userInitials = computed(() => {
   return name.slice(0, 2).toUpperCase()
 })
 
-function closeMobileSidebar() {
-  if (isMobile.value) {
-    setOpenMobile(false)
-  }
-}
-
 async function handleSignOut() {
-  closeMobileSidebar()
   try {
     await authStore.signOut()
   } finally {
     queryClient.clear()
-    await router.push('/login')
+    await navigateSafely(router, '/login', notify.error, t('actions.operationFailed'))
   }
 }
 
@@ -103,13 +96,13 @@ async function handleResetMock() {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem as-child>
-                <RouterLink to="/profile" @click="closeMobileSidebar">
+                <RouterLink to="/profile">
                   <User />
                   <span>{{ t('nav.profile') }}</span>
                 </RouterLink>
               </DropdownMenuItem>
               <DropdownMenuItem as-child>
-                <RouterLink to="/notifications" @click="closeMobileSidebar">
+                <RouterLink to="/notifications">
                   <Bell />
                   <span>{{ t('nav.notifications') }}</span>
                   <Badge v-if="unreadCount > 0" variant="secondary" class="ml-auto">

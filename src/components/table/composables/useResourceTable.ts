@@ -15,14 +15,12 @@ import {
 import { isFilterAndGroup, type FilterValue, type ListQueryParams, type PaginatedResponse } from '@/lib/api-types'
 import type { DeepKeyOf } from '@/lib/path'
 import { resolveColumns } from '../columns/base-column'
-import { adminTableFeatures, useAppTable, type AdminTableFeatures } from '../features'
+import { useAppTable } from '../features'
 import { areFilterMapsEqual, cloneFilterMap, hasNonEmptyFilterValue, normalizeFilterMap } from '../filters/filter-state'
 import type { TableColumnInput, TableColumnMeta, TableDensity, TableSavedView, TableViewMode } from '../types'
 import { executeClientQuery } from '../utils/client-engine'
 import { useTablePreferences } from './useTablePreferences'
 import { useUrlQuerySync } from './useUrlQuerySync'
-
-export { adminTableFeatures, type AdminTableFeatures }
 
 export interface UseResourceTableOptions<TData extends object> {
   resource: string

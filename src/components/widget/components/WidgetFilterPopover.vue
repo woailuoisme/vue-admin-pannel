@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
+import { isEqual } from 'es-toolkit/predicate'
 import { SlidersHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -34,13 +35,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const open = shallowRef(false)
-const formResetKey = shallowRef(0)
-
-watch(open, (isOpen) => {
-  if (isOpen) {
-    formResetKey.value += 1
-  }
-})
+const filterFormRef = useTemplateRef<{ reset: (next?: FormValues) => void; values: FormValues }>('filterFormRef')
 
 const filterState = useWidgetFilters({
   fields: () => fields,
@@ -50,6 +45,22 @@ const filterState = useWidgetFilters({
     emit('update:modelValue', next)
   },
 })
+
+watch(open, async (isOpen) => {
+  if (!isOpen) return
+  await nextTick()
+  filterFormRef.value?.reset({ ...filterState.draft.value })
+})
+
+watch(
+  () => filterState.draft.value,
+  (nextDraft) => {
+    if (!open.value || !filterFormRef.value) return
+    if (!isEqual(filterFormRef.value.values, nextDraft)) {
+      filterFormRef.value.reset({ ...nextDraft })
+    }
+  },
+)
 
 const filterSchema = computed<FormSchemaInput<FormValues>[]>(() =>
   (fields ?? []).map((field) => {
@@ -90,7 +101,7 @@ function handleApply() {
 
 function handleReset() {
   filterState.resetAll()
-  formResetKey.value += 1
+  filterFormRef.value?.reset({ ...filterState.draft.value })
   if (deferred) {
     open.value = false
   }
@@ -120,7 +131,7 @@ function handleReset() {
           :is-dirty="filterState.isDirty.value"
         >
           <SchemaForm
-            :key="formResetKey"
+            ref="filterFormRef"
             :schema="filterSchema"
             :default-values="filterState.draft.value"
             hide-submit-footer

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
-import { useDropzone } from '@uppy/vue'
+import { shallowRef, useTemplateRef } from 'vue'
 import { UploadCloud } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { compact } from 'es-toolkit/array'
@@ -26,47 +25,52 @@ const {
 }>()
 
 const emit = defineEmits<{
-  'before-select': []
+  'select-files': [files: File[]]
 }>()
 
 const { t } = useI18n()
 const isDragging = shallowRef(false)
-
-const { getRootProps, getInputProps } = useDropzone({
-  onDragEnter: () => {
-    if (!disabled) isDragging.value = true
-  },
-  onDragOver: () => {
-    if (!disabled) isDragging.value = true
-  },
-  onDragLeave: () => {
-    isDragging.value = false
-  },
-  onDrop: () => {
-    isDragging.value = false
-    if (!disabled) emit('before-select')
-  },
-  onFileInputChange: () => {
-    if (!disabled) emit('before-select')
-  },
-})
-
-const rootProps = computed(() => {
-  const raw = getRootProps()
-  return {
-    ondragenter: raw.ondragenter,
-    ondragover: raw.ondragover,
-    ondragleave: raw.ondragleave,
-    ondrop: raw.ondrop,
-    onclick: disabled ? undefined : raw.onclick,
-  }
-})
-
-const inputProps = computed(() => getInputProps())
+const fileInputRef = useTemplateRef<HTMLInputElement>('fileInput')
 
 function openFileDialog() {
   if (disabled) return
-  rootProps.value.onclick?.()
+  fileInputRef.value?.click()
+}
+
+function handleDragEnter() {
+  if (!disabled) isDragging.value = true
+}
+
+function handleDragOver() {
+  if (!disabled) isDragging.value = true
+}
+
+function handleDragLeave(event: DragEvent) {
+  const currentTarget = event.currentTarget as HTMLElement | null
+  if (currentTarget && event.relatedTarget instanceof Node && currentTarget.contains(event.relatedTarget)) {
+    return
+  }
+  isDragging.value = false
+}
+
+function handleDrop(event: DragEvent) {
+  isDragging.value = false
+  if (disabled) return
+  const files = Array.from(event.dataTransfer?.files ?? [])
+  if (files.length > 0) {
+    emit('select-files', files)
+  }
+}
+
+function handleFileInputChange(event: Event) {
+  const target = event.target as HTMLInputElement | null
+  const files = Array.from(target?.files ?? [])
+  if (!disabled && files.length > 0) {
+    emit('select-files', files)
+  }
+  if (target?.value) {
+    target.value = ''
+  }
 }
 </script>
 
@@ -85,17 +89,24 @@ function openFileDialog() {
         disabled && 'pointer-events-none opacity-60',
       )
     "
-    v-bind="rootProps"
+    @click="openFileDialog"
+    @dragenter.prevent.stop="handleDragEnter"
+    @dragover.prevent.stop="handleDragOver"
+    @dragleave.prevent.stop="handleDragLeave"
+    @drop.prevent.stop="handleDrop"
     @keydown.enter.prevent="openFileDialog"
     @keydown.space.prevent="openFileDialog"
   >
     <input
-      v-bind="inputProps"
+      ref="fileInput"
+      type="file"
       tabindex="-1"
       class="sr-only"
       :accept="accept"
       :multiple="multiple"
       :disabled="disabled"
+      @click.stop
+      @change="handleFileInputChange"
     />
     <Spinner v-if="uploading" class="size-6 text-muted-foreground" />
     <UploadCloud v-else class="size-6 text-muted-foreground" />

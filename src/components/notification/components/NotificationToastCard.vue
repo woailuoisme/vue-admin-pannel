@@ -5,8 +5,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { executeNotificationAction } from '../actions'
 import { NOTIFICATION_STATUS_META } from '../status'
-import { markNotificationAsRead } from '../store'
 import type { NotificationAction, NotificationStatus } from '../types'
 
 const {
@@ -33,22 +33,12 @@ const router = useRouter()
 const resolvedIcon = computed(() => icon ?? NOTIFICATION_STATUS_META[status].icon)
 const iconClass = computed(() => NOTIFICATION_STATUS_META[status].iconClass)
 
-async function handleAction(action: NotificationAction) {
-  if (action.markAsRead !== false) {
-    markNotificationAsRead(notificationId)
-  }
-  try {
-    await action.onClick?.()
-    if (action.to && router) {
-      await router.push(action.to)
-    }
-  } catch {
-    // 动作回调失败时避免未捕获 rejection 并保留关闭流程
-  } finally {
-    if (action.close !== false) {
-      onDismiss()
-    }
-  }
+function handleAction(action: NotificationAction) {
+  void executeNotificationAction(action, {
+    notificationId,
+    router,
+    onClose: onDismiss,
+  })
 }
 </script>
 

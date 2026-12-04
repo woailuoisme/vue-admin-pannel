@@ -18,7 +18,8 @@ import { Markdown } from '@tiptap/markdown'
 import { StarterKit } from '@tiptap/starter-kit'
 import { useEditor, type Editor } from '@tiptap/vue-3'
 import { cn } from 'cn'
-import { isSafeLinkUrl, sanitizeUploadedUrl, uploadFileWithUppy } from '@/lib/upload'
+import { uploadFileWithUppy } from '@/lib/upload'
+import { isSafeLinkUrl, sanitizeUploadedUrl } from '@/lib/url'
 
 export type EditorOutputFormat = 'html' | 'json' | 'markdown'
 

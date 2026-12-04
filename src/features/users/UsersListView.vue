@@ -11,7 +11,7 @@ import {
   useActionRunner,
 } from '@/components/action'
 import { FormOverlay, type FormValues } from '@/components/form'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import {
   ActionsColumn,
   CheckboxColumn,
@@ -193,7 +193,7 @@ const bulk = useBulkActions({
   },
 })
 
-const tabs = computed(() => [
+const tabs = [
   TableTab.make('all').label(() => t('users.tabs.all')),
   TableTab.make('admin')
     .label(() => t('users.tabs.admin'))
@@ -204,9 +204,9 @@ const tabs = computed(() => [
   TableTab.make('banned')
     .label(() => t('users.tabs.banned'))
     .filter('status', 'banned'),
-])
+]
 
-const filters = computed(() => [
+const filters = [
   SelectFilter.make('role')
     .label(() => t('users.facets.role'))
     .options(USER_ROLE_CATALOG.toLazyFilterOptions()),
@@ -220,7 +220,7 @@ const filters = computed(() => [
   TernaryFilter.make('lastLoginAt')
     .label(() => t('users.columns.lastLoginAt'))
     .nullable(),
-])
+]
 
 const emptyState = computed<TableEmptyStateConfig>(() => ({
   actions: canCreate.value
@@ -235,7 +235,7 @@ const emptyState = computed<TableEmptyStateConfig>(() => ({
     : [],
 }))
 
-const formSchema = computed(() => buildUserFormSchema(t))
+const formSchema = buildUserFormSchema(t)
 const formDefaultValues = computed(() => toUserFormValues(editingRecord.value))
 const formTitle = computed(() =>
   editingRecord.value ? t('users.form.editTitle', { name: editingRecord.value.name }) : t('users.form.createTitle'),

@@ -1,6 +1,6 @@
 import { Trash2 } from '@lucide/vue'
 import { i18n } from '@/locales'
-import { Action } from './Action'
+import { Action } from './builders'
 
 export interface DeleteActionOptions<TItem> {
   label?: () => string

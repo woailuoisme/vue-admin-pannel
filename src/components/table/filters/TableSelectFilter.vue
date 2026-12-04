@@ -7,7 +7,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { FilterValue } from '@/lib/api-types'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import type { SelectFilterConfig } from '../types'
 
 const { filter, modelValue } = defineProps<{
@@ -54,12 +54,6 @@ function isOptionSelected(optValue: string): boolean {
 }
 
 function toggleOption(optValue: string) {
-  if (!isMulti.value) {
-    const next = modelValue !== undefined && String(modelValue) === optValue ? undefined : optValue
-    emit('update:modelValue', next)
-    return
-  }
-
   const arr = Array.isArray(modelValue)
     ? modelValue.map(String)
     : modelValue !== undefined && modelValue !== null && modelValue !== ''

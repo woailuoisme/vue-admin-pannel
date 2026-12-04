@@ -4,11 +4,12 @@ import { MoreHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { resolveActionValue, type Action } from './Action'
+import { resolveActionValue, type Action } from './builders'
 import ActionButton from './ActionButton.vue'
 import ActionDropdownItems, { type ResolvedDropdownActionItem } from './ActionDropdownItems.vue'
 import ActionModalHost from './ActionModalHost.vue'
 import { useScopedActionRunner } from './context'
+import type { ActionConfig } from './types'
 import type { ActionRunner } from './useActionRunner'
 
 const {
@@ -26,52 +27,47 @@ const {
 const { t } = useI18n()
 const { runner: activeRunner, ownsHost } = useScopedActionRunner<TContext>(runner)
 
-const ctx = computed(() => context as TContext)
-const visibleActions = computed(() =>
-  actions.filter((act) => resolveActionValue(act.toConfig().visible, ctx.value) ?? true),
-)
-const inlineActions = computed(() => visibleActions.value.filter((act) => !act.toConfig().grouped))
+const visibleEntries = computed(() => {
+  const ctx = context as TContext
+  return actions
+    .map((action) => ({ action, cfg: action.toConfig() }))
+    .filter(({ cfg }) => resolveActionValue(cfg.visible, ctx) ?? true)
+})
 
-function resolveDropdownItems(list: readonly Action<TContext>[]): ResolvedDropdownActionItem<TContext>[] {
-  return list.map((action) => {
-    const cfg = action.toConfig()
-    return {
-      action,
-      key: cfg.key,
-      label: resolveActionValue(cfg.label, ctx.value) ?? '',
-      icon: resolveActionValue(cfg.resolveIcon, ctx.value) ?? cfg.icon,
-      to: resolveActionValue(cfg.to, ctx.value),
-      disabled: Boolean(resolveActionValue(cfg.disabled, ctx.value)) || activeRunner.pendingKey.value === cfg.key,
-    }
-  })
+const inlineEntries = computed(() => visibleEntries.value.filter(({ cfg }) => !cfg.grouped))
+
+function toDropdownItem(action: Action<TContext>, cfg: ActionConfig<TContext>): ResolvedDropdownActionItem<TContext> {
+  const ctx = context as TContext
+  return {
+    action,
+    key: cfg.key,
+    label: resolveActionValue(cfg.label, ctx) ?? '',
+    icon: resolveActionValue(cfg.resolveIcon, ctx) ?? cfg.icon,
+    to: resolveActionValue(cfg.to, ctx),
+    disabled: Boolean(resolveActionValue(cfg.disabled, ctx)) || activeRunner.pendingKey.value === cfg.key,
+  }
 }
 
 const groupedRegular = computed(() =>
-  resolveDropdownItems(
-    visibleActions.value.filter((act) => {
-      const cfg = act.toConfig()
-      return Boolean(cfg.grouped) && cfg.variant !== 'destructive'
-    }),
-  ),
+  visibleEntries.value
+    .filter(({ cfg }) => Boolean(cfg.grouped) && cfg.variant !== 'destructive')
+    .map(({ action, cfg }) => toDropdownItem(action, cfg)),
 )
 const groupedDestructive = computed(() =>
-  resolveDropdownItems(
-    visibleActions.value.filter((act) => {
-      const cfg = act.toConfig()
-      return Boolean(cfg.grouped) && cfg.variant === 'destructive'
-    }),
-  ),
+  visibleEntries.value
+    .filter(({ cfg }) => Boolean(cfg.grouped) && cfg.variant === 'destructive')
+    .map(({ action, cfg }) => toDropdownItem(action, cfg)),
 )
 const hasDropdown = computed(() => groupedRegular.value.length > 0 || groupedDestructive.value.length > 0)
 </script>
 
 <template>
-  <div v-if="visibleActions.length > 0" class="flex flex-wrap items-center gap-2">
+  <div v-if="visibleEntries.length > 0" class="flex flex-wrap items-center gap-2">
     <ActionButton
-      v-for="act in inlineActions"
-      :key="act.toConfig().key"
-      :action="act"
-      :context="ctx"
+      v-for="{ action, cfg } in inlineEntries"
+      :key="cfg.key"
+      :action="action"
+      :context="context"
       :runner="activeRunner"
     />
 
@@ -85,7 +81,7 @@ const hasDropdown = computed(() => groupedRegular.value.length > 0 || groupedDes
         <ActionDropdownItems
           :regular-items="groupedRegular"
           :destructive-items="groupedDestructive"
-          @trigger="(act) => void activeRunner.triggerSafe(act, ctx)"
+          @trigger="(act) => void activeRunner.triggerSafe(act, context as TContext)"
         />
       </DropdownMenuContent>
     </DropdownMenu>

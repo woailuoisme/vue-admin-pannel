@@ -145,7 +145,7 @@ describe('Profile & Notifications pages', () => {
     expect(wrapper.text()).toContain('admin@example.com')
 
     // Update name in General tab
-    const nameInput = wrapper.find('#sf-name')
+    const nameInput = wrapper.find('[id$="-name"]')
     expect(nameInput.exists()).toBe(true)
     await nameInput.setValue('林知夏 · 管理员')
     await flushPromises()
@@ -163,9 +163,9 @@ describe('Profile & Notifications pages', () => {
     securityTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     await flushPromises()
 
-    await wrapper.find('#sf-currentPassword').setValue('Admin123!')
-    await wrapper.find('#sf-newPassword').setValue('Admin456!')
-    await wrapper.find('#sf-confirmPassword').setValue('Admin456!')
+    await wrapper.find('[id$="-currentPassword"]').setValue('Admin123!')
+    await wrapper.find('[id$="-newPassword"]').setValue('Admin456!')
+    await wrapper.find('[id$="-confirmPassword"]').setValue('Admin456!')
     await flushPromises()
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -195,7 +195,7 @@ describe('Profile & Notifications pages', () => {
     generalTabEn!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     await flushPromises()
 
-    await wrapper.find('#sf-name').setValue('A')
+    await wrapper.find('[id$="-name"]').setValue('A')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     await vi.waitFor(() => {
@@ -225,7 +225,7 @@ describe('Profile & Notifications pages', () => {
     // Before editing, hideSubmitFooter prevents inline save button from rendering
     expect(wrapper.findAll('button[type="submit"]')).toHaveLength(0)
 
-    await wrapper.find('#sf-name').setValue('Unsaved Admin Name')
+    await wrapper.find('[id$="-name"]').setValue('Unsaved Admin Name')
     await flushPromises()
     expect(document.body.querySelector('[data-slot="unsaved-changes-bar"]')).not.toBeNull()
 
@@ -243,7 +243,7 @@ describe('Profile & Notifications pages', () => {
     expect(cancelBtn).toBeDefined()
     cancelBtn!.click()
     await flushPromises()
-    expect((wrapper.find('#sf-name').element as HTMLInputElement).value).toBe('Unsaved Admin Name')
+    expect((wrapper.find('[id$="-name"]').element as HTMLInputElement).value).toBe('Unsaved Admin Name')
 
     securityTab!.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     await flushPromises()
@@ -254,7 +254,7 @@ describe('Profile & Notifications pages', () => {
     expect(discardBtn).toBeDefined()
     discardBtn!.click()
     await flushPromises()
-    expect(wrapper.find('#sf-currentPassword').exists()).toBe(true)
+    expect(wrapper.find('[id$="-currentPassword"]').exists()).toBe(true)
 
     wrapper.unmount()
   })

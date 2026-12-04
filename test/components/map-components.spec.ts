@@ -258,7 +258,9 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     const wrapper = mount(Harness, { global: { plugins: [i18n] } })
     await flushPromises()
 
-    expect(mapSpy.fitBounds).toHaveBeenCalled()
+    expect(mapSpy.fitBounds).toHaveBeenCalledTimes(1)
+    await wrapper.setProps({})
+    expect(mapSpy.fitBounds).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-testid="mock-v-geojson"]').attributes('data-layer-type')).toBe('heatmap')
 
     const markers = wrapper.findAll('[data-testid="mock-ui-map-marker"]')
@@ -272,7 +274,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
     expect(wrapper.text()).toContain('上海仓')
 
     // 打开测距模式并点击地图两次测量距离
-    const measureBtn = wrapper.find('button[title="测距"]')
+    const measureBtn = wrapper.find('button[aria-label="测距"]')
     await measureBtn.trigger('click')
     await wrapper.find('[data-testid="mock-ui-map"]').trigger('click')
     await wrapper.find('[data-testid="mock-ui-map"]').trigger('click')

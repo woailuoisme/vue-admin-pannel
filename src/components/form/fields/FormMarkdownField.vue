@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { TiptapEditor } from '@/components/editor'
 import type { MarkdownEditorFieldConfig } from '../types'
 
@@ -28,7 +28,7 @@ const placeholderText = computed(() => resolveLabel(config.placeholder))
 const markdownValue = computed({
   get: () => modelValue.value,
   set: (next) => {
-    modelValue.value = typeof next === 'string' ? next : next == null ? '' : String(next)
+    modelValue.value = typeof next === 'string' ? next : String(next ?? '')
   },
 })
 </script>

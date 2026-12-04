@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { RotateCcw } from '@lucide/vue'
-import PageHeader from '@/components/PageHeader.vue'
+import { PageHeader } from '@/components/layout'
 import { notify } from '@/components/notification'
-import { DataTableRoot, useResourceTable, type FiltersLayout } from '@/components/table'
+import { DataTableRoot, useBulkActions, useResourceTable, type FiltersLayout } from '@/components/table'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { extractErrorMessage } from '@/lib/api-error'
+import { createEnumSetter } from '@/lib/reactive'
 import { deleteShowcaseService, fetchShowcaseServices, patchShowcaseService, resetShowcaseServices } from '../api'
 import type { ShowcaseServicePatch, ShowcaseServiceRow } from '../types'
 import {
@@ -82,54 +83,32 @@ async function deleteRow(id: string) {
   }
 }
 
-const bulkActions = computed(() =>
-  createShowcaseBulkActions(
-    async (ids, patch) => {
-      const results = await Promise.allSettled(ids.map((id) => patchShowcaseService(id, patch)))
-      const failedCount = results.filter((r) => r.status === 'rejected').length
-      const succeededCount = results.length - failedCount
-      if (succeededCount > 0) {
-        await refetchAll()
-      }
-      if (failedCount > 0) {
-        const msg =
-          succeededCount > 0 ? `已启用 ${succeededCount} 项，${failedCount} 项更新失败` : '批量更新失败，请稍后重试'
-        notify.error(msg)
-        throw new Error(msg)
-      }
-    },
-    async (ids) => {
-      const results = await Promise.allSettled(ids.map((id) => deleteShowcaseService(id)))
-      const succeededIds = ids.filter((_, idx) => results[idx]?.status === 'fulfilled')
-      const failedCount = results.length - succeededIds.length
-      if (succeededIds.length > 0) {
-        fullTable.pruneSelection(succeededIds)
-        await refetchAll()
-      }
-      if (failedCount > 0) {
-        const msg =
-          succeededIds.length > 0
-            ? `已移出 ${succeededIds.length} 条，${failedCount} 条删除失败`
-            : '批量删除失败，请稍后重试'
-        notify.error(msg)
-        throw new Error(msg)
-      }
-      fullTable.clearSelection()
-    },
-  ),
+const bulk = useBulkActions({
+  resource: 'showcase-services',
+  invalidate: refetchAll,
+  onCompleted: (summary) => {
+    if (summary.succeededIds.length > 0) {
+      fullTable.pruneSelection(summary.succeededIds)
+    }
+  },
+})
+
+const bulkActions = createShowcaseBulkActions(
+  async (ids, patch) => {
+    await bulk.runBatch('enable', ids, (id) => patchShowcaseService(id, patch))
+  },
+  async (ids) => {
+    await bulk.runBatch('delete', ids, deleteShowcaseService)
+  },
 )
 
-function handleTabChange(val: unknown) {
-  if (val === 'full' || val === 'variants') {
-    activeTab.value = val
-  }
-}
+const handleTabChange = createEnumSetter(['full', 'variants'], (val) => {
+  activeTab.value = val
+})
 
-function handleLayoutChange(val: unknown) {
-  if (val === 'dropdown' || val === 'above-content' || val === 'modal') {
-    filtersLayout.value = val
-  }
-}
+const handleLayoutChange = createEnumSetter<FiltersLayout>(['dropdown', 'above-content', 'modal'], (val) => {
+  filtersLayout.value = val
+})
 
 async function handleReset() {
   try {
@@ -180,7 +159,7 @@ async function handleReset() {
         </div>
       </div>
 
-      <TabsContent value="full" class="mt-0">
+      <TabsContent value="full">
         <DataTableRoot
           v-if="activeTab === 'full'"
           :list="fullTable"
@@ -191,11 +170,13 @@ async function handleReset() {
           :grouping-options="tableConfig.grouping"
           :grid-config="tableConfig.grid"
           :bulk-actions="bulkActions"
+          :bulk-pending="bulk.isRunning.value"
+          :bulk-progress="bulk.progress.value"
           :server-export="{ resource: 'showcase/services', filename: 'showcase-services' }"
         />
       </TabsContent>
 
-      <TabsContent value="variants" class="mt-0">
+      <TabsContent value="variants">
         <DataTableRoot v-if="activeTab === 'variants'" :list="variantsTable" search-placeholder="筛选变体矩阵记录..." />
       </TabsContent>
     </Tabs>

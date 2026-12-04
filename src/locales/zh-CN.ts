@@ -1059,4 +1059,8 @@ export default {
     restored: '网络已恢复连接',
     refreshNow: '立即刷新',
   },
+  display: {
+    moreTags: '查看其余 {count} 个标签',
+    ratingAria: '{value} / {max} 分',
+  },
 } as const

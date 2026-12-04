@@ -54,61 +54,72 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         output: {
           codeSplitting: {
+            includeDependenciesRecursively: false,
+            minSize: 20_000,
             groups: [
+              // 基础运行时（含 Vite preload helper）：最高优先级，避免被任何懒加载业务包反向劫持
               {
                 name: 'vendor-vue',
-                test: /[\\/]node_modules[\\/](?:vue|vue-router|pinia|vue-i18n|@vueuse|@vue)[\\/]/,
+                test: /(?:[\\/]node_modules[\\/](?:vue|@vue|vue-router|pinia|vue-i18n|@intlify|@vueuse)[\\/]|vite[\\/](?:preload-helper|modulepreload-polyfill))/,
+                priority: 40,
+              },
+              // 核心纯工具与请求鉴权层（仅匹配自身包，不吸取 MSW 等调试依赖）
+              {
+                name: 'vendor-utils',
+                test: /[\\/]node_modules[\\/](?:zod|es-toolkit|date-fns|@date-fns|@casl|@ucast|ofetch|ufo|destr|cn)[\\/]/,
+                priority: 35,
+              },
+              // 基础交互原语与图标（全局通用，与按需动效解耦）
+              {
+                name: 'vendor-ui',
+                test: /[\\/]node_modules[\\/](?:reka-ui|@internationalized|vue-sonner|class-variance-authority|clsx|@floating-ui|aria-hidden|defu|ohash)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-icons',
+                test: /[\\/]node_modules[\\/]@lucide[\\/]/,
                 priority: 30,
               },
               {
                 name: 'vendor-tanstack',
                 test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+                priority: 30,
+              },
+              // 以下均为特定页面/弹层按需加载的重型依赖，禁止递归抓取公共底座
+              {
+                name: 'vendor-motion',
+                test: /[\\/]node_modules[\\/](?:motion-v|motion-dom|framer-motion|motion-utils|hey-listen)[\\/]/,
                 priority: 25,
-              },
-              {
-                name: 'vendor-icons',
-                test: /[\\/]node_modules[\\/]@lucide[\\/]/,
-                priority: 28,
-              },
-              {
-                name: 'vendor-ui',
-                test: /[\\/]node_modules[\\/](?:reka-ui|motion-v|vue-sonner|class-variance-authority)[\\/]/,
-                priority: 25,
-              },
-              {
-                name: 'vendor-utils',
-                test: /[\\/]node_modules[\\/](?:zod|es-toolkit|date-fns|@date-fns|@casl|ofetch|cn)[\\/]/,
-                priority: 20,
-              },
-              {
-                name: 'vendor-shiki-core',
-                test: /[\\/]node_modules[\\/](?:@shikijs[\\/](?:core|engine-javascript|types|vscode-textmate)|shiki[\\/]dist[\\/]core)[\\/]/,
-                priority: 35,
               },
               {
                 name: 'vendor-tiptap',
-                test: /[\\/]node_modules[\\/](?:@tiptap|prosemirror)/,
-                priority: 35,
+                test: /[\\/]node_modules[\\/](?:@tiptap|prosemirror-[^\\/]+|marked|linkifyjs|orderedmap|rope-sequence|w3c-keyname)[\\/]/,
+                priority: 25,
               },
               {
                 name: 'vendor-unovis',
-                test: /[\\/]node_modules[\\/](?:@unovis|d3-)/,
+                test: /[\\/]node_modules[\\/](?:@unovis|d3-[^\\/]+|lodash-es|striptags|stylis|throttle-debounce)[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-shiki-core',
+                test: /[\\/]node_modules[\\/](?:@shikijs[\\/](?:core|engine-javascript|primitive|types|vscode-textmate)|shiki[\\/]dist[\\/]core|oniguruma-(?:parser|to-es))[\\/]/,
                 priority: 35,
               },
               {
                 name: 'vendor-maplibre',
                 test: /[\\/]node_modules[\\/]maplibre-gl[\\/]/,
-                priority: 35,
+                priority: 25,
               },
               {
                 name: 'vendor-faker',
                 test: /[\\/]node_modules[\\/]@faker-js[\\/]/,
-                priority: 35,
+                priority: 25,
               },
               {
                 name: 'vendor-msw',
-                test: /[\\/]node_modules[\\/](?:msw|@mswjs|@msw)[\\/]/,
-                priority: 35,
+                test: /[\\/]node_modules[\\/](?:msw|@msw|@mswjs|@open-draft|mutative|outvariant|rettime|tldts|tldts-core|tough-cookie|until-async|is-node-process|cookie)[\\/]/,
+                priority: 25,
               },
             ],
           },
@@ -118,6 +129,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       VueRouter({
         dts: 'src/types/typed-router.d.ts',
+        caseSensitive: true,
       }),
       Vue(),
       ...(process.env.VITEST ? [] : [VueDevTools()]),

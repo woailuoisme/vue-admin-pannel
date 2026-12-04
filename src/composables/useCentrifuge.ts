@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, onScopeDispose, shallowReadonly, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import type { HistoryOptions } from 'centrifuge'
 import {
   acquireChannelSubscription,
@@ -6,8 +6,8 @@ import {
   connectRealtime,
   disconnectRealtime,
   publishViaDevProxy,
+  realtimeState,
   setRealtimeEndpointOverride,
-  useRealtimeState,
   type AcquiredChannelHandle,
 } from '@/plugins/centrifuge'
 import type { RealtimeEnvelope, RealtimeSubscriptionState } from '@/types/realtime'
@@ -25,8 +25,7 @@ function reconnectRealtime() {
  * 访问全局 Centrifuge 连接状态与控制操作。
  */
 export function useCentrifuge() {
-  const { connectionState, clientError, clientId, lastConnectedAt, recentMessages, configuredEndpoint } =
-    useRealtimeState()
+  const { connectionState, clientError, clientId, lastConnectedAt, recentMessages, configuredEndpoint } = realtimeState
 
   const isConfigured = computed(() => Boolean(configuredEndpoint.value))
   const isConnected = computed(() => connectionState.value === 'connected')
@@ -59,7 +58,7 @@ export function useChannelSubscription<TPayload = unknown>(
   onPublication?: (envelope: RealtimeEnvelope<TPayload>) => void,
   options: UseChannelSubscriptionOptions = {},
 ) {
-  const { clientEpoch } = useRealtimeState()
+  const { clientEpoch } = realtimeState
   const subscriptionState = shallowRef<RealtimeSubscriptionState>('unsubscribed')
   const subscriptionError = shallowRef<string | null>(null)
   const lastEnvelope = shallowRef<RealtimeEnvelope<TPayload> | null>(null)
@@ -115,9 +114,9 @@ export function useChannelSubscription<TPayload = unknown>(
   })
 
   return {
-    subscriptionState,
-    subscriptionError,
-    lastEnvelope,
+    subscriptionState: shallowReadonly(subscriptionState),
+    subscriptionError: shallowReadonly(subscriptionError),
+    lastEnvelope: shallowReadonly(lastEnvelope),
     history,
   }
 }

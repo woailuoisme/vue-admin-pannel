@@ -6,7 +6,7 @@ import { format } from 'date-fns'
 import { CalendarIcon, Clock, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { formatLocalDateInput, parseSafeDate } from '@/lib/date'
-import { resolveLabel } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Input } from '@/components/ui/input'
@@ -224,7 +224,7 @@ function clearValue() {
           <Calendar :model-value="calendarValue" @update:model-value="onSelectDate" />
           <div v-if="mode === 'datetime'" class="flex items-center gap-2 border-t px-3 py-2">
             <Clock class="size-3.5 text-muted-foreground" />
-            <Input type="time" class="h-8 text-xs" :model-value="timePart" @update:model-value="onUpdateTime" />
+            <Input type="time" :model-value="timePart" @update:model-value="onUpdateTime" />
           </div>
         </template>
       </PopoverContent>

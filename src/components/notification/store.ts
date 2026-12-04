@@ -121,14 +121,17 @@ function createSeedNotifications(): InboxNotification[] {
 
 function serializeActions(actions?: readonly NotificationAction[]): NotificationAction[] | undefined {
   if (!actions?.length) return undefined
-  return actions.map((action) => ({
-    key: action.key,
-    label: action.label,
-    variant: action.variant,
-    to: action.to,
-    markAsRead: action.markAsRead,
-    close: action.close,
-  }))
+  const persistable = actions
+    .filter((action) => Boolean(action.to))
+    .map((action) => ({
+      key: action.key,
+      label: action.label,
+      variant: action.variant,
+      to: action.to,
+      markAsRead: action.markAsRead,
+      close: action.close,
+    }))
+  return persistable.length > 0 ? persistable : undefined
 }
 
 function loadInitialNotifications(): InboxNotification[] {
@@ -167,9 +170,34 @@ function persistNotifications(list: readonly InboxNotification[]) {
 
 const inboxItems = shallowRef<InboxNotification[]>(loadInitialNotifications())
 let activeProvider: NotificationProvider | null = null
-let pollingTimer: ReturnType<typeof setInterval> | null = null
+let pollingTimer: ReturnType<typeof setTimeout> | null = null
+let providerEpoch = 0
+let stateRevision = 0
+let activeSyncSeq = 0
+
+function reportProviderError(operation: string, error: unknown) {
+  activeProvider?.onError?.(error, operation)
+}
+
+function runProviderBatchMutation(operation: string, ids: readonly string[], singleFn: (id: string) => Promise<void>) {
+  void (async () => {
+    const results = await Promise.allSettled(ids.map((id) => singleFn(id)))
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (failed) {
+      reportProviderError(operation, failed.reason)
+    }
+  })()
+}
+
+function runProviderMutation(operation: string, task: Promise<void> | undefined) {
+  if (!task) return
+  void task.catch((error) => {
+    reportProviderError(operation, error)
+  })
+}
 
 function updateInbox(next: InboxNotification[]) {
+  stateRevision += 1
   inboxItems.value = next.slice(0, MAX_INBOX_ITEMS)
   persistNotifications(inboxItems.value)
 }
@@ -184,7 +212,7 @@ export function pushInboxNotification(payload: NotificationPayload): InboxNotifi
     status: payload.status ?? 'info',
     createdAt: new Date().toISOString(),
     readAt: null,
-    actions: payload.actions,
+    actions: serializeActions(payload.actions),
   }
   const filtered = inboxItems.value.filter((item) => item.id !== id)
   updateInbox([entry, ...filtered])
@@ -203,7 +231,7 @@ export function markNotificationAsRead(id: string): void {
   })
   if (changed) {
     updateInbox(next)
-    void activeProvider?.markAsRead?.(id).catch(() => {})
+    runProviderMutation('markAsRead', activeProvider?.markAsRead?.(id))
   }
 }
 
@@ -222,9 +250,9 @@ export function markManyNotificationsAsRead(ids: readonly string[]): void {
   if (updatedIds.length > 0) {
     updateInbox(next)
     if (activeProvider?.markManyAsRead) {
-      void activeProvider.markManyAsRead(updatedIds).catch(() => {})
+      runProviderMutation('markManyAsRead', activeProvider.markManyAsRead(updatedIds))
     } else if (activeProvider?.markAsRead) {
-      void Promise.allSettled(updatedIds.map((id) => activeProvider!.markAsRead!(id)))
+      runProviderBatchMutation('markAsRead', updatedIds, activeProvider.markAsRead)
     }
   }
 }
@@ -240,7 +268,7 @@ export function markNotificationAsUnread(id: string): void {
   })
   if (changed) {
     updateInbox(next)
-    void activeProvider?.markAsUnread?.(id).catch(() => {})
+    runProviderMutation('markAsUnread', activeProvider?.markAsUnread?.(id))
   }
 }
 
@@ -256,7 +284,7 @@ export function markAllNotificationsAsRead(): void {
   })
   if (changed) {
     updateInbox(next)
-    void activeProvider?.markAllAsRead?.().catch(() => {})
+    runProviderMutation('markAllAsRead', activeProvider?.markAllAsRead?.())
   }
 }
 
@@ -264,7 +292,7 @@ export function removeInboxNotification(id: string): void {
   const next = inboxItems.value.filter((item) => item.id !== id)
   if (next.length !== inboxItems.value.length) {
     updateInbox(next)
-    void activeProvider?.remove?.(id).catch(() => {})
+    runProviderMutation('remove', activeProvider?.remove?.(id))
   }
 }
 
@@ -282,9 +310,9 @@ export function removeManyInboxNotifications(ids: readonly string[]): void {
   if (removedIds.length > 0) {
     updateInbox(next)
     if (activeProvider?.removeMany) {
-      void activeProvider.removeMany(removedIds).catch(() => {})
+      runProviderMutation('removeMany', activeProvider.removeMany(removedIds))
     } else if (activeProvider?.remove) {
-      void Promise.allSettled(removedIds.map((id) => activeProvider!.remove!(id)))
+      runProviderBatchMutation('remove', removedIds, activeProvider.remove)
     }
   }
 }
@@ -292,10 +320,11 @@ export function removeManyInboxNotifications(ids: readonly string[]): void {
 export function clearInboxNotifications(): void {
   if (inboxItems.value.length === 0) return
   updateInbox([])
-  void activeProvider?.clear?.().catch(() => {})
+  runProviderMutation('clear', activeProvider?.clear?.())
 }
 
 export function resetInboxNotifications(useSeeds = true): void {
+  stateRevision += 1
   const storage = getSafeStorage()
   if (useSeeds) {
     storage?.removeItem(STORAGE_KEY)
@@ -305,42 +334,68 @@ export function resetInboxNotifications(useSeeds = true): void {
   }
 }
 
-let providerEpoch = 0
-
 export async function syncNotificationsFromProvider(): Promise<void> {
   if (!activeProvider) return
   const token = providerEpoch
+  const revision = stateRevision
+  const syncSeq = ++activeSyncSeq
   const remote = await activeProvider.fetchList()
-  if (token === providerEpoch) {
+  if (token === providerEpoch && revision === stateRevision && syncSeq === activeSyncSeq) {
     updateInbox(remote)
   }
+}
+
+function clearPollingTimer() {
+  if (pollingTimer !== null) {
+    clearTimeout(pollingTimer)
+    pollingTimer = null
+  }
+}
+
+function scheduleNextPoll(epoch: number, delayMs: number) {
+  clearPollingTimer()
+  pollingTimer = setTimeout(() => {
+    pollingTimer = null
+    if (epoch !== providerEpoch || !activeProvider) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      scheduleNextPoll(epoch, delayMs)
+      return
+    }
+    void syncNotificationsFromProvider()
+      .catch((error) => {
+        reportProviderError('fetchList', error)
+      })
+      .finally(() => {
+        if (epoch === providerEpoch && activeProvider) {
+          scheduleNextPoll(epoch, delayMs)
+        }
+      })
+  }, delayMs)
 }
 
 /** 可选挂载远端 NotificationProvider 并启用轮询（默认 null 仅使用本地存储） */
 export function registerNotificationProvider(provider: NotificationProvider | null): void {
   providerEpoch += 1
-  if (pollingTimer !== null) {
-    clearInterval(pollingTimer)
-    pollingTimer = null
-  }
+  const currentEpoch = providerEpoch
+  clearPollingTimer()
   activeProvider = provider
   if (provider) {
-    void syncNotificationsFromProvider().catch(() => {})
-    if (provider.pollingMs && provider.pollingMs > 0) {
-      pollingTimer = setInterval(() => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-        void syncNotificationsFromProvider().catch(() => {})
-      }, provider.pollingMs)
-    }
+    const pollingMs = provider.pollingMs && provider.pollingMs > 0 ? provider.pollingMs : null
+    void syncNotificationsFromProvider()
+      .catch((error) => {
+        reportProviderError('fetchList', error)
+      })
+      .finally(() => {
+        if (pollingMs && currentEpoch === providerEpoch && activeProvider === provider) {
+          scheduleNextPoll(currentEpoch, pollingMs)
+        }
+      })
   }
 }
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
-    if (pollingTimer !== null) {
-      clearInterval(pollingTimer)
-      pollingTimer = null
-    }
+    clearPollingTimer()
   })
 }
 

@@ -41,7 +41,7 @@ watch(
 
 function handleBrandClick() {
   scrollPageTopIfSamePath('/', route.fullPath, Boolean(route.hash))
-  if (isMobile.value) {
+  if (isMobile.value && route.fullPath === '/') {
     setOpenMobile(false)
   }
 }

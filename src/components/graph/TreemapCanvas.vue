@@ -3,7 +3,8 @@ import { computed, useId } from 'vue'
 import { Treemap } from '@unovis/ts'
 import { VisSingleContainer, VisTreemap } from '@unovis/vue'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
-import { createChartTooltipTemplate } from '@/components/widget/utils/chart-tooltip'
+import { createChartTooltipTemplate, getStableFnId, hashTooltipParts } from '@/lib/chart'
+import { i18n } from '@/locales'
 import { cn } from 'cn'
 import type { TreemapRow } from './types'
 import { fieldOf, formatRelationValue, resolveRelationColor } from './utils'
@@ -67,25 +68,53 @@ function tileColor(node: unknown): string | undefined {
 }
 
 const tooltipInstanceId = useId()
+
+const layerVersionSignature = computed(() =>
+  layers.map((layer) => (typeof layer === 'string' ? `s:${layer}` : `f:${getStableFnId(layer)}`)).join(','),
+)
+
+const treemapDataSignature = computed(() => {
+  const parts: (string | number)[] = [chartData.value.length]
+  for (const row of chartData.value) {
+    parts.push(String(row[labelKey] ?? ''), String(row[valueKey] ?? ''))
+    for (const accessor of layerAccessors.value) {
+      parts.push(accessor(row))
+    }
+  }
+  return hashTooltipParts(parts)
+})
+
 const tooltipTriggers = computed(() => {
-  const localConfig: ChartConfig = { ...config }
-  const tpl = createChartTooltipTemplate(localConfig, ChartTooltipContent, {
+  const version = [
+    chartData.value.length,
+    treemapDataSignature.value,
+    layerVersionSignature.value,
+    valueKey,
+    labelKey,
+    i18n.global.locale.value,
+  ].join('|')
+  const tpl = createChartTooltipTemplate(config, ChartTooltipContent, {
     instanceId: tooltipInstanceId,
     hideLabel: true,
-    version: `${chartData.value.length}:${layers.join(',')}`,
+    version,
+    resolveConfig: (raw, _extracted, baseConfig) => {
+      const label = tileLabel(raw)
+      if (!label || baseConfig[label]) return baseConfig
+      const parentData = fieldOf(fieldOf(raw, 'parent'), 'data')
+      const parentKey = String(fieldOf(parentData, 'key') ?? '')
+      const branch = branchIndexMap.value.has(label) ? label : parentKey
+      return {
+        ...baseConfig,
+        [label]: {
+          label,
+          color: resolveRelationColor(baseConfig, branch, branchIndexMap.value.get(branch) ?? 0),
+        },
+      }
+    },
     transformPayload: (raw) => {
       const label = tileLabel(raw)
       if (!label) return null
       const val = Number(fieldOf(raw, 'value') ?? 0)
-      const parentData = fieldOf(fieldOf(raw, 'parent'), 'data')
-      const parentKey = String(fieldOf(parentData, 'key') ?? '')
-      const branch = branchIndexMap.value.has(label) ? label : parentKey
-      if (!localConfig[label]) {
-        localConfig[label] = {
-          label,
-          color: resolveRelationColor(config, branch, branchIndexMap.value.get(branch) ?? 0),
-        }
-      }
       return {
         [label]: formatRelationValue(val),
       }

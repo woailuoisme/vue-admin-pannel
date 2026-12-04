@@ -1,11 +1,13 @@
 import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { cloneDeep } from 'es-toolkit/object'
+import { isEqual } from 'es-toolkit/predicate'
 import type { WidgetFilterField, WidgetFilterValues } from '../types'
 
 function buildDefaultFilterValues(fields: readonly WidgetFilterField[]): WidgetFilterValues {
   const result: WidgetFilterValues = {}
   for (const field of fields) {
     if (field.defaultValue !== undefined) {
-      result[field.key] = field.defaultValue
+      result[field.key] = cloneDeep(field.defaultValue)
     } else if (field.kind === 'switch' || field.kind === 'checkbox') {
       result[field.key] = false
     } else {
@@ -15,10 +17,42 @@ function buildDefaultFilterValues(fields: readonly WidgetFilterField[]): WidgetF
   return result
 }
 
+function normalizeFilterValues(
+  fields: readonly WidgetFilterField[],
+  defaults: WidgetFilterValues,
+  external: WidgetFilterValues | undefined,
+): WidgetFilterValues {
+  const result: WidgetFilterValues = cloneDeep(defaults)
+  if (!external || typeof external !== 'object') {
+    return result
+  }
+
+  const fieldMap = new Map(fields.map((field) => [field.key, field] as const))
+  for (const [key, rawVal] of Object.entries(external)) {
+    if (rawVal === undefined) continue
+    const field = fieldMap.get(key)
+    if (!field) {
+      result[key] = cloneDeep(rawVal)
+      continue
+    }
+    if (rawVal === null) continue
+    if (field.kind === 'switch' || field.kind === 'checkbox') {
+      result[key] = typeof rawVal === 'boolean' ? rawVal : Boolean(rawVal)
+      continue
+    }
+    const strVal = String(rawVal)
+    if (field.options?.length && strVal !== '' && !field.options.some((opt) => opt.value === strVal)) {
+      continue
+    }
+    result[key] = strVal
+  }
+  return result
+}
+
 function isNonDefaultValue(val: unknown, fallback: unknown): boolean {
   if (val === undefined || val === null || val === '') return false
   if (typeof val === 'boolean') return val !== Boolean(fallback)
-  return val !== fallback
+  return !isEqual(val, fallback)
 }
 
 export interface UseWidgetFiltersOptions {
@@ -29,25 +63,29 @@ export interface UseWidgetFiltersOptions {
 }
 
 export function useWidgetFilters(options: UseWidgetFiltersOptions) {
-  const defaults = computed(() => buildDefaultFilterValues(toValue(options.fields) ?? []))
-  const draft = shallowRef<WidgetFilterValues>({
-    ...defaults.value,
-    ...toValue(options.modelValue),
-  })
+  const resolvedFields = computed(() => toValue(options.fields) ?? [])
+  const defaults = computed(() => buildDefaultFilterValues(resolvedFields.value))
+  const normalizedExternal = computed(() =>
+    normalizeFilterValues(resolvedFields.value, defaults.value, toValue(options.modelValue)),
+  )
+  const draft = shallowRef<WidgetFilterValues>(cloneDeep(normalizedExternal.value))
 
-  watch([() => toValue(options.fields), () => toValue(options.modelValue)], ([_fields, external]) => {
-    draft.value = {
-      ...defaults.value,
-      ...external,
-    }
-  })
+  watch(
+    [resolvedFields, () => toValue(options.modelValue)],
+    ([fields, external]) => {
+      const next = normalizeFilterValues(fields, defaults.value, external)
+      if (!isEqual(draft.value, next)) {
+        draft.value = next
+      }
+    },
+    { deep: true },
+  )
 
   const activeFilterCount = computed(() => {
-    const applied = toValue(options.modelValue) ?? {}
+    const applied = normalizedExternal.value
     const def = defaults.value
-    const fields = toValue(options.fields) ?? []
     let count = 0
-    for (const field of fields) {
+    for (const field of resolvedFields.value) {
       if (isNonDefaultValue(applied[field.key], def[field.key])) {
         count += 1
       }
@@ -55,30 +93,23 @@ export function useWidgetFilters(options: UseWidgetFiltersOptions) {
     return count
   })
 
-  const isDirty = computed(() => {
-    const applied = { ...defaults.value, ...toValue(options.modelValue) }
-    const keys = new Set([...Object.keys(applied), ...Object.keys(draft.value)])
-    for (const key of keys) {
-      if (draft.value[key] !== applied[key]) return true
-    }
-    return false
-  })
+  const isDirty = computed(() => !isEqual(draft.value, normalizedExternal.value))
 
   function setFieldValue(key: string, value: unknown) {
-    draft.value = { ...draft.value, [key]: value }
+    draft.value = { ...draft.value, [key]: cloneDeep(value) }
     if (!toValue(options.deferred)) {
-      options.onApply({ ...draft.value })
+      options.onApply(cloneDeep(draft.value))
     }
   }
 
   function applyDraft() {
-    options.onApply({ ...draft.value })
+    options.onApply(cloneDeep(draft.value))
   }
 
   function resetAll() {
-    const next = { ...defaults.value }
+    const next = cloneDeep(defaults.value)
     draft.value = next
-    options.onApply(next)
+    options.onApply(cloneDeep(next))
   }
 
   return {

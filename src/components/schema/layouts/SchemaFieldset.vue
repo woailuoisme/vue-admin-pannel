@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { resolveGridColumnsClass, resolveLabel, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveGridColumnsClass, resolveSpanClass } from '@/lib/layout-grid'
+import { resolveLabel } from '@/lib/reactive'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { cn } from 'cn'
 import { RenderSchemaNode, useSchemaDefaultColumns } from '../context'

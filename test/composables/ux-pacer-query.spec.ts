@@ -1,4 +1,4 @@
-import { defineComponent, effectScope, nextTick, ref } from 'vue'
+import { defineComponent, effectScope, isReadonly, nextTick, ref } from 'vue'
 import { Package, ShoppingCart, Users } from '@lucide/vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount } from '@vue/test-utils'
@@ -65,18 +65,22 @@ describe('UX Pacer & Query composables', () => {
     const isLoading = ref(true)
     const showSkeleton = scope.run(() => useDelayedLoading(isLoading, { delayMs: 150, minDurationMs: 250 }))!
 
+    expect(isReadonly(showSkeleton)).toBe(true)
     expect(showSkeleton.value).toBe(false)
 
     vi.advanceTimersByTime(100)
+    expect(isReadonly(showSkeleton)).toBe(true)
     expect(showSkeleton.value).toBe(false)
     isLoading.value = false
     await nextTick()
     vi.advanceTimersByTime(200)
+    expect(isReadonly(showSkeleton)).toBe(true)
     expect(showSkeleton.value).toBe(false)
 
     isLoading.value = true
     await nextTick()
     vi.advanceTimersByTime(149)
+    expect(isReadonly(showSkeleton)).toBe(true)
     expect(showSkeleton.value).toBe(false)
     vi.advanceTimersByTime(1)
     expect(showSkeleton.value).toBe(true)
@@ -86,6 +90,7 @@ describe('UX Pacer & Query composables', () => {
     vi.advanceTimersByTime(200)
     expect(showSkeleton.value).toBe(true)
     vi.advanceTimersByTime(50)
+    expect(isReadonly(showSkeleton)).toBe(true)
     expect(showSkeleton.value).toBe(false)
 
     scope.stop()

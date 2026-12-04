@@ -896,4 +896,175 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     ])
     wrapper.unmount()
   })
+
+  it('prevents double submission on Enter + blur in EditableTextInputCell, ignores empty summary cells, and sets QueryBuilder aria-labels', async () => {
+    interface InlineRow {
+      id: string
+      title: string
+      amount: number | string | null
+      category: string
+    }
+
+    const rows: InlineRow[] = [
+      { id: '1', title: 'Item A', amount: 10, category: 'A' },
+      { id: '2', title: 'Item B', amount: null, category: 'A' },
+      { id: '3', title: 'Item C', amount: '', category: 'A' },
+      { id: '4', title: 'Item D', amount: 30, category: 'A' },
+    ]
+
+    let resolveCommit!: () => void
+    const commitSpy = vi.fn<(row: InlineRow, next: string) => Promise<void>>(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveCommit = resolve
+        }),
+    )
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/inline', component: { template: '<div />' } }],
+    })
+    await router.push('/inline')
+    await router.isReady()
+
+    const Host = defineComponent({
+      components: { DataTableRoot },
+      setup() {
+        const list = useResourceTable<InlineRow>({
+          resource: 'inline-double-submit',
+          columns: [
+            TextInputColumn.make<InlineRow, string>('title').label('Title').onUpdate(commitSpy),
+            NumberColumn.make<InlineRow>('amount').label('Amount').summary(['sum', 'average', 'range']),
+          ],
+          data: rows,
+          initialGrouping: ['category'],
+        })
+
+        const filters: TableFilterInput[] = [
+          QueryBuilder.make('qb')
+            .label('Builder')
+            .constraints([TextConstraint.make('title').label('Title')]),
+        ]
+
+        return { list, filters }
+      },
+      template:
+        '<DataTableRoot :list="list" :filters="filters" filters-layout="above-content" :filters-default-open="true" />',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n, router] },
+    })
+    await flushPromises()
+
+    // 1. Summary bar & group summary must ignore null/'' instead of coercing to 0 (sum=40, avg=20, range=10 ~ 30)
+    const summaryBar = wrapper.find('[data-slot="table-summary-bar"]')
+    expect(summaryBar.text()).toContain('40')
+    expect(summaryBar.text()).toContain('20')
+    expect(summaryBar.text()).toContain('10 ~ 30')
+
+    // 2. Pressing Enter then immediately triggering blur while pending only calls onUpdate once
+    const editBtn = wrapper.find('button[aria-label*="Title"]')
+    await editBtn.trigger('click')
+    await flushPromises()
+
+    const input = wrapper.find('tbody input')
+    await input.setValue('Item A Updated')
+    await input.trigger('keydown.enter')
+    await input.trigger('blur')
+    await flushPromises()
+
+    expect(commitSpy).toHaveBeenCalledTimes(1)
+    resolveCommit()
+    await flushPromises()
+
+    // 3. QueryBuilder rule controls expose accessible aria-label attributes
+    const addRuleBtn = wrapper
+      .findAll('button')
+      .find((b) => b.text().includes(i18n.global.t('table.queryBuilder.addRule')))
+    expect(addRuleBtn).toBeDefined()
+    await addRuleBtn!.trigger('click')
+    await flushPromises()
+
+    const qbTriggers = wrapper.findAll('button[role="combobox"]')
+    expect(qbTriggers.length).toBeGreaterThanOrEqual(2)
+    for (const trigger of qbTriggers) {
+      expect(trigger.attributes('aria-label')).toBeTruthy()
+    }
+    const qbValueInput = wrapper.find(`input[placeholder="${i18n.global.t('table.queryBuilder.valuePlaceholder')}"]`)
+    expect(qbValueInput.exists()).toBe(true)
+    expect(qbValueInput.attributes('aria-label')).toBeTruthy()
+
+    wrapper.unmount()
+  })
+
+  it('renders DateTimeColumn invalid dates as placeholder and applies QueryBuilder edits immediately in deferred mode', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/qb-defer', component: { template: '<div />' } }],
+    })
+    await router.push('/qb-defer')
+    await router.isReady()
+
+    interface QbRow {
+      id: string
+      name: string
+      createdAt: string
+    }
+
+    const rows: QbRow[] = [
+      { id: '1', name: 'Alpha', createdAt: 'not-a-date' },
+      { id: '2', name: 'Beta', createdAt: '2026-01-10T00:00:00Z' },
+    ]
+
+    const filters = [QueryBuilder.make('qb').constraints([TextConstraint.make('name').label('Name')])]
+
+    const Host = defineComponent({
+      components: { DataTableRoot },
+      setup() {
+        const list = useResourceTable({
+          resource: 'qb-defer-test',
+          columns: [
+            TextColumn.make<QbRow, string>('name').label('Name'),
+            DateTimeColumn.make<QbRow, string>('createdAt').label('Created').placeholder('INVALID_FALLBACK'),
+          ],
+          data: rows,
+          defaultDeferFilters: true,
+        })
+        return { list, filters }
+      },
+      template:
+        '<DataTableRoot :list="list" :filters="filters" filters-layout="above-content" :filters-default-open="true" />',
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [i18n, router] },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('tbody').text()).toContain('INVALID_FALLBACK')
+
+    const addRuleBtn = wrapper
+      .findAll('button')
+      .find((b) => b.text().includes(i18n.global.t('table.queryBuilder.addRule')))
+    await addRuleBtn!.trigger('click')
+    await flushPromises()
+
+    const qbValueInput = wrapper.find(`input[placeholder="${i18n.global.t('table.queryBuilder.valuePlaceholder')}"]`)
+    await qbValueInput.setValue('Beta')
+
+    // Click Apply immediately (0ms after typing) — deferred mode must commit rule draft synchronously before Apply
+    const applyBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('table.applyFilters')))
+    expect(applyBtn).toBeDefined()
+    await applyBtn!.trigger('click')
+    await flushPromises()
+
+    const bodyText = wrapper.find('tbody').text()
+    expect(bodyText).toContain('Beta')
+    expect(bodyText).not.toContain('Alpha')
+
+    wrapper.unmount()
+  })
 })

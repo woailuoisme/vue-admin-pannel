@@ -46,8 +46,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatLocalDateInput } from '@/lib/date'
-import { createDateRangeSchema } from '@/lib/validation'
-import { i18n } from '@/locales'
+import { createDateRangeSchema, createEmailSchema, createUserNameSchema, zMsg } from '@/lib/validation'
 
 export interface FormShowcaseValues extends FormValues {
   title: string
@@ -177,16 +176,10 @@ export function createDefaultFormShowcaseValues(): FormShowcaseValues {
 }
 
 export const formShowcaseValidationSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(2, { error: () => i18n.global.t('validation.productNameRequired') }),
+  title: z.string().trim().min(2, zMsg('validation.productNameRequired')),
   campaignWindow: createDateRangeSchema(),
-  layoutEmail: z.email({ error: () => i18n.global.t('validation.emailInvalid') }),
-  wizardOrg: z
-    .string()
-    .trim()
-    .min(2, { error: () => i18n.global.t('validation.userNameRequired') }),
+  layoutEmail: createEmailSchema(),
+  wizardOrg: createUserNameSchema(2, 'validation.userNameRequired'),
   discountCode: z.string().optional(),
 })
 
