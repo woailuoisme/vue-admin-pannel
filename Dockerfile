@@ -11,7 +11,7 @@ WORKDIR /app
 
 COPY package.json bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun install --frozen-lockfile
+    bun install --frozen-lockfile --ignore-scripts
 
 # =============================================================================
 # Stage 2: 静态产物构建阶段 (Vue 3 + Vite；类型检查与单测由 lefthook 保障)
@@ -27,7 +27,7 @@ ENV NODE_ENV=production \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN bun run --bun vite build
+RUN bun run --bun i18n:compile && bun run --bun vite build
 
 # =============================================================================
 # Stage 3: 生产运行阶段 (非特权 Nginx 静态托管)
