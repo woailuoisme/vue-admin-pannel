@@ -1,7 +1,7 @@
 services:
-  vue-admin:
+  admin-panel:
     image: docker.cnb.cool/ailuoga/vue-admin:latest
-    container_name: vue-admin
+    container_name: admin-panel
     env_file:
       - .env.production
     ports:
