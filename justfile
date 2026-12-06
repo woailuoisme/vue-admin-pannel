@@ -13,6 +13,10 @@ export ANSIBLE_CONFIG := ansible_dir + "/ansible.cfg"
 default:
   @just --list
 
+# Run unit tests once (pass extra Vitest args if needed)
+test-unit *args="":
+  bun run test:unit --run {{args}}
+
 # Initialize untracked hosts.yml and encrypted vault.yml from examples
 ansible-init:
   #!/usr/bin/env bash

@@ -6,8 +6,6 @@ import { defineConfig, loadEnv } from 'vite'
 import VueDevTools from 'vite-plugin-vue-devtools'
 import Layouts from 'vite-plugin-vue-layouts-next'
 import VueRouter from 'vue-router/vite'
-import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
-import { resolve } from 'node:path'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -20,6 +18,9 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __VUE_OPTIONS_API__: false,
+      __VUE_I18N_LEGACY_API__: false,
+      __VUE_I18N_FULL_INSTALL__: false,
+      __INTLIFY_PROD_DEVTOOLS__: false,
     },
     resolve: {
       alias: {
@@ -134,13 +135,6 @@ export default defineConfig(({ mode }) => {
         caseSensitive: true,
       }),
       Vue(),
-      VueI18nPlugin({
-        include: [resolve(import.meta.dirname, './src/locales/*.ts')],
-        exclude: [resolve(import.meta.dirname, './src/locales/index.ts')],
-        runtimeOnly: true,
-        compositionOnly: true,
-        fullInstall: false,
-      }),
       ...(process.env.VITEST ? [] : [VueDevTools()]),
       Layouts({
         dts: 'src/types/layouts.d.ts',
