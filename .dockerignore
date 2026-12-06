@@ -21,6 +21,11 @@ dist
 dist-ssr
 coverage
 .vite
+.vitest
+.oxlintcache
+.rumdl_cache
+project.inlang/cache
+src/paraglide
 *.tsbuildinfo
 *.log
 logs
@@ -45,16 +50,23 @@ cypress/screenshots
 *.test.*
 *.spec.*
 vitest.config.ts
+tsconfig.vitest.json
+.editorconfig
 .oxfmtrc.json
 .oxlintrc.json
+.rumdl.toml
+components.json
 lefthook.yml
 commitlint.config.mjs
 *.timestamp-*-*.mjs
 
-# CI / 部署配置与 Docker 自身文件
+# CI / 部署配置、文档与 Docker 自身文件
+.github
 .cnb
 .cnb.yml
+justfile
 deploy
+*.md
 Dockerfile*
 .dockerignore
 compose*.yml
