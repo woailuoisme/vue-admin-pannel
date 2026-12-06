@@ -50,7 +50,6 @@ cypress/screenshots
 *.test.*
 *.spec.*
 vitest.config.ts
-tsconfig.vitest.json
 .editorconfig
 .oxfmtrc.json
 .oxlintrc.json
