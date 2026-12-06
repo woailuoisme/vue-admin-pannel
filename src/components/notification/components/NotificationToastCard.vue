@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
+import { computed, inject, type Component } from 'vue'
 import { X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { routerKey } from 'vue-router'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { executeNotificationAction } from '../actions'
 import { NOTIFICATION_STATUS_META } from '../status'
 import type { NotificationAction, NotificationStatus } from '../types'
+import { m } from '@/paraglide/messages'
 
 const {
   notificationId,
@@ -27,8 +27,7 @@ const {
   onDismiss: () => void
 }>()
 
-const { t } = useI18n()
-const router = useRouter()
+const router = inject(routerKey, null)
 
 const resolvedIcon = computed(() => icon ?? NOTIFICATION_STATUS_META[status].icon)
 const iconClass = computed(() => NOTIFICATION_STATUS_META[status].iconClass)
@@ -56,7 +55,7 @@ function handleAction(action: NotificationAction) {
           variant="ghost"
           size="icon-sm"
           class="-mt-1 -mr-1.5 shrink-0 text-muted-foreground"
-          :aria-label="t('actions.cancel')"
+          :aria-label="m.actions_cancel()"
           @click="onDismiss"
         >
           <X />

@@ -1,6 +1,5 @@
 import { computed, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
-import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import type { ResourceMetaEntry } from '@/lib/resource-meta'
 import { appNavigation } from '@/navigation'
@@ -21,6 +20,7 @@ import {
   type ResolvedNavGroup,
   type ResolvedNavItem,
 } from './navigation'
+import { m } from '@/paraglide/messages'
 
 const NAV_OPEN_STORAGE_KEY = 'vue-admin:nav:open:v1'
 
@@ -35,7 +35,6 @@ export interface UseAppNavigationOptions {
  * 提供树形折叠态持久化、路由激活自动展开、完整层级面包屑与命令面板直达条目。
  */
 export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNavigationOptions = appNavigation) {
-  const { t } = useI18n()
   const route = useRoute()
 
   const opts: UseAppNavigationOptions = 'groups' in schemaOrOptions ? { schema: schemaOrOptions } : schemaOrOptions
@@ -57,14 +56,14 @@ export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNa
     const rawId = (route.params as Record<string, unknown>).id
     if (typeof rawId === 'string' && rawId.trim()) return rawId.trim()
     const isDetailRoute = route.matched?.some((record) => /\/:id(?:[/?*+]|$)/.test(record.path)) ?? false
-    return isDetailRoute ? t('actions.view') : undefined
+    return isDetailRoute ? m.actions_view() : undefined
   })
 
   const breadcrumbs = computed<NavBreadcrumbItem[]>(() =>
     findNavBreadcrumbTrail(navGroups.value, extraRoutes.value, route.path, detailTitle.value),
   )
 
-  const activeSectionTitle = computed<string>(() => breadcrumbs.value.at(-1)?.title ?? t('nav.overview'))
+  const activeSectionTitle = computed<string>(() => breadcrumbs.value.at(-1)?.title ?? m.nav_overview())
 
   const openMap = useStorage<Record<string, boolean>>(NAV_OPEN_STORAGE_KEY, {})
 

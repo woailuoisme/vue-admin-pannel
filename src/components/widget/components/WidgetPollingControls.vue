@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Pause, Play, RefreshCw } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
 import type { WidgetPollingHandle } from '../composables/useWidgetPolling'
+import { m } from '@/paraglide/messages'
 
 const {
   polling,
@@ -16,8 +16,6 @@ const {
   showRefresh?: boolean
   showLabels?: boolean
 }>()
-
-const { t } = useI18n()
 </script>
 
 <template>
@@ -26,12 +24,12 @@ const { t } = useI18n()
     type="button"
     variant="ghost"
     :size="showLabels ? 'xs' : 'icon-xs'"
-    :aria-label="polling.isPaused.value ? t('widget.resumePolling') : t('widget.pausePolling')"
+    :aria-label="polling.isPaused.value ? m.widget_resume_polling() : m.widget_pause_polling()"
     @click="polling.togglePause"
   >
     <Play v-if="polling.isPaused.value" :data-icon="showLabels ? 'inline-start' : undefined" />
     <Pause v-else :data-icon="showLabels ? 'inline-start' : undefined" />
-    <span v-if="showLabels">{{ polling.isPaused.value ? t('widget.pollingPaused') : t('widget.pollingLive') }}</span>
+    <span v-if="showLabels">{{ polling.isPaused.value ? m.widget_polling_paused() : m.widget_polling_live() }}</span>
   </Button>
 
   <Button
@@ -40,13 +38,13 @@ const { t } = useI18n()
     :variant="showLabels ? 'outline' : 'ghost'"
     :size="showLabels ? 'xs' : 'icon-xs'"
     :disabled="polling.isRefreshing.value"
-    :aria-label="t('widget.refresh')"
+    :aria-label="m.widget_refresh()"
     @click="polling.triggerRefresh"
   >
     <RefreshCw
       :data-icon="showLabels ? 'inline-start' : undefined"
       :class="cn(polling.isRefreshing.value && 'animate-spin')"
     />
-    <span v-if="showLabels">{{ t('widget.refresh') }}</span>
+    <span v-if="showLabels">{{ m.widget_refresh() }}</span>
   </Button>
 </template>

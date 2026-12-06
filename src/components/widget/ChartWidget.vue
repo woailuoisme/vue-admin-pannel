@@ -1,7 +1,6 @@
 <script setup lang="ts" generic="TDatum extends object">
 import { computed, useTemplateRef } from 'vue'
 import { BarChart3, Download, ImageDown } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
 import type { ChartConfig } from '@/components/ui/chart'
@@ -24,6 +23,7 @@ import type {
   WidgetFilterValues,
 } from './types'
 import { exportChartDataToCsv, exportChartSvg, isRadialChartType, resolveChartConfigColor } from './utils'
+import { m } from '@/paraglide/messages'
 
 const activeFilter = defineModel<string>('filter', { default: '' })
 const filterValues = defineModel<WidgetFilterValues>('filterValues', { default: () => ({}) })
@@ -95,8 +95,6 @@ const emit = defineEmits<{
   select: [payload: ChartWidgetSelectPayload<TDatum>]
 }>()
 
-const { t } = useI18n()
-
 const containerEl = useTemplateRef<HTMLElement>('chartHostRef')
 const { shouldShowTick } = useContainerBreakpoints(containerEl)
 
@@ -153,8 +151,8 @@ function handleExportSvg() {
       :error="error"
       :empty="data.length === 0"
       :empty-icon="BarChart3"
-      :empty-title="emptyTitle || t('table.emptyTitle')"
-      :empty-description="t('widget.noChartData')"
+      :empty-title="emptyTitle || m.table_empty_title()"
+      :empty-description="m.widget_no_chart_data()"
       :skeleton-class="skeletonClass"
       :polling-interval="pollingInterval"
       :on-refresh="onRefresh"
@@ -197,7 +195,7 @@ function handleExportSvg() {
           type="button"
           variant="ghost"
           size="icon-xs"
-          :aria-label="t('widget.exportSvg')"
+          :aria-label="m.widget_export_svg()"
           @click="handleExportSvg"
         >
           <ImageDown />
@@ -208,7 +206,7 @@ function handleExportSvg() {
           type="button"
           variant="ghost"
           size="icon-xs"
-          :aria-label="t('widget.exportCsv')"
+          :aria-label="m.widget_export_csv()"
           @click="handleExportCsv"
         >
           <Download />
@@ -217,11 +215,11 @@ function handleExportSvg() {
 
       <EmptyState
         v-if="hasNoVisibleSeries"
-        :title="t('widget.noVisibleSeries')"
+        :title="m.widget_no_visible_series()"
         :actions="[
           {
             key: 'reset-series',
-            label: t('widget.resetSeries'),
+            label: m.widget_reset_series(),
             variant: 'outline',
             onClick: visibility.resetVisibility,
           },

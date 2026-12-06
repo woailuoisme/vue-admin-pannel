@@ -1,8 +1,10 @@
 import { fileURLToPath, URL } from 'node:url'
 
+import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import tailwindcss from '@tailwindcss/vite'
 import Vue from '@vitejs/plugin-vue'
 import { defineConfig, loadEnv } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import VueDevTools from 'vite-plugin-vue-devtools'
 import Layouts from 'vite-plugin-vue-layouts-next'
 import VueRouter from 'vue-router/vite'
@@ -18,9 +20,6 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __VUE_OPTIONS_API__: false,
-      __VUE_I18N_LEGACY_API__: false,
-      __VUE_I18N_FULL_INSTALL__: false,
-      __INTLIFY_PROD_DEVTOOLS__: false,
     },
     resolve: {
       alias: {
@@ -63,7 +62,7 @@ export default defineConfig(({ mode }) => {
               // 基础运行时（含 Vite preload helper）：最高优先级，避免被任何懒加载业务包反向劫持
               {
                 name: 'vendor-vue',
-                test: /(?:[\\/]node_modules[\\/](?:vue|@vue|vue-router|pinia|vue-i18n|@intlify|@vueuse)[\\/]|vite[\\/](?:preload-helper|modulepreload-polyfill))/,
+                test: /(?:[\\/]node_modules[\\/](?:vue|@vue|vue-router|pinia|@vueuse)[\\/]|vite[\\/](?:preload-helper|modulepreload-polyfill))/,
                 priority: 40,
               },
               // 核心纯工具与请求鉴权层（仅匹配自身包，不吸取 MSW 等调试依赖）
@@ -72,7 +71,7 @@ export default defineConfig(({ mode }) => {
                 test: /[\\/]node_modules[\\/](?:zod|es-toolkit|date-fns|@date-fns|@casl|@ucast|ofetch|ufo|destr|cn)[\\/]/,
                 priority: 35,
               },
-              // 基础交互原语与图标（全局通用，与按需动效解耦）
+              // 基础交互原语与图标（保留 clsx 因 class-variance-authority 内部依赖，避免跨包循环引用）
               {
                 name: 'vendor-ui',
                 test: /[\\/]node_modules[\\/](?:reka-ui|@internationalized|vue-sonner|class-variance-authority|clsx|@floating-ui|aria-hidden|defu|ohash)[\\/]/,
@@ -130,6 +129,13 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      paraglideVitePlugin({
+        project: './project.inlang',
+        outdir: './src/paraglide',
+        strategy: ['localStorage', 'baseLocale'],
+        localStorageKey: 'vue-admin:locale',
+        emitTsDeclarations: true,
+      }),
       VueRouter({
         dts: 'src/types/typed-router.d.ts',
         caseSensitive: true,
@@ -140,6 +146,84 @@ export default defineConfig(({ mode }) => {
         dts: 'src/types/layouts.d.ts',
       }),
       tailwindcss(),
+      ...(process.env.VITEST
+        ? []
+        : [
+            VitePWA({
+              registerType: 'prompt',
+              devOptions: {
+                enabled: false,
+              },
+              includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon-180x180.png'],
+              manifest: {
+                name: env.VITE_APP_TITLE || 'Vue Admin',
+                short_name: 'VueAdmin',
+                description: 'Vue 3 + TypeScript Enterprise Admin Dashboard',
+                theme_color: '#ffffff',
+                background_color: '#ffffff',
+                display: 'standalone',
+                icons: [
+                  {
+                    src: 'pwa-192x192.png',
+                    sizes: '192x192',
+                    type: 'image/png',
+                  },
+                  {
+                    src: 'pwa-512x512.png',
+                    sizes: '512x512',
+                    type: 'image/png',
+                    purpose: 'any',
+                  },
+                  {
+                    src: 'maskable-icon-512x512.png',
+                    sizes: '512x512',
+                    type: 'image/png',
+                    purpose: 'maskable',
+                  },
+                  {
+                    src: 'icon.svg',
+                    sizes: 'any',
+                    type: 'image/svg+xml',
+                  },
+                ],
+              },
+              workbox: {
+                globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+                // 排除 MSW 调试 Worker 与按需懒加载的重型图表/地图/编辑器/Mock 分包，改由运行时按需缓存
+                globIgnores: [
+                  '**/mockServiceWorker.js',
+                  '**/elk.bundled-*.js',
+                  '**/vendor-maplibre-*.js',
+                  '**/maplibre-gl-worker-*.js',
+                  '**/vendor-faker-*.js',
+                  '**/vendor-msw-*.js',
+                  '**/vendor-tiptap-*.js',
+                  '**/vendor-unovis-*.js',
+                  '**/vendor-shiki-core-*.js',
+                ],
+                runtimeCaching: [
+                  {
+                    urlPattern: ({ url }) => url.pathname.startsWith('/assets/'),
+                    handler: 'CacheFirst',
+                    options: {
+                      cacheName: 'lazy-assets-cache',
+                      expiration: {
+                        maxEntries: 80,
+                        maxAgeSeconds: 60 * 60 * 24 * 30,
+                      },
+                    },
+                  },
+                ],
+                navigateFallbackDenylist: [
+                  /^\/v1\//,
+                  /^\/connection\//,
+                  /^\/_centrifuge\//,
+                  /^\/mockServiceWorker\.js$/,
+                ],
+                cleanupOutdatedCaches: true,
+              },
+            }),
+          ]),
     ],
   }
 })

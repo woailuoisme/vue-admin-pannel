@@ -2,7 +2,6 @@ import { h, type VNodeChild } from 'vue'
 import type { CellContext, ColumnDef } from '@tanstack/vue-table'
 import { Minus } from '@lucide/vue'
 import { Checkbox } from '@/components/ui/checkbox'
-import { i18n } from '@/locales'
 import type { DeepKeyOf } from '@/lib/path'
 import type { Action } from '@/components/action'
 import { createAppColumnHelper, type AdminTableFeatures } from '../features'
@@ -10,10 +9,11 @@ import type { ColumnBuilderLike } from '../types'
 import { BaseColumn } from './base-column'
 import { renderCellShell, resolveText, type TextOrFn } from './cell-render'
 import CellActions from './CellActions.vue'
+import { m } from '@/paraglide/messages'
 
 export class SelectionColumn<TData extends object = Record<string, unknown>> implements ColumnBuilderLike<TData> {
-  private allLabel: () => string = () => i18n.global.t('table.selectAll')
-  private rowLabel: () => string = () => i18n.global.t('table.selectRow')
+  private allLabel: () => string = () => m.table_select_all()
+  private rowLabel: () => string = () => m.table_select_row()
   private width = 40
 
   static make<TData extends object = Record<string, unknown>>(): SelectionColumn<TData> {
@@ -117,7 +117,7 @@ export class IndexColumn<TData extends object = Record<string, unknown>> impleme
     const helper = createAppColumnHelper<TData>()
     return helper.display({
       id: '__index__',
-      header: () => (this.headerText ? resolveText(this.headerText) : i18n.global.t('table.indexColumn')),
+      header: () => (this.headerText ? resolveText(this.headerText) : m.table_index_column()),
       enableSorting: false,
       enableHiding: false,
       enableResizing: false,
@@ -171,7 +171,7 @@ export class ActionsColumn<TData extends object = Record<string, unknown>> imple
     const columnActions = this.items as readonly Action<Record<string, unknown>>[]
     return helper.display({
       id: 'actions',
-      header: () => resolveText(this.headerText) || i18n.global.t('table.actionsHeader'),
+      header: () => resolveText(this.headerText) || m.table_actions_header(),
       enableHiding: false,
       enableSorting: false,
       enableResizing: false,

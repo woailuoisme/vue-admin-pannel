@@ -1,7 +1,6 @@
 <script setup lang="ts" generic="TContext = void">
 import { computed } from 'vue'
 import { MoreHorizontal } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { resolveActionValue, type Action } from './builders'
@@ -11,6 +10,7 @@ import ActionModalHost from './ActionModalHost.vue'
 import { useScopedActionRunner } from './context'
 import type { ActionConfig } from './types'
 import type { ActionRunner } from './useActionRunner'
+import { m } from '@/paraglide/messages'
 
 const {
   actions,
@@ -24,7 +24,6 @@ const {
   dropdownLabel?: string
 }>()
 
-const { t } = useI18n()
 const { runner: activeRunner, ownsHost } = useScopedActionRunner<TContext>(runner)
 
 const visibleEntries = computed(() => {
@@ -73,7 +72,7 @@ const hasDropdown = computed(() => groupedRegular.value.length > 0 || groupedDes
 
     <DropdownMenu v-if="hasDropdown">
       <DropdownMenuTrigger as-child>
-        <Button type="button" variant="outline" size="icon-sm" :aria-label="dropdownLabel || t('table.moreActions')">
+        <Button type="button" variant="outline" size="icon-sm" :aria-label="dropdownLabel || m.table_more_actions()">
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>

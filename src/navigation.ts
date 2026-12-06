@@ -16,7 +16,7 @@ import {
   User,
 } from '@lucide/vue'
 import type { AppNavigationSchema } from '@/components/layout/navigation'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 /**
  * 全局应用菜单导航单一结构化配置源。
@@ -29,13 +29,13 @@ export const appNavigation: AppNavigationSchema = {
       items: [
         {
           id: 'overview',
-          title: () => i18n.global.t('nav.overview'),
+          title: () => m.nav_overview(),
           to: '/',
           icon: LayoutDashboard,
         },
         {
           id: 'catalog',
-          title: () => i18n.global.t('nav.catalog'),
+          title: () => m.nav_catalog(),
           icon: Boxes,
           defaultOpen: true,
           children: [
@@ -45,64 +45,64 @@ export const appNavigation: AppNavigationSchema = {
         },
         {
           id: 'sales',
-          title: () => i18n.global.t('nav.sales'),
+          title: () => m.nav_sales(),
           icon: ShoppingCart,
           defaultOpen: true,
           children: [{ id: 'orders', resource: 'orders' }],
         },
         {
           id: 'system',
-          title: () => i18n.global.t('nav.system'),
+          title: () => m.nav_system(),
           icon: ShieldCheck,
           defaultOpen: false,
           children: [{ id: 'users', resource: 'users' }],
         },
         {
           id: 'showcase-root',
-          title: () => i18n.global.t('nav.showcase'),
+          title: () => m.nav_showcase(),
           icon: Layers,
           badge: 7,
           defaultOpen: false,
           children: [
             {
               id: 'showcase-form',
-              title: () => i18n.global.t('nav.showcaseForm'),
+              title: () => m.nav_showcase_form(),
               to: '/showcase/form',
               icon: FileText,
             },
             {
               id: 'showcase-infolist',
-              title: () => i18n.global.t('nav.showcaseInfolist'),
+              title: () => m.nav_showcase_infolist(),
               to: '/showcase/infolist',
               icon: ListChecks,
             },
             {
               id: 'showcase-map',
-              title: () => i18n.global.t('nav.showcaseMap'),
+              title: () => m.nav_showcase_map(),
               to: '/showcase/map',
               icon: MapIcon,
             },
             {
               id: 'showcase-table',
-              title: () => i18n.global.t('nav.showcaseTable'),
+              title: () => m.nav_showcase_table(),
               to: '/showcase/table',
               icon: Table2,
             },
             {
               id: 'showcase-widget',
-              title: () => i18n.global.t('nav.showcaseWidget'),
+              title: () => m.nav_showcase_widget(),
               to: '/showcase/widget',
               icon: BarChart3,
             },
             {
               id: 'showcase-graph',
-              title: () => i18n.global.t('nav.showcaseGraph'),
+              title: () => m.nav_showcase_graph(),
               to: '/showcase/graph',
               icon: Network,
             },
             {
               id: 'showcase-realtime',
-              title: () => i18n.global.t('nav.showcaseRealtime'),
+              title: () => m.nav_showcase_realtime(),
               to: '/showcase/realtime',
               icon: Radio,
             },
@@ -114,19 +114,19 @@ export const appNavigation: AppNavigationSchema = {
   extraRoutes: [
     {
       id: 'profile',
-      title: () => i18n.global.t('nav.profile'),
+      title: () => m.nav_profile(),
       to: '/profile',
       icon: User,
     },
     {
       id: 'notifications',
-      title: () => i18n.global.t('nav.notifications'),
+      title: () => m.nav_notifications(),
       to: '/notifications',
       icon: Bell,
     },
     {
       id: 'forbidden',
-      title: () => i18n.global.t('auth.forbiddenTitle'),
+      title: () => m.auth_forbidden_title(),
       to: '/403',
       icon: ShieldAlert,
       searchable: false,

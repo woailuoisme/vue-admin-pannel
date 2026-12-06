@@ -10,6 +10,7 @@ import type {
   TableGridConfig,
   TableGroupingOption,
   TableTabConfig,
+  TableVirtualScrollConfig,
 } from './types'
 
 export interface DataTableContext<TData extends object = Record<string, unknown>> {
@@ -38,6 +39,7 @@ export interface DataTableContext<TData extends object = Record<string, unknown>
   emptyTitle: () => string | undefined
   emptyDescription: () => string | undefined
   emptyState: () => TableEmptyStateConfig | undefined
+  virtualScroll?: () => boolean | TableVirtualScrollConfig | undefined
   recordUrl?: (row: TData) => string | undefined
   onRowClick?: (row: TData) => void
 }

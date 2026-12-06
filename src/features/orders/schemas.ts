@@ -1,4 +1,4 @@
-import { defineAsyncComponent, h, type ComputedRef, type Ref } from 'vue'
+import { defineAsyncComponent, h, type ComputedRef } from 'vue'
 import { z } from 'zod'
 import {
   ComboboxField,
@@ -15,26 +15,52 @@ import type { ProductItem } from '@/features/products/api'
 import type { UserItem } from '@/features/users/api'
 import { formatCurrencyCents } from '@/lib/format'
 import { zMsg } from '@/lib/validation'
+import { currentLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 import type { CreateOrderPayload, OrderDetail, OrderLineItem } from './api'
 
 const OrderLocationField = defineAsyncComponent(() => import('./OrderLocationField.vue'))
 
 export const createOrderSchema = z.object({
-  userId: z.string().min(1, zMsg('validation.customerRequired')),
+  userId: z.string().min(
+    1,
+    zMsg(() => m.validation_customer_required()),
+  ),
   items: z
     .array(
       z.object({
-        productId: z.string().min(1, zMsg('validation.productRequired')),
+        productId: z.string().min(
+          1,
+          zMsg(() => m.validation_product_required()),
+        ),
         quantity: z
           .number()
-          .int(zMsg('validation.quantityInt'))
-          .min(1, zMsg('validation.quantityMin'))
-          .max(999, zMsg('validation.quantityMax999')),
+          .int(zMsg(() => m.validation_quantity_int()))
+          .min(
+            1,
+            zMsg(() => m.validation_quantity_min()),
+          )
+          .max(
+            999,
+            zMsg(() => m.validation_quantity_max999()),
+          ),
       }),
     )
-    .min(1, zMsg('validation.itemsMin')),
-  shippingAddress: z.string().trim().min(5, zMsg('validation.addressMin')),
-  notes: z.string().max(300, zMsg('validation.maxChars300')),
+    .min(
+      1,
+      zMsg(() => m.validation_items_min()),
+    ),
+  shippingAddress: z
+    .string()
+    .trim()
+    .min(
+      5,
+      zMsg(() => m.validation_address_min()),
+    ),
+  notes: z.string().max(
+    300,
+    zMsg(() => m.validation_max_chars300()),
+  ),
 })
 
 export type OrderCreateFormValues = z.infer<typeof createOrderSchema>
@@ -80,8 +106,6 @@ export function toCreateOrderPayload(values: OrderCreateFormValues): CreateOrder
 }
 
 export function buildOrderCreateFormSchema(
-  t: (key: string, params?: Record<string, unknown>) => string,
-  locale: Ref<string>,
   users: ComputedRef<readonly UserItem[]>,
   products: ComputedRef<readonly ProductItem[]>,
 ): FormSchemaInput<OrderCreateFormValues>[] {
@@ -90,9 +114,9 @@ export function buildOrderCreateFormSchema(
   return [
     Grid.make<OrderCreateFormValues>(1).schema([
       ComboboxField.make<OrderCreateFormValues, string>('userId')
-        .label(() => t('orders.form.customerLabel'))
-        .placeholder(() => t('orders.form.customerPlaceholder'))
-        .emptyText(() => t('orders.form.customerEmpty'))
+        .label(() => m.orders_form_customer_label())
+        .placeholder(() => m.orders_form_customer_placeholder())
+        .emptyText(() => m.orders_form_customer_empty())
         .required()
         .options(() =>
           users.value.map((u) => ({
@@ -101,8 +125,8 @@ export function buildOrderCreateFormSchema(
           })),
         ),
       RepeaterField.make<OrderCreateFormValues, OrderCreateFormValues['items'][number]>('items')
-        .label(() => t('orders.form.itemsLabel'))
-        .addLabel(() => t('orders.form.addItemLabel'))
+        .label(() => m.orders_form_items_label())
+        .addLabel(() => m.orders_form_add_item_label())
         .minItems(1)
         .maxItems(10)
         .columns(3)
@@ -118,41 +142,41 @@ export function buildOrderCreateFormSchema(
         }))
         .schema([
           ComboboxField.make<OrderCreateFormValues['items'][number], string>('productId')
-            .label(() => t('orders.form.productLabel'))
-            .placeholder(() => t('orders.form.productPlaceholder'))
-            .emptyText(() => t('orders.form.productEmpty'))
+            .label(() => m.orders_form_product_label())
+            .placeholder(() => m.orders_form_product_placeholder())
+            .emptyText(() => m.orders_form_product_empty())
             .columnSpan(2)
             .options(() =>
               getActiveProducts().map((p) => ({
-                label: `${p.name} · ${formatCurrencyCents(p.priceCents, locale.value)}`,
+                label: `${p.name} · ${formatCurrencyCents(p.priceCents, currentLocale.value)}`,
                 value: p.id,
               })),
             ),
           NumberInput.make<OrderCreateFormValues['items'][number]>('quantity')
-            .label(() => t('orders.form.quantityLabel'))
+            .label(() => m.orders_form_quantity_label())
             .min(1)
             .max(999)
             .step(1),
         ]),
       CustomField.make<OrderCreateFormValues>('_summary')
-        .label(() => t('orders.form.totalLabel'))
+        .label(() => m.orders_form_total_label())
         .render(({ values }) =>
-          formatCurrencyCents(computeEstimatedTotalCents(values.items, getActiveProducts()), locale.value),
+          formatCurrencyCents(computeEstimatedTotalCents(values.items, getActiveProducts()), currentLocale.value),
         ),
       TextInput.make<OrderCreateFormValues>('shippingAddress')
-        .label(() => t('orders.form.addressLabel'))
-        .placeholder(() => t('orders.form.addressPlaceholder'))
+        .label(() => m.orders_form_address_label())
+        .placeholder(() => m.orders_form_address_placeholder())
         .required(),
       CustomField.make<OrderCreateFormValues>('_locationPicker')
-        .label(() => t('orders.form.pickLocationLabel'))
+        .label(() => m.orders_form_pick_location_label())
         .render(({ setFieldValue }) =>
           h(OrderLocationField, {
             onSelectAddress: (address: string) => setFieldValue('shippingAddress', address),
           }),
         ),
       TextareaInput.make<OrderCreateFormValues>('notes')
-        .label(() => t('orders.form.notesLabel'))
-        .placeholder(() => t('orders.form.notesPlaceholder'))
+        .label(() => m.orders_form_notes_label())
+        .placeholder(() => m.orders_form_notes_placeholder())
         .rows(2)
         .maxRows(5)
         .autosize(),
@@ -160,44 +184,41 @@ export function buildOrderCreateFormSchema(
   ]
 }
 
-export function buildOrderInfolistSchema(
-  record: OrderDetail,
-  t: (key: string, params?: Record<string, unknown>) => string,
-): InfolistNodeInput<OrderDetail>[] {
+export function buildOrderInfolistSchema(record: OrderDetail): InfolistNodeInput<OrderDetail>[] {
   return [
-    Section.make<OrderDetail>(() => t('orders.detail.customerSection'))
+    Section.make<OrderDetail>(() => m.orders_detail_customer_section())
       .columns(2)
       .schema([
         TextEntry.make<OrderDetail, 'id'>('id')
-          .label(() => t('orders.detail.orderId'))
+          .label(() => m.orders_detail_order_id())
           .mono()
           .copyable(),
         TextEntry.make<OrderDetail, 'createdAt'>('createdAt')
-          .label(() => t('orders.detail.createdAt'))
+          .label(() => m.orders_detail_created_at())
           .dateTime()
           .since(),
         TextEntry.make<OrderDetail>('customer.name')
-          .label(() => t('orders.detail.customerName'))
-          .placeholder(() => t('orders.detail.unknownCustomer')),
+          .label(() => m.orders_detail_customer_name())
+          .placeholder(() => m.orders_detail_unknown_customer()),
         TextEntry.make<OrderDetail>('customer.email')
-          .label(() => t('orders.detail.customerEmail'))
+          .label(() => m.orders_detail_customer_email())
           .copyable()
           .placeholder('—'),
         TextEntry.make<OrderDetail, 'shippingAddress'>('shippingAddress')
-          .label(() => t('orders.detail.shippingAddress'))
+          .label(() => m.orders_detail_shipping_address())
           .columnSpan('full'),
         TextEntry.make<OrderDetail, 'notes'>('notes')
-          .label(() => t('orders.detail.notes'))
+          .label(() => m.orders_detail_notes())
           .columnSpan('full')
           .hidden((r) => !r.notes),
       ]),
     RepeatableEntry.make<OrderDetail, OrderLineItem>('items')
-      .label(() => t('orders.detail.itemsSection', { count: record.itemCount }))
+      .label(() => m.orders_detail_items_section({ count: record.itemCount }))
       .layout('table')
       .columnSpan('full')
       .schema([
         CustomEntry.make<OrderLineItem, 'productName'>('productName')
-          .label(() => t('orders.detail.productHeader'))
+          .label(() => m.orders_detail_product_header())
           .render((line) =>
             h('div', { class: 'flex flex-col' }, [
               h('span', { class: 'font-medium' }, String(line.productName ?? '')),
@@ -205,16 +226,16 @@ export function buildOrderInfolistSchema(
             ]),
           ),
         TextEntry.make<OrderLineItem, 'unitPriceCents'>('unitPriceCents')
-          .label(() => t('orders.detail.unitPrice'))
+          .label(() => m.orders_detail_unit_price())
           .money()
           .align('end'),
         TextEntry.make<OrderLineItem, 'quantity'>('quantity')
-          .label(() => t('orders.detail.quantity'))
+          .label(() => m.orders_detail_quantity())
           .numeric()
           .align('end')
           .format((val) => `× ${Number(val ?? 0)}`),
         TextEntry.make<OrderLineItem, 'subtotalCents'>('subtotalCents')
-          .label(() => t('orders.detail.subtotal'))
+          .label(() => m.orders_detail_subtotal())
           .money()
           .align('end'),
       ]),

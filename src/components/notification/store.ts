@@ -1,6 +1,7 @@
 import { computed, shallowRef } from 'vue'
 import { subHours, subMinutes } from 'date-fns'
-import { i18n } from '@/locales'
+import { currentLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 import { NOTIFICATION_STATUS_META } from './status'
 import { getSafeStorage } from './storage'
 import type {
@@ -14,36 +15,37 @@ import type {
 const STORAGE_KEY = 'vue-admin:notifications:v1'
 const MAX_INBOX_ITEMS = 50
 
-const SEED_I18N_KEYS: Record<string, { titleKey: string; bodyKey: string; actionKeys?: Record<string, string> }> = {
+const SEED_I18N_MESSAGES: Record<
+  string,
+  { title: () => string; body: () => string; actionLabels?: Record<string, () => string> }
+> = {
   'seed-order-01': {
-    titleKey: 'notification.seedOrderTitle',
-    bodyKey: 'notification.seedOrderBody',
-    actionKeys: { 'view-orders': 'notification.seedOrderAction' },
+    title: () => m.notification_seed_order_title(),
+    body: () => m.notification_seed_order_body(),
+    actionLabels: { 'view-orders': () => m.notification_seed_order_action() },
   },
   'seed-stock-01': {
-    titleKey: 'notification.seedStockTitle',
-    bodyKey: 'notification.seedStockBody',
-    actionKeys: { 'open-products': 'notification.seedStockAction' },
+    title: () => m.notification_seed_stock_title(),
+    body: () => m.notification_seed_stock_body(),
+    actionLabels: { 'open-products': () => m.notification_seed_stock_action() },
   },
   'seed-welcome-01': {
-    titleKey: 'notification.seedWelcomeTitle',
-    bodyKey: 'notification.seedWelcomeBody',
+    title: () => m.notification_seed_welcome_title(),
+    body: () => m.notification_seed_welcome_body(),
   },
 }
 
 function resolveSeedLocalization(item: InboxNotification): InboxNotification {
-  const seedMeta = SEED_I18N_KEYS[item.id]
+  const seedMeta = SEED_I18N_MESSAGES[item.id]
   if (!seedMeta) return item
   return {
     ...item,
-    title: i18n.global.t(seedMeta.titleKey),
-    body: i18n.global.t(seedMeta.bodyKey),
+    title: seedMeta.title(),
+    body: seedMeta.body(),
     ...(item.actions
       ? {
           actions: item.actions.map((act) =>
-            act.key && seedMeta.actionKeys?.[act.key]
-              ? { ...act, label: i18n.global.t(seedMeta.actionKeys[act.key]!) }
-              : act,
+            act.key && seedMeta.actionLabels?.[act.key] ? { ...act, label: seedMeta.actionLabels[act.key]!() } : act,
           ),
         }
       : {}),
@@ -76,15 +78,15 @@ function createSeedNotifications(): InboxNotification[] {
   return [
     {
       id: 'seed-order-01',
-      title: i18n.global.t('notification.seedOrderTitle'),
-      body: i18n.global.t('notification.seedOrderBody'),
+      title: m.notification_seed_order_title(),
+      body: m.notification_seed_order_body(),
       status: 'info',
       createdAt: subMinutes(now, 5).toISOString(),
       readAt: null,
       actions: [
         {
           key: 'view-orders',
-          label: i18n.global.t('notification.seedOrderAction'),
+          label: m.notification_seed_order_action(),
           variant: 'outline',
           to: '/orders',
           markAsRead: true,
@@ -93,15 +95,15 @@ function createSeedNotifications(): InboxNotification[] {
     },
     {
       id: 'seed-stock-01',
-      title: i18n.global.t('notification.seedStockTitle'),
-      body: i18n.global.t('notification.seedStockBody'),
+      title: m.notification_seed_stock_title(),
+      body: m.notification_seed_stock_body(),
       status: 'warning',
       createdAt: subMinutes(now, 42).toISOString(),
       readAt: null,
       actions: [
         {
           key: 'open-products',
-          label: i18n.global.t('notification.seedStockAction'),
+          label: m.notification_seed_stock_action(),
           variant: 'outline',
           to: '/products',
           markAsRead: true,
@@ -110,8 +112,8 @@ function createSeedNotifications(): InboxNotification[] {
     },
     {
       id: 'seed-welcome-01',
-      title: i18n.global.t('notification.seedWelcomeTitle'),
-      body: i18n.global.t('notification.seedWelcomeBody'),
+      title: m.notification_seed_welcome_title(),
+      body: m.notification_seed_welcome_body(),
       status: 'success',
       createdAt: subHours(now, 3).toISOString(),
       readAt: subHours(now, 2).toISOString(),
@@ -402,7 +404,7 @@ if (import.meta.hot) {
 /** 响应式通知中心组合式：返回只读列表、未读计数及全部状态变更操作 */
 export function useNotificationCenter() {
   const notifications = computed<readonly InboxNotification[]>(() => {
-    void i18n.global.locale.value
+    void currentLocale.value
     return inboxItems.value.map(resolveSeedLocalization)
   })
   const unreadNotifications = computed(() => notifications.value.filter((item) => item.readAt === null))

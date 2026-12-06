@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Sigma } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { useDataTableContext } from '../context'
 import type { SummaryType } from '../types'
 import { collectColumnSummaries } from '../utils/summary'
+import { m } from '@/paraglide/messages'
 
 const ctx = useDataTableContext()
-const { t } = useI18n()
 
 const visibleColumns = computed(() => ctx.list.table.getVisibleLeafColumns())
 const rows = computed(() => ctx.list.items.value)
@@ -16,13 +15,13 @@ const rows = computed(() => ctx.list.items.value)
 function defaultLabel(type: SummaryType): string {
   switch (type) {
     case 'sum':
-      return t('table.summaries.sum')
+      return m.table_summaries_sum()
     case 'average':
-      return t('table.summaries.average')
+      return m.table_summaries_average()
     case 'count':
-      return t('table.summaries.count')
+      return m.table_summaries_count()
     case 'range':
-      return t('table.summaries.range')
+      return m.table_summaries_range()
   }
 }
 
@@ -54,10 +53,10 @@ const summaryMetrics = computed<readonly SummaryMetricItem[]>(() =>
         <Sigma class="size-3.5" />
       </div>
       <span class="text-xs font-medium text-foreground">
-        {{ t('table.summaries.title') }}
+        {{ m.table_summaries_title() }}
       </span>
       <Badge variant="secondary">
-        {{ t('table.summaries.pageScope', { count: rows.length }) }}
+        {{ m.table_summaries_page_scope({ count: rows.length }) }}
       </Badge>
     </div>
 

@@ -4,7 +4,6 @@ import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '@/App.vue'
-import { i18n } from '@/locales'
 
 describe('App', () => {
   it('mounts root shell with router, pinia, i18n, and vue-query', async () => {
@@ -22,7 +21,7 @@ describe('App', () => {
 
     const wrapper = mount(App, {
       global: {
-        plugins: [createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], i18n, router],
+        plugins: [createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], router],
       },
     })
 

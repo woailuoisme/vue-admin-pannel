@@ -6,7 +6,6 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { usePermissions } from '@/composables/usePermissions'
-import { i18n } from '@/locales'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
@@ -238,7 +237,7 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
     // Mount 403 page and verify i18n content + home button
     const forbiddenWrapper = mount(ForbiddenPage, {
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
     expect(forbiddenWrapper.text()).toContain('403 无权访问')

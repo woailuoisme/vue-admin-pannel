@@ -3,7 +3,6 @@ import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue
 import { useDebouncer, useThrottler } from '@tanstack/vue-pacer'
 import { useEventListener } from '@vueuse/core'
 import { Download, Layers, LayoutGrid, RefreshCw, Rows3, Search, Table2, Upload, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -27,9 +26,9 @@ import { TableFilterContainer } from '../filters'
 import type { TableDensity } from '../types'
 import DataTableColumnManager from './DataTableColumnManager.vue'
 import DataTableSavedViews from './DataTableSavedViews.vue'
+import { m } from '@/paraglide/messages'
 
 const ctx = useDataTableContext()
-const { t } = useI18n()
 
 const localSearch = shallowRef(ctx.list.search.value)
 const toolbarRef = useTemplateRef<HTMLDivElement>('toolbarRef')
@@ -129,11 +128,11 @@ function onGroupingChange(value: unknown) {
         </InputGroupAddon>
         <InputGroupInput
           :model-value="localSearch"
-          :placeholder="ctx.searchPlaceholder() || t('table.searchPlaceholder')"
+          :placeholder="ctx.searchPlaceholder() || m.table_search_placeholder()"
           @update:model-value="onSearchInput"
         />
         <InputGroupAddon v-if="localSearch.length > 0" align="inline-end">
-          <InputGroupButton size="icon-xs" :aria-label="t('actions.clear')" @click="clearSearch">
+          <InputGroupButton size="icon-xs" :aria-label="m.actions_clear()" @click="clearSearch">
             <X />
           </InputGroupButton>
         </InputGroupAddon>
@@ -155,13 +154,13 @@ function onGroupingChange(value: unknown) {
         :model-value="ctx.list.viewMode.value"
         @update:model-value="onViewModeChange"
       >
-        <SafeTooltip :content="t('table.layout.tableView')">
-          <ToggleGroupItem value="table" :aria-label="t('table.layout.tableView')">
+        <SafeTooltip :content="m.table_layout_table_view()">
+          <ToggleGroupItem value="table" :aria-label="m.table_layout_table_view()">
             <Table2 />
           </ToggleGroupItem>
         </SafeTooltip>
-        <SafeTooltip :content="t('table.layout.gridView')">
-          <ToggleGroupItem value="grid" :aria-label="t('table.layout.gridView')">
+        <SafeTooltip :content="m.table_layout_grid_view()">
+          <ToggleGroupItem value="grid" :aria-label="m.table_layout_grid_view()">
             <LayoutGrid />
           </ToggleGroupItem>
         </SafeTooltip>
@@ -169,18 +168,18 @@ function onGroupingChange(value: unknown) {
 
       <DropdownMenu v-if="groupingOptions.length > 0">
         <DropdownMenuTrigger as-child>
-          <Button variant="outline" size="sm" :aria-label="t('table.grouping.label')">
+          <Button variant="outline" size="sm" :aria-label="m.table_grouping_label()">
             <Layers data-icon="inline-start" />
-            <span>{{ t('table.grouping.label') }}</span>
+            <span>{{ m.table_grouping_label() }}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-48">
           <DropdownMenuGroup>
-            <DropdownMenuLabel>{{ t('table.grouping.groupBy') }}</DropdownMenuLabel>
+            <DropdownMenuLabel>{{ m.table_grouping_group_by() }}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuRadioGroup :model-value="currentGroupingColumn" @update:model-value="onGroupingChange">
               <DropdownMenuRadioItem value="__none__">
-                {{ t('table.grouping.none') }}
+                {{ m.table_grouping_none() }}
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem v-for="opt in groupingOptions" :key="opt.columnId" :value="opt.columnId">
                 {{ opt.label }}
@@ -195,19 +194,19 @@ function onGroupingChange(value: unknown) {
                 :model-value="ctx.list.groupsOnly.value"
                 @update:model-value="(val) => ctx.list.setGroupsOnly(Boolean(val))"
               >
-                {{ t('table.grouping.groupsOnly') }}
+                {{ m.table_grouping_groups_only() }}
               </DropdownMenuCheckboxItem>
             </DropdownMenuGroup>
           </template>
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <SafeTooltip :content="t('table.refresh')">
+      <SafeTooltip :content="m.table_refresh()">
         <Button
           variant="outline"
           size="icon-sm"
           :disabled="isFetching"
-          :aria-label="t('table.refresh')"
+          :aria-label="m.table_refresh()"
           @click="refreshThrottler.maybeExecute()"
         >
           <RefreshCw :class="cn(isFetching && 'animate-spin')" />
@@ -216,33 +215,33 @@ function onGroupingChange(value: unknown) {
 
       <Button v-if="canServerImport" variant="outline" size="sm" @click="ctx.openImportDialog()">
         <Upload data-icon="inline-start" />
-        {{ t('actions.import') }}
+        {{ m.actions_import() }}
       </Button>
 
       <Button v-if="canServerExport" variant="outline" size="sm" @click="ctx.openExportDialog('filtered')">
         <Download data-icon="inline-start" />
-        {{ t('actions.export') }}
+        {{ m.actions_export() }}
       </Button>
 
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button variant="outline" size="icon-sm" :aria-label="t('table.density')">
+          <Button variant="outline" size="icon-sm" :aria-label="m.table_density()">
             <Rows3 />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-44">
           <DropdownMenuGroup>
-            <DropdownMenuLabel>{{ t('table.density') }}</DropdownMenuLabel>
+            <DropdownMenuLabel>{{ m.table_density() }}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuRadioGroup :model-value="ctx.list.density.value" @update:model-value="onDensityChange">
               <DropdownMenuRadioItem value="compact">
-                {{ t('table.densityCompact') }}
+                {{ m.table_density_compact() }}
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="default">
-                {{ t('table.densityDefault') }}
+                {{ m.table_density_default() }}
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="comfortable">
-                {{ t('table.densityComfortable') }}
+                {{ m.table_density_comfortable() }}
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
@@ -250,7 +249,7 @@ function onGroupingChange(value: unknown) {
               :model-value="ctx.list.striped.value"
               @update:model-value="(val) => ctx.list.setStriped(Boolean(val))"
             >
-              {{ t('table.layout.striped') }}
+              {{ m.table_layout_striped() }}
             </DropdownMenuCheckboxItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

@@ -10,13 +10,13 @@ import ProductsListView from '@/features/products/ProductsListView.vue'
 import { ApiError } from '@/lib/api-error'
 import { buildMultipartFilePayload, parseContentDispositionFilename } from '@/lib/download'
 import { http } from '@/lib/http'
-import { i18n } from '@/locales'
 import { categoriesCollection, productsCollection, resetMockDatabase } from '@/mocks/db'
 import { buildTabularExportBlob, parseTabularUploadFile } from '@/mocks/excel'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
 import { caslPlugin, resetAbilityRules } from '@/plugins/casl'
 import { useAuthStore } from '@/stores/auth'
+import { m } from '@/paraglide/messages'
 
 const server = setupServer(...handlers)
 
@@ -124,7 +124,7 @@ describe('Server-driven table Excel/CSV export & import', () => {
 
     const wrapper = mount(ProductsListView, {
       attachTo: document.body,
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
     })
 
     try {
@@ -139,18 +139,18 @@ describe('Server-driven table Excel/CSV export & import', () => {
       const bulkBar = document.body.querySelector('[data-slot="data-table-bulk-bar"]')
       expect(bulkBar).not.toBeNull()
       const bulkExportBtn = Array.from(bulkBar!.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes(i18n.global.t('actions.export')),
+        b.textContent?.includes(m.actions_export()),
       )
       expect(bulkExportBtn).toBeDefined()
       bulkExportBtn!.click()
       await flushPromises()
 
       const dialog = document.body.querySelector('[role="dialog"]')!
-      expect(dialog.textContent).toContain(i18n.global.t('table.export.title'))
+      expect(dialog.textContent).toContain(m.table_export_title())
 
       // Switch format to CSV and customize first column header label
       const csvToggle = Array.from(dialog.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes(i18n.global.t('table.export.formatCsv')),
+        b.textContent?.includes(m.table_export_format_csv()),
       )
       expect(csvToggle).toBeDefined()
       csvToggle!.click()
@@ -169,7 +169,7 @@ describe('Server-driven table Excel/CSV export & import', () => {
       await flushPromises()
 
       const exportSubmitBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes(i18n.global.t('table.export.submit')),
+        b.textContent?.includes(m.table_export_submit()),
       )
       expect(exportSubmitBtn).toBeDefined()
       exportSubmitBtn!.click()
@@ -222,20 +222,20 @@ describe('Server-driven table Excel/CSV export & import', () => {
 
       const wrapper = mount(ProductsListView, {
         attachTo: document.body,
-        global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+        global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
       })
 
       try {
         await waitForUi()
 
-        const importTrigger = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('actions.import')))
+        const importTrigger = wrapper.findAll('button').find((b) => b.text().includes(m.actions_import()))
         expect(importTrigger).toBeDefined()
         await importTrigger!.trigger('click')
         await flushPromises()
 
         const dialog = document.body.querySelector('[role="dialog"]')!
         const templateBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
-          b.textContent?.includes(i18n.global.t('table.import.downloadXlsxTemplate')),
+          b.textContent?.includes(m.table_import_download_xlsx_template()),
         )
         expect(templateBtn).toBeDefined()
         templateBtn!.click()
@@ -248,59 +248,57 @@ describe('Server-driven table Excel/CSV export & import', () => {
         fileInput.dispatchEvent(new Event('change', { bubbles: true }))
 
         await vi.waitFor(() => {
-          expect(dialog.textContent).toContain(i18n.global.t('table.import.mappingTargetCol'))
+          expect(dialog.textContent).toContain(m.table_import_mapping_target_col())
         })
 
         // Verify create-only mode flags duplicate existing SKU cleanly
         const createOnlyToggle = Array.from(dialog.querySelectorAll('button')).find((b) =>
-          b.textContent?.includes(i18n.global.t('table.import.modeCreate')),
+          b.textContent?.includes(m.table_import_mode_create()),
         )
         expect(createOnlyToggle).toBeDefined()
         createOnlyToggle!.click()
         await flushPromises()
 
         const dryRunBtn = Array.from(dialog.querySelectorAll('button')).find(
-          (b) => !b.hasAttribute('disabled') && b.textContent?.trim() === i18n.global.t('table.import.runDryRun'),
+          (b) => !b.hasAttribute('disabled') && b.textContent?.trim() === m.table_import_run_dry_run(),
         )!
         dryRunBtn.click()
 
         await vi.waitFor(() => {
-          expect(dialog.textContent).toContain(i18n.global.t('table.import.previewErrorsTitle'))
+          expect(dialog.textContent).toContain(m.table_import_preview_errors_title())
         })
         expect(dialog.textContent).toContain('#5')
 
         // Go back to mapping by clicking the completed step trigger in StepTimeline
         const mappingStepBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
-          b.textContent?.includes(i18n.global.t('table.import.steps.mapping')),
+          b.textContent?.includes(m.table_import_steps_mapping()),
         )
         expect(mappingStepBtn).toBeDefined()
         expect(mappingStepBtn?.hasAttribute('disabled')).toBe(false)
         mappingStepBtn!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
         await flushPromises()
-        expect(dialog.textContent).toContain(i18n.global.t('table.import.mappingTargetCol'))
+        expect(dialog.textContent).toContain(m.table_import_mapping_target_col())
 
         const upsertToggle = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent?.includes('SKU'))!
         upsertToggle.click()
         await flushPromises()
 
         Array.from(dialog.querySelectorAll('button'))
-          .find(
-            (b) => !b.hasAttribute('disabled') && b.textContent?.trim() === i18n.global.t('table.import.runDryRun'),
-          )!
+          .find((b) => !b.hasAttribute('disabled') && b.textContent?.trim() === m.table_import_run_dry_run())!
           .click()
 
         await vi.waitFor(() => {
-          expect(dialog.textContent).toContain(i18n.global.t('table.import.startImport', { count: 2 }))
+          expect(dialog.textContent).toContain(m.table_import_start_import({ count: 2 }))
         })
 
         const startBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
-          b.textContent?.includes(i18n.global.t('table.import.startImport', { count: 2 })),
+          b.textContent?.includes(m.table_import_start_import({ count: 2 })),
         )!
         startBtn.click()
 
         await vi.waitFor(
           () => {
-            expect(dialog.textContent).toContain(i18n.global.t('table.import.jobCompleted'))
+            expect(dialog.textContent).toContain(m.table_import_job_completed())
           },
           { timeout: 3000 },
         )
@@ -311,7 +309,7 @@ describe('Server-driven table Excel/CSV export & import', () => {
         )
 
         const failureReportBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
-          b.textContent?.includes(i18n.global.t('table.import.downloadFailureReport')),
+          b.textContent?.includes(m.table_import_download_failure_report()),
         )
         expect(failureReportBtn).toBeDefined()
         failureReportBtn!.click()
@@ -380,18 +378,18 @@ describe('Server-driven table Excel/CSV export & import', () => {
 
     const wrapper = mount(ProductsListView, {
       attachTo: document.body,
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
     })
 
     await waitForUi()
-    const importTrigger = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('actions.import')))
+    const importTrigger = wrapper.findAll('button').find((b) => b.text().includes(m.actions_import()))
     expect(importTrigger).toBeDefined()
     await importTrigger!.trigger('click')
     await flushPromises()
 
     const dialog = document.body.querySelector('[role="dialog"]')!
     const templateBtn = Array.from(dialog.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes(i18n.global.t('table.import.downloadXlsxTemplate')),
+      b.textContent?.includes(m.table_import_download_xlsx_template()),
     )!
     templateBtn.click()
     await flushPromises()

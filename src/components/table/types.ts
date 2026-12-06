@@ -135,6 +135,19 @@ export interface TableGroupingOption {
   label: string
 }
 
+export interface TableVirtualScrollConfig {
+  /** 显式开关；默认在行数达到 `threshold` 时自动启用。 */
+  enabled?: boolean
+  /** 自动开启虚拟滚动的行数阈值（默认 `50`；传入 `virtualScroll: true` 时为 `1`）。 */
+  threshold?: number
+  /** 单行预估高度 px（默认 `44`）。 */
+  estimateSize?: number
+  /** 纵向滚动容器最大高度（默认 `'36rem'`）。 */
+  maxHeight?: string
+  /** 可视区外上下预渲染行数（默认 `8`）。 */
+  overscan?: number
+}
+
 export interface TableGridField<TData> {
   label?: string
   render: (row: TData) => VNodeChild

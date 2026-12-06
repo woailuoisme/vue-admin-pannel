@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { ArrowDown, ArrowUp, Copy, Trash2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import { m } from '@/paraglide/messages'
 
 interface ActionButtonItem {
   key: 'up' | 'down' | 'clone' | 'remove'
@@ -39,15 +39,13 @@ const emit = defineEmits<{
   remove: []
 }>()
 
-const { t } = useI18n()
-
 const visibleActions = computed<readonly ActionButtonItem[]>(() => {
   const byKey: Record<ActionButtonItem['key'], ActionButtonItem | null> = {
     up: reorderable
       ? {
           key: 'up',
           icon: ArrowUp,
-          ariaLabel: t('table.moveUp'),
+          ariaLabel: m.table_move_up(),
           disabled: disabled || index === 0,
           onClick: () => emit('move-up'),
         }
@@ -56,7 +54,7 @@ const visibleActions = computed<readonly ActionButtonItem[]>(() => {
       ? {
           key: 'down',
           icon: ArrowDown,
-          ariaLabel: t('table.moveDown'),
+          ariaLabel: m.table_move_down(),
           disabled: disabled || index === total - 1,
           onClick: () => emit('move-down'),
         }
@@ -65,7 +63,7 @@ const visibleActions = computed<readonly ActionButtonItem[]>(() => {
       ? {
           key: 'clone',
           icon: Copy,
-          ariaLabel: t('form.cloneItem'),
+          ariaLabel: m.form_clone_item(),
           disabled: disabled || !canClone,
           onClick: () => emit('clone'),
         }
@@ -73,7 +71,7 @@ const visibleActions = computed<readonly ActionButtonItem[]>(() => {
     remove: {
       key: 'remove',
       icon: Trash2,
-      ariaLabel: t('actions.delete'),
+      ariaLabel: m.actions_delete(),
       disabled: disabled || !canDelete,
       onClick: () => emit('remove'),
     },

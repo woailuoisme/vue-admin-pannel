@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { ArrowLeft, ArrowRight } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { resolveGridColumnsClass, resolveSpanClass } from '@/lib/layout-grid'
 import { resolveLabel } from '@/lib/reactive'
 import { StepTimeline, type StepTimelineItem, type StepTimelineStatus } from '@/components/stepper'
@@ -13,12 +12,12 @@ import { collectFieldNames, matchesFieldPath } from '../schema-utils'
 import type { FormWizardConfig } from '../types'
 import SchemaNodeRenderer from '../SchemaNodeRenderer.vue'
 import { useFormSchemaContext } from '../useFormSchema'
+import { m } from '@/paraglide/messages'
 
 const { config } = defineProps<{
   config: FormWizardConfig
 }>()
 
-const { t } = useI18n()
 const ctx = useFormSchemaContext()
 const currentStep = shallowRef(1)
 const maxUnlockedStep = shallowRef(1)
@@ -50,7 +49,7 @@ const activeStep = computed(() => resolvedSteps.value[activeIndex.value])
 const isFirst = computed(() => currentStep.value <= 1)
 const isLast = computed(() => currentStep.value >= resolvedSteps.value.length)
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
-const submitButtonLabel = computed(() => resolveLabel(config.submitLabel) || t('actions.save'))
+const submitButtonLabel = computed(() => resolveLabel(config.submitLabel) || m.actions_save())
 
 const stepActiveClass = 'transition duration-200 ease-out motion-reduce:transition-none'
 const stepEnterFromClass = computed(() =>
@@ -238,11 +237,11 @@ async function handleStepUpdate(next: number | undefined) {
         @click="goPrev"
       >
         <ArrowLeft data-icon="inline-start" />
-        {{ t('form.prevStep') }}
+        {{ m.form_prev_step() }}
       </Button>
 
       <Button v-if="!isLast" type="button" :disabled="isTransitioning" @click="goNext">
-        {{ t('form.nextStep') }}
+        {{ m.form_next_step() }}
         <ArrowRight data-icon="inline-end" />
       </Button>
 

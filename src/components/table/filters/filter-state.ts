@@ -1,4 +1,5 @@
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
+import { m } from '@/paraglide/messages'
 import type {
   QueryBuilderConstraint,
   QueryBuilderRule,
@@ -12,40 +13,40 @@ export type TernaryChoice = 'all' | 'true' | 'false'
 
 export interface QueryOperatorDef {
   op: string
-  labelKey: string
+  label: () => string
   unary?: boolean
 }
 
 const OPERATORS_BY_TYPE: Record<QueryConstraintType, readonly QueryOperatorDef[]> = {
   text: [
-    { op: '~', labelKey: 'table.queryBuilder.ops.contains' },
-    { op: '==', labelKey: 'table.queryBuilder.ops.equals' },
-    { op: '^=', labelKey: 'table.queryBuilder.ops.startsWith' },
-    { op: '$=', labelKey: 'table.queryBuilder.ops.endsWith' },
-    { op: '!~', labelKey: 'table.queryBuilder.ops.notContains' },
-    { op: 'isNull:true', labelKey: 'table.queryBuilder.ops.isEmpty', unary: true },
-    { op: 'isNull:false', labelKey: 'table.queryBuilder.ops.isNotEmpty', unary: true },
+    { op: '~', label: () => m.table_query_builder_ops_contains() },
+    { op: '==', label: () => m.table_query_builder_ops_equals() },
+    { op: '^=', label: () => m.table_query_builder_ops_starts_with() },
+    { op: '$=', label: () => m.table_query_builder_ops_ends_with() },
+    { op: '!~', label: () => m.table_query_builder_ops_not_contains() },
+    { op: 'isNull:true', label: () => m.table_query_builder_ops_is_empty(), unary: true },
+    { op: 'isNull:false', label: () => m.table_query_builder_ops_is_not_empty(), unary: true },
   ],
   number: [
-    { op: '=', labelKey: 'table.queryBuilder.ops.equals' },
-    { op: '>', labelKey: 'table.queryBuilder.ops.gt' },
-    { op: '>=', labelKey: 'table.queryBuilder.ops.gte' },
-    { op: '<', labelKey: 'table.queryBuilder.ops.lt' },
-    { op: '<=', labelKey: 'table.queryBuilder.ops.lte' },
-    { op: '<>', labelKey: 'table.queryBuilder.ops.notEquals' },
+    { op: '=', label: () => m.table_query_builder_ops_equals() },
+    { op: '>', label: () => m.table_query_builder_ops_gt() },
+    { op: '>=', label: () => m.table_query_builder_ops_gte() },
+    { op: '<', label: () => m.table_query_builder_ops_lt() },
+    { op: '<=', label: () => m.table_query_builder_ops_lte() },
+    { op: '<>', label: () => m.table_query_builder_ops_not_equals() },
   ],
   date: [
-    { op: '>=', labelKey: 'table.queryBuilder.ops.afterOrOn' },
-    { op: '<=', labelKey: 'table.queryBuilder.ops.beforeOrOn' },
-    { op: '=', labelKey: 'table.queryBuilder.ops.onDate' },
-    { op: 'isNull:true', labelKey: 'table.queryBuilder.ops.isEmpty', unary: true },
-    { op: 'isNull:false', labelKey: 'table.queryBuilder.ops.isNotEmpty', unary: true },
+    { op: '>=', label: () => m.table_query_builder_ops_after_or_on() },
+    { op: '<=', label: () => m.table_query_builder_ops_before_or_on() },
+    { op: '=', label: () => m.table_query_builder_ops_on_date() },
+    { op: 'isNull:true', label: () => m.table_query_builder_ops_is_empty(), unary: true },
+    { op: 'isNull:false', label: () => m.table_query_builder_ops_is_not_empty(), unary: true },
   ],
   select: [
-    { op: '=', labelKey: 'table.queryBuilder.ops.equals' },
-    { op: '<>', labelKey: 'table.queryBuilder.ops.notEquals' },
+    { op: '=', label: () => m.table_query_builder_ops_equals() },
+    { op: '<>', label: () => m.table_query_builder_ops_not_equals() },
   ],
-  boolean: [{ op: '=', labelKey: 'table.queryBuilder.ops.is' }],
+  boolean: [{ op: '=', label: () => m.table_query_builder_ops_is() }],
 }
 
 export function getOperatorsForConstraint(type: QueryConstraintType): readonly QueryOperatorDef[] {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Search } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import { resolveLabel } from '@/lib/reactive'
@@ -11,6 +10,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { cn } from 'cn'
 import type { CheckboxListFieldConfig, FormValues } from '../types'
 import { useSelectOptions } from '../composables/useSelectOptions'
+import { m } from '@/paraglide/messages'
 
 const {
   id,
@@ -34,7 +34,6 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const { t } = useI18n()
 const searchQuery = shallowRef('')
 
 const { options } = useSelectOptions({
@@ -43,7 +42,7 @@ const { options } = useSelectOptions({
   values: () => values,
 })
 
-const searchPlaceholderText = computed(() => resolveLabel(config.searchPlaceholder) || t('table.searchFilterOptions'))
+const searchPlaceholderText = computed(() => resolveLabel(config.searchPlaceholder) || m.table_search_filter_options())
 
 const filteredOptions = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -105,11 +104,11 @@ function toggleAll() {
         :disabled="disabled"
         @click="toggleAll"
       >
-        {{ allSelected ? t('form.deselectAll') : t('form.selectAll') }}
+        {{ allSelected ? m.form_deselect_all() : m.form_select_all() }}
       </Button>
     </div>
 
-    <EmptyState v-if="filteredOptions.length === 0" :description="t('table.noFilterOptions')" class="border py-6" />
+    <EmptyState v-if="filteredOptions.length === 0" :description="m.table_no_filter_options()" class="border py-6" />
 
     <div
       v-else

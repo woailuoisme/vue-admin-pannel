@@ -14,7 +14,6 @@ import { useThrottler } from '@tanstack/vue-pacer'
 import { useColorMode, useResizeObserver } from '@vueuse/core'
 import { AlertTriangle, RefreshCw, Ruler, X } from '@lucide/vue'
 import type { Map as MaplibreMap, MapMouseEvent, MapOptions } from 'maplibre-gl'
-import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, MapMarker } from '@/components/ui/map'
@@ -23,6 +22,7 @@ import { cn } from 'cn'
 import { computeRouteDistanceKm, MAP_TONE_HEX, resolveMapStylePair } from './geo'
 import type { LngLatTuple, MapCanvasExpose, MapHudPosition, MapStylePair, MapThemePreset } from './types'
 import { createMapCommands, provideMapContext } from './useMapContext'
+import { m } from '@/paraglide/messages'
 
 export interface MapCanvasProps {
   center?: LngLatTuple
@@ -82,7 +82,6 @@ const emit = defineEmits<{
   measureChange: [distanceKm: number, points: LngLatTuple[]]
 }>()
 
-const { t } = useI18n()
 const colorMode = useColorMode()
 
 const containerRef = useTemplateRef<HTMLElement>('containerRef')
@@ -344,18 +343,18 @@ defineExpose<MapCanvasExpose>({
     >
       <Ruler class="size-3.5 text-chart-1" />
       <span v-if="measurePoints.length < 2" class="text-muted-foreground">
-        {{ t('map.measureHint') }}
+        {{ m.map_measure_hint() }}
       </span>
       <span v-else class="font-medium tabular-nums">
-        {{ t('map.measureTotal', { km: measureDistanceKm.toFixed(2) }) }}
+        {{ m.map_measure_total({ km: measureDistanceKm.toFixed(2) }) }}
       </span>
       <Badge v-if="measurePoints.length > 0" variant="secondary">
         {{ measurePoints.length }}
       </Badge>
       <Button v-if="measurePoints.length > 0" type="button" variant="ghost" size="xs" @click="clearMeasure">
-        {{ t('map.clear') }}
+        {{ m.map_clear() }}
       </Button>
-      <Button type="button" variant="ghost" size="icon-xs" :aria-label="t('map.closeMeasure')" @click="toggleMeasure">
+      <Button type="button" variant="ghost" size="icon-xs" :aria-label="m.map_close_measure()" @click="toggleMeasure">
         <X />
       </Button>
     </div>
@@ -378,11 +377,11 @@ defineExpose<MapCanvasExpose>({
       class="absolute inset-x-4 top-1/2 z-20 mx-auto flex max-w-sm -translate-y-1/2 flex-col items-center gap-2 rounded-lg border bg-popover/95 p-4 text-center shadow-lg backdrop-blur-md"
     >
       <AlertTriangle class="size-5 text-chart-1" />
-      <p class="text-sm font-medium">{{ t('map.tileLoadFailedTitle') }}</p>
-      <p class="text-xs text-muted-foreground">{{ t('map.tileLoadFailedDesc') }}</p>
+      <p class="text-sm font-medium">{{ m.map_tile_load_failed_title() }}</p>
+      <p class="text-xs text-muted-foreground">{{ m.map_tile_load_failed_desc() }}</p>
       <Button type="button" size="sm" variant="outline" @click="handleRetry">
         <RefreshCw data-icon="inline-start" />
-        {{ t('map.retry') }}
+        {{ m.map_retry() }}
       </Button>
     </div>
   </div>

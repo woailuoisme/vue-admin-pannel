@@ -44,11 +44,12 @@ import SortableListContainer from '@/components/form/sortable/SortableListContai
 import FormCodeField from '@/components/form/fields/FormCodeField.vue'
 import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
 import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
   afterEach(() => {
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
     document.body.innerHTML = ''
     vi.restoreAllMocks()
   })
@@ -102,7 +103,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         },
         onSubmit,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
@@ -123,7 +124,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect((secretInput.element as HTMLInputElement).type).toBe('password')
     expect((secretInput.element as HTMLInputElement).value).toBe('SEC-999')
 
-    const revealBtn = wrapper.find(`button[aria-label="${i18n.global.t('form.showPassword')}"]`)
+    const revealBtn = wrapper.find(`button[aria-label="${m.form_show_password()}"]`)
     await revealBtn.trigger('click')
     expect((secretInput.element as HTMLInputElement).type).toBe('text')
 
@@ -184,14 +185,14 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         },
         onSubmit,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
     expect(wrapper.text()).toContain('2026-05-01 ~ 2026-05-07')
 
     // Click bulk toggle "全选" -> selects all features
-    const selectAllBtn = wrapper.findAll('button').find((b) => b.text() === i18n.global.t('form.selectAll'))
+    const selectAllBtn = wrapper.findAll('button').find((b) => b.text() === m.form_select_all())
     expect(selectAllBtn).toBeTruthy()
     await selectAllBtn!.trigger('click')
     await flushPromises()
@@ -213,26 +214,26 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         config: KeyValueField.make('meta').label('Meta').reorderable().toConfig(),
         'onUpdate:modelValue': kvSpy,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
-    const addRowBtn = kvWrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('form.addRow')))
+    const addRowBtn = kvWrapper.findAll('button').find((b) => b.text().includes(m.form_add_row()))
     await addRowBtn!.trigger('click')
     const keyInputs = kvWrapper.findAll('input')
     // Existing row + new row = 4 inputs (2 keys, 2 values)
     expect(keyInputs).toHaveLength(4)
-    expect(kvWrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)).toHaveLength(2)
+    expect(kvWrapper.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)).toHaveLength(2)
     await keyInputs[2]!.setValue('env')
-    expect(kvWrapper.text()).toContain(i18n.global.t('form.duplicateKeyError'))
+    expect(kvWrapper.text()).toContain(m.form_duplicate_key_error())
 
     // Fix duplicate key -> reorder & delete row cleanly
     await keyInputs[2]!.setValue('region')
     await keyInputs[3]!.setValue('cn-east')
-    const kvMoveUp = kvWrapper.findAll(`button[aria-label="${i18n.global.t('table.moveUp')}"]`)
+    const kvMoveUp = kvWrapper.findAll(`button[aria-label="${m.table_move_up()}"]`)
     await kvMoveUp[1]!.trigger('click')
     expect(Object.keys(kvSpy.mock.calls.at(-1)?.[0] ?? {})).toEqual(['region', 'env'])
 
-    const kvDeletes = kvWrapper.findAll(`button[aria-label="${i18n.global.t('actions.delete')}"]`)
+    const kvDeletes = kvWrapper.findAll(`button[aria-label="${m.actions_delete()}"]`)
     await kvDeletes[0]!.trigger('click')
     expect(kvSpy.mock.calls.at(-1)?.[0]).toEqual({ env: 'prod' })
     kvWrapper.unmount()
@@ -243,14 +244,14 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         modelValue: null,
         config: FileUploadField.make('avatar').label('Avatar').maxSizeKb(1).toConfig(),
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     const bigFile = new File(['x'.repeat(2048)], 'big.png', { type: 'image/png' })
     const fileInput = fileWrapper.find('input[type="file"]')
     Object.defineProperty(fileInput.element, 'files', { value: [bigFile], configurable: true })
     await fileInput.trigger('change')
     await flushPromises()
-    expect(fileWrapper.text()).toContain(i18n.global.t('form.fileTooLarge', { size: 1 }))
+    expect(fileWrapper.text()).toContain(m.form_file_too_large({ size: 1 }))
     fileWrapper.unmount()
 
     const mdSpy = vi.fn<(val: string) => void>()
@@ -261,14 +262,14 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         config: { kind: 'markdown', name: 'body', label: 'Body' },
         'onUpdate:modelValue': mdSpy,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
     await nextTick()
     expect(mdWrapper.find('strong').text()).toBe('hello')
     // Unsafe javascript: links are stripped completely at Markdown parse & render layers
     expect(mdWrapper.find('a').exists()).toBe(false)
-    const sourceBtn = mdWrapper.find(`button[aria-label="${i18n.global.t('form.editorSource')}"]`)
+    const sourceBtn = mdWrapper.find(`button[aria-label="${m.form_editor_source()}"]`)
     await sourceBtn.trigger('click')
     await nextTick()
     expect((mdWrapper.find('textarea').element as HTMLTextAreaElement).value).toContain('**hello**')
@@ -282,7 +283,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         config: { kind: 'code', name: 'snippet', label: 'Code', language: 'typescript' },
         'onUpdate:modelValue': codeSpy,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     const codeTextarea = codeWrapper.find('textarea')
     ;(codeTextarea.element as HTMLTextAreaElement).setSelectionRange(0, 0)
@@ -327,24 +328,24 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         },
         onSubmit,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
 
     const builderComp = wrapper.findComponent(FormBuilderField)
-    const cloneBlockBtn = builderComp.find(`button[aria-label="${i18n.global.t('form.cloneItem')}"]`)
+    const cloneBlockBtn = builderComp.find(`button[aria-label="${m.form_clone_item()}"]`)
     await cloneBlockBtn.trigger('click')
     await flushPromises()
     expect(builderComp.text()).toContain('#2')
 
     const repeaterComp = wrapper.findComponent(FormRepeaterField)
-    const cloneRowBtn = repeaterComp.find(`button[aria-label="${i18n.global.t('form.cloneItem')}"]`)
+    const cloneRowBtn = repeaterComp.find(`button[aria-label="${m.form_clone_item()}"]`)
     await cloneRowBtn.trigger('click')
     await flushPromises()
     expect(repeaterComp.text()).toContain('#2')
-    expect(repeaterComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)).toHaveLength(2)
-    expect(builderComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)).toHaveLength(2)
+    expect(repeaterComp.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)).toHaveLength(2)
+    expect(builderComp.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)).toHaveLength(2)
 
     // Repeater collapse toggles subfields visibility cleanly
     const collapseBtn = repeaterComp.findAll('button').find((b) => b.text().includes('#1'))
@@ -362,7 +363,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(onSubmit.mock.calls[0]?.[0]?.tags).toHaveLength(2)
 
     // Delete second repeater item
-    const repeaterDeleteBtns = repeaterComp.findAll(`button[aria-label="${i18n.global.t('actions.delete')}"]`)
+    const repeaterDeleteBtns = repeaterComp.findAll(`button[aria-label="${m.actions_delete()}"]`)
     await repeaterDeleteBtns[1]!.trigger('click')
     expect(repeaterComp.findAll('input')).toHaveLength(1)
     wrapper.unmount()
@@ -405,7 +406,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         },
         onSubmit,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
@@ -413,10 +414,10 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
 
     // Compact mode renders left drag handles without top card titles (#1 / #2)
     expect(repeaterComp.text()).not.toContain('#1')
-    const dragHandles = repeaterComp.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)
+    const dragHandles = repeaterComp.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)
     expect(dragHandles).toHaveLength(2)
 
-    const moveDownButtons = repeaterComp.findAll(`button[aria-label="${i18n.global.t('table.moveDown')}"]`)
+    const moveDownButtons = repeaterComp.findAll(`button[aria-label="${m.table_move_down()}"]`)
     await moveDownButtons[0]!.trigger('click')
     await compactWrapper.find('form').trigger('submit')
     await flushPromises()
@@ -433,7 +434,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         defaultValues: { meta: { env: 'prod' } },
         onSubmit,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -441,7 +442,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     // Only FormFieldShell owns <div data-slot="field"> — FormKeyValueField must not nest another <Field>
     expect(wrapper.findAll('[data-slot="field"]')).toHaveLength(1)
 
-    const addRowBtn = kvComp.findAll('button').find((b) => b.text().includes(i18n.global.t('form.addRow')))
+    const addRowBtn = kvComp.findAll('button').find((b) => b.text().includes(m.form_add_row()))
     await addRowBtn!.trigger('click')
     await flushPromises()
 
@@ -453,7 +454,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
 
     expect(kvComp.findAll('input')).toHaveLength(4)
     expect(wrapper.findAll('[data-slot="field-error"]')).toHaveLength(1)
-    expect(wrapper.text()).toContain(i18n.global.t('form.duplicateKeyError'))
+    expect(wrapper.text()).toContain(m.form_duplicate_key_error())
 
     // Submitting while duplicate key exists must be blocked
     await wrapper.find('form').trigger('submit')
@@ -501,7 +502,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
           },
           onSubmit,
         },
-        global: { plugins: [i18n] },
+        global: { plugins: [] },
       })
       await flushPromises()
 
@@ -544,15 +545,15 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
           </SortableListContainer>
         `,
       },
-      { global: { plugins: [i18n] } },
+      { global: { plugins: [] } },
     )
-    expect(sortableWrapper.find(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`).exists()).toBe(false)
+    expect(sortableWrapper.find(`button[aria-label="${m.form_drag_to_reorder()}"]`).exists()).toBe(false)
     reorderableRef.value = true
     await nextTick()
-    expect(sortableWrapper.find(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`).exists()).toBe(true)
+    expect(sortableWrapper.find(`button[aria-label="${m.form_drag_to_reorder()}"]`).exists()).toBe(true)
     reorderableRef.value = false
     await nextTick()
-    expect(sortableWrapper.find(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`).exists()).toBe(false)
+    expect(sortableWrapper.find(`button[aria-label="${m.form_drag_to_reorder()}"]`).exists()).toBe(false)
     sortableWrapper.unmount()
 
     // SelectField renders nullableLabel even when options array is empty
@@ -564,7 +565,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         values: {},
         config: SelectField.make('empty').label('Empty').nullableLabel('Clear Choice').options([]).toConfig(),
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await emptySelectWrapper.find('button[role="combobox"]').trigger('click')
     await flushPromises()
@@ -588,7 +589,7 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
         values: { otherField: 'initial' },
         config: ComboboxField.make('assignee').label('Assignee').asyncOptions(fetchSpy).toConfig(),
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await vi.waitFor(() => {
       expect(comboWrapper.find('button[role="combobox"]').text()).toContain('Alice Chen')

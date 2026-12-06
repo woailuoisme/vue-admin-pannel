@@ -40,7 +40,7 @@ import {
   type TableFilterInput,
 } from '@/components/table'
 import { Input } from '@/components/ui/input'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 interface ShowcaseRow {
   id: string
@@ -195,7 +195,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const wrapper = mount(Host, {
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
 
@@ -317,7 +317,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const wrapper = mount(Host, {
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
 
@@ -402,7 +402,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     })
 
     const autoExpandedWrapper = mount(DefaultOpenHost, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
     expect(autoExpandedWrapper.find('button[aria-expanded="true"]').exists()).toBe(true)
@@ -511,7 +511,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
@@ -598,7 +598,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
@@ -694,7 +694,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
@@ -819,7 +819,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
@@ -886,7 +886,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
       template: '<div />',
     })
 
-    const wrapper = mount(Host, { global: { plugins: [i18n] } })
+    const wrapper = mount(Host, { global: { plugins: [] } })
     await flushPromises()
 
     const cols = deriveServerExportColumns(wrapper.vm.list.table)
@@ -954,7 +954,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
@@ -980,9 +980,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     await flushPromises()
 
     // 3. QueryBuilder rule controls expose accessible aria-label attributes
-    const addRuleBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes(i18n.global.t('table.queryBuilder.addRule')))
+    const addRuleBtn = wrapper.findAll('button').find((b) => b.text().includes(m.table_query_builder_add_rule()))
     expect(addRuleBtn).toBeDefined()
     await addRuleBtn!.trigger('click')
     await flushPromises()
@@ -992,7 +990,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     for (const trigger of qbTriggers) {
       expect(trigger.attributes('aria-label')).toBeTruthy()
     }
-    const qbValueInput = wrapper.find(`input[placeholder="${i18n.global.t('table.queryBuilder.valuePlaceholder')}"]`)
+    const qbValueInput = wrapper.find(`input[placeholder="${m.table_query_builder_value_placeholder()}"]`)
     expect(qbValueInput.exists()).toBe(true)
     expect(qbValueInput.attributes('aria-label')).toBeTruthy()
 
@@ -1040,23 +1038,21 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
     expect(wrapper.find('tbody').text()).toContain('INVALID_FALLBACK')
 
-    const addRuleBtn = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes(i18n.global.t('table.queryBuilder.addRule')))
+    const addRuleBtn = wrapper.findAll('button').find((b) => b.text().includes(m.table_query_builder_add_rule()))
     await addRuleBtn!.trigger('click')
     await flushPromises()
 
-    const qbValueInput = wrapper.find(`input[placeholder="${i18n.global.t('table.queryBuilder.valuePlaceholder')}"]`)
+    const qbValueInput = wrapper.find(`input[placeholder="${m.table_query_builder_value_placeholder()}"]`)
     await qbValueInput.setValue('Beta')
 
     // Click Apply immediately (0ms after typing) — deferred mode must commit rule draft synchronously before Apply
-    const applyBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('table.applyFilters')))
+    const applyBtn = wrapper.findAll('button').find((b) => b.text().includes(m.table_apply_filters()))
     expect(applyBtn).toBeDefined()
     await applyBtn!.trigger('click')
     await flushPromises()

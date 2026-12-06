@@ -1,10 +1,10 @@
 import type { NavigationGuardWithThis, RouteLocationNormalized, Router } from 'vue-router'
 import { notify } from '@/components/notification'
 import { compactUrlString } from '@/lib/url'
-import { i18n } from '@/locales'
 import { appAbility, checkPermissionMeta } from '@/plugins/casl'
 import { useAuthStore } from '@/stores/auth'
 import type { AppAbility } from '@/types/permission'
+import { m } from '@/paraglide/messages'
 
 /** 校验已认证用户是否具备访问目标路由所需的角色或 CASL 权限 */
 export function evaluateRouteAccess(
@@ -65,7 +65,7 @@ export function createPermissionGuard(ability: AppAbility = appAbility): Navigat
       }
       if (!evaluateRouteAccess(to, ability)) {
         if (from.matched.length > 0) {
-          notify.warning(i18n.global.t('auth.forbidden'))
+          notify.warning(m.auth_forbidden())
         }
         return {
           path: '/403',

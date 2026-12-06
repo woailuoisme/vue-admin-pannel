@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
+import { m } from '@/paraglide/messages'
 
 const { items, limit = 3 } = defineProps<{
   items: readonly string[]
   limit?: number
 }>()
 
-const { t } = useI18n()
 const visible = computed(() => items.slice(0, Math.max(1, limit)))
 const overflow = computed(() => Math.max(items.length - visible.value.length, 0))
 </script>
@@ -25,7 +24,7 @@ const overflow = computed(() => Math.max(items.length - visible.value.length, 0)
         <button
           type="button"
           class="inline-flex rounded-4xl"
-          :aria-label="t('display.moreTags', { count: overflow })"
+          :aria-label="m.display_more_tags({ count: overflow })"
           @click.stop
         >
           <Badge variant="outline">+{{ overflow }}</Badge>

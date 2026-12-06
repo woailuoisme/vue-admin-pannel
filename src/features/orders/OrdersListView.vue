@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onScopeDispose } from 'vue'
+import { computed } from 'vue'
 import { Ban, ExternalLink, Eye, Plus, Trash2 } from '@lucide/vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useI18n } from 'vue-i18n'
 import {
   Action,
   ActionModalHost,
@@ -66,8 +65,8 @@ import {
 } from './schemas'
 import { ORDER_STATUS_CATALOG, type OrderStatus } from './status'
 import { useOrderTransition } from './useOrderTransition'
+import { m } from '@/paraglide/messages'
 
-const { t, locale } = useI18n()
 const { can } = usePermissions()
 const queryClient = useQueryClient()
 
@@ -87,9 +86,9 @@ const mutations = useCrudMutations<OrderListItem, CreateOrderPayload, PatchOrder
   deleteFn: deleteOrder,
   extraInvalidateKeys: [overviewKeys.all],
   messages: () => ({
-    created: t('orders.messages.created'),
-    updated: t('orders.messages.updated'),
-    deleted: t('orders.messages.deleted'),
+    created: m.orders_messages_created(),
+    updated: m.orders_messages_updated(),
+    deleted: m.orders_messages_deleted(),
   }),
 })
 
@@ -100,9 +99,9 @@ const { updating: transitioningStatus, transition: handlePreviewTransition } = u
 const actionRunner = provideActionRunner(useActionRunner<Pick<OrderListItem, 'id' | 'orderNo'>>())
 
 const deleteAction = createDeleteAction<Pick<OrderListItem, 'id' | 'orderNo'>>({
-  label: () => t('actions.delete'),
-  confirmTitle: () => t('orders.deleteTitle'),
-  confirmDescription: (item) => t('orders.deleteDesc', { orderNo: item.orderNo }),
+  label: () => m.actions_delete(),
+  confirmTitle: () => m.orders_delete_title(),
+  confirmDescription: (item) => m.orders_delete_desc({ orderNo: item.orderNo }),
   onDelete: async (item) => {
     await mutations.deleteMutation.mutateAsync(item.id)
     list.pruneSelection([item.id])
@@ -116,14 +115,14 @@ const bulkActions = computed<BulkAction[]>(() => {
   if (!can('bulk', 'orders')) return []
   return [
     Action.make<readonly string[]>('cancel')
-      .label(() => t('orders.bulk.cancel'))
+      .label(() => m.orders_bulk_cancel())
       .icon(Ban)
       .requiresConfirmation()
       .handler(async (ids) => {
         await bulk.runBatch('cancel', ids, (id) => patchOrder(id, { status: 'cancelled' }))
       }),
     createBulkDeleteAction({
-      label: () => t('orders.bulk.delete'),
+      label: () => m.orders_bulk_delete(),
       onDeleteIds: (ids) => bulk.runBatch('delete', ids, deleteOrder),
     }),
   ]
@@ -132,13 +131,13 @@ const bulkActions = computed<BulkAction[]>(() => {
 const columns = computed<readonly TableColumnInput<OrderListItem>[]>(() => [
   ...(bulkActions.value.length > 0 ? [SelectionColumn.make<OrderListItem>()] : []),
   TextColumn.make<OrderListItem, string>('orderNo')
-    .label(() => t('orders.columns.orderNo'))
+    .label(() => m.orders_columns_order_no())
     .sortable()
     .mono()
     .copyable('hover')
     .to((row) => `/orders/${row.id}`),
   TextColumn.make<OrderListItem, string>('customerName')
-    .label(() => t('orders.columns.customerName'))
+    .label(() => m.orders_columns_customer_name())
     .minSize(180)
     .leading({
       circular: true,
@@ -149,33 +148,33 @@ const columns = computed<readonly TableColumnInput<OrderListItem>[]>(() => [
     })
     .description((row) => row.customerEmail),
   NumberColumn.make<OrderListItem>('itemCount')
-    .label(() => t('orders.columns.itemCount'))
-    .format((val) => t('orders.itemUnit', { count: val }))
+    .label(() => m.orders_columns_item_count())
+    .format((val) => m.orders_item_unit({ count: val }))
     .summary(['sum']),
   MoneyColumn.make<OrderListItem>('totalCents')
-    .label(() => t('orders.columns.totalCents'))
-    .headerTooltip(() => t('orders.totalTooltip'))
+    .label(() => m.orders_columns_total_cents())
+    .headerTooltip(() => m.orders_total_tooltip())
     .sortable()
     .summary(['sum', 'average']),
   StatusColumn.make<OrderListItem, OrderStatus>('status')
-    .label(() => t('orders.columns.status'))
+    .label(() => m.orders_columns_status())
     .options(ORDER_STATUS_CATALOG.toColumnOptions()),
   DateTimeColumn.make<OrderListItem>('createdAt')
-    .label(() => t('orders.columns.createdAt'))
+    .label(() => m.orders_columns_created_at())
     .sortable()
     .since(),
-  ActionsColumn.make<OrderListItem>(() => t('orders.columns.actions')).actions([
+  ActionsColumn.make<OrderListItem>(() => m.orders_columns_actions()).actions([
     Action.make<OrderListItem>('preview')
-      .label(() => t('orders.previewAction'))
+      .label(() => m.orders_preview_action())
       .icon(Eye)
       .handler((item) => preview.openPreview(item.id)),
     Action.make<OrderListItem>('detail')
-      .label(() => t('actions.view'))
+      .label(() => m.actions_view())
       .icon(ExternalLink)
       .grouped()
       .to((item) => `/orders/${item.id}`),
     Action.make<OrderListItem>('delete')
-      .label(() => t('actions.delete'))
+      .label(() => m.actions_delete())
       .icon(Trash2)
       .grouped()
       .variant('destructive')
@@ -210,37 +209,33 @@ const hoverPrefetchDebouncer = useDebouncer(
   { wait: 80 },
 )
 
-onScopeDispose(() => {
-  hoverPrefetchDebouncer.cancel()
-})
+const tabs = ORDER_STATUS_CATALOG.toTabs('status', () => m.orders_tabs_all())
 
-const tabs = ORDER_STATUS_CATALOG.toTabs('status', () => t('orders.tabs.all'))
-
-const filters = [
+const filters = computed(() => [
   SelectFilter.make('status')
-    .label(() => t('orders.facets.status'))
+    .label(() => m.orders_facets_status())
     .options(ORDER_STATUS_CATALOG.toLazyFilterOptions()),
   SelectFilter.make('createdAt')
-    .label(() => t('orders.facets.createdAt'))
+    .label(() => m.orders_facets_created_at())
     .single()
     .options([
-      { label: () => t('orders.facets.last7d'), value: `>=${startOfUtcDaysAgoIso(7)}` },
-      { label: () => t('orders.facets.last30d'), value: `>=${startOfUtcDaysAgoIso(30)}` },
-      { label: () => t('orders.facets.last90d'), value: `>=${startOfUtcDaysAgoIso(90)}` },
+      { label: () => m.orders_facets_last7d(), value: `>=${startOfUtcDaysAgoIso(7)}` },
+      { label: () => m.orders_facets_last30d(), value: `>=${startOfUtcDaysAgoIso(30)}` },
+      { label: () => m.orders_facets_last90d(), value: `>=${startOfUtcDaysAgoIso(90)}` },
     ]),
   QueryBuilder.make('advanced')
-    .label(() => t('table.queryBuilder.label'))
+    .label(() => m.table_query_builder_label())
     .constraints([
-      TextConstraint.make('orderNo').label(() => t('orders.columns.orderNo')),
-      TextConstraint.make('customerName').label(() => t('orders.columns.customerName')),
-      NumberConstraint.make('totalCents').label(() => t('orders.columns.totalCents')),
-      NumberConstraint.make('itemCount').label(() => t('orders.columns.itemCount')),
+      TextConstraint.make('orderNo').label(() => m.orders_columns_order_no()),
+      TextConstraint.make('customerName').label(() => m.orders_columns_customer_name()),
+      NumberConstraint.make('totalCents').label(() => m.orders_columns_total_cents()),
+      NumberConstraint.make('itemCount').label(() => m.orders_columns_item_count()),
     ]),
-]
+])
 
 const groupingOptions = computed(() => [
-  { columnId: 'status', label: t('orders.columns.status') },
-  { columnId: 'customerName', label: t('orders.columns.customerName') },
+  { columnId: 'status', label: m.orders_columns_status() },
+  { columnId: 'customerName', label: m.orders_columns_customer_name() },
 ])
 
 const emptyState = computed<TableEmptyStateConfig>(() => ({
@@ -248,7 +243,7 @@ const emptyState = computed<TableEmptyStateConfig>(() => ({
     ? [
         {
           key: 'create',
-          label: t('orders.createBtn'),
+          label: m.orders_create_btn(),
           icon: Plus,
           onClick: openCreate,
         },
@@ -261,7 +256,7 @@ const productsOptionsQuery = useQuery(productsQueries.select({ filter: { status:
 const activeUsers = computed(() => usersOptionsQuery.data.value ?? [])
 const activeProducts = computed(() => productsOptionsQuery.data.value ?? [])
 
-const formSchema = buildOrderCreateFormSchema(t, locale, activeUsers, activeProducts)
+const formSchema = buildOrderCreateFormSchema(activeUsers, activeProducts)
 const formDefaultValues = computed(() => toOrderCreateFormValues(activeUsers.value, activeProducts.value))
 
 async function handleFormSubmit(values: FormValues) {
@@ -295,11 +290,11 @@ function handlePreviewDelete() {
 
 <template>
   <div class="flex min-w-0 flex-col gap-6">
-    <PageHeader :title="t('orders.title')" :description="t('orders.description')">
+    <PageHeader :title="m.orders_title()" :description="m.orders_description()">
       <template #actions>
         <Button v-if="canCreate" type="button" @click="openCreate">
           <Plus data-icon="inline-start" />
-          {{ t('orders.createBtn') }}
+          {{ m.orders_create_btn() }}
         </Button>
       </template>
     </PageHeader>
@@ -318,27 +313,27 @@ function handlePreviewDelete() {
       :record-url="(row) => `/orders/${row.id}`"
       :on-row-hover="(row) => void hoverPrefetchDebouncer.maybeExecute(row.id)"
       :on-row-leave="() => hoverPrefetchDebouncer.cancel()"
-      :search-placeholder="t('orders.searchPlaceholder')"
+      :search-placeholder="m.orders_search_placeholder()"
     />
 
     <FormOverlay
       v-model:open="formOpen"
       form-key="create"
       operation="create"
-      :title="t('orders.form.createTitle')"
-      :description="t('orders.form.description')"
+      :title="m.orders_form_create_title()"
+      :description="m.orders_form_description()"
       :options="{ presentation: 'dialog', size: 'xl', fullscreen: 'toggle', scrollable: 'body', responsive: 'drawer' }"
       :schema="formSchema"
       :default-values="formDefaultValues"
       :validation-schema="createOrderSchema"
-      :submit-label="t('orders.form.submitLabel')"
+      :submit-label="m.orders_form_submit_label()"
       :on-submit="handleFormSubmit"
     />
 
     <RecordPreviewSheet
       v-model:open="preview.open.value"
-      :title="t('orders.preview.title')"
-      :description="t('orders.preview.description')"
+      :title="m.orders_preview_title()"
+      :description="m.orders_preview_description()"
       :overlay-options="{
         presentation: 'sheet',
         size: '2xl',
@@ -349,8 +344,8 @@ function handlePreviewDelete() {
       :show-skeleton="previewShowSkeleton"
       :busy="transitioningStatus"
       :is-error="previewDetailQuery.isError.value"
-      :load-failed-title="t('orders.detail.loadFailedTitle')"
-      :load-failed-description="previewDetailQuery.error.value?.message || t('orders.detail.loadFailedDesc')"
+      :load-failed-title="m.orders_detail_load_failed_title()"
+      :load-failed-description="previewDetailQuery.error.value?.message || m.orders_detail_load_failed_desc()"
       skeleton-with-map
       :skeleton-rows="4"
       :has-record="Boolean(previewRecord)"
@@ -360,7 +355,7 @@ function handlePreviewDelete() {
       :has-prev="preview.hasPrev.value"
       :has-next="preview.hasNext.value"
       :show-url="previewShowUrl"
-      :open-detail-label="t('orders.preview.openDetail')"
+      :open-detail-label="m.orders_preview_open_detail()"
       :can-delete="previewCanDelete"
       @retry="previewDetailQuery.refetch()"
       @prev="preview.goPrev()"

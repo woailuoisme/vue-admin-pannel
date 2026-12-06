@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
 import { cn } from 'cn'
 import {
   AlertDialog,
@@ -12,6 +11,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -36,8 +36,6 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const { t } = useI18n()
-
 function handleOpenUpdate(next: boolean) {
   if (!next && pending) return
   open.value = next
@@ -58,7 +56,7 @@ function handleOpenUpdate(next: boolean) {
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel :disabled="pending">
-          {{ cancelLabel ?? t('actions.cancel') }}
+          {{ cancelLabel ?? m.actions_cancel() }}
         </AlertDialogCancel>
         <!-- 保留 Button 手动驱动 confirm 回调，避免异步执行期间弹窗瞬间关闭吞掉 Spinner -->
         <Button
@@ -69,7 +67,7 @@ function handleOpenUpdate(next: boolean) {
           @click="emit('confirm')"
         >
           <Spinner v-if="pending" data-icon="inline-start" />
-          {{ confirmLabel ?? t('actions.confirm') }}
+          {{ confirmLabel ?? m.actions_confirm() }}
         </Button>
       </AlertDialogFooter>
     </AlertDialogContent>

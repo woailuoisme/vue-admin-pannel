@@ -34,8 +34,9 @@ import {
 import { Action } from '@/components/action'
 import { TextEntry } from '@/components/infolist'
 import { parseSafeDate } from '@/lib/date'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
 import { ApiError } from '@/lib/api-error'
+import { m } from '@/paraglide/messages'
 
 function queryUnsavedBar(): HTMLElement | null {
   return document.body.querySelector('[data-slot="unsaved-changes-bar"]') as HTMLElement | null
@@ -43,7 +44,7 @@ function queryUnsavedBar(): HTMLElement | null {
 
 describe('SchemaForm & Filament 5 Form DSL', () => {
   afterEach(() => {
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
     document.body.innerHTML = ''
   })
 
@@ -107,7 +108,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         },
       },
       global: {
-        plugins: [i18n],
+        plugins: [],
       },
     })
 
@@ -179,14 +180,14 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         onSubmit,
       },
       global: {
-        plugins: [i18n],
+        plugins: [],
       },
     })
 
     await flushPromises()
 
     // Try clicking "下一步" while title is empty -> should remain on step 1 and show error
-    const nextButton = wrapper.findAll('button').find((btn) => btn.text().includes(i18n.global.t('form.nextStep')))
+    const nextButton = wrapper.findAll('button').find((btn) => btn.text().includes(m.form_next_step()))
     expect(nextButton).toBeTruthy()
     await nextButton!.trigger('click')
     await flushPromises()
@@ -246,13 +247,12 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         defaultValues: { a: 'x', b: 'y', c: 'z' },
       },
       global: {
-        plugins: [i18n],
+        plugins: [],
       },
     })
 
     await flushPromises()
-    const nextButton = () =>
-      wrapper.findAll('button').find((btn) => btn.text().includes(i18n.global.t('form.nextStep')))
+    const nextButton = () => wrapper.findAll('button').find((btn) => btn.text().includes(m.form_next_step()))
 
     await nextButton()!.trigger('click')
     await flushPromises()
@@ -330,7 +330,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
       },
     })
 
-    const wrapper = mount(Host, { global: { plugins: [i18n] } })
+    const wrapper = mount(Host, { global: { plugins: [] } })
     await flushPromises()
 
     // 未脏状态下外部 defaultValues 异步就绪应自动同步
@@ -372,7 +372,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
           submitted.push(vals)
         },
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -406,7 +406,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
           submitted.push(vals)
         },
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -419,10 +419,10 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
 
     const bar = queryUnsavedBar()
     expect(bar).not.toBeNull()
-    expect(bar?.textContent).toContain(i18n.global.t('form.unsavedBarMessage'))
+    expect(bar?.textContent).toContain(m.form_unsaved_bar_message())
 
     const discardBtn = Array.from(bar?.querySelectorAll('button') ?? []).find((b) =>
-      b.textContent?.includes(i18n.global.t('form.discardDraft')),
+      b.textContent?.includes(m.form_discard_draft()),
     )
     expect(discardBtn).toBeTruthy()
     discardBtn!.click()
@@ -433,7 +433,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
     await input.setValue('Final Title')
     await flushPromises()
     const saveBtn = Array.from(queryUnsavedBar()?.querySelectorAll('button') ?? []).find((b) =>
-      b.textContent?.includes(i18n.global.t('actions.save')),
+      b.textContent?.includes(m.actions_save()),
     )
     saveBtn!.click()
     await flushPromises()
@@ -460,7 +460,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
       template: '<SchemaForm :context="formApi" :schema="nodes" />',
     })
 
-    const resetWrapper = mount(ResetHost, { global: { plugins: [i18n] } })
+    const resetWrapper = mount(ResetHost, { global: { plugins: [] } })
     await flushPromises()
     defaultValues.value = { title: 'SavedBaseline' }
     await flushPromises()
@@ -481,7 +481,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         ],
         defaultValues: { dueAt: utcIso, enabled: false },
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
     const triggerText = pickerWrapper.find('[id$="-dueAt"]').text()
@@ -513,7 +513,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         },
       })
 
-      const wrapper = mount(DualHost, { global: { plugins: [i18n] } })
+      const wrapper = mount(DualHost, { global: { plugins: [] } })
       await flushPromises()
 
       const inputs = wrapper.findAll('input[id$="-title"]')
@@ -577,7 +577,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         },
         onSubmit,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -640,7 +640,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
         },
         validationSchema,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
@@ -656,7 +656,7 @@ describe('SchemaForm & Filament 5 Form DSL', () => {
     expect(radioLabels[0]!.findAll('div')).toHaveLength(0)
 
     // Attempt to advance Wizard step while nested items[0].title is invalid -> blocked on Step 1
-    const nextButton = wrapper.findAll('button').find((btn) => btn.text().includes(i18n.global.t('form.nextStep')))
+    const nextButton = wrapper.findAll('button').find((btn) => btn.text().includes(m.form_next_step()))
     await nextButton!.trigger('click')
     await flushPromises()
     await nextTick()

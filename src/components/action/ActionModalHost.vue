@@ -1,18 +1,16 @@
 <script setup lang="ts" generic="TContext = void">
 import { computed, shallowRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { ConfirmDialog } from '@/components/feedback'
 import FormOverlay from '@/components/form/FormOverlay.vue'
 import type { FormValues } from '@/components/form/types'
 import { resolveOverlayOptions, type ResolvedOverlayOptions } from '@/components/overlay'
 import { resolveActionValue } from './builders'
 import type { ActionRunner, MountedActionState } from './useActionRunner'
+import { m } from '@/paraglide/messages'
 
 const { runner } = defineProps<{
   runner: ActionRunner<TContext>
 }>()
-
-const { t } = useI18n()
 
 /** 仅保留最近一次非空状态快照，使关闭退场动画期间弹窗文案稳定不闪烁，同时允许 computed 响应语言切换 */
 function useLastNonNull<T>(source: () => T | null) {
@@ -38,7 +36,7 @@ const confirmTitleText = computed(() => {
   if (!confirmAction.value) return ''
   return (
     resolveActionValue(confirmAction.value.confirmTitle, confirmCtx.value) ||
-    (isDestructiveConfirm.value ? t('actions.confirmDelete') : t('actions.confirmAction'))
+    (isDestructiveConfirm.value ? m.actions_confirm_delete() : m.actions_confirm_action())
   )
 })
 
@@ -46,16 +44,16 @@ const confirmDescriptionText = computed(() => {
   if (!confirmAction.value) return ''
   return (
     resolveActionValue(confirmAction.value.confirmDescription, confirmCtx.value) ||
-    (isDestructiveConfirm.value ? t('actions.deletePrompt') : t('actions.confirmPrompt'))
+    (isDestructiveConfirm.value ? m.actions_delete_prompt() : m.actions_confirm_prompt())
   )
 })
 
 const confirmButtonLabel = computed(() => {
-  if (!confirmAction.value) return t('actions.confirm')
+  if (!confirmAction.value) return m.actions_confirm()
   return (
     resolveActionValue(confirmAction.value.confirmLabel, confirmCtx.value) ||
     resolveActionValue(confirmAction.value.label, confirmCtx.value) ||
-    t('actions.confirm')
+    m.actions_confirm()
   )
 })
 

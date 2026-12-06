@@ -1,10 +1,10 @@
 import type { Router } from 'vue-router'
 import { extractErrorMessage } from '@/lib/api-error'
-import { i18n } from '@/locales'
 import { isIgnorableNavigationFailure, navigateSafely } from '@/router/navigation'
 import { notify } from './notify'
 import { markNotificationAsRead } from './store'
 import type { NotificationAction } from './types'
+import { m } from '@/paraglide/messages'
 
 export interface ExecuteNotificationActionContext {
   notificationId: string
@@ -22,7 +22,7 @@ export async function executeNotificationAction(
   if (action.markAsRead !== false) {
     ;(ctx.markRead ?? markNotificationAsRead)(ctx.notificationId)
   }
-  const fallbackMsg = i18n.global.t('actions.operationFailed')
+  const fallbackMsg = m.actions_operation_failed()
   try {
     await action.onClick?.()
     if (action.to && ctx.router) {

@@ -1,6 +1,6 @@
 import { Trash2 } from '@lucide/vue'
-import { i18n } from '@/locales'
 import { Action } from './builders'
+import { m } from '@/paraglide/messages'
 
 export interface DeleteActionOptions<TItem> {
   label?: () => string
@@ -19,7 +19,7 @@ export interface BulkDeleteActionOptions {
  */
 export function createDeleteAction<TItem>(options: DeleteActionOptions<TItem>): Action<TItem> {
   return Action.make<TItem>('delete')
-    .label(options.label ?? (() => i18n.global.t('actions.delete')))
+    .label(options.label ?? (() => m.actions_delete()))
     .icon(Trash2)
     .variant('destructive')
     .requiresConfirmation()

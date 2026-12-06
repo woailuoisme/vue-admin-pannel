@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { AlertTriangle, Inbox, RefreshCw, RotateCcw, SearchX } from '@lucide/vue'
 import { EmptyState, type EmptyStateAction } from '@/components/feedback'
 import { useDataTableContext } from '../context'
+import { m } from '@/paraglide/messages'
 
 const ctx = useDataTableContext()
-const { t } = useI18n()
 
 const isError = computed(() => ctx.list.query.isError.value)
 const hasActiveQuery = computed(() => ctx.list.hasUserFilters.value)
@@ -18,14 +17,14 @@ const emptyIcon = computed(() => {
   return customEmpty.value?.icon ?? Inbox
 })
 const emptyHeading = computed(() => {
-  if (isError.value) return t('table.loadErrorTitle')
-  if (hasActiveQuery.value) return t('table.filteredEmptyTitle')
-  return customEmpty.value?.heading || ctx.emptyTitle?.() || t('table.emptyTitle')
+  if (isError.value) return m.table_load_error_title()
+  if (hasActiveQuery.value) return m.table_filtered_empty_title()
+  return customEmpty.value?.heading || ctx.emptyTitle?.() || m.table_empty_title()
 })
 const emptyDesc = computed(() => {
-  if (isError.value) return ctx.list.query.error.value?.message || t('table.loadErrorDesc')
-  if (hasActiveQuery.value) return t('table.filteredEmptyDescription')
-  return customEmpty.value?.description || ctx.emptyDescription?.() || t('table.emptyDescription')
+  if (isError.value) return ctx.list.query.error.value?.message || m.table_load_error_desc()
+  if (hasActiveQuery.value) return m.table_filtered_empty_description()
+  return customEmpty.value?.description || ctx.emptyDescription?.() || m.table_empty_description()
 })
 
 const resolvedActions = computed<readonly EmptyStateAction[]>(() => {
@@ -33,7 +32,7 @@ const resolvedActions = computed<readonly EmptyStateAction[]>(() => {
     return [
       {
         key: 'retry',
-        label: t('actions.retry'),
+        label: m.actions_retry(),
         icon: RefreshCw,
         variant: 'default',
         onClick: () => ctx.list.refetch(),
@@ -44,7 +43,7 @@ const resolvedActions = computed<readonly EmptyStateAction[]>(() => {
     return [
       {
         key: 'reset-filters',
-        label: t('table.resetFilters'),
+        label: m.table_reset_filters(),
         icon: RotateCcw,
         variant: 'outline',
         onClick: () => ctx.list.resetFilters(),

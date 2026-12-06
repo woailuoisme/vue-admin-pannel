@@ -2,7 +2,6 @@
 import { computed, shallowRef, watch, type Component } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import { Maximize2, Minimize2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ConfirmDialog, SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,6 +26,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { cn } from 'cn'
 import type { OverlayOptions } from './types'
 import { buildDialogContentClass, buildSheetContentClass, resolveOverlayOptions } from './variants'
+import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -52,7 +52,6 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { t } = useI18n()
 const isMobileViewport = useMediaQuery('(max-width: 639px)', { ssrWidth: 1024 })
 
 const userFullscreen = shallowRef<boolean | null>(null)
@@ -232,7 +231,7 @@ defineExpose({
 
         <SafeTooltip
           v-if="canToggleFullscreen && !isMobileForcedFullscreen"
-          :content="isFullscreen ? t('actions.exitFullscreen') : t('actions.fullscreen')"
+          :content="isFullscreen ? m.actions_exit_fullscreen() : m.actions_fullscreen()"
         >
           <Button
             type="button"
@@ -240,7 +239,7 @@ defineExpose({
             size="icon-sm"
             class="-mt-1 shrink-0"
             data-slot="overlay-fullscreen-toggle"
-            :aria-label="isFullscreen ? t('actions.exitFullscreen') : t('actions.fullscreen')"
+            :aria-label="isFullscreen ? m.actions_exit_fullscreen() : m.actions_fullscreen()"
             @click="toggleFullscreen"
           >
             <Minimize2 v-if="isFullscreen" />
@@ -331,10 +330,10 @@ defineExpose({
 
   <ConfirmDialog
     v-model:open="discardConfirmOpen"
-    :title="t('form.unsavedTitle')"
-    :description="t('form.unsavedDescription')"
-    :cancel-label="t('form.keepEditing')"
-    :confirm-label="t('form.discardChanges')"
+    :title="m.form_unsaved_title()"
+    :description="m.form_unsaved_description()"
+    :cancel-label="m.form_keep_editing()"
+    :confirm-label="m.form_discard_changes()"
     @confirm="confirmDiscard"
   />
 </template>

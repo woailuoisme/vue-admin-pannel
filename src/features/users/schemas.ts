@@ -2,11 +2,12 @@ import { z } from 'zod'
 import { Grid, SelectField, TextInput, ToggleField, type FormSchemaInput } from '@/components/form'
 import type { UserRole, UserStatus } from '@/lib/api-types'
 import { createEmailSchema, createUserNameSchema } from '@/lib/validation'
+import { m } from '@/paraglide/messages'
 import { USER_ROLE_CATALOG, USER_STATUS_CATALOG } from './status'
 import type { UserItem, UserPayload } from './api'
 
 export const userFormSchema = z.object({
-  name: createUserNameSchema(1, 'validation.userNameRequired'),
+  name: createUserNameSchema(1, () => m.validation_user_name_required()),
   email: createEmailSchema(),
   role: z.enum(['admin', 'viewer']),
   status: z.enum(['active', 'banned']),
@@ -35,27 +36,27 @@ export function toUserPayload(values: UserFormValues): UserPayload {
   }
 }
 
-export function buildUserFormSchema(t: (key: string) => string): FormSchemaInput<UserFormValues>[] {
+export function buildUserFormSchema(): FormSchemaInput<UserFormValues>[] {
   return [
     Grid.make<UserFormValues>(2).schema([
       TextInput.make<UserFormValues>('name')
-        .label(() => t('users.form.nameLabel'))
-        .placeholder(() => t('users.form.namePlaceholder'))
+        .label(() => m.users_form_name_label())
+        .placeholder(() => m.users_form_name_placeholder())
         .required(),
       TextInput.make<UserFormValues>('email')
         .email()
-        .label(() => t('users.form.emailLabel'))
-        .placeholder(() => t('users.form.emailPlaceholder'))
+        .label(() => m.users_form_email_label())
+        .placeholder(() => m.users_form_email_placeholder())
         .required(),
       SelectField.make<UserFormValues, UserRole>('role')
-        .label(() => t('users.form.roleLabel'))
+        .label(() => m.users_form_role_label())
         .options(() => USER_ROLE_CATALOG.toOptions()),
       SelectField.make<UserFormValues, UserStatus>('status')
-        .label(() => t('users.form.statusLabel'))
+        .label(() => m.users_form_status_label())
         .options(() => USER_STATUS_CATALOG.toOptions()),
       ToggleField.make<UserFormValues>('emailVerified')
-        .label(() => t('users.form.emailVerifiedLabel'))
-        .description(() => t('users.form.emailVerifiedHint'))
+        .label(() => m.users_form_email_verified_label())
+        .description(() => m.users_form_email_verified_hint())
         .columnSpan('full'),
     ]),
   ]

@@ -47,6 +47,7 @@ import { Badge } from '@/components/ui/badge'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatLocalDateInput } from '@/lib/date'
 import { createDateRangeSchema, createEmailSchema, createUserNameSchema, zMsg } from '@/lib/validation'
+import { m } from '@/paraglide/messages'
 
 export interface FormShowcaseValues extends FormValues {
   title: string
@@ -176,10 +177,16 @@ export function createDefaultFormShowcaseValues(): FormShowcaseValues {
 }
 
 export const formShowcaseValidationSchema = z.object({
-  title: z.string().trim().min(2, zMsg('validation.productNameRequired')),
+  title: z
+    .string()
+    .trim()
+    .min(
+      2,
+      zMsg(() => m.validation_product_name_required()),
+    ),
   campaignWindow: createDateRangeSchema(),
   layoutEmail: createEmailSchema(),
-  wizardOrg: createUserNameSchema(2, 'validation.userNameRequired'),
+  wizardOrg: createUserNameSchema(2, () => m.validation_user_name_required()),
   discountCode: z.string().optional(),
 })
 

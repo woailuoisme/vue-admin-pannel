@@ -1,6 +1,6 @@
 import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, vi } from 'vitest'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
 
 function createEmptyRect(): DOMRect {
   return {
@@ -130,5 +130,5 @@ afterEach(() => {
   if (typeof document !== 'undefined') {
     document.body.innerHTML = ''
   }
-  i18n.global.locale.value = 'zh-CN'
+  setAppLocale('zh-CN')
 })

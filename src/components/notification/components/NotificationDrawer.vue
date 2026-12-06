@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, inject, shallowRef } from 'vue'
 import { ArrowRight, BellOff, CheckCheck, Trash2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { routerKey } from 'vue-router'
 import { navigateSafely } from '@/router/navigation'
 import { EmptyState } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
@@ -15,11 +14,11 @@ import { createEnumSetter } from '@/lib/reactive'
 import { notify } from '../notify'
 import { useNotificationCenter } from '../store'
 import NotificationItem from './NotificationItem.vue'
+import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
 
-const { t } = useI18n()
-const router = useRouter()
+const router = inject(routerKey, null)
 const { notifications, unreadNotifications, unreadCount, markAsRead, markAsUnread, markAllAsRead, remove, clear } =
   useNotificationCenter()
 
@@ -33,7 +32,7 @@ const visibleItems = computed(() => (activeTab.value === 'unread' ? unreadNotifi
 async function handleViewAll() {
   open.value = false
   if (router) {
-    await navigateSafely(router, '/notifications', notify.error, t('actions.operationFailed'))
+    await navigateSafely(router, '/notifications', notify.error, m.actions_operation_failed())
   }
 }
 </script>
@@ -43,12 +42,12 @@ async function handleViewAll() {
     <SheetContent class="flex flex-col gap-0 p-0 sm:max-w-md">
       <SheetHeader class="px-4 pt-4 pb-3">
         <div class="flex items-center gap-2 pr-6">
-          <SheetTitle>{{ t('notification.title') }}</SheetTitle>
+          <SheetTitle>{{ m.notification_title() }}</SheetTitle>
           <Badge v-if="unreadCount > 0" variant="secondary">
-            {{ t('notification.unreadCount', { count: unreadCount }) }}
+            {{ m.notification_unread_count({ count: unreadCount }) }}
           </Badge>
         </div>
-        <SheetDescription>{{ t('notification.description') }}</SheetDescription>
+        <SheetDescription>{{ m.notification_description() }}</SheetDescription>
       </SheetHeader>
 
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
@@ -59,9 +58,9 @@ async function handleViewAll() {
           :model-value="activeTab"
           @update:model-value="onTabChange"
         >
-          <ToggleGroupItem value="all">{{ t('notification.tabAll') }}</ToggleGroupItem>
+          <ToggleGroupItem value="all">{{ m.notification_tab_all() }}</ToggleGroupItem>
           <ToggleGroupItem value="unread">
-            {{ t('notification.tabUnread') }}
+            {{ m.notification_tab_unread() }}
             <span v-if="unreadCount > 0" class="ml-1 text-xs text-muted-foreground"> ({{ unreadCount }}) </span>
           </ToggleGroupItem>
         </ToggleGroup>
@@ -69,11 +68,11 @@ async function handleViewAll() {
         <div class="flex items-center gap-1">
           <Button type="button" variant="ghost" size="sm" :disabled="unreadCount === 0" @click="markAllAsRead">
             <CheckCheck data-icon="inline-start" />
-            {{ t('notification.markAllRead') }}
+            {{ m.notification_mark_all_read() }}
           </Button>
           <Button type="button" variant="ghost" size="sm" :disabled="notifications.length === 0" @click="clear">
             <Trash2 data-icon="inline-start" />
-            {{ t('notification.clearAll') }}
+            {{ m.notification_clear_all() }}
           </Button>
         </div>
       </div>
@@ -96,8 +95,8 @@ async function handleViewAll() {
         <EmptyState
           v-else
           :icon="BellOff"
-          :title="activeTab === 'unread' ? t('notification.emptyUnreadTitle') : t('notification.emptyAllTitle')"
-          :description="activeTab === 'unread' ? t('notification.emptyUnreadDesc') : t('notification.emptyAllDesc')"
+          :title="activeTab === 'unread' ? m.notification_empty_unread_title() : m.notification_empty_all_title()"
+          :description="activeTab === 'unread' ? m.notification_empty_unread_desc() : m.notification_empty_all_desc()"
           class="border-0 py-16"
         />
       </ScrollArea>
@@ -106,7 +105,7 @@ async function handleViewAll() {
 
       <div class="p-2">
         <Button type="button" variant="ghost" size="sm" class="w-full justify-between" @click="handleViewAll">
-          <span>{{ t('notification.viewAll') }}</span>
+          <span>{{ m.notification_view_all() }}</span>
           <ArrowRight data-icon="inline-end" />
         </Button>
       </div>

@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Bell } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useNotificationCenter } from '../store'
 import NotificationDrawer from './NotificationDrawer.vue'
+import { m } from '@/paraglide/messages'
 
-const { t } = useI18n()
 const { unreadCount } = useNotificationCenter()
 const drawerOpen = shallowRef(false)
 
@@ -20,7 +19,7 @@ const badgeLabel = computed(() => (unreadCount.value > 99 ? '99+' : String(unrea
     variant="ghost"
     size="icon"
     class="relative"
-    :aria-label="t('notification.bellAriaLabel')"
+    :aria-label="m.notification_bell_aria_label()"
     @click="drawerOpen = true"
   >
     <Bell />

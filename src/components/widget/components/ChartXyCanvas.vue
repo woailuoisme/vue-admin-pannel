@@ -19,7 +19,7 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { createChartTooltipTemplate, getStableFnId, hashTooltipParts, resolveChartConfigColor } from '@/lib/chart'
-import { i18n } from '@/locales'
+import { currentLocale } from '@/locales'
 import { cn } from 'cn'
 import type { ChartCurveMode, ChartReferenceLineConfig, ChartWidgetSelectPayload, ChartWidgetType } from '../types'
 import { resolveUnovisCurveType } from '../utils'
@@ -165,7 +165,7 @@ const tooltipTemplate = computed(() =>
       visibleKeys.join(','),
       labelKey,
       xTickFormat ? getStableFnId(xTickFormat) : 'default',
-      i18n.global.locale.value,
+      currentLocale.value,
       xyDataSignature.value,
     ].join('|'),
   }),

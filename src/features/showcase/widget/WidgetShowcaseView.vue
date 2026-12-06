@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { useI18n } from 'vue-i18n'
 import { Activity, AlertCircle, Cpu, DollarSign, RefreshCw, Users } from '@lucide/vue'
 import { PageHeader } from '@/components/layout'
 import { notify } from '@/components/notification'
@@ -23,8 +22,8 @@ import { formatNumber } from '@/lib/format'
 import { createEnumSetter } from '@/lib/reactive'
 import { fetchShowcaseMetrics } from '../api'
 import { showcaseKeys } from '../keys'
+import { currentLocale } from '@/locales'
 
-const { locale } = useI18n()
 const loading = shallowRef(false)
 const pollingEnabled = shallowRef(false)
 const trafficChartType = shallowRef<'area' | 'stacked-area' | 'line' | 'bar' | 'stacked-bar'>('area')
@@ -75,7 +74,7 @@ const channelData = computed(() => data.value?.channels ?? [])
 const channelTotalVolume = computed(() =>
   formatNumber(
     channelData.value.reduce((acc, item) => acc + item.volume, 0),
-    locale.value,
+    currentLocale.value,
   ),
 )
 const scatterData = computed(() => data.value?.scatter ?? [])
@@ -87,7 +86,7 @@ const avgLatency = computed(() => {
 })
 
 const statItems = computed<Stat[]>(() => [
-  Stat.make('周累计 API 请求量', formatNumber(totalRequests.value, locale.value))
+  Stat.make('周累计 API 请求量', formatNumber(totalRequests.value, currentLocale.value))
     .key('requests')
     .delta(16.4, '较上周')
     .icon(Activity)

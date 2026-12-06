@@ -7,8 +7,8 @@ import LoginCard from '@/features/auth/LoginCard.vue'
 import type { OverviewResponse } from '@/features/overview/api'
 import OverviewDashboard from '@/features/overview/OverviewDashboard.vue'
 import OverviewRecentOrdersCard from '@/features/overview/OverviewRecentOrdersCard.vue'
-import { i18n } from '@/locales'
 import { useAuthStore } from '@/stores/auth'
+import { m } from '@/paraglide/messages'
 
 const { mockFetchOverview, mockToastSuccess } = vi.hoisted(() => ({
   mockFetchOverview: vi.fn<(range: string, signal?: AbortSignal) => Promise<OverviewResponse>>(),
@@ -102,7 +102,7 @@ describe('Features: auth & overview modules', () => {
 
     const wrapper = mount(LoginCard, {
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
 
@@ -144,7 +144,7 @@ describe('Features: auth & overview modules', () => {
 
     const emptyWrapper = mount(OverviewRecentOrdersCard, {
       props: { orders: [], loading: false },
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     expect(emptyWrapper.text()).toContain('暂无最近订单')
     emptyWrapper.unmount()
@@ -154,7 +154,7 @@ describe('Features: auth & overview modules', () => {
         orders: createOverviewSample('30d').recentOrders,
         loading: false,
       },
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     expect(filledWrapper.text()).toContain('ORD-2026-101')
     expect(filledWrapper.text()).toContain('王芳')
@@ -173,7 +173,7 @@ describe('Features: auth & overview modules', () => {
 
     const wrapper = mount(OverviewDashboard, {
       global: {
-        plugins: [i18n, router, [VueQueryPlugin, { queryClient }]],
+        plugins: [router, [VueQueryPlugin, { queryClient }]],
         stubs: {
           OverviewFulfillmentMapCard: { template: '<div data-test="map-stub" />' },
         },
@@ -209,7 +209,7 @@ describe('Features: auth & overview modules', () => {
 
     const wrapper = mount(OverviewDashboard, {
       global: {
-        plugins: [i18n, router, [VueQueryPlugin, { queryClient }]],
+        plugins: [router, [VueQueryPlugin, { queryClient }]],
         stubs: {
           OverviewFulfillmentMapCard: { template: '<div data-test="map-stub" />' },
         },
@@ -219,7 +219,7 @@ describe('Features: auth & overview modules', () => {
     await vi.waitFor(() => {
       expect(wrapper.text()).toContain('Overview backend unavailable')
     })
-    expect(wrapper.text()).toContain(i18n.global.t('actions.retry'))
+    expect(wrapper.text()).toContain(m.actions_retry())
     wrapper.unmount()
   })
 })

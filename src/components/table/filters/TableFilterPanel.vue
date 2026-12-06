@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { Check, RotateCcw } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { RenderVNode } from '@/components/schema'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -15,6 +14,7 @@ import { isSelectFilter, isTernaryFilter } from './filter-state'
 import TableQueryBuilder from './TableQueryBuilder.vue'
 import TableSelectFilter from './TableSelectFilter.vue'
 import TableTernaryFilter from './TableTernaryFilter.vue'
+import { m } from '@/paraglide/messages'
 
 const { inline = false, hideFooter = false } = defineProps<{
   filters: readonly TableFilterConfig[]
@@ -32,7 +32,6 @@ const emit = defineEmits<{
   apply: []
 }>()
 
-const { t } = useI18n()
 const deferFiltersId = useId()
 </script>
 
@@ -93,7 +92,7 @@ const deferFiltersId = useId()
               @update:model-value="(val) => emit('update:deferFilters', Boolean(val))"
             />
             <FieldLabel :for="deferFiltersId" class="cursor-pointer text-xs font-normal text-muted-foreground">
-              {{ t('table.deferFilters') }}
+              {{ m.table_defer_filters() }}
             </FieldLabel>
           </Field>
         </FieldGroup>
@@ -101,11 +100,11 @@ const deferFiltersId = useId()
         <div class="flex items-center gap-2">
           <Button type="button" variant="ghost" size="sm" @click="emit('reset')">
             <RotateCcw data-icon="inline-start" />
-            {{ t('table.resetFilters') }}
+            {{ m.table_reset_filters() }}
           </Button>
           <Button v-if="deferFilters" type="button" size="sm" @click="emit('apply')">
             <Check data-icon="inline-start" />
-            {{ t('table.applyFilters') }}
+            {{ m.table_apply_filters() }}
           </Button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { ShoppingCart } from '@lucide/vue'
 import { defineResourceMeta } from '@/lib/resource-meta'
-import { i18n } from '@/locales'
 import { fetchOrders } from './api'
+import { m } from '@/paraglide/messages'
 
 export const ordersMeta = defineResourceMeta({
   name: 'orders',
@@ -11,11 +11,11 @@ export const ordersMeta = defineResourceMeta({
   },
   meta: {
     icon: ShoppingCart,
-    label: () => i18n.global.t('nav.orders'),
-    title: () => i18n.global.t('orders.title'),
+    label: () => m.nav_orders(),
+    title: () => m.orders_title(),
   },
   globalSearch: {
-    groupLabel: () => i18n.global.t('nav.commandOrdersGroup'),
+    groupLabel: () => m.nav_command_orders_group(),
     monoTitle: true,
     search: async (query, limit, signal) => {
       const res = await fetchOrders({ page: 1, pageSize: limit, search: query }, signal)

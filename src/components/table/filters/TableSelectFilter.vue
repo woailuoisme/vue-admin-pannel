@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, useId } from 'vue'
 import { Search } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -9,6 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { FilterValue } from '@/lib/api-types'
 import { resolveLabel } from '@/lib/reactive'
 import type { SelectFilterConfig } from '../types'
+import { m } from '@/paraglide/messages'
 
 const { filter, modelValue } = defineProps<{
   filter: SelectFilterConfig
@@ -19,7 +19,6 @@ const emit = defineEmits<{
   'update:modelValue': [value: FilterValue]
 }>()
 
-const { t } = useI18n()
 const baseId = useId()
 const query = shallowRef('')
 
@@ -82,7 +81,7 @@ function handleSingleUpdate(nextVal: unknown) {
       <InputGroupAddon>
         <Search />
       </InputGroupAddon>
-      <InputGroupInput v-model="query" :placeholder="t('table.searchFilterOptions')" class="h-8 text-xs" />
+      <InputGroupInput v-model="query" :placeholder="m.table_search_filter_options()" class="h-8 text-xs" />
     </InputGroup>
 
     <div v-if="isMulti" class="flex flex-col gap-1">
@@ -103,7 +102,7 @@ function handleSingleUpdate(nextVal: unknown) {
       </Field>
 
       <span v-if="visibleOptions.length === 0" class="px-1.5 py-1 text-xs text-muted-foreground">
-        {{ t('table.noFilterOptions') }}
+        {{ m.table_no_filter_options() }}
       </span>
     </div>
 
@@ -128,7 +127,7 @@ function handleSingleUpdate(nextVal: unknown) {
       </Field>
 
       <span v-if="visibleOptions.length === 0" class="px-1.5 py-1 text-xs text-muted-foreground">
-        {{ t('table.noFilterOptions') }}
+        {{ m.table_no_filter_options() }}
       </span>
     </RadioGroup>
   </div>

@@ -17,6 +17,7 @@ coverage
 *.tsbuildinfo
 .eslintcache
 .oxlintcache
+project.inlang/cache/
 
 # Environment & Local Files
 .env

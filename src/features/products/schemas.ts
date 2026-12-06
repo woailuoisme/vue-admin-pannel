@@ -14,14 +14,14 @@ import type { CategoryItem } from '@/features/categories/api'
 import { defineEnumCatalog } from '@/lib/enum-catalog'
 import { centsToDecimalString, decimalStringToCents } from '@/lib/format'
 import { zMsg } from '@/lib/validation'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 import type { ProductItem, ProductPayload, ProductStatus } from './api'
 
 export const PRODUCT_STATUS_CATALOG = defineEnumCatalog<ProductStatus>([
   {
     value: 'active',
-    label: () => i18n.global.t('products.status.active'),
-    tabLabel: () => i18n.global.t('products.tabs.active'),
+    label: () => m.products_status_active(),
+    tabLabel: () => m.products_tabs_active(),
     variant: 'default',
     dot: 'success',
     color: 'success',
@@ -29,8 +29,8 @@ export const PRODUCT_STATUS_CATALOG = defineEnumCatalog<ProductStatus>([
   },
   {
     value: 'draft',
-    label: () => i18n.global.t('products.status.draft'),
-    tabLabel: () => i18n.global.t('products.tabs.draft'),
+    label: () => m.products_status_draft(),
+    tabLabel: () => m.products_tabs_draft(),
     variant: 'outline',
     dot: 'warning',
     color: 'warning',
@@ -38,8 +38,8 @@ export const PRODUCT_STATUS_CATALOG = defineEnumCatalog<ProductStatus>([
   },
   {
     value: 'archived',
-    label: () => i18n.global.t('products.status.archived'),
-    tabLabel: () => i18n.global.t('products.tabs.archived'),
+    label: () => m.products_status_archived(),
+    tabLabel: () => m.products_tabs_archived(),
     variant: 'secondary',
     dot: 'neutral',
     color: 'neutral',
@@ -51,21 +51,55 @@ export const productFormSchema = z.object({
   sku: z
     .string()
     .trim()
-    .min(2, zMsg('validation.skuMin'))
-    .max(40, zMsg('validation.maxChars40'))
-    .regex(/^[A-Z0-9-]+$/, zMsg('validation.skuFormat')),
-  name: z.string().trim().min(1, zMsg('validation.productNameRequired')).max(100, zMsg('validation.maxChars100')),
-  categoryId: z.string().min(1, zMsg('validation.categoryRequired')),
+    .min(
+      2,
+      zMsg(() => m.validation_sku_min()),
+    )
+    .max(
+      40,
+      zMsg(() => m.validation_max_chars40()),
+    )
+    .regex(
+      /^[A-Z0-9-]+$/,
+      zMsg(() => m.validation_sku_format()),
+    ),
+  name: z
+    .string()
+    .trim()
+    .min(
+      1,
+      zMsg(() => m.validation_product_name_required()),
+    )
+    .max(
+      100,
+      zMsg(() => m.validation_max_chars100()),
+    ),
+  categoryId: z.string().min(
+    1,
+    zMsg(() => m.validation_category_required()),
+  ),
   priceYuan: z
     .string()
     .trim()
-    .refine((val) => {
-      const cents = decimalStringToCents(val)
-      return Number.isFinite(cents) && cents >= 0
-    }, zMsg('validation.priceInvalid')),
-  stock: z.number().int(zMsg('validation.stockInt')).min(0, zMsg('validation.stockNonNegative')),
+    .refine(
+      (val) => {
+        const cents = decimalStringToCents(val)
+        return Number.isFinite(cents) && cents >= 0
+      },
+      zMsg(() => m.validation_price_invalid()),
+    ),
+  stock: z
+    .number()
+    .int(zMsg(() => m.validation_stock_int()))
+    .min(
+      0,
+      zMsg(() => m.validation_stock_non_negative()),
+    ),
   status: z.enum(['draft', 'active', 'archived']),
-  description: z.string().max(500, zMsg('validation.maxChars500')),
+  description: z.string().max(
+    500,
+    zMsg(() => m.validation_max_chars500()),
+  ),
 })
 
 export type ProductFormValues = z.infer<typeof productFormSchema>
@@ -99,16 +133,15 @@ export function toProductPayload(values: ProductFormValues): ProductPayload {
 
 export function buildProductFormSchema(
   editing: ProductItem | null,
-  t: (key: string) => string,
   categories: ComputedRef<readonly CategoryItem[]>,
 ): FormSchemaInput<ProductFormValues>[] {
   return [
-    Section.make<ProductFormValues>(() => t('products.form.tabBasic'))
+    Section.make<ProductFormValues>(() => m.products_form_tab_basic())
       .columns(2)
       .schema([
         TextInput.make<ProductFormValues>('sku')
-          .label(() => t('products.form.skuLabel'))
-          .placeholder(() => t('products.form.skuPlaceholder'))
+          .label(() => m.products_form_sku_label())
+          .placeholder(() => m.products_form_sku_placeholder())
           .uppercase()
           .required()
           .disabled(() => Boolean(editing))
@@ -117,7 +150,7 @@ export function buildProductFormSchema(
               ? undefined
               : {
                   icon: Sparkles,
-                  tooltip: () => t('products.form.generateSku'),
+                  tooltip: () => m.products_form_generate_sku(),
                   onClick: ({ setValue }) => {
                     const suffix = String(Math.floor(1000 + Math.random() * 9000))
                     setValue(`PRD-${suffix}`)
@@ -125,40 +158,40 @@ export function buildProductFormSchema(
                 },
           ),
         ToggleButtonsField.make<ProductFormValues, ProductStatus>('status')
-          .label(() => t('products.form.statusLabel'))
+          .label(() => m.products_form_status_label())
           .required()
           .options(() => PRODUCT_STATUS_CATALOG.toOptions())
           .colors(PRODUCT_STATUS_CATALOG.toColors()),
         TextInput.make<ProductFormValues>('name')
-          .label(() => t('products.form.nameLabel'))
-          .placeholder(() => t('products.form.namePlaceholder'))
+          .label(() => m.products_form_name_label())
+          .placeholder(() => m.products_form_name_placeholder())
           .required()
           .columnSpan('full'),
         ComboboxField.make<ProductFormValues, string>('categoryId')
-          .label(() => t('products.form.categoryLabel'))
-          .placeholder(() => t('products.form.categoryPlaceholder'))
-          .emptyText(() => t('products.form.categoryEmpty'))
+          .label(() => m.products_form_category_label())
+          .placeholder(() => m.products_form_category_placeholder())
+          .emptyText(() => m.products_form_category_empty())
           .required()
           .columnSpan('full')
           .options(() => categories.value.map((cat) => ({ label: cat.name, value: cat.id }))),
         TextareaInput.make<ProductFormValues>('description')
-          .label(() => t('products.form.descLabel'))
-          .placeholder(() => t('products.form.descPlaceholder'))
+          .label(() => m.products_form_desc_label())
+          .placeholder(() => m.products_form_desc_placeholder())
           .rows(3)
           .maxRows(6)
           .autosize()
           .columnSpan('full'),
       ]),
-    Section.make<ProductFormValues>(() => t('products.form.tabPricing'))
+    Section.make<ProductFormValues>(() => m.products_form_tab_pricing())
       .columns(2)
       .schema([
         TextInput.make<ProductFormValues>('priceYuan')
-          .label(() => t('products.form.priceLabel'))
+          .label(() => m.products_form_price_label())
           .prefix('¥')
-          .hint(() => t('products.form.priceHint'))
+          .hint(() => m.products_form_price_hint())
           .required(),
         NumberInput.make<ProductFormValues>('stock')
-          .label(() => t('products.form.stockLabel'))
+          .label(() => m.products_form_stock_label())
           .min(0)
           .step(1)
           .required(),

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import { Check, Copy, LocateFixed, MapPin, RotateCcw, Search } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,6 +12,7 @@ import { formatLngLat } from './geo'
 import MapCanvas from './MapCanvas.vue'
 import MapRichMarker from './MapRichMarker.vue'
 import type { LngLatTuple, MapCanvasExpose, MapLocationPreset, MapPickedLocation } from './types'
+import { m } from '@/paraglide/messages'
 
 export interface MapLocationPickerProps {
   presets?: readonly MapLocationPreset[]
@@ -42,7 +42,6 @@ const emit = defineEmits<{
   pick: [location: MapPickedLocation]
 }>()
 
-const { t } = useI18n()
 const canvasRef = useTemplateRef<MapCanvasExpose>('canvasRef')
 const keyword = shallowRef('')
 const { copyText, copied } = useCopyWithToast()
@@ -81,15 +80,15 @@ function updateLocation(coords: LngLatTuple, meta?: { label?: string; address?: 
 
 function handleCanvasClick(coords: LngLatTuple) {
   updateLocation(coords, {
-    label: t('map.customPoint'),
-    address: `${t('map.coordinateLabel')}: ${formatLngLat(coords)}`,
+    label: m.map_custom_point(),
+    address: `${m.map_coordinate_label()}: ${formatLngLat(coords)}`,
   })
 }
 
 function handleMarkerDrag(coords: LngLatTuple) {
   updateLocation(coords, {
-    label: modelValue.value?.label ?? t('map.customPoint'),
-    address: `${t('map.coordinateLabel')}: ${formatLngLat(coords)}`,
+    label: modelValue.value?.label ?? m.map_custom_point(),
+    address: `${m.map_coordinate_label()}: ${formatLngLat(coords)}`,
   })
 }
 
@@ -110,7 +109,7 @@ function handleReset() {
 
 function handleCopyCoords() {
   if (!modelValue.value) return
-  void copyText(formatLngLat([modelValue.value.lng, modelValue.value.lat], 6), t('map.copiedCoords'))
+  void copyText(formatLngLat([modelValue.value.lng, modelValue.value.lat], 6), m.map_copied_coords())
 }
 </script>
 
@@ -124,7 +123,7 @@ function handleCopyCoords() {
         </InputGroupAddon>
         <InputGroupInput
           v-model="keyword"
-          :placeholder="placeholder ?? t('map.searchPresetPlaceholder')"
+          :placeholder="placeholder ?? m.map_search_preset_placeholder()"
           class="h-8 text-xs"
         />
       </InputGroup>
@@ -143,7 +142,7 @@ function handleCopyCoords() {
             <span>{{ preset.label }}</span>
           </Button>
           <span v-if="filteredPresets.length === 0" class="px-2 py-1 text-xs text-muted-foreground">
-            {{ t('map.noPresetMatch') }}
+            {{ m.map_no_preset_match() }}
           </span>
         </div>
       </ScrollArea>
@@ -163,7 +162,7 @@ function handleCopyCoords() {
         v-if="modelValue"
         id="location-picker-pin"
         :coordinates="[modelValue.lng, modelValue.lat]"
-        :title="modelValue.label ?? t('map.selectedLocation')"
+        :title="modelValue.label ?? m.map_selected_location()"
         :address="modelValue.address"
         variant="pin"
         tone="primary"
@@ -174,25 +173,25 @@ function handleCopyCoords() {
 
       <template #hud-top-left>
         <Badge variant="secondary" class="font-normal shadow-sm backdrop-blur-md">
-          {{ isInteractive ? t('map.pickerHint') : t('map.readonlyHint') }}
+          {{ isInteractive ? m.map_picker_hint() : m.map_readonly_hint() }}
         </Badge>
       </template>
 
       <template #hud-top-right>
         <div class="flex items-center gap-1 rounded-md border bg-popover/90 p-1 shadow-sm backdrop-blur-md">
-          <SafeTooltip :content="t('map.centerPin')">
+          <SafeTooltip :content="m.map_center_pin()">
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              :aria-label="t('map.centerPin')"
+              :aria-label="m.map_center_pin()"
               @click="canvasRef?.flyTo(activeCoords, 13)"
             >
               <LocateFixed />
             </Button>
           </SafeTooltip>
-          <SafeTooltip v-if="modelValue && isInteractive" :content="t('map.reset')">
-            <Button type="button" variant="ghost" size="icon-xs" :aria-label="t('map.reset')" @click="handleReset">
+          <SafeTooltip v-if="modelValue && isInteractive" :content="m.map_reset()">
+            <Button type="button" variant="ghost" size="icon-xs" :aria-label="m.map_reset()" @click="handleReset">
               <RotateCcw />
             </Button>
           </SafeTooltip>
@@ -204,26 +203,26 @@ function handleCopyCoords() {
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
       <div v-if="modelValue" class="flex min-w-0 flex-col gap-0.5">
         <span class="truncate font-medium">
-          {{ modelValue.label ?? t('map.selectedLocation') }}
+          {{ modelValue.label ?? m.map_selected_location() }}
         </span>
         <span class="truncate text-muted-foreground">
           {{ modelValue.address ?? formatLngLat([modelValue.lng, modelValue.lat], 5) }}
         </span>
       </div>
       <span v-else class="text-muted-foreground">
-        {{ t('map.noLocationPicked') }}
+        {{ m.map_no_location_picked() }}
       </span>
 
       <div v-if="modelValue" class="flex items-center gap-1.5">
         <Badge variant="outline" class="font-mono text-xs tabular-nums">
           {{ formatLngLat([modelValue.lng, modelValue.lat], 4) }}
         </Badge>
-        <SafeTooltip :content="t('map.copyCoords')">
+        <SafeTooltip :content="m.map_copy_coords()">
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            :aria-label="t('map.copyCoords')"
+            :aria-label="m.map_copy_coords()"
             @click="handleCopyCoords"
           >
             <Check v-if="copied" class="text-chart-2" />

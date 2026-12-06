@@ -3,7 +3,6 @@ import { computed, watch, type Component } from 'vue'
 import { useMagicKeys } from '@vueuse/core'
 import { Languages, Moon, Palette, Search, Sun } from '@lucide/vue'
 import { ListboxFilter } from 'reka-ui'
-import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { navigateSafely } from '@/router/navigation'
 import { notify } from '@/components/notification'
@@ -21,6 +20,7 @@ import { toggleAppLocale } from '@/locales'
 import { appResources } from '@/resources'
 import type { NavFlatLeafItem } from './navigation'
 import { useThemeToggle } from './useThemeToggle'
+import { m } from '@/paraglide/messages'
 
 interface PaletteEntry {
   key: string
@@ -47,7 +47,6 @@ const { navItems, searchResources } = defineProps<{
 }>()
 
 const router = useRouter()
-const { t } = useI18n()
 const {
   isDark: isDarkMode,
   toggleTheme,
@@ -101,7 +100,7 @@ const navCommandGroups = computed<PaletteGroup[]>(() => {
     const fallbackKey = isExtra ? '__account__' : '__default__'
     const groupKey = item.groupKey ?? (item.parentTitle ? `parent:${item.parentTitle}` : fallbackKey)
     const groupLabel =
-      item.groupTitle ?? item.parentTitle ?? (isExtra ? t('nav.commandAccountGroup') : t('nav.commandGroup'))
+      item.groupTitle ?? item.parentTitle ?? (isExtra ? m.nav_command_account_group() : m.nav_command_group())
 
     let group = grouped.get(groupKey)
     if (!group) {
@@ -142,7 +141,7 @@ const actionCommandGroup = computed<PaletteGroup | null>(() => {
   const q = normalizedQuery.value
   const items: PaletteEntry[] = []
 
-  const toggleThemeLabel = t('nav.commandToggleTheme')
+  const toggleThemeLabel = m.nav_command_toggle_theme()
   if (!q || toggleThemeLabel.toLowerCase().includes(q)) {
     items.push({
       key: 'action-toggle-theme',
@@ -154,8 +153,8 @@ const actionCommandGroup = computed<PaletteGroup | null>(() => {
   }
 
   for (const item of themePresets) {
-    const presetName = t(item.labelKey)
-    const presetLabel = t('nav.commandSwitchThemePreset', { name: presetName })
+    const presetName = item.label()
+    const presetLabel = m.nav_command_switch_theme_preset({ name: presetName })
     const searchTarget = `${presetLabel} theme ${item.value}`.toLowerCase()
     if (!q || searchTarget.includes(q)) {
       items.push({
@@ -163,7 +162,7 @@ const actionCommandGroup = computed<PaletteGroup | null>(() => {
         value: searchTarget,
         label: presetLabel,
         icon: Palette,
-        badge: activePreset.value === item.value ? t('nav.commandActive') : undefined,
+        badge: activePreset.value === item.value ? m.nav_command_active() : undefined,
         onSelect: () => {
           setThemePreset(item.value)
           open.value = false
@@ -172,7 +171,7 @@ const actionCommandGroup = computed<PaletteGroup | null>(() => {
     }
   }
 
-  const toggleLocaleLabel = t('nav.commandToggleLocale')
+  const toggleLocaleLabel = m.nav_command_toggle_locale()
   if (!q || toggleLocaleLabel.toLowerCase().includes(q)) {
     items.push({
       key: 'action-toggle-locale',
@@ -183,7 +182,7 @@ const actionCommandGroup = computed<PaletteGroup | null>(() => {
     })
   }
 
-  return items.length > 0 ? { key: 'actions', label: t('nav.commandActions'), items } : null
+  return items.length > 0 ? { key: 'actions', label: m.nav_command_actions(), items } : null
 })
 
 const orderedGroups = computed<PaletteGroup[]>(() => {
@@ -201,7 +200,7 @@ const isSearching = computed(() => commandSearch.state.value.isPending || comman
 
 async function navigateTo(to: string) {
   open.value = false
-  await navigateSafely(router, to, notify.error, t('actions.operationFailed'))
+  await navigateSafely(router, to, notify.error, m.actions_operation_failed())
 }
 
 function handleToggleTheme() {
@@ -222,8 +221,8 @@ function handleToggleLocale() {
       :show-close-button="false"
     >
       <DialogHeader class="sr-only">
-        <DialogTitle>{{ t('nav.commandTitle') }}</DialogTitle>
-        <DialogDescription>{{ t('nav.commandDescription') }}</DialogDescription>
+        <DialogTitle>{{ m.nav_command_title() }}</DialogTitle>
+        <DialogDescription>{{ m.nav_command_description() }}</DialogDescription>
       </DialogHeader>
 
       <Command class="min-h-0 flex-1 rounded-xl! p-1">
@@ -235,7 +234,7 @@ function handleToggleLocale() {
               v-model="commandSearch.keyword.value"
               data-slot="command-input"
               auto-focus
-              :placeholder="t('nav.commandPlaceholder')"
+              :placeholder="m.nav_command_placeholder()"
               class="w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
             />
             <InputGroupAddon>
@@ -252,7 +251,7 @@ function handleToggleLocale() {
                 <Spinner v-if="isSearching" />
                 <Search v-else />
               </EmptyMedia>
-              <EmptyTitle>{{ isSearching ? t('nav.commandSearching') : t('nav.commandEmpty') }}</EmptyTitle>
+              <EmptyTitle>{{ isSearching ? m.nav_command_searching() : m.nav_command_empty() }}</EmptyTitle>
             </EmptyHeader>
           </Empty>
 
@@ -298,16 +297,16 @@ function handleToggleLocale() {
                 <Kbd>↑</Kbd>
                 <Kbd>↓</Kbd>
               </KbdGroup>
-              <span>{{ t('nav.commandHintNavigate') }}</span>
+              <span>{{ m.nav_command_hint_navigate() }}</span>
             </span>
             <span class="inline-flex items-center gap-1.5">
               <Kbd>↵</Kbd>
-              <span>{{ t('nav.commandHintSelect') }}</span>
+              <span>{{ m.nav_command_hint_select() }}</span>
             </span>
           </div>
           <span class="inline-flex items-center gap-1.5">
             <Kbd>ESC</Kbd>
-            <span>{{ t('nav.commandHintClose') }}</span>
+            <span>{{ m.nav_command_hint_close() }}</span>
           </span>
         </div>
       </Command>

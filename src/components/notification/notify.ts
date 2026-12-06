@@ -1,10 +1,10 @@
 import { markRaw, type Component } from 'vue'
 import { toast } from 'vue-sonner'
-import { i18n } from '@/locales'
 import NotificationToastCard from './components/NotificationToastCard.vue'
 import { getNotificationPreferences } from './preferences'
 import { markNotificationAsRead, pushInboxNotification } from './store'
 import type { NotificationAction, NotificationCategory, NotificationPayload, NotificationStatus } from './types'
+import { m } from '@/paraglide/messages'
 
 export type NotificationShorthandOptions = Omit<NotificationPayload, 'title' | 'status'>
 
@@ -63,7 +63,7 @@ function dispatchNotification(
                   }
                   void Promise.resolve(singleAction.onClick?.())
                     .catch((error) => {
-                      notify.error(error instanceof Error ? error.message : i18n.global.t('actions.operationFailed'))
+                      notify.error(error instanceof Error ? error.message : m.actions_operation_failed())
                     })
                     .finally(() => {
                       if (singleAction.close !== false) {

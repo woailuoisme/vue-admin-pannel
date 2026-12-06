@@ -28,7 +28,8 @@ import {
   type ChartWidgetType,
   type WidgetFilterField,
 } from '@/components/widget'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 function createTestRouter() {
   return createRouter({
@@ -42,7 +43,7 @@ function createTestRouter() {
 
 describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () => {
   afterEach(() => {
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
     document.body.innerHTML = ''
   })
 
@@ -119,7 +120,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     await vi.dynamicImportSettled()
@@ -202,7 +203,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
         columns: { default: 1, sm: 2, lg: 3 },
         loading: false,
       },
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     expect(wrapper.text()).toContain('实时指标')
@@ -285,7 +286,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     expect(wrapper.text()).toContain('趋势分析')
@@ -294,9 +295,9 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(legendButtons).toHaveLength(2)
     await legendButtons[0]!.trigger('click')
     await legendButtons[1]!.trigger('click')
-    expect(wrapper.text()).toContain(i18n.global.t('widget.noVisibleSeries'))
+    expect(wrapper.text()).toContain(m.widget_no_visible_series())
 
-    const resetSeriesBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('widget.resetSeries')))
+    const resetSeriesBtn = wrapper.findAll('button').find((b) => b.text().includes(m.widget_reset_series()))
     expect(resetSeriesBtn).toBeTruthy()
     await resetSeriesBtn!.trigger('click')
 
@@ -330,11 +331,11 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(wrapper.find('ul').exists()).toBe(true)
 
     await wrapper.setProps({ data: [] })
-    expect(wrapper.text()).toContain(i18n.global.t('widget.noChartData'))
+    expect(wrapper.text()).toContain(m.widget_no_chart_data())
 
     // WidgetFilterPopover renders SchemaForm controls cleanly when opened and resets in-place without remounting
     await wrapper.setProps({ data: sampleData })
-    const filterTrigger = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('widget.filters')))
+    const filterTrigger = wrapper.findAll('button').find((b) => b.text().includes(m.widget_filters()))
     expect(filterTrigger).toBeTruthy()
     await filterTrigger!.trigger('click')
     await flushPromises()
@@ -347,7 +348,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await flushPromises()
 
     const resetFilterBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes(i18n.global.t('widget.reset')),
+      b.textContent?.includes(m.widget_reset()),
     )
     expect(resetFilterBtn).toBeTruthy()
     resetFilterBtn!.click()
@@ -368,15 +369,11 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
       slots: {
         default: '<div class="text-sm">Widget Body</div>',
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
-    const refreshBtn = wrapper
-      .findAll('button')
-      .find((b) => b.attributes('aria-label') === i18n.global.t('widget.refresh'))
-    const pauseBtn = wrapper
-      .findAll('button')
-      .find((b) => b.attributes('aria-label') === i18n.global.t('widget.pausePolling'))
+    const refreshBtn = wrapper.findAll('button').find((b) => b.attributes('aria-label') === m.widget_refresh())
+    const pauseBtn = wrapper.findAll('button').find((b) => b.attributes('aria-label') === m.widget_pause_polling())
 
     expect(refreshBtn).toBeTruthy()
     expect(pauseBtn).toBeTruthy()
@@ -385,9 +382,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(onRefresh).toHaveBeenCalledTimes(1)
 
     await pauseBtn!.trigger('click')
-    const resumeBtn = wrapper
-      .findAll('button')
-      .find((b) => b.attributes('aria-label') === i18n.global.t('widget.resumePolling'))
+    const resumeBtn = wrapper.findAll('button').find((b) => b.attributes('aria-label') === m.widget_resume_polling())
     expect(resumeBtn).toBeTruthy()
 
     const updatedRefresh = vi.fn<() => Promise<void>>().mockResolvedValue()

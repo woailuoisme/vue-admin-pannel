@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, useId, useTemplateRef, watch, type ShallowRef } from 'vue'
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, FileSpreadsheet, Upload } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ErrorAlert } from '@/components/feedback'
 import { notify } from '@/components/notification'
 import { AdaptiveOverlay } from '@/components/overlay'
@@ -21,15 +20,21 @@ import { extractErrorMessage } from '@/lib/api-error'
 import { cn } from 'cn'
 import { useDataTableContext } from '../context'
 import { downloadServerImportFailures, downloadServerImportTemplate } from './api'
+import { m } from '@/paraglide/messages'
 import type { TableExportFormat, TableImportMode, TableImportWizardStep } from './types'
 import { useTableImportWizard } from './useTableImportWizard'
 
 const IGNORE_COLUMN_SENTINEL = '__ignore__'
 const STEP_ORDER: readonly TableImportWizardStep[] = ['upload', 'mapping', 'preview', 'progress']
+const STEP_LABELS: Record<TableImportWizardStep, () => string> = {
+  upload: () => m.table_import_steps_upload(),
+  mapping: () => m.table_import_steps_mapping(),
+  preview: () => m.table_import_steps_preview(),
+  progress: () => m.table_import_steps_progress(),
+}
 
 const open = defineModel<boolean>('open', { default: false })
 
-const { t } = useI18n()
 const ctx = useDataTableContext()
 const idPrefix = useId()
 const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
@@ -97,7 +102,7 @@ const wizardSteps = computed<StepTimelineItem[]>(() =>
 
     return {
       key: stepKey,
-      label: t(`table.import.steps.${stepKey}`),
+      label: STEP_LABELS[stepKey](),
       status,
       disabled: !canClickBack && !isCurrent,
     }
@@ -123,9 +128,9 @@ const previewColumns = computed(() => {
   return first ? Object.keys(first) : []
 })
 const jobStatusLabel = computed(() => {
-  if (wizard.isJobRunning.value) return t('table.import.jobProcessing')
-  if (progressData.value?.status === 'completed') return t('table.import.jobCompleted')
-  return t('table.import.jobFailed')
+  if (wizard.isJobRunning.value) return m.table_import_job_processing()
+  if (progressData.value?.status === 'completed') return m.table_import_job_completed()
+  return m.table_import_job_failed()
 })
 
 function triggerFileSelect() {
@@ -153,7 +158,7 @@ function handleDrop(event: DragEvent) {
 
 async function runDownloadTask(
   pendingFlag: ShallowRef<boolean>,
-  fallbackErrorKey: string,
+  fallbackError: () => string,
   task: (signal: AbortSignal) => Promise<void>,
 ) {
   if (pendingFlag.value) return
@@ -166,7 +171,7 @@ async function runDownloadTask(
     await task(signal)
   } catch (error) {
     if (signal.aborted || (error as { name?: unknown })?.name === 'AbortError') return
-    notify.error(extractErrorMessage(error, t(fallbackErrorKey)))
+    notify.error(extractErrorMessage(error, fallbackError()))
   } finally {
     if (downloadAbortController === controller) {
       downloadAbortController = null
@@ -176,8 +181,10 @@ async function runDownloadTask(
 }
 
 function handleDownloadTemplate(format: TableExportFormat) {
-  void runDownloadTask(downloadingTemplate, 'table.import.errors.templateFailed', (signal) =>
-    downloadServerImportTemplate(resourceName.value, format, resourceName.value, signal),
+  void runDownloadTask(
+    downloadingTemplate,
+    () => m.table_import_errors_template_failed(),
+    (signal) => downloadServerImportTemplate(resourceName.value, format, resourceName.value, signal),
   )
 }
 
@@ -185,8 +192,10 @@ function handleDownloadFailures() {
   const jobId = progressData.value?.jobId
   if (!jobId) return
   const fallbackName = progressData.value?.failureReportFilename || `${resourceName.value}-import-failures.xlsx`
-  void runDownloadTask(downloadingFailures, 'table.import.errors.failureReportFailed', (signal) =>
-    downloadServerImportFailures(jobId, 'xlsx', fallbackName, signal),
+  void runDownloadTask(
+    downloadingFailures,
+    () => m.table_import_errors_failure_report_failed(),
+    (signal) => downloadServerImportFailures(jobId, 'xlsx', fallbackName, signal),
   )
 }
 
@@ -216,8 +225,8 @@ function getSampleValue(fieldKey: string): string {
 <template>
   <AdaptiveOverlay
     v-model:open="open"
-    :title="t('table.import.title')"
-    :description="t('table.import.description')"
+    :title="m.table_import_title()"
+    :description="m.table_import_description()"
     :options="{ presentation: 'dialog', size: '2xl', scrollable: 'body', responsive: 'drawer' }"
     :busy="wizard.isBusy.value"
   >
@@ -231,7 +240,7 @@ function getSampleValue(fieldKey: string): string {
 
       <ErrorAlert
         v-if="wizard.errorMessage.value"
-        :title="t('table.import.errorTitle')"
+        :title="m.table_import_error_title()"
         :description="wizard.errorMessage.value"
         :show-retry="false"
       />
@@ -249,10 +258,10 @@ function getSampleValue(fieldKey: string): string {
           <FileSpreadsheet v-else class="size-8 text-muted-foreground" />
           <div class="flex flex-col gap-1">
             <p class="text-sm font-medium">
-              {{ wizard.inspecting.value ? t('table.import.inspecting') : t('table.import.dropzoneTitle') }}
+              {{ wizard.inspecting.value ? m.table_import_inspecting() : m.table_import_dropzone_title() }}
             </p>
             <p class="text-xs text-muted-foreground">
-              {{ t('table.import.dropzoneHint') }}
+              {{ m.table_import_dropzone_hint() }}
             </p>
           </div>
           <Button
@@ -263,14 +272,14 @@ function getSampleValue(fieldKey: string): string {
             @click="triggerFileSelect"
           >
             <Upload data-icon="inline-start" />
-            {{ t('table.import.chooseFile') }}
+            {{ m.table_import_choose_file() }}
           </Button>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
           <div class="flex flex-col gap-0.5">
-            <span class="text-sm font-medium">{{ t('table.import.templateTitle') }}</span>
-            <span class="text-xs text-muted-foreground">{{ t('table.import.templateDesc') }}</span>
+            <span class="text-sm font-medium">{{ m.table_import_template_title() }}</span>
+            <span class="text-xs text-muted-foreground">{{ m.table_import_template_desc() }}</span>
           </div>
           <div class="flex items-center gap-2">
             <Button
@@ -282,7 +291,7 @@ function getSampleValue(fieldKey: string): string {
             >
               <Spinner v-if="downloadingTemplate" data-icon="inline-start" />
               <Download v-else data-icon="inline-start" />
-              {{ t('table.import.downloadXlsxTemplate') }}
+              {{ m.table_import_download_xlsx_template() }}
             </Button>
             <Button
               type="button"
@@ -291,7 +300,7 @@ function getSampleValue(fieldKey: string): string {
               :disabled="downloadingTemplate"
               @click="handleDownloadTemplate('csv')"
             >
-              {{ t('table.import.downloadCsvTemplate') }}
+              {{ m.table_import_download_csv_template() }}
             </Button>
           </div>
         </div>
@@ -304,17 +313,17 @@ function getSampleValue(fieldKey: string): string {
           <div class="flex items-center gap-2">
             <Badge variant="secondary">{{ inspectData.filename }}</Badge>
             <span class="text-muted-foreground">
-              {{ t('table.import.detectedRows', { rows: inspectData.totalRows, cols: inspectData.headers.length }) }}
+              {{ m.table_import_detected_rows({ rows: inspectData.totalRows, cols: inspectData.headers.length }) }}
             </span>
           </div>
           <Button type="button" variant="ghost" size="xs" @click="wizard.goToStep('upload')">
-            {{ t('table.import.reupload') }}
+            {{ m.table_import_reupload() }}
           </Button>
         </div>
 
         <FieldGroup v-if="supportedModes.length > 1">
           <Field>
-            <FieldTitle :id="`${idPrefix}-mode-label`">{{ t('table.import.modeLabel') }}</FieldTitle>
+            <FieldTitle :id="`${idPrefix}-mode-label`">{{ m.table_import_mode_label() }}</FieldTitle>
             <ToggleGroup
               type="single"
               variant="outline"
@@ -323,24 +332,24 @@ function getSampleValue(fieldKey: string): string {
               :model-value="wizard.mode.value"
               @update:model-value="onModeChange"
             >
-              <ToggleGroupItem v-for="m in supportedModes" :key="m" :value="m">
+              <ToggleGroupItem v-for="modeItem in supportedModes" :key="modeItem" :value="modeItem">
                 {{
-                  m === 'upsert'
-                    ? t('table.import.modeUpsert', { key: importConfig?.upsertKeyLabel?.() ?? 'ID' })
-                    : t('table.import.modeCreate')
+                  modeItem === 'upsert'
+                    ? m.table_import_mode_upsert({ key: importConfig?.upsertKeyLabel?.() ?? 'ID' })
+                    : m.table_import_mode_create()
                 }}
               </ToggleGroupItem>
             </ToggleGroup>
-            <FieldDescription>{{ t('table.import.modeDesc') }}</FieldDescription>
+            <FieldDescription>{{ m.table_import_mode_desc() }}</FieldDescription>
           </Field>
         </FieldGroup>
 
         <Alert v-if="wizard.missingRequiredFields.value.length > 0">
           <AlertTriangle />
-          <AlertTitle>{{ t('table.import.missingRequiredTitle') }}</AlertTitle>
+          <AlertTitle>{{ m.table_import_missing_required_title() }}</AlertTitle>
           <AlertDescription>
             {{
-              t('table.import.missingRequiredDesc', {
+              m.table_import_missing_required_desc({
                 fields: wizard.missingRequiredFields.value.map((f) => f.label()).join('、'),
               })
             }}
@@ -351,9 +360,9 @@ function getSampleValue(fieldKey: string): string {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{{ t('table.import.mappingTargetCol') }}</TableHead>
-                <TableHead>{{ t('table.import.mappingSourceCol') }}</TableHead>
-                <TableHead>{{ t('table.import.mappingSampleCol') }}</TableHead>
+                <TableHead>{{ m.table_import_mapping_target_col() }}</TableHead>
+                <TableHead>{{ m.table_import_mapping_source_col() }}</TableHead>
+                <TableHead>{{ m.table_import_mapping_sample_col() }}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -362,7 +371,7 @@ function getSampleValue(fieldKey: string): string {
                   <div class="flex items-center gap-1.5">
                     <span>{{ field.label() }}</span>
                     <Badge v-if="field.required" variant="secondary">
-                      {{ t('table.import.requiredBadge') }}
+                      {{ m.table_import_required_badge() }}
                     </Badge>
                   </div>
                   <p v-if="field.hint" class="text-xs font-normal text-muted-foreground">
@@ -380,7 +389,7 @@ function getSampleValue(fieldKey: string): string {
                     <SelectContent>
                       <SelectGroup>
                         <SelectItem :value="IGNORE_COLUMN_SENTINEL">
-                          {{ t('table.import.ignoreColumn') }}
+                          {{ m.table_import_ignore_column() }}
                         </SelectItem>
                         <SelectItem v-for="header in inspectData.headers" :key="header" :value="header">
                           {{ header }}
@@ -402,13 +411,13 @@ function getSampleValue(fieldKey: string): string {
         <div class="grid grid-cols-2 gap-3">
           <Card>
             <CardContent class="flex items-center justify-between py-3">
-              <span class="text-sm text-muted-foreground">{{ t('table.import.validCountLabel') }}</span>
+              <span class="text-sm text-muted-foreground">{{ m.table_import_valid_count_label() }}</span>
               <Badge variant="default" class="tabular-nums">{{ dryRunData.validCount }}</Badge>
             </CardContent>
           </Card>
           <Card>
             <CardContent class="flex items-center justify-between py-3">
-              <span class="text-sm text-muted-foreground">{{ t('table.import.errorCountLabel') }}</span>
+              <span class="text-sm text-muted-foreground">{{ m.table_import_error_count_label() }}</span>
               <Badge :variant="dryRunData.errorCount > 0 ? 'destructive' : 'secondary'" class="tabular-nums">
                 {{ dryRunData.errorCount }}
               </Badge>
@@ -418,19 +427,19 @@ function getSampleValue(fieldKey: string): string {
 
         <Alert v-if="dryRunData.errorCount > 0" variant="destructive">
           <AlertTriangle />
-          <AlertTitle>{{ t('table.import.previewErrorsTitle') }}</AlertTitle>
-          <AlertDescription>{{ t('table.import.previewErrorsDesc') }}</AlertDescription>
+          <AlertTitle>{{ m.table_import_preview_errors_title() }}</AlertTitle>
+          <AlertDescription>{{ m.table_import_preview_errors_desc() }}</AlertDescription>
         </Alert>
 
         <div v-if="dryRunData.errors.length > 0" class="flex flex-col gap-2">
-          <span class="text-xs font-medium text-muted-foreground">{{ t('table.import.errorRowsTableTitle') }}</span>
+          <span class="text-xs font-medium text-muted-foreground">{{ m.table_import_error_rows_table_title() }}</span>
           <ScrollArea class="max-h-44 rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead class="w-20">{{ t('table.import.errorRowCol') }}</TableHead>
-                  <TableHead class="w-32">{{ t('table.import.errorFieldCol') }}</TableHead>
-                  <TableHead>{{ t('table.import.errorReasonCol') }}</TableHead>
+                  <TableHead class="w-20">{{ m.table_import_error_row_col() }}</TableHead>
+                  <TableHead class="w-32">{{ m.table_import_error_field_col() }}</TableHead>
+                  <TableHead>{{ m.table_import_error_reason_col() }}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -445,7 +454,7 @@ function getSampleValue(fieldKey: string): string {
         </div>
 
         <div v-if="dryRunData.previewRows.length > 0 && previewColumns.length > 0" class="flex flex-col gap-2">
-          <span class="text-xs font-medium text-muted-foreground">{{ t('table.import.validSampleTableTitle') }}</span>
+          <span class="text-xs font-medium text-muted-foreground">{{ m.table_import_valid_sample_table_title() }}</span>
           <ScrollArea class="max-h-44 rounded-lg border">
             <Table>
               <TableHeader>
@@ -486,19 +495,19 @@ function getSampleValue(fieldKey: string): string {
         <div v-if="!wizard.isJobRunning.value" class="grid grid-cols-3 gap-3">
           <Card>
             <CardContent class="flex flex-col gap-1 py-3">
-              <span class="text-xs text-muted-foreground">{{ t('table.import.resultCreated') }}</span>
+              <span class="text-xs text-muted-foreground">{{ m.table_import_result_created() }}</span>
               <span class="text-xl font-semibold tabular-nums">{{ progressData.created }}</span>
             </CardContent>
           </Card>
           <Card>
             <CardContent class="flex flex-col gap-1 py-3">
-              <span class="text-xs text-muted-foreground">{{ t('table.import.resultUpdated') }}</span>
+              <span class="text-xs text-muted-foreground">{{ m.table_import_result_updated() }}</span>
               <span class="text-xl font-semibold tabular-nums">{{ progressData.updated }}</span>
             </CardContent>
           </Card>
           <Card>
             <CardContent class="flex flex-col gap-1 py-3">
-              <span class="text-xs text-muted-foreground">{{ t('table.import.resultFailed') }}</span>
+              <span class="text-xs text-muted-foreground">{{ m.table_import_result_failed() }}</span>
               <span
                 class="text-xl font-semibold tabular-nums"
                 :class="cn(progressData.failed > 0 && 'text-destructive')"
@@ -514,8 +523,8 @@ function getSampleValue(fieldKey: string): string {
           class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3"
         >
           <div class="flex flex-col gap-0.5">
-            <span class="text-sm font-medium">{{ t('table.import.failureReportTitle') }}</span>
-            <span class="text-xs text-muted-foreground">{{ t('table.import.failureReportDesc') }}</span>
+            <span class="text-sm font-medium">{{ m.table_import_failure_report_title() }}</span>
+            <span class="text-xs text-muted-foreground">{{ m.table_import_failure_report_desc() }}</span>
           </div>
           <Button
             type="button"
@@ -526,7 +535,7 @@ function getSampleValue(fieldKey: string): string {
           >
             <Spinner v-if="downloadingFailures" data-icon="inline-start" />
             <Download v-else data-icon="inline-start" />
-            {{ t('table.import.downloadFailureReport') }}
+            {{ m.table_import_download_failure_report() }}
           </Button>
         </div>
       </div>
@@ -535,21 +544,21 @@ function getSampleValue(fieldKey: string): string {
     <template #footer="{ requestClose }">
       <template v-if="wizard.step.value === 'upload'">
         <Button type="button" variant="outline" :disabled="wizard.isBusy.value" @click="requestClose">
-          {{ t('actions.cancel') }}
+          {{ m.actions_cancel() }}
         </Button>
       </template>
 
       <template v-else-if="wizard.step.value === 'mapping'">
         <Button type="button" variant="outline" :disabled="wizard.isBusy.value" @click="wizard.goToStep('upload')">
           <ArrowLeft data-icon="inline-start" />
-          {{ t('table.import.backStep') }}
+          {{ m.table_import_back_step() }}
         </Button>
         <Button
           type="button"
           :disabled="wizard.isBusy.value || wizard.missingRequiredFields.value.length > 0"
           @click="void wizard.runDryRun()"
         >
-          {{ t('table.import.runDryRun') }}
+          {{ m.table_import_run_dry_run() }}
           <Spinner v-if="wizard.dryRunning.value" data-icon="inline-end" />
           <ArrowRight v-else data-icon="inline-end" />
         </Button>
@@ -558,7 +567,7 @@ function getSampleValue(fieldKey: string): string {
       <template v-else-if="wizard.step.value === 'preview'">
         <Button type="button" variant="outline" :disabled="wizard.isBusy.value" @click="wizard.goToStep('mapping')">
           <ArrowLeft data-icon="inline-start" />
-          {{ t('table.import.backStep') }}
+          {{ m.table_import_back_step() }}
         </Button>
         <Button
           type="button"
@@ -567,7 +576,7 @@ function getSampleValue(fieldKey: string): string {
         >
           <Spinner v-if="wizard.starting.value" data-icon="inline-start" />
           <Upload v-else data-icon="inline-start" />
-          {{ t('table.import.startImport', { count: dryRunData?.validCount ?? 0 }) }}
+          {{ m.table_import_start_import({ count: dryRunData?.validCount ?? 0 }) }}
         </Button>
       </template>
 
@@ -579,10 +588,10 @@ function getSampleValue(fieldKey: string): string {
           @click="wizard.goToStep(dryRunData ? 'preview' : 'upload')"
         >
           <ArrowLeft data-icon="inline-start" />
-          {{ t('table.import.backStep') }}
+          {{ m.table_import_back_step() }}
         </Button>
         <Button type="button" :disabled="wizard.isBusy.value" @click="requestClose">
-          {{ wizard.isBusy.value ? t('table.import.processingWait') : t('table.import.doneClose') }}
+          {{ wizard.isBusy.value ? m.table_import_processing_wait() : m.table_import_done_close() }}
         </Button>
       </template>
     </template>

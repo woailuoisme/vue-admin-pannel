@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { RotateCcw } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { notify, useNotificationPreferences, type NotificationPreferences } from '@/components/notification'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { m } from '@/paraglide/messages'
 
-const { t } = useI18n()
 const idPrefix = useId()
 const { preferences, setPreference, resetPreferences } = useNotificationPreferences()
 
@@ -17,47 +16,47 @@ const preferenceRows = computed<readonly { key: keyof NotificationPreferences; t
   () => [
     {
       key: 'orders',
-      title: t('notificationsPage.prefOrdersTitle'),
-      description: t('notificationsPage.prefOrdersDesc'),
+      title: m.notifications_page_pref_orders_title(),
+      description: m.notifications_page_pref_orders_desc(),
     },
     {
       key: 'inventory',
-      title: t('notificationsPage.prefInventoryTitle'),
-      description: t('notificationsPage.prefInventoryDesc'),
+      title: m.notifications_page_pref_inventory_title(),
+      description: m.notifications_page_pref_inventory_desc(),
     },
     {
       key: 'bulkTasks',
-      title: t('notificationsPage.prefBulkTitle'),
-      description: t('notificationsPage.prefBulkDesc'),
+      title: m.notifications_page_pref_bulk_title(),
+      description: m.notifications_page_pref_bulk_desc(),
     },
     {
       key: 'system',
-      title: t('notificationsPage.prefSystemTitle'),
-      description: t('notificationsPage.prefSystemDesc'),
+      title: m.notifications_page_pref_system_title(),
+      description: m.notifications_page_pref_system_desc(),
     },
     {
       key: 'toastEnabled',
-      title: t('notificationsPage.prefToastTitle'),
-      description: t('notificationsPage.prefToastDesc'),
+      title: m.notifications_page_pref_toast_title(),
+      description: m.notifications_page_pref_toast_desc(),
     },
   ],
 )
 
 function handleReset() {
   resetPreferences()
-  notify.info(t('notificationsPage.prefsResetSuccess'))
+  notify.info(m.notifications_page_prefs_reset_success())
 }
 </script>
 
 <template>
   <Card>
     <CardHeader>
-      <CardTitle>{{ t('notificationsPage.prefsTitle') }}</CardTitle>
-      <CardDescription>{{ t('notificationsPage.prefsDescription') }}</CardDescription>
+      <CardTitle>{{ m.notifications_page_prefs_title() }}</CardTitle>
+      <CardDescription>{{ m.notifications_page_prefs_description() }}</CardDescription>
       <CardAction>
         <Button type="button" variant="outline" size="sm" @click="handleReset">
           <RotateCcw data-icon="inline-start" />
-          {{ t('notificationsPage.prefsReset') }}
+          {{ m.notifications_page_prefs_reset() }}
         </Button>
       </CardAction>
     </CardHeader>

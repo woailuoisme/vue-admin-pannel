@@ -1,18 +1,18 @@
 import { Package } from '@lucide/vue'
 import { defineResourceMeta } from '@/lib/resource-meta'
-import { i18n } from '@/locales'
 import { fetchProducts } from './api'
+import { m } from '@/paraglide/messages'
 
 export const productsMeta = defineResourceMeta({
   name: 'products',
   routes: { list: '/products' },
   meta: {
     icon: Package,
-    label: () => i18n.global.t('nav.products'),
-    title: () => i18n.global.t('products.title'),
+    label: () => m.nav_products(),
+    title: () => m.products_title(),
   },
   globalSearch: {
-    groupLabel: () => i18n.global.t('nav.commandProductsGroup'),
+    groupLabel: () => m.nav_command_products_group(),
     search: async (query, limit, signal) => {
       const res = await fetchProducts({ page: 1, pageSize: limit, search: query }, signal)
       return res.items

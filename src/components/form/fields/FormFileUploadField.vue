@@ -2,7 +2,6 @@
 import { onScopeDispose, watch } from 'vue'
 import { useAutoAnimate } from '@formkit/auto-animate/vue'
 import { AlertCircle, FileText, RotateCw, Upload, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Attachment,
@@ -22,6 +21,7 @@ import SortableItemRow from '../sortable/SortableItemRow.vue'
 import SortableListContainer from '../sortable/SortableListContainer.vue'
 import FileDropzone from './FileDropzone.vue'
 import { useFileUploadField } from '../composables/useFileUploadField'
+import { m } from '@/paraglide/messages'
 
 const {
   id,
@@ -41,7 +41,6 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const { t } = useI18n()
 const formCtx = tryUseFormSchemaContext()
 const [feedbackRef] = useAutoAnimate<HTMLDivElement>({ duration: 160 })
 const [queueListRef] = useAutoAnimate<HTMLDivElement>({ duration: 180 })
@@ -114,7 +113,7 @@ function formatFileSize(bytes: number): string {
       <div v-if="config.autoProceed === false && hasIdleFiles" class="flex justify-end">
         <Button type="button" size="sm" variant="outline" :disabled="disabled || isUploading" @click="startUpload">
           <Upload data-icon="inline-start" />
-          <span>{{ t('form.uploadStart') }}</span>
+          <span>{{ m.form_upload_start() }}</span>
         </Button>
       </div>
     </div>
@@ -129,7 +128,7 @@ function formatFileSize(bytes: number): string {
           <AttachmentTitle>{{ queued.name }}</AttachmentTitle>
           <AttachmentDescription>
             <span v-if="queued.status === 'error'" class="text-destructive">
-              {{ queued.errorMessage || t('form.uploadFailed') }}
+              {{ queued.errorMessage || m.form_upload_failed() }}
             </span>
             <span v-else-if="queued.status === 'uploading'" class="tabular-nums">
               {{ formatFileSize(queued.size) }} · {{ queued.percentage }}%
@@ -146,7 +145,7 @@ function formatFileSize(bytes: number): string {
             v-if="queued.status === 'error'"
             type="button"
             :disabled="disabled"
-            :aria-label="t('form.uploadRetry')"
+            :aria-label="m.form_upload_retry()"
             @click="retryUpload(queued.id)"
           >
             <RotateCw />
@@ -154,7 +153,7 @@ function formatFileSize(bytes: number): string {
           <AttachmentAction
             type="button"
             :disabled="disabled"
-            :aria-label="t('actions.cancel')"
+            :aria-label="m.actions_cancel()"
             @click="cancelUpload(queued.id)"
           >
             <X />

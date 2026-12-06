@@ -19,12 +19,12 @@ import { productFormSchema, toProductPayload } from '@/features/products/schemas
 import UsersListView from '@/features/users/UsersListView.vue'
 import { defineEnumCatalog } from '@/lib/enum-catalog'
 import { createEnumSetter } from '@/lib/reactive'
-import { i18n } from '@/locales'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
 import { caslPlugin, resetAbilityRules } from '@/plugins/casl'
 import { useAuthStore } from '@/stores/auth'
+import { m } from '@/paraglide/messages'
 
 vi.mock('@/components/map', () => ({
   computeRouteDistanceKm: () => 123.4,
@@ -63,12 +63,6 @@ function createDomainRouter() {
   })
 }
 
-async function waitForUi() {
-  await flushPromises()
-  await new Promise((resolve) => setTimeout(resolve, 40))
-  await flushPromises()
-}
-
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 
 beforeEach(async () => {
@@ -91,14 +85,14 @@ describe('Modular feature views (categories, products, orders, users)', () => {
     const catalog = defineEnumCatalog<'open' | 'closed'>([
       {
         value: 'open',
-        label: () => i18n.global.t('products.status.active'),
+        label: () => m.products_status_active(),
         variant: 'default',
         dot: 'success',
         color: 'success',
       },
       {
         value: 'closed',
-        label: () => i18n.global.t('products.status.archived'),
+        label: () => m.products_status_archived(),
         variant: 'secondary',
         dot: 'neutral',
         color: 'neutral',
@@ -213,32 +207,31 @@ describe('Modular feature views (categories, products, orders, users)', () => {
 
     await authStore.signIn({ email: 'viewer@example.com', password: 'Viewer123!' })
     const viewerWrapper = mount(CategoriesListView, {
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
     })
-    await waitForUi()
-    expect(viewerWrapper.findAll('button').some((b) => b.text().includes(i18n.global.t('categories.createBtn')))).toBe(
-      false,
-    )
+    await vi.waitFor(() => {
+      expect(viewerWrapper.text()).toContain(m.categories_title())
+      expect(viewerWrapper.findAll('tbody [data-slot="table-row"]').length).toBeGreaterThan(0)
+    })
+    expect(viewerWrapper.findAll('button').some((b) => b.text().includes(m.categories_create_btn()))).toBe(false)
     expect(viewerWrapper.findAll('button[role="checkbox"]')).toHaveLength(0)
     viewerWrapper.unmount()
 
     await authStore.signIn({ email: 'admin@example.com', password: 'Admin123!' })
     const adminWrapper = mount(CategoriesListView, {
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
     })
-    await waitForUi()
+    await vi.waitFor(() => {
+      expect(adminWrapper.findAll('button[role="checkbox"]').length).toBeGreaterThanOrEqual(2)
+    })
 
-    expect(adminWrapper.findAll('button').some((b) => b.text().includes(i18n.global.t('categories.createBtn')))).toBe(
-      true,
-    )
+    expect(adminWrapper.findAll('button').some((b) => b.text().includes(m.categories_create_btn()))).toBe(true)
     const checkboxes = adminWrapper.findAll('button[role="checkbox"]')
     expect(checkboxes.length).toBeGreaterThanOrEqual(2)
 
     await checkboxes[1]!.trigger('click')
     await flushPromises()
-    const bulkBtn = adminWrapper
-      .findAll('button')
-      .find((b) => b.text().includes(i18n.global.t('categories.bulk.enable')))
+    const bulkBtn = adminWrapper.findAll('button').find((b) => b.text().includes(m.categories_bulk_enable()))
     expect(bulkBtn).toBeDefined()
     adminWrapper.unmount()
   })
@@ -253,34 +246,32 @@ describe('Modular feature views (categories, products, orders, users)', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
     const productsWrapper = mount(ProductsListView, {
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
     })
-    await waitForUi()
-    expect(productsWrapper.text()).toContain(i18n.global.t('products.title'))
-    expect(productsWrapper.findAll('button').some((b) => b.text().includes(i18n.global.t('actions.export')))).toBe(true)
-    expect(productsWrapper.findAll('button').some((b) => b.text().includes(i18n.global.t('actions.import')))).toBe(true)
+    await vi.waitFor(() => {
+      expect(productsWrapper.text()).toContain(m.products_title())
+      expect(productsWrapper.findAll('button').some((b) => b.text().includes(m.actions_export()))).toBe(true)
+      expect(productsWrapper.findAll('button').some((b) => b.text().includes(m.actions_import()))).toBe(true)
+    })
     productsWrapper.unmount()
 
     await authStore.signIn({ email: 'viewer@example.com', password: 'Viewer123!' })
     const viewerProductsWrapper = mount(ProductsListView, {
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
     })
-    await waitForUi()
-    expect(
-      viewerProductsWrapper.findAll('button').some((b) => b.text().includes(i18n.global.t('actions.export'))),
-    ).toBe(true)
-    expect(
-      viewerProductsWrapper.findAll('button').some((b) => b.text().includes(i18n.global.t('actions.import'))),
-    ).toBe(false)
+    await vi.waitFor(() => {
+      expect(viewerProductsWrapper.findAll('button').some((b) => b.text().includes(m.actions_export()))).toBe(true)
+    })
+    expect(viewerProductsWrapper.findAll('button').some((b) => b.text().includes(m.actions_import()))).toBe(false)
     viewerProductsWrapper.unmount()
     await authStore.signIn({ email: 'admin@example.com', password: 'Admin123!' })
 
     await router.push('/users')
     const usersWrapper = mount(UsersListView, {
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
     })
     await vi.waitFor(() => {
-      expect(usersWrapper.text()).toContain(i18n.global.t('users.title'))
+      expect(usersWrapper.text()).toContain(m.users_title())
       expect(usersWrapper.text()).toContain('@example.com')
     })
     usersWrapper.unmount()
@@ -296,46 +287,53 @@ describe('Modular feature views (categories, products, orders, users)', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
     const requestedUrls: string[] = []
-    server.events.on('request:start', ({ request }) => {
+    const onRequestStart = ({ request }: { request: Request }) => {
       requestedUrls.push(new URL(request.url).pathname)
-    })
+    }
+    server.events.on('request:start', onRequestStart)
 
-    const listWrapper = mount(OrdersListView, {
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
-    })
-    await waitForUi()
+    try {
+      const listWrapper = mount(OrdersListView, {
+        global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      })
+      await vi.waitFor(() => {
+        expect(listWrapper.findAll('a[href^="/orders/"]').length).toBeGreaterThanOrEqual(2)
+      })
 
-    // Users/Products select options remain lazy until create dialog opens
-    expect(requestedUrls.some((p) => p.endsWith('/orders'))).toBe(true)
-    expect(requestedUrls.some((p) => p.endsWith('/users'))).toBe(false)
-    expect(requestedUrls.some((p) => p.endsWith('/products'))).toBe(false)
+      // Users/Products select options remain lazy until create dialog opens
+      expect(requestedUrls.some((p) => p.endsWith('/orders'))).toBe(true)
+      expect(requestedUrls.some((p) => p.endsWith('/users'))).toBe(false)
+      expect(requestedUrls.some((p) => p.endsWith('/products'))).toBe(false)
 
-    const orderIds = Array.from(
-      new Set(
-        listWrapper
-          .findAll('a[href^="/orders/"]')
-          .map((a) => a.attributes('href')?.replace('/orders/', ''))
-          .filter((v): v is string => Boolean(v)),
-      ),
-    )
-    expect(orderIds.length).toBeGreaterThanOrEqual(2)
-    listWrapper.unmount()
+      const orderIds = Array.from(
+        new Set(
+          listWrapper
+            .findAll('a[href^="/orders/"]')
+            .map((a) => a.attributes('href')?.replace('/orders/', ''))
+            .filter((v): v is string => Boolean(v)),
+        ),
+      )
+      expect(orderIds.length).toBeGreaterThanOrEqual(2)
+      listWrapper.unmount()
 
-    const targetId = orderIds[0]!
-    const secondId = orderIds[1]!
-    const activeId = computed(() => targetId)
-    const showWrapper = mount(OrdersShowView, {
-      props: { id: activeId.value },
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
-    })
-    await vi.waitFor(() => {
-      expect(showWrapper.text()).toContain(targetId)
-    })
-    await showWrapper.setProps({ id: secondId })
-    await vi.waitFor(() => {
-      expect(showWrapper.text()).toContain(secondId)
-    })
-    showWrapper.unmount()
+      const targetId = orderIds[0]!
+      const secondId = orderIds[1]!
+      const activeId = computed(() => targetId)
+      const showWrapper = mount(OrdersShowView, {
+        props: { id: activeId.value },
+        global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      })
+      await vi.waitFor(() => {
+        expect(showWrapper.text()).toContain(targetId)
+      })
+      await showWrapper.setProps({ id: secondId })
+      await vi.waitFor(() => {
+        expect(showWrapper.text()).toContain(secondId)
+      })
+      showWrapper.unmount()
+    } finally {
+      server.events.removeListener('request:start', onRequestStart)
+    }
   })
 
   it('opens OrdersListView create dialog with lazy options backfill and handles preview delete-cancel and status transition', async () => {
@@ -348,91 +346,117 @@ describe('Modular feature views (categories, products, orders, users)', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
     const requestedUrls: string[] = []
-    server.events.on('request:start', ({ request }) => {
+    const onRequestStart = ({ request }: { request: Request }) => {
       requestedUrls.push(new URL(request.url).pathname)
-    })
+    }
+    server.events.on('request:start', onRequestStart)
 
     const wrapper = mount(OrdersListView, {
       attachTo: document.body,
-      global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
     })
-    await waitForUi()
-
-    const createBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('orders.createBtn')))
-    expect(createBtn).toBeDefined()
-    await createBtn!.trigger('click')
-
-    await vi.waitFor(() => {
-      expect(requestedUrls.some((p) => p.endsWith('/users'))).toBe(true)
-      expect(requestedUrls.some((p) => p.endsWith('/products'))).toBe(true)
-    })
-    await waitForUi()
-
-    const createDialog = document.body.querySelector('[role="dialog"]')
-    expect(createDialog).not.toBeNull()
-    const comboboxTexts = Array.from(createDialog!.querySelectorAll('button[role="combobox"]')).map(
-      (el) => el.textContent?.trim() ?? '',
-    )
-    expect(comboboxTexts.length).toBeGreaterThanOrEqual(2)
-    expect(comboboxTexts[0]).not.toBe('')
-    expect(comboboxTexts[0]).not.toContain(i18n.global.t('orders.form.customerPlaceholder'))
-
-    const cancelCreateBtn = Array.from(createDialog!.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes(i18n.global.t('actions.cancel')),
-    )
-    expect(cancelCreateBtn).toBeDefined()
-    cancelCreateBtn!.click()
-    await waitForUi()
-
-    const previewButtons = wrapper.findAll(`button[aria-label="${i18n.global.t('orders.previewAction')}"]`)
-    expect(previewButtons.length).toBeGreaterThan(0)
-    await previewButtons[0]!.trigger('click')
-
-    await vi.waitFor(() => {
-      const sheet = document.body.querySelector('[role="dialog"]')
-      expect(sheet).not.toBeNull()
-      expect(sheet!.textContent).toContain(i18n.global.t('orders.preview.title'))
-      expect(sheet!.textContent).toContain(i18n.global.t('actions.delete'))
-    })
-
-    const previewSheet = document.body.querySelector('[role="dialog"]')!
-    const deleteBtn = Array.from(previewSheet.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes(i18n.global.t('actions.delete')),
-    )
-    expect(deleteBtn).toBeDefined()
-    deleteBtn!.click()
-    await flushPromises()
-
-    const confirmAlert = document.body.querySelector('[role="alertdialog"]')
-    expect(confirmAlert).not.toBeNull()
-    const cancelDeleteBtn = Array.from(confirmAlert!.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes(i18n.global.t('actions.cancel')),
-    )
-    expect(cancelDeleteBtn).toBeDefined()
-    cancelDeleteBtn!.click()
-    await flushPromises()
-
-    // Preview sheet must remain open when delete confirmation is cancelled
-    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
-
-    const dialogButtons = Array.from(document.body.querySelectorAll('[role="dialog"] button'))
-    const transitionTarget = ['paid', 'shipped', 'completed']
-      .map((status) => {
-        const label = i18n.global.t(`orders.detail.transitions.${status}`)
-        const button = dialogButtons.find((b) => b.textContent?.includes(label)) as HTMLButtonElement | undefined
-        return button ? { status, button } : undefined
+    try {
+      await vi.waitFor(() => {
+        expect(wrapper.findAll('button').some((b) => b.text().includes(m.orders_create_btn()))).toBe(true)
       })
-      .find((entry) => entry !== undefined)
 
-    expect(transitionTarget).toBeDefined()
-    transitionTarget!.button.click()
-    await vi.waitFor(() => {
-      expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
-        i18n.global.t(`orders.status.${transitionTarget!.status}`),
+      const createBtn = wrapper.findAll('button').find((b) => b.text().includes(m.orders_create_btn()))
+      expect(createBtn).toBeDefined()
+      await createBtn!.trigger('click')
+
+      await vi.waitFor(() => {
+        expect(requestedUrls.some((p) => p.endsWith('/users'))).toBe(true)
+        expect(requestedUrls.some((p) => p.endsWith('/products'))).toBe(true)
+      })
+
+      await vi.waitFor(() => {
+        const createDialog = document.body.querySelector('[role="dialog"]')
+        expect(createDialog).not.toBeNull()
+        const comboboxTexts = Array.from(createDialog!.querySelectorAll('button[role="combobox"]')).map(
+          (el) => el.textContent?.trim() ?? '',
+        )
+        expect(comboboxTexts.length).toBeGreaterThanOrEqual(2)
+        expect(comboboxTexts[0]).not.toBe('')
+        expect(comboboxTexts[0]).not.toContain(m.orders_form_customer_placeholder())
+      })
+
+      const createDialog = document.body.querySelector('[role="dialog"]')!
+      const cancelCreateBtn = Array.from(createDialog.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes(m.actions_cancel()),
       )
-    })
+      expect(cancelCreateBtn).toBeDefined()
+      cancelCreateBtn!.click()
+      await flushPromises()
 
-    wrapper.unmount()
+      await vi.waitFor(() => {
+        expect(wrapper.findAll(`button[aria-label="${m.orders_preview_action()}"]`).length).toBeGreaterThan(0)
+      })
+      const previewButtons = wrapper.findAll(`button[aria-label="${m.orders_preview_action()}"]`)
+      await previewButtons[0]!.trigger('click')
+
+      await vi.waitFor(() => {
+        const sheet = document.body.querySelector('[role="dialog"]')
+        expect(sheet).not.toBeNull()
+        expect(sheet!.textContent).toContain(m.orders_preview_title())
+        expect(sheet!.textContent).toContain(m.actions_delete())
+      })
+
+      const previewSheet = document.body.querySelector('[role="dialog"]')!
+      const deleteBtn = Array.from(previewSheet.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes(m.actions_delete()),
+      )
+      expect(deleteBtn).toBeDefined()
+      deleteBtn!.click()
+      await flushPromises()
+
+      const confirmAlert = document.body.querySelector('[role="alertdialog"]')
+      expect(confirmAlert).not.toBeNull()
+      const cancelDeleteBtn = Array.from(confirmAlert!.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes(m.actions_cancel()),
+      )
+      expect(cancelDeleteBtn).toBeDefined()
+      cancelDeleteBtn!.click()
+      await flushPromises()
+
+      // Preview sheet must remain open when delete confirmation is cancelled
+      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
+
+      const transitionCandidates = [
+        { status: 'paid', transitionLabel: m.orders_detail_transitions_paid(), statusLabel: m.orders_status_paid() },
+        {
+          status: 'shipped',
+          transitionLabel: m.orders_detail_transitions_shipped(),
+          statusLabel: m.orders_status_shipped(),
+        },
+        {
+          status: 'completed',
+          transitionLabel: m.orders_detail_transitions_completed(),
+          statusLabel: m.orders_status_completed(),
+        },
+      ] as const
+
+      let transitionTarget: { statusLabel: string; button: HTMLButtonElement } | undefined
+      await vi.waitFor(() => {
+        const dialogButtons = Array.from(document.body.querySelectorAll('[role="dialog"] button'))
+        transitionTarget = transitionCandidates
+          .map((entry) => {
+            const button = dialogButtons.find((b) => b.textContent?.includes(entry.transitionLabel)) as
+              | HTMLButtonElement
+              | undefined
+            return button ? { statusLabel: entry.statusLabel, button } : undefined
+          })
+          .find((entry) => entry !== undefined)
+        expect(transitionTarget).toBeDefined()
+      })
+
+      transitionTarget!.button.click()
+      await vi.waitFor(() => {
+        expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(transitionTarget!.statusLabel)
+      })
+    } finally {
+      server.events.removeListener('request:start', onRequestStart)
+      wrapper.unmount()
+    }
   })
 
   it('rolls back inline cell optimistic update on failure without duplicate error toasts', async () => {
@@ -445,12 +469,15 @@ describe('Modular feature views (categories, products, orders, users)', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const notifyErrorSpy = vi.spyOn(notify, 'error')
 
+    const wrapper = mount(CategoriesListView, {
+      attachTo: document.body,
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+    })
+
     try {
-      const wrapper = mount(CategoriesListView, {
-        attachTo: document.body,
-        global: { plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin] },
+      await vi.waitFor(() => {
+        expect(wrapper.find('button[role="switch"]').exists()).toBe(true)
       })
-      await waitForUi()
 
       server.use(
         http.patch('*/v1/categories/:id', () =>
@@ -459,7 +486,6 @@ describe('Modular feature views (categories, products, orders, users)', () => {
       )
 
       const firstSwitch = wrapper.find('button[role="switch"]')
-      expect(firstSwitch.exists()).toBe(true)
       const initialChecked = firstSwitch.attributes('aria-checked')
 
       await firstSwitch.trigger('click')
@@ -467,9 +493,8 @@ describe('Modular feature views (categories, products, orders, users)', () => {
         expect(notifyErrorSpy).toHaveBeenCalledTimes(1)
       })
       expect(firstSwitch.attributes('aria-checked')).toBe(initialChecked)
-
-      wrapper.unmount()
     } finally {
+      wrapper.unmount()
       notifyErrorSpy.mockRestore()
     }
   })

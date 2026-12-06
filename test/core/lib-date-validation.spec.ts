@@ -11,7 +11,7 @@ import {
 } from '@/lib/date'
 import { formatCurrencyCents } from '@/lib/format'
 import { createDateRangeSchema, createDateStringSchema } from '@/lib/validation'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 describe('Date utilities and date validation schemas', () => {
   afterEach(() => {
@@ -74,7 +74,7 @@ describe('Date utilities and date validation schemas', () => {
 
     const invalidDate = dateSchema.safeParse('2026-99-99')
     expect(invalidDate.success).toBe(false)
-    expect(invalidDate.error?.issues[0]?.message).toBe(i18n.global.t('validation.dateInvalid'))
+    expect(invalidDate.error?.issues[0]?.message).toBe(m.validation_date_invalid())
 
     const rangeSchema = createDateRangeSchema()
     expect(rangeSchema.safeParse({ start: '2026-05-01', end: '2026-05-10' }).success).toBe(true)
@@ -83,7 +83,7 @@ describe('Date utilities and date validation schemas', () => {
     const reversedRange = rangeSchema.safeParse({ start: '2026-05-10', end: '2026-05-01' })
     expect(reversedRange.success).toBe(false)
     expect(reversedRange.error?.issues[0]?.path).toEqual(['end'])
-    expect(reversedRange.error?.issues[0]?.message).toBe(i18n.global.t('validation.dateRangeOrder'))
+    expect(reversedRange.error?.issues[0]?.message).toBe(m.validation_date_range_order())
   })
 
   it('keeps UTC day math consistent near UTC midnight and formats integer currency options cleanly', () => {

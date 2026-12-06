@@ -2,7 +2,6 @@
 import { computed, watch } from 'vue'
 import { ArrowLeft, Trash2 } from '@lucide/vue'
 import { useQuery } from '@tanstack/vue-query'
-import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import { ActionModalHost, createDeleteAction, provideActionRunner, useActionRunner } from '@/components/action'
 import { DetailSkeleton, ErrorAlert } from '@/components/feedback'
@@ -16,12 +15,12 @@ import { overviewKeys } from '@/features/overview/keys'
 import { deleteOrder, ordersKeys, ordersQueries, patchOrder, type OrderDetail, type PatchOrderPayload } from './api'
 import OrderDetailBody from './OrderDetailBody.vue'
 import { useOrderTransition } from './useOrderTransition'
+import { m } from '@/paraglide/messages'
 
 const { id } = defineProps<{
   id: string
 }>()
 
-const { t } = useI18n()
 const router = useRouter()
 const { can } = usePermissions()
 
@@ -42,8 +41,8 @@ const mutations = useCrudMutations<OrderDetail, never, PatchOrderPayload>({
   deleteFn: deleteOrder,
   extraInvalidateKeys: [overviewKeys.all],
   messages: () => ({
-    updated: t('orders.messages.updated'),
-    deleted: t('orders.messages.deleted'),
+    updated: m.orders_messages_updated(),
+    deleted: m.orders_messages_deleted(),
   }),
 })
 
@@ -51,9 +50,9 @@ const actionRunner = provideActionRunner(useActionRunner<OrderDetail>())
 const { updating: transitioningStatus, transition: handleTransition } = useOrderTransition(mutations.optimisticPatch)
 
 const deleteAction = createDeleteAction<OrderDetail>({
-  label: () => t('actions.delete'),
-  confirmTitle: () => t('orders.deleteTitle'),
-  confirmDescription: (item) => t('orders.deleteDesc', { orderNo: item.orderNo }),
+  label: () => m.actions_delete(),
+  confirmTitle: () => m.orders_delete_title(),
+  confirmDescription: (item) => m.orders_delete_desc({ orderNo: item.orderNo }),
   onDelete: async (item) => {
     await mutations.deleteMutation.mutateAsync(item.id)
     await router.push('/orders')
@@ -71,8 +70,8 @@ watch(
 <template>
   <div class="flex min-w-0 flex-col gap-6">
     <PageHeader
-      :title="t('orders.detail.pageTitle', { orderNo: record?.orderNo ?? id })"
-      :description="t('orders.detail.pageDesc')"
+      :title="m.orders_detail_page_title({ orderNo: record?.orderNo ?? id })"
+      :description="m.orders_detail_page_desc()"
     >
       <template #actions>
         <Button
@@ -82,12 +81,12 @@ watch(
           @click="actionRunner.trigger(deleteAction, record)"
         >
           <Trash2 data-icon="inline-start" />
-          {{ t('actions.delete') }}
+          {{ m.actions_delete() }}
         </Button>
         <Button variant="outline" as-child>
           <RouterLink to="/orders">
             <ArrowLeft data-icon="inline-start" />
-            {{ t('orders.detail.backToList') }}
+            {{ m.orders_detail_back_to_list() }}
           </RouterLink>
         </Button>
       </template>
@@ -101,15 +100,15 @@ watch(
 
     <ErrorAlert
       v-else-if="detailQuery.isError.value"
-      :title="t('orders.detail.loadFailedTitle')"
-      :description="detailQuery.error.value?.message || t('orders.detail.loadFailedDesc')"
+      :title="m.orders_detail_load_failed_title()"
+      :description="detailQuery.error.value?.message || m.orders_detail_load_failed_desc()"
       @retry="detailQuery.refetch()"
     />
 
     <Card v-else-if="record">
       <CardHeader>
-        <CardTitle>{{ t('orders.detail.cardTitle') }}</CardTitle>
-        <CardDescription>{{ t('orders.detail.cardDesc') }}</CardDescription>
+        <CardTitle>{{ m.orders_detail_card_title() }}</CardTitle>
+        <CardDescription>{{ m.orders_detail_card_desc() }}</CardDescription>
       </CardHeader>
       <CardContent>
         <OrderDetailBody

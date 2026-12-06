@@ -3,5 +3,5 @@
   "printWidth": 120,
   "semi": false,
   "singleQuote": true,
-  "ignorePatterns": ["src/components/ui/**", "src/types/**", "deploy/helm/templates/**"]
+  "ignorePatterns": ["src/components/ui/**", "src/paraglide/**", "src/types/**", "deploy/helm/templates/**"]
 }

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { Card, CardContent } from '@/components/ui/card'
 import { resolveGridColumnsClass } from '@/lib/layout-grid'
@@ -19,6 +18,7 @@ import {
 } from '../types'
 import { resolveEntryShellProps } from '../utils'
 import InfolistEntryShell from './InfolistEntryShell.vue'
+import { m } from '@/paraglide/messages'
 
 interface ResolvedTableCol {
   col: RepeatableTableColumn
@@ -38,13 +38,11 @@ const {
   hideLabel?: boolean
 }>()
 
-const { t } = useI18n()
-
 const items = computed<Record<string, unknown>[]>(() =>
   Array.isArray(value) ? (value as Record<string, unknown>[]) : [],
 )
 
-const emptyText = computed(() => resolveLabel(config.emptyText) || t('table.emptyTitle'))
+const emptyText = computed(() => resolveLabel(config.emptyText) || m.table_empty_title())
 const shellProps = computed(() => resolveEntryShellProps(config, record, value, hideLabel))
 const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? 2))
 

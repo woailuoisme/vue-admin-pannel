@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { Check, Languages, Moon, Palette, Sun } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { SafeTooltip } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { createEnumSetter } from '@/lib/reactive'
-import { toggleAppLocale } from '@/locales'
+import { currentLocale, toggleAppLocale } from '@/locales'
 import ThemePresetSwatch from './ThemePresetSwatch.vue'
 import { THEME_PRESET_VALUES, useThemeToggle, type ThemePreset } from './useThemeToggle'
+import { m } from '@/paraglide/messages'
 
-const { t, locale } = useI18n()
 const { isDark, toggleTheme, preset, presets, setThemePreset } = useThemeToggle()
 
 const onPresetChange = createEnumSetter<ThemePreset>(THEME_PRESET_VALUES, (next) => {
@@ -21,10 +20,10 @@ const onPresetChange = createEnumSetter<ThemePreset>(THEME_PRESET_VALUES, (next)
 
 <template>
   <div class="flex items-center gap-2">
-    <SafeTooltip :content="t('actions.switchLocale')">
-      <Button type="button" variant="ghost" size="sm" :aria-label="t('actions.switchLocale')" @click="toggleAppLocale">
+    <SafeTooltip :content="m.actions_switch_locale()">
+      <Button type="button" variant="ghost" size="sm" :aria-label="m.actions_switch_locale()" @click="toggleAppLocale">
         <Languages data-icon="inline-start" />
-        {{ locale === 'zh-CN' ? 'EN' : '中文' }}
+        {{ currentLocale === 'zh-CN' ? 'EN' : '中文' }}
       </Button>
     </SafeTooltip>
 
@@ -35,7 +34,7 @@ const onPresetChange = createEnumSetter<ThemePreset>(THEME_PRESET_VALUES, (next)
           variant="ghost"
           size="icon"
           data-test="theme-preset-trigger"
-          :aria-label="t('theme.switchPreset')"
+          :aria-label="m.theme_switch_preset()"
         >
           <Palette />
         </Button>
@@ -43,7 +42,7 @@ const onPresetChange = createEnumSetter<ThemePreset>(THEME_PRESET_VALUES, (next)
       <PopoverContent align="end" class="w-80 p-3">
         <PopoverHeader>
           <PopoverTitle class="text-xs font-medium text-muted-foreground">
-            {{ t('theme.presetLabel') }}
+            {{ m.theme_preset_label() }}
           </PopoverTitle>
         </PopoverHeader>
 
@@ -54,7 +53,7 @@ const onPresetChange = createEnumSetter<ThemePreset>(THEME_PRESET_VALUES, (next)
           variant="outline"
           :spacing="2"
           :model-value="preset"
-          :aria-label="t('theme.presetLabel')"
+          :aria-label="m.theme_preset_label()"
           class="grid w-full grid-cols-2 gap-2"
           @update:model-value="onPresetChange"
         >
@@ -66,19 +65,19 @@ const onPresetChange = createEnumSetter<ThemePreset>(THEME_PRESET_VALUES, (next)
             class="h-auto w-full justify-start gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
           >
             <ThemePresetSwatch :swatches="item.swatches" />
-            <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ item.label() }}</span>
             <Check v-if="preset === item.value" class="shrink-0 text-primary" />
           </ToggleGroupItem>
         </ToggleGroup>
       </PopoverContent>
     </Popover>
 
-    <SafeTooltip :content="isDark ? t('actions.lightMode') : t('actions.darkMode')">
+    <SafeTooltip :content="isDark ? m.actions_light_mode() : m.actions_dark_mode()">
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        :aria-label="isDark ? t('actions.lightMode') : t('actions.darkMode')"
+        :aria-label="isDark ? m.actions_light_mode() : m.actions_dark_mode()"
         @click="toggleTheme"
       >
         <Sun v-if="isDark" />

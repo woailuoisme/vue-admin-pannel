@@ -25,10 +25,10 @@ import { notify } from '@/components/notification'
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import DefaultLayout from '@/layouts/default.vue'
 import { defineResourceMeta } from '@/lib/resource-meta'
-import { i18n } from '@/locales'
 import { caslPlugin, resetAbilityRules, updateAbilityRules } from '@/plugins/casl'
 import { appScrollBehavior, scrollPageTopIfSamePath } from '@/router/scroll'
 import { useAuthStore } from '@/stores/auth'
+import { m } from '@/paraglide/messages'
 
 function createTestRouter() {
   return createRouter({
@@ -90,7 +90,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
         },
       },
       {
-        global: { plugins: [i18n, router] },
+        global: { plugins: [router] },
       },
     )
 
@@ -130,7 +130,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       {
         attachTo: document.body,
         global: {
-          plugins: [i18n, router, [VueQueryPlugin, { queryClient }]],
+          plugins: [router, [VueQueryPlugin, { queryClient }]],
         },
       },
     )
@@ -175,7 +175,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       },
       attachTo: document.body,
       global: {
-        plugins: [i18n, router, caslPlugin],
+        plugins: [router, caslPlugin],
       },
     })
     await flushPromises()
@@ -219,7 +219,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
 
     const wrapper = mount(DefaultLayout, {
       global: {
-        plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin],
+        plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin],
         stubs: {
           TopProgressBar: true,
         },
@@ -296,7 +296,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     const wrapper = mount(DefaultLayout, {
       attachTo: document.body,
       global: {
-        plugins: [i18n, router, [VueQueryPlugin, { queryClient }], caslPlugin],
+        plugins: [router, [VueQueryPlugin, { queryClient }], caslPlugin],
         stubs: { TopProgressBar: true },
       },
     })
@@ -373,7 +373,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       },
       attachTo: document.body,
       global: {
-        plugins: [i18n, router, caslPlugin],
+        plugins: [router, caslPlugin],
       },
     })
     await flushPromises()
@@ -516,7 +516,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
         },
         {
           global: {
-            plugins: [i18n, router],
+            plugins: [router],
             stubs: { AppSidebarUserMenu: true },
           },
         },
@@ -568,7 +568,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
 
     try {
       const wrapper = mount(BackToTop, {
-        global: { plugins: [i18n] },
+        global: { plugins: [] },
       })
       await flushPromises()
       expect(wrapper.find('[data-slot="back-to-top"]').exists()).toBe(false)
@@ -587,7 +587,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       reduceMotion = true
       const reducedWrapper = mount(BackToTop, {
         props: { threshold: 100 },
-        global: { plugins: [i18n] },
+        global: { plugins: [] },
       })
       await flushPromises()
       await reducedWrapper.find('[data-slot="back-to-top"] button').trigger('click')
@@ -615,7 +615,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
         template: '<SidebarProvider><AppTopbar section-title="概览" /></SidebarProvider>',
       },
       {
-        global: { plugins: [i18n, router] },
+        global: { plugins: [router] },
       },
     )
     const header = topbarWrapper.find('header')
@@ -679,7 +679,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       {
         attachTo: document.body,
         global: {
-          plugins: [i18n, router],
+          plugins: [router],
           stubs: { AppSidebarUserMenu: true },
         },
       },
@@ -712,7 +712,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     try {
       const bannerWrapper = mount(NetworkStatusBanner, {
         global: {
-          plugins: [i18n, [VueQueryPlugin, { queryClient }]],
+          plugins: [[VueQueryPlugin, { queryClient }]],
         },
       })
       await flushPromises()
@@ -721,16 +721,14 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       onlineState = false
       window.dispatchEvent(new Event('offline'))
       await flushPromises()
-      expect(bannerWrapper.text()).toContain(i18n.global.t('network.offlineTitle'))
+      expect(bannerWrapper.text()).toContain(m.network_offline_title())
 
       onlineState = true
       window.dispatchEvent(new Event('online'))
       await flushPromises()
-      expect(bannerWrapper.text()).toContain(i18n.global.t('network.restored'))
+      expect(bannerWrapper.text()).toContain(m.network_restored())
 
-      const refreshBtn = bannerWrapper
-        .findAll('button')
-        .find((b) => b.text().includes(i18n.global.t('network.refreshNow')))
+      const refreshBtn = bannerWrapper.findAll('button').find((b) => b.text().includes(m.network_refresh_now()))
       expect(refreshBtn).toBeTruthy()
       await refreshBtn!.trigger('click')
       await flushPromises()
@@ -782,7 +780,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       },
       attachTo: document.body,
       global: {
-        plugins: [i18n, router, caslPlugin],
+        plugins: [router, caslPlugin],
       },
     })
     await flushPromises()
@@ -821,9 +819,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     const emptyRoot = document.body.querySelector('[data-slot="command-empty"]')
     expect(emptyRoot).toBeTruthy()
     expect(emptyRoot?.getAttribute('data-slot')).toBe('command-empty')
-    expect(emptyRoot?.querySelector('[data-slot="empty-title"]')?.textContent).toContain(
-      i18n.global.t('nav.commandEmpty'),
-    )
+    expect(emptyRoot?.querySelector('[data-slot="empty-title"]')?.textContent).toContain(m.nav_command_empty())
 
     await wrapper.setProps({ open: false })
     await flushPromises()
@@ -885,7 +881,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       },
     }
     const navWrapper = mount(NavProbe, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     expect(nav.breadcrumbs.value.map((b) => b.title)).toEqual(['订单管理'])
     expect(nav.activeSectionTitle.value).toBe('订单管理')
@@ -924,7 +920,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
       {
         attachTo: document.body,
         global: {
-          plugins: [i18n, router, [VueQueryPlugin, { queryClient: new QueryClient() }]],
+          plugins: [router, [VueQueryPlugin, { queryClient: new QueryClient() }]],
         },
       },
     )
@@ -951,7 +947,7 @@ describe('Modular layout shell (src/components/layout + default.vue)', () => {
     }
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 

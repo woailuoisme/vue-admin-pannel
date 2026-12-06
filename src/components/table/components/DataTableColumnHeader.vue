@@ -12,7 +12,6 @@ import {
   PinOff,
   RotateCcw,
 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { SafeTooltip } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,13 +26,13 @@ import { cn } from 'cn'
 import type { AdminTableFeatures } from '../features'
 import { useDataTableContext } from '../context'
 import type { TableColumnMeta } from '../types'
+import { m } from '@/paraglide/messages'
 
 const { header } = defineProps<{
   header: Header<AdminTableFeatures, Record<string, unknown>, unknown>
 }>()
 
 const ctx = useDataTableContext()
-const { t } = useI18n()
 
 const column = computed(() => header.column)
 const meta = computed(() => column.value.columnDef.meta as TableColumnMeta | undefined)
@@ -80,13 +79,13 @@ const headerAlignClass = computed(() => {
 
     <SafeTooltip
       v-if="isActionsCol && canPin"
-      :content="isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')"
+      :content="isPinned === 'end' ? m.table_header_menu_unpin() : m.table_header_menu_pin_right()"
     >
       <Button
         type="button"
         variant="ghost"
         size="icon-xs"
-        :aria-label="isPinned === 'end' ? t('table.headerMenu.unpin') : t('table.headerMenu.pinRight')"
+        :aria-label="isPinned === 'end' ? m.table_header_menu_unpin() : m.table_header_menu_pin_right()"
         :class="
           cn(
             'transition-opacity',
@@ -118,7 +117,7 @@ const headerAlignClass = computed(() => {
           variant="ghost"
           size="icon-xs"
           class="opacity-0 transition-opacity group-hover/head:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-          :aria-label="t('table.headerMenu.trigger')"
+          :aria-label="m.table_header_menu_trigger()"
         >
           <EllipsisVertical />
         </Button>
@@ -127,15 +126,15 @@ const headerAlignClass = computed(() => {
         <DropdownMenuGroup v-if="canSort">
           <DropdownMenuItem @click="column.toggleSorting(false)">
             <ArrowUp />
-            <span>{{ t('table.headerMenu.sortAsc') }}</span>
+            <span>{{ m.table_header_menu_sort_asc() }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem @click="column.toggleSorting(true)">
             <ArrowDown />
-            <span>{{ t('table.headerMenu.sortDesc') }}</span>
+            <span>{{ m.table_header_menu_sort_desc() }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem v-if="sorted" @click="column.clearSorting()">
             <RotateCcw />
-            <span>{{ t('table.headerMenu.clearSort') }}</span>
+            <span>{{ m.table_header_menu_clear_sort() }}</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
 
@@ -144,11 +143,11 @@ const headerAlignClass = computed(() => {
         <DropdownMenuGroup v-if="canPin">
           <DropdownMenuItem v-if="isPinned !== 'end'" @click="column.pin('end')">
             <Pin />
-            <span>{{ t('table.headerMenu.pinRight') }}</span>
+            <span>{{ m.table_header_menu_pin_right() }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem v-if="isPinned" @click="column.pin(false)">
             <PinOff />
-            <span>{{ t('table.headerMenu.unpin') }}</span>
+            <span>{{ m.table_header_menu_unpin() }}</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
 
@@ -157,11 +156,11 @@ const headerAlignClass = computed(() => {
         <DropdownMenuGroup v-if="canHide || hasCustomSize">
           <DropdownMenuItem v-if="hasCustomSize" @click="column.resetSize()">
             <RotateCcw />
-            <span>{{ t('table.headerMenu.resetWidth') }}</span>
+            <span>{{ m.table_header_menu_reset_width() }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem v-if="canHide" @click="column.toggleVisibility(false)">
             <EyeOff />
-            <span>{{ t('table.headerMenu.hideColumn') }}</span>
+            <span>{{ m.table_header_menu_hide_column() }}</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
@@ -172,7 +171,7 @@ const headerAlignClass = computed(() => {
     v-if="canResize"
     role="separator"
     aria-orientation="vertical"
-    :aria-label="t('table.headerMenu.resizeHint')"
+    :aria-label="m.table_header_menu_resize_hint()"
     :class="
       cn(
         'absolute top-0 right-0 h-full w-1.5 cursor-col-resize select-none touch-none opacity-0 transition-opacity hover:bg-primary/60 hover:opacity-100 group-hover/head:opacity-60',

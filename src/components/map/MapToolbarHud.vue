@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { Layers, LocateFixed, Palette, Ruler, Search, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from 'cn'
 import { createEnumSetter } from '@/lib/reactive'
+import { m } from '@/paraglide/messages'
 import type { LngLatTuple, MapLayerToggleItem, MapThemePreset } from './types'
 import { tryUseMapContext } from './useMapContext'
 
@@ -45,11 +45,17 @@ const emit = defineEmits<{
   presetChange: [preset: MapThemePreset]
 }>()
 
-const { t } = useI18n()
 const layerSwitchPrefix = useId()
 const mapContext = tryUseMapContext()
 
 const THEME_PRESETS: readonly MapThemePreset[] = ['auto', 'positron', 'dark-matter', 'voyager', 'osm-raster']
+const PRESET_LABELS: Record<MapThemePreset, () => string> = {
+  auto: () => m.map_presets_auto(),
+  positron: () => m.map_presets_positron(),
+  'dark-matter': () => m.map_presets_dark_matter(),
+  voyager: () => m.map_presets_voyager(),
+  'osm-raster': () => m.map_presets_osm_raster(),
+}
 
 const currentPreset = computed(() => mapContext?.activePreset.value ?? 'auto')
 const isMeasuring = computed(() => mapContext?.measuring.value ?? false)
@@ -85,44 +91,44 @@ function handleFitClick() {
       </InputGroupAddon>
       <InputGroupInput
         :model-value="search"
-        :placeholder="searchPlaceholder ?? t('map.searchPlaceholder')"
+        :placeholder="searchPlaceholder ?? m.map_search_placeholder()"
         class="h-8 text-xs"
         @update:model-value="(val: string | number) => (search = String(val))"
       />
       <InputGroupAddon v-if="search" align="inline-end">
-        <InputGroupButton size="icon-xs" :aria-label="t('map.clear')" @click="search = ''">
+        <InputGroupButton size="icon-xs" :aria-label="m.map_clear()" @click="search = ''">
           <X />
         </InputGroupButton>
       </InputGroupAddon>
     </InputGroup>
 
     <!-- 一键拟合视野 -->
-    <SafeTooltip v-if="showFitBounds" :content="t('map.fitBounds')">
+    <SafeTooltip v-if="showFitBounds" :content="m.map_fit_bounds()">
       <Button
         type="button"
         size="sm"
         variant="ghost"
         class="px-2 text-xs"
-        :aria-label="t('map.fitBounds')"
+        :aria-label="m.map_fit_bounds()"
         @click="handleFitClick"
       >
         <LocateFixed data-icon="inline-start" />
-        <span class="hidden @[520px]:inline">{{ t('map.fitBounds') }}</span>
+        <span class="hidden @[520px]:inline">{{ m.map_fit_bounds() }}</span>
       </Button>
     </SafeTooltip>
 
     <!-- 交互测距 -->
-    <SafeTooltip v-if="showMeasure && mapContext" :content="t('map.measure')">
+    <SafeTooltip v-if="showMeasure && mapContext" :content="m.map_measure()">
       <Button
         type="button"
         size="sm"
         :variant="isMeasuring ? 'secondary' : 'ghost'"
         class="px-2 text-xs"
-        :aria-label="t('map.measure')"
+        :aria-label="m.map_measure()"
         @click="mapContext.toggleMeasure()"
       >
         <Ruler data-icon="inline-start" />
-        <span class="hidden @[600px]:inline">{{ t('map.measure') }}</span>
+        <span class="hidden @[600px]:inline">{{ m.map_measure() }}</span>
       </Button>
     </SafeTooltip>
 
@@ -131,7 +137,7 @@ function handleFitClick() {
       <PopoverTrigger as-child>
         <Button type="button" size="sm" variant="ghost" class="px-2 text-xs">
           <Layers data-icon="inline-start" />
-          <span class="hidden @[560px]:inline">{{ t('map.layers') }}</span>
+          <span class="hidden @[560px]:inline">{{ m.map_layers() }}</span>
           <Badge variant="secondary">
             {{ visibleLayerCount }}
           </Badge>
@@ -139,7 +145,7 @@ function handleFitClick() {
       </PopoverTrigger>
       <PopoverContent align="end" class="w-56 p-3">
         <div class="flex flex-col gap-2.5">
-          <p class="text-xs font-semibold text-muted-foreground">{{ t('map.layerControl') }}</p>
+          <p class="text-xs font-semibold text-muted-foreground">{{ m.map_layer_control() }}</p>
           <Field
             v-for="layer in layers"
             :key="layer.id"
@@ -175,13 +181,13 @@ function handleFitClick() {
       <PopoverTrigger as-child>
         <Button type="button" size="sm" variant="ghost" class="px-2 text-xs">
           <Palette data-icon="inline-start" />
-          <span class="hidden @[640px]:inline">{{ t(`map.presets.${currentPreset}`) }}</span>
+          <span class="hidden @[640px]:inline">{{ PRESET_LABELS[currentPreset]() }}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" class="w-44 p-1.5">
         <div class="flex flex-col gap-1">
           <p class="px-2 py-1 text-xs font-medium text-muted-foreground">
-            {{ t('map.basemapStyle') }}
+            {{ m.map_basemap_style() }}
           </p>
           <ToggleGroup
             type="single"
@@ -196,7 +202,7 @@ function handleFitClick() {
               :value="preset"
               class="w-full justify-start px-2 text-xs font-normal"
             >
-              {{ t(`map.presets.${preset}`) }}
+              {{ PRESET_LABELS[preset]() }}
             </ToggleGroupItem>
           </ToggleGroup>
         </div>

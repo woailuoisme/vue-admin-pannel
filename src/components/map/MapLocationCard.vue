@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Check, Copy, ExternalLink, MapPin } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { SafeTooltip } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +11,7 @@ import { buildMapExternalNavUrl, formatLngLat } from './geo'
 import MapCanvas from './MapCanvas.vue'
 import MapRichMarker from './MapRichMarker.vue'
 import type { LngLatTuple, MapTone } from './types'
+import { m } from '@/paraglide/messages'
 
 export interface MapLocationCardProps {
   title: string
@@ -37,12 +37,11 @@ const {
   class: className = undefined,
 } = defineProps<MapLocationCardProps>()
 
-const { t } = useI18n()
 const { copyText, copied } = useCopyWithToast()
 const externalNavUrl = computed(() => buildMapExternalNavUrl(coordinates, zoom))
 
 function copyCoords() {
-  void copyText(formatLngLat(coordinates, 6), t('map.copiedCoords'))
+  void copyText(formatLngLat(coordinates, 6), m.map_copied_coords())
 }
 </script>
 
@@ -61,14 +60,14 @@ function copyCoords() {
       </CardDescription>
 
       <CardAction class="flex items-center gap-1">
-        <SafeTooltip :content="t('map.copyCoords')">
-          <Button type="button" size="icon-xs" variant="ghost" :aria-label="t('map.copyCoords')" @click="copyCoords">
+        <SafeTooltip :content="m.map_copy_coords()">
+          <Button type="button" size="icon-xs" variant="ghost" :aria-label="m.map_copy_coords()" @click="copyCoords">
             <Check v-if="copied" class="text-chart-2" />
             <Copy v-else />
           </Button>
         </SafeTooltip>
-        <SafeTooltip :content="t('map.openExternal')">
-          <Button size="icon-xs" variant="ghost" :aria-label="t('map.openExternal')" as-child>
+        <SafeTooltip :content="m.map_open_external()">
+          <Button size="icon-xs" variant="ghost" :aria-label="m.map_open_external()" as-child>
             <a :href="externalNavUrl" target="_blank" rel="noopener noreferrer">
               <ExternalLink />
             </a>

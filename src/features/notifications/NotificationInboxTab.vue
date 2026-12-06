@@ -2,7 +2,6 @@
 import { computed, onScopeDispose, shallowRef, useId, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { BellOff, Check, CheckCheck, Search, Trash2, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ConfirmDialog, EmptyState } from '@/components/feedback'
 import { NotificationItem, useNotificationCenter, type NotificationStatus } from '@/components/notification'
 import { Button } from '@/components/ui/button'
@@ -13,11 +12,11 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { createEnumSetter } from '@/lib/reactive'
+import { m } from '@/paraglide/messages'
 
 type ReadFilter = 'all' | 'unread'
 type StatusFilter = 'all' | NotificationStatus
 
-const { t } = useI18n()
 const selectAllId = useId()
 const {
   notifications,
@@ -48,11 +47,11 @@ const searchDebouncer = useDebouncer(
 onScopeDispose(() => searchDebouncer.cancel())
 
 const statusOptions = computed<readonly { value: StatusFilter; label: string }[]>(() => [
-  { value: 'all', label: t('notificationsPage.statusAll') },
-  { value: 'info', label: t('notificationsPage.statusInfo') },
-  { value: 'success', label: t('notificationsPage.statusSuccess') },
-  { value: 'warning', label: t('notificationsPage.statusWarning') },
-  { value: 'danger', label: t('notificationsPage.statusDanger') },
+  { value: 'all', label: m.notifications_page_status_all() },
+  { value: 'info', label: m.notifications_page_status_info() },
+  { value: 'success', label: m.notifications_page_status_success() },
+  { value: 'warning', label: m.notifications_page_status_warning() },
+  { value: 'danger', label: m.notifications_page_status_danger() },
 ])
 
 const filteredItems = computed(() => {
@@ -174,11 +173,11 @@ function confirmClearAll() {
           </InputGroupAddon>
           <InputGroupInput
             :model-value="rawSearch"
-            :placeholder="t('notificationsPage.searchPlaceholder')"
+            :placeholder="m.notifications_page_search_placeholder()"
             @update:model-value="onSearchInput"
           />
           <InputGroupAddon v-if="rawSearch" align="inline-end">
-            <InputGroupButton size="icon-xs" :aria-label="t('notificationsPage.clearSearch')" @click="clearSearch">
+            <InputGroupButton size="icon-xs" :aria-label="m.notifications_page_clear_search()" @click="clearSearch">
               <X />
             </InputGroupButton>
           </InputGroupAddon>
@@ -193,17 +192,17 @@ function confirmClearAll() {
             @update:model-value="onReadFilterChange"
           >
             <ToggleGroupItem value="all">
-              {{ t('notificationsPage.filterAll') }}
+              {{ m.notifications_page_filter_all() }}
             </ToggleGroupItem>
             <ToggleGroupItem value="unread">
-              {{ t('notificationsPage.filterUnread') }}
+              {{ m.notifications_page_filter_unread() }}
               <span v-if="unreadCount > 0" class="text-xs text-muted-foreground"> ({{ unreadCount }}) </span>
             </ToggleGroupItem>
           </ToggleGroup>
 
           <Button type="button" variant="outline" size="sm" :disabled="unreadCount === 0" @click="markAllAsRead">
             <CheckCheck data-icon="inline-start" />
-            {{ t('notification.markAllRead') }}
+            {{ m.notification_mark_all_read() }}
           </Button>
 
           <Button
@@ -214,7 +213,7 @@ function confirmClearAll() {
             @click="clearConfirmOpen = true"
           >
             <Trash2 data-icon="inline-start" />
-            {{ t('notification.clearAll') }}
+            {{ m.notification_clear_all() }}
           </Button>
         </div>
       </div>
@@ -239,29 +238,29 @@ function confirmClearAll() {
             <Checkbox
               :id="selectAllId"
               :model-value="selectAllState"
-              :aria-label="t('notificationsPage.selectAll')"
+              :aria-label="m.notifications_page_select_all()"
               @update:model-value="(val) => toggleSelectAll(Boolean(val))"
             />
             <FieldLabel :for="selectAllId" class="cursor-pointer text-xs font-normal text-muted-foreground">
-              {{ t('notificationsPage.selectAll') }}
+              {{ m.notifications_page_select_all() }}
             </FieldLabel>
           </Field>
 
           <template v-if="selectedIds.size > 0">
             <Separator orientation="vertical" class="h-4" />
             <span class="text-xs font-medium text-muted-foreground">
-              {{ t('notificationsPage.selectedCount', { count: selectedIds.size }) }}
+              {{ m.notifications_page_selected_count({ count: selectedIds.size }) }}
             </span>
             <Button type="button" variant="outline" size="sm" @click="handleBulkMarkRead">
               <Check data-icon="inline-start" />
-              {{ t('notificationsPage.bulkMarkRead') }}
+              {{ m.notifications_page_bulk_mark_read() }}
             </Button>
             <Button type="button" variant="destructive" size="sm" @click="handleBulkDelete">
               <Trash2 data-icon="inline-start" />
-              {{ t('notificationsPage.bulkDelete') }}
+              {{ m.notifications_page_bulk_delete() }}
             </Button>
             <Button type="button" variant="ghost" size="sm" @click="selectedIds = new Set()">
-              {{ t('notificationsPage.clearSelection') }}
+              {{ m.notifications_page_clear_selection() }}
             </Button>
           </template>
         </div>
@@ -281,7 +280,7 @@ function confirmClearAll() {
           <template #leading>
             <Checkbox
               :model-value="selectedIds.has(item.id)"
-              :aria-label="t('notificationsPage.selectItem')"
+              :aria-label="m.notifications_page_select_item()"
               class="mt-0.5 shrink-0"
               @update:model-value="(val) => toggleSelect(item.id, Boolean(val))"
             />
@@ -294,23 +293,23 @@ function confirmClearAll() {
         :icon="BellOff"
         :title="
           hasActiveFilters
-            ? t('notificationsPage.filteredEmptyTitle')
+            ? m.notifications_page_filtered_empty_title()
             : readFilter === 'unread'
-              ? t('notification.emptyUnreadTitle')
-              : t('notification.emptyAllTitle')
+              ? m.notification_empty_unread_title()
+              : m.notification_empty_all_title()
         "
         :description="
           hasActiveFilters
-            ? t('notificationsPage.filteredEmptyDesc')
+            ? m.notifications_page_filtered_empty_desc()
             : readFilter === 'unread'
-              ? t('notification.emptyUnreadDesc')
-              : t('notification.emptyAllDesc')
+              ? m.notification_empty_unread_desc()
+              : m.notification_empty_all_desc()
         "
         class="border-0 py-16"
       >
         <template v-if="hasActiveFilters" #actions>
           <Button type="button" variant="outline" size="sm" @click="resetFilters">
-            {{ t('notificationsPage.resetFilters') }}
+            {{ m.notifications_page_reset_filters() }}
           </Button>
         </template>
       </EmptyState>
@@ -319,9 +318,9 @@ function confirmClearAll() {
 
   <ConfirmDialog
     v-model:open="clearConfirmOpen"
-    :title="t('notificationsPage.clearConfirmTitle')"
-    :description="t('notificationsPage.clearConfirmDescription')"
-    :confirm-label="t('notificationsPage.clearConfirmAction')"
+    :title="m.notifications_page_clear_confirm_title()"
+    :description="m.notifications_page_clear_confirm_description()"
+    :confirm-label="m.notifications_page_clear_confirm_action()"
     variant="destructive"
     @confirm="confirmClearAll"
   />

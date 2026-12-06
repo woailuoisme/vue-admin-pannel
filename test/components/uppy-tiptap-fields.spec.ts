@@ -9,11 +9,12 @@ import { FileUploadField, MarkdownField, RichEditorField, type UploadedFileItem 
 import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
 import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
 import FormRichEditorField from '@/components/form/fields/FormRichEditorField.vue'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
 import { registerHttpAuthHandlers } from '@/lib/http'
 import { uploadFileWithUppy } from '@/lib/upload'
 import { handlers } from '@/mocks/handlers'
 import { MAX_MOCK_UPLOAD_BYTES } from '@/mocks/handlers/uploads'
+import { m } from '@/paraglide/messages'
 
 const server = setupServer(...handlers)
 
@@ -21,13 +22,13 @@ function setInputFiles(input: HTMLInputElement, files: File[]) {
   Object.defineProperty(input, 'files', { value: files, configurable: true })
 }
 
-async function clickTableMenuItem(trigger: ReturnType<ReturnType<typeof mount>['find']>, labelKey: string) {
+async function clickTableMenuItem(trigger: ReturnType<ReturnType<typeof mount>['find']>, label: string) {
   if (trigger.attributes('aria-expanded') !== 'true') {
     await trigger.trigger('click')
     await flushPromises()
   }
   const item = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((el) =>
-    el.textContent?.includes(i18n.global.t(labelKey)),
+    el.textContent?.includes(label),
   ) as HTMLElement | undefined
   expect(item).toBeDefined()
   item!.click()
@@ -41,7 +42,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
   afterEach(() => {
     server.resetHandlers()
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
     document.body.innerHTML = ''
     vi.restoreAllMocks()
   })
@@ -76,7 +77,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
           .toConfig(),
         'onUpdate:modelValue': spy,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
@@ -91,7 +92,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     setInputFiles(input.element as HTMLInputElement, [oversizedExe])
     await input.trigger('change')
     await flushPromises()
-    expect(wrapper.text()).toContain(i18n.global.t('form.fileTypeNotAllowed', { accept: 'image/*,.pdf' }))
+    expect(wrapper.text()).toContain(m.form_file_type_not_allowed({ accept: 'image/*,.pdf' }))
 
     // Batch upload 2 valid files simultaneously -> both preserved in emitted array
     const imgOne = new File(['png-1'], 'hero-1.png', { type: 'image/png' })
@@ -110,24 +111,24 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
     await wrapper.setProps({ modelValue: uploadedItems })
     await flushPromises()
-    expect(wrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)).toHaveLength(3)
+    expect(wrapper.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)).toHaveLength(3)
 
     // Dropping extra file when at maxFiles is rejected
     const extraPdf = new File(['pdf'], 'extra.pdf', { type: 'application/pdf' })
     setInputFiles(input.element as HTMLInputElement, [extraPdf])
     await input.trigger('change')
     await flushPromises()
-    expect(wrapper.text()).toContain(i18n.global.t('form.maxFilesExceeded', { count: 3 }))
+    expect(wrapper.text()).toContain(m.form_max_files_exceeded({ count: 3 }))
 
     // Reorder second file up
-    const moveUpButtons = wrapper.findAll(`button[aria-label="${i18n.global.t('table.moveUp')}"]`)
+    const moveUpButtons = wrapper.findAll(`button[aria-label="${m.table_move_up()}"]`)
     await moveUpButtons[1]!.trigger('click')
     const reordered = spy.mock.calls.at(-1)?.[0] as UploadedFileItem[]
     expect(reordered[0]?.name).toBe('hero-1.png')
 
     // Delete first file
     await wrapper.setProps({ modelValue: reordered })
-    const deleteButtons = wrapper.findAll(`button[aria-label="${i18n.global.t('actions.delete')}"]`)
+    const deleteButtons = wrapper.findAll(`button[aria-label="${m.actions_delete()}"]`)
     await deleteButtons[0]!.trigger('click')
     expect(spy.mock.calls.at(-1)?.[0] as UploadedFileItem[]).toHaveLength(2)
 
@@ -136,7 +137,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       disabled: true,
       modelValue: spy.mock.calls.at(-1)?.[0] as UploadedFileItem[],
     })
-    const lockedHandles = wrapper.findAll(`button[aria-label="${i18n.global.t('form.dragToReorder')}"]`)
+    const lockedHandles = wrapper.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)
     expect(lockedHandles).toHaveLength(2)
     for (const handleBtn of lockedHandles) {
       expect(handleBtn.attributes('disabled')).toBeDefined()
@@ -182,7 +183,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
           config: FileUploadField.make('doc').label('Doc').valueMode('url').toConfig(),
           'onUpdate:modelValue': spy,
         },
-        global: { plugins: [i18n] },
+        global: { plugins: [] },
       })
 
       const input = wrapper.find('input[type="file"]')
@@ -194,7 +195,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
       await vi.waitFor(() => {
         expect(wrapper.text()).toContain('Rejected by virus scan')
-        expect(wrapper.find(`button[aria-label="${i18n.global.t('form.uploadRetry')}"]`).exists()).toBe(true)
+        expect(wrapper.find(`button[aria-label="${m.form_upload_retry()}"]`).exists()).toBe(true)
       })
 
       // Replacing errored single file directly should succeed without blocking & clear prior error
@@ -212,9 +213,9 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       setInputFiles(input.element as HTMLInputElement, [firstFile])
       await input.trigger('change')
       await vi.waitFor(() => {
-        expect(wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).exists()).toBe(true)
+        expect(wrapper.find(`button[aria-label="${m.actions_cancel()}"]`).exists()).toBe(true)
       })
-      await wrapper.find(`button[aria-label="${i18n.global.t('actions.cancel')}"]`).trigger('click')
+      await wrapper.find(`button[aria-label="${m.actions_cancel()}"]`).trigger('click')
       await nextTick()
       expect(wrapper.text()).not.toContain('Rejected by virus scan')
 
@@ -245,7 +246,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
           .toConfig(),
         'onUpdate:modelValue': spy,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     const input = wrapper.find('input[type="file"]')
@@ -255,7 +256,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     await flushPromises()
 
     expect(spy).not.toHaveBeenCalled()
-    const startBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('form.uploadStart')))
+    const startBtn = wrapper.findAll('button').find((b) => b.text().includes(m.form_upload_start()))
     expect(startBtn?.exists()).toBe(true)
 
     await startBtn!.trigger('click')
@@ -266,7 +267,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
     // Disabled guard prevents removal & hides error noise
     await wrapper.setProps({ disabled: true, modelValue: spy.mock.calls[0]?.[0] })
-    const deleteBtn = wrapper.find(`button[aria-label="${i18n.global.t('actions.delete')}"]`)
+    const deleteBtn = wrapper.find(`button[aria-label="${m.actions_delete()}"]`)
     expect(deleteBtn.attributes('disabled')).toBeDefined()
 
     wrapper.unmount()
@@ -336,7 +337,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
         config: FileUploadField.make('logo').label('Logo').valueMode('url').onUpload(onUpload).toConfig(),
         'onUpdate:modelValue': spy,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     const input = wrapper.find('input[type="file"]')
@@ -374,7 +375,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
         config: configRef.value,
         'onUpdate:modelValue': htmlSpy,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
@@ -390,7 +391,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     expect(wrapper.text()).toContain('12 / 500')
 
     // Bold toggle updates reactive toolbar state
-    const boldBtn = wrapper.find(`button[aria-label="${i18n.global.t('form.editorBold')}"]`)
+    const boldBtn = wrapper.find(`button[aria-label="${m.form_editor_bold()}"]`)
     await boldBtn.trigger('click')
     await vi.waitFor(() => {
       expect(boldBtn.attributes('aria-pressed')).toBe('true')
@@ -414,25 +415,25 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     expect(wrapper.find('.tiptap img').exists()).toBe(true)
 
     // TableKit commands (insert / addColumnAfter / addRowAfter / deleteColumn / deleteRow / deleteTable)
-    const tableTrigger = wrapper.find(`button[aria-label="${i18n.global.t('form.editorTable')}"]`)
-    await clickTableMenuItem(tableTrigger, 'form.editorInsertTable')
+    const tableTrigger = wrapper.find(`button[aria-label="${m.form_editor_table()}"]`)
+    await clickTableMenuItem(tableTrigger, m.form_editor_insert_table())
     expect(wrapper.find('.tiptap table').exists()).toBe(true)
     expect(wrapper.findAll('.tiptap table tr')).toHaveLength(3)
     expect(wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td')).toHaveLength(3)
 
-    await clickTableMenuItem(tableTrigger, 'form.editorAddRow')
+    await clickTableMenuItem(tableTrigger, m.form_editor_add_row())
     expect(wrapper.findAll('.tiptap table tr')).toHaveLength(4)
 
-    await clickTableMenuItem(tableTrigger, 'form.editorDeleteRow')
+    await clickTableMenuItem(tableTrigger, m.form_editor_delete_row())
     expect(wrapper.findAll('.tiptap table tr')).toHaveLength(3)
 
-    await clickTableMenuItem(tableTrigger, 'form.editorAddColumn')
+    await clickTableMenuItem(tableTrigger, m.form_editor_add_column())
     expect(wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td')).toHaveLength(4)
 
-    await clickTableMenuItem(tableTrigger, 'form.editorDeleteColumn')
+    await clickTableMenuItem(tableTrigger, m.form_editor_delete_column())
     expect(wrapper.findAll('.tiptap table tr:first-child th, .tiptap table tr:first-child td')).toHaveLength(3)
 
-    await clickTableMenuItem(tableTrigger, 'form.editorDeleteTable')
+    await clickTableMenuItem(tableTrigger, m.form_editor_delete_table())
     expect(wrapper.find('.tiptap table').exists()).toBe(false)
 
     // FileHandler paste image triggers uploadFileWithUppy and inserts image
@@ -466,12 +467,10 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     })
 
     // LinkPopover validation rejects javascript: & scheme-less bare domains, accepts https://
-    await wrapper.find(`button[aria-label="${i18n.global.t('form.editorLink')}"]`).trigger('click')
+    await wrapper.find(`button[aria-label="${m.form_editor_link()}"]`).trigger('click')
     await flushPromises()
     await nextTick()
-    const linkInput = document.body.querySelector(
-      `input[aria-label="${i18n.global.t('form.editorLink')}"]`,
-    ) as HTMLInputElement
+    const linkInput = document.body.querySelector(`input[aria-label="${m.form_editor_link()}"]`) as HTMLInputElement
     expect(linkInput).not.toBeNull()
     linkInput.value = 'javascript:alert(1)'
     linkInput.dispatchEvent(new Event('input'))
@@ -479,7 +478,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     linkInput.form?.dispatchEvent(new Event('submit', { cancelable: true }))
     await nextTick()
     expect(linkInput.getAttribute('aria-invalid')).toBe('true')
-    expect(document.body.textContent).toContain(i18n.global.t('form.editorLinkInvalid'))
+    expect(document.body.textContent).toContain(m.form_editor_link_invalid())
 
     linkInput.value = 'example.com/guide'
     linkInput.dispatchEvent(new Event('input'))
@@ -493,7 +492,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     await nextTick()
     linkInput.form?.dispatchEvent(new Event('submit', { cancelable: true }))
     await nextTick()
-    expect(document.body.textContent).not.toContain(i18n.global.t('form.editorLinkInvalid'))
+    expect(document.body.textContent).not.toContain(m.form_editor_link_invalid())
 
     // Disabled mode blocks image upload input & makes editor non-editable
     await wrapper.setProps({ disabled: true })
@@ -513,12 +512,12 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
         modelValue: '<table><tr><th>H</th></tr><tr><td>C</td></tr></table>',
         config: RichEditorField.make('plainRich').label('Plain Rich').enableTables(false).toConfig(),
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
     await nextTick()
 
-    expect(wrapper.find(`button[aria-label="${i18n.global.t('form.editorTable')}"]`).exists()).toBe(false)
+    expect(wrapper.find(`button[aria-label="${m.form_editor_table()}"]`).exists()).toBe(false)
     expect(wrapper.find('.tiptap table').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -546,7 +545,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
         config: MarkdownField.make('notes').label('Notes').maxLength(30).toConfig(),
         'onUpdate:modelValue': mdSpy,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
@@ -560,7 +559,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     expect(wrapper.find('.tiptap img').exists()).toBe(false)
 
     // Switch to split mode -> external over-limit content still syncs into WYSIWYG without silent drop
-    await wrapper.find(`button[aria-label="${i18n.global.t('form.editorSplit')}"]`).trigger('click')
+    await wrapper.find(`button[aria-label="${m.form_editor_split()}"]`).trigger('click')
     await nextTick()
 
     const longUpdate = '## Long External Heading Over Thirty Characters Now'

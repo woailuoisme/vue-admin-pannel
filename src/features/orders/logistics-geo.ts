@@ -1,14 +1,12 @@
 import type { LngLatTuple, MapLocationPreset, MapTone } from '@/components/map'
-import { i18n } from '@/locales'
-
-export type TranslateFn = (key: string) => string
+import { m } from '@/paraglide/messages'
 import type { OrderDetail, OrderStatus } from './api'
 
 export interface HubGeoConfig {
   id: string
-  labelKey: string
-  regionKey: string
-  addressKey: string
+  getLabel: () => string
+  getRegion: () => string
+  getAddress: () => string
   coordinates: LngLatTuple
   orderCount: number
   tone: MapTone
@@ -23,66 +21,66 @@ export interface ResolvedHubGeo extends HubGeoConfig {
 export const FULFILLMENT_HUBS: readonly HubGeoConfig[] = [
   {
     id: 'hub-shanghai',
-    labelKey: 'hubs.shanghai.label',
-    regionKey: 'hubs.shanghai.region',
-    addressKey: 'hubs.shanghai.address',
+    getLabel: () => m.hubs_shanghai_label(),
+    getRegion: () => m.hubs_shanghai_region(),
+    getAddress: () => m.hubs_shanghai_address(),
     coordinates: [121.1642, 31.2981],
     orderCount: 142,
     tone: 'success',
   },
   {
     id: 'hub-beijing',
-    labelKey: 'hubs.beijing.label',
-    regionKey: 'hubs.beijing.region',
-    addressKey: 'hubs.beijing.address',
+    getLabel: () => m.hubs_beijing_label(),
+    getRegion: () => m.hubs_beijing_region(),
+    getAddress: () => m.hubs_beijing_address(),
     coordinates: [116.5128, 39.7962],
     orderCount: 98,
     tone: 'primary',
   },
   {
     id: 'hub-guangzhou',
-    labelKey: 'hubs.guangzhou.label',
-    regionKey: 'hubs.guangzhou.region',
-    addressKey: 'hubs.guangzhou.address',
+    getLabel: () => m.hubs_guangzhou_label(),
+    getRegion: () => m.hubs_guangzhou_region(),
+    getAddress: () => m.hubs_guangzhou_address(),
     coordinates: [113.6634, 22.6813],
     orderCount: 116,
     tone: 'success',
   },
   {
     id: 'hub-chengdu',
-    labelKey: 'hubs.chengdu.label',
-    regionKey: 'hubs.chengdu.region',
-    addressKey: 'hubs.chengdu.address',
+    getLabel: () => m.hubs_chengdu_label(),
+    getRegion: () => m.hubs_chengdu_region(),
+    getAddress: () => m.hubs_chengdu_address(),
     coordinates: [103.9472, 30.5784],
     orderCount: 64,
     tone: 'warning',
   },
   {
     id: 'hub-wuhan',
-    labelKey: 'hubs.wuhan.label',
-    regionKey: 'hubs.wuhan.region',
-    addressKey: 'hubs.wuhan.address',
+    getLabel: () => m.hubs_wuhan_label(),
+    getRegion: () => m.hubs_wuhan_region(),
+    getAddress: () => m.hubs_wuhan_address(),
     coordinates: [114.1369, 30.6194],
     orderCount: 83,
     tone: 'primary',
   },
   {
     id: 'hub-xian',
-    labelKey: 'hubs.xian.label',
-    regionKey: 'hubs.xian.region',
-    addressKey: 'hubs.xian.address',
+    getLabel: () => m.hubs_xian_label(),
+    getRegion: () => m.hubs_xian_region(),
+    getAddress: () => m.hubs_xian_address(),
     coordinates: [109.0485, 34.3657],
     orderCount: 41,
     tone: 'neutral',
   },
 ]
 
-export function resolveHubGeo(hub: HubGeoConfig, translate: TranslateFn = (key) => i18n.global.t(key)): ResolvedHubGeo {
+export function resolveHubGeo(hub: HubGeoConfig): ResolvedHubGeo {
   return {
     ...hub,
-    label: translate(hub.labelKey),
-    region: translate(hub.regionKey),
-    address: translate(hub.addressKey),
+    label: hub.getLabel(),
+    region: hub.getRegion(),
+    address: hub.getAddress(),
   }
 }
 
@@ -97,9 +95,9 @@ const CITY_MATCHERS: readonly { keywords: string[]; coordinates: LngLatTuple }[]
   { keywords: ['南京', 'nanjing', '鼓楼'], coordinates: [118.7969, 32.0603] },
 ]
 
-export function getLocationPresets(translate: TranslateFn = (key) => i18n.global.t(key)): readonly MapLocationPreset[] {
+export function getLocationPresets(): readonly MapLocationPreset[] {
   return FULFILLMENT_HUBS.map((hub) => {
-    const resolved = resolveHubGeo(hub, translate)
+    const resolved = resolveHubGeo(hub)
     return {
       id: resolved.id,
       label: resolved.label,
@@ -126,10 +124,7 @@ const STATUS_PROGRESS: Record<OrderStatus, number> = {
 }
 
 /** 根据订单收货地址及状态生成确定性仓库与履约路径 */
-export function resolveOrderLogisticsTrace(
-  order: OrderDetail,
-  translate: TranslateFn = (key) => i18n.global.t(key),
-): OrderLogisticsTrace {
+export function resolveOrderLogisticsTrace(order: OrderDetail): OrderLogisticsTrace {
   const normalizedAddr = order.shippingAddress.toLowerCase()
   const matchedCity = CITY_MATCHERS.find((entry) => entry.keywords.some((kw) => normalizedAddr.includes(kw)))
 
@@ -141,7 +136,7 @@ export function resolveOrderLogisticsTrace(
     hash = (hash * 31 + order.id.charCodeAt(i)) % 997
   }
   const rawOriginHub = FULFILLMENT_HUBS[hash % 4] ?? FULFILLMENT_HUBS[0]!
-  const originHub = resolveHubGeo(rawOriginHub, translate)
+  const originHub = resolveHubGeo(rawOriginHub)
 
   // 构造平滑中间转运折线节点，呈现真实跨省公路/航路感
   const midLng = (originHub.coordinates[0] + destination[0]) / 2 + 0.35

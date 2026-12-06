@@ -7,7 +7,7 @@ import { formatRelativeTime, formatUtcDateTime, parseSafeDate } from '@/lib/date
 import { formatCurrencyCents, formatNumber } from '@/lib/format'
 import { resolveLabel } from '@/lib/reactive'
 import { sanitizeLinkUrl } from '@/lib/url'
-import { i18n } from '@/locales'
+import { currentLocale } from '@/locales'
 import { cn } from 'cn'
 import ColorSwatch from '../ColorSwatch.vue'
 import ImageGallery from '../ImageGallery.vue'
@@ -35,6 +35,7 @@ import type {
   StatusPresentOptions,
   TextPresentOptions,
 } from './types'
+import { m } from '@/paraglide/messages'
 
 export function isEmptyDisplayValue(value: unknown): boolean {
   return value === null || value === undefined || value === ''
@@ -140,9 +141,7 @@ export function presentStatusValue(value: unknown, opts: StatusPresentOptions = 
 
 export function presentBooleanValue(value: unknown, opts: BooleanPresentOptions = {}): PresentedNodeResult {
   const truthy = Boolean(value)
-  const labelText = truthy
-    ? (opts.trueLabel ?? i18n.global.t('table.ternary.yes'))
-    : (opts.falseLabel ?? i18n.global.t('table.ternary.no'))
+  const labelText = truthy ? (opts.trueLabel ?? m.table_ternary_yes()) : (opts.falseLabel ?? m.table_ternary_no())
 
   const IconComp = truthy ? (opts.trueIcon ?? CheckCircle2) : (opts.falseIcon ?? XCircle)
   const variant = opts.variant ?? 'badge'
@@ -324,7 +323,7 @@ export function presentDateTimeValue(value: unknown, opts: DateTimePresentOption
   if (!iso || !parseSafeDate(iso)) {
     return { node: null, isEmpty: true }
   }
-  const activeLocale = opts.locale ?? i18n.global.locale.value
+  const activeLocale = opts.locale ?? currentLocale.value
   const exactFormatted = formatUtcDateTime(iso, activeLocale, opts.pattern)
   const displayText =
     opts.customText ?? (opts.since ? (formatRelativeTime(iso, activeLocale) ?? exactFormatted) : exactFormatted)
@@ -360,7 +359,7 @@ export function presentNumberValue(value: unknown, opts: NumberPresentOptions = 
     return { node: null, isEmpty: true }
   }
 
-  const activeLocale = opts.locale ?? i18n.global.locale.value
+  const activeLocale = opts.locale ?? currentLocale.value
   let formatted = ''
   let suppressAffix = false
   if (opts.customText !== undefined) {
@@ -397,7 +396,7 @@ export function presentMoneyValue(value: unknown, opts: MoneyPresentOptions = {}
     return { node: null, isEmpty: true }
   }
 
-  const activeLocale = opts.locale ?? i18n.global.locale.value
+  const activeLocale = opts.locale ?? currentLocale.value
   const centsVal = opts.cents === false ? Math.round(num * 100) : num
   const formatted = formatCurrencyCents(centsVal, activeLocale, opts.currency ?? 'CNY')
 
@@ -468,7 +467,7 @@ export function presentRatingValue(value: unknown, opts: RatingPresentOptions = 
   const scoreNode =
     opts.showValue !== false
       ? h('span', { class: 'text-xs font-medium tabular-nums' }, formattedScore)
-      : h('span', { class: 'sr-only' }, i18n.global.t('display.ratingAria', { value: formattedScore, max: maxStars }))
+      : h('span', { class: 'sr-only' }, m.display_rating_aria({ value: formattedScore, max: maxStars }))
 
   const node = h('span', { class: 'inline-flex items-center gap-1.5' }, [
     h('span', { class: 'inline-flex items-center gap-0.5' }, stars),

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { Pencil } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
+import { m } from '@/paraglide/messages'
 
 const {
   value,
@@ -34,8 +34,6 @@ const {
   validate?: (nextValue: string) => string | null | undefined
   onCommit: (nextValue: string) => Promise<void> | void
 }>()
-
-const { t } = useI18n()
 
 const editing = shallowRef(editMode === 'always')
 const draft = shallowRef<string | number>(String(value ?? ''))
@@ -128,7 +126,7 @@ function revert() {
       v-if="editMode === 'click' && !editing"
       type="button"
       :disabled="disabled"
-      :aria-label="ariaLabel ? `${ariaLabel} (${t('table.editable.clickToEdit')})` : t('table.editable.clickToEdit')"
+      :aria-label="ariaLabel ? `${ariaLabel} (${m.table_editable_click_to_edit()})` : m.table_editable_click_to_edit()"
       :class="
         cn(
           'group/edit inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-left text-sm tabular-nums transition-colors',

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { BellRing, Plug, Power, Radio, RefreshCw, Send, Trash2, Unplug } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { PageHeader } from '@/components/layout'
 import { StatusDot, type StatusDotTone } from '@/components/display'
 import { EmptyState, ErrorAlert } from '@/components/feedback'
@@ -17,7 +16,16 @@ import { useCentrifuge, useChannelSubscription } from '@/composables/useCentrifu
 import { extractErrorMessage } from '@/lib/api-error'
 import { formatUtcDateTime } from '@/lib/date'
 import { useAuthStore } from '@/stores/auth'
+import { m } from '@/paraglide/messages'
 import type { RealtimeConnectionState, RealtimeSubscriptionState } from '@/types/realtime'
+import { currentLocale } from '@/locales'
+
+const REALTIME_STATE_LABELS: Record<RealtimeConnectionState, () => string> = {
+  connected: () => m.realtime_status_connected(),
+  connecting: () => m.realtime_status_connecting(),
+  disconnected: () => m.realtime_status_disconnected(),
+  idle: () => m.realtime_status_idle(),
+}
 
 const CONNECTION_TONES: Record<RealtimeConnectionState, StatusDotTone> = {
   connected: 'success',
@@ -33,7 +41,6 @@ const SUBSCRIPTION_TONES: Record<RealtimeSubscriptionState, StatusDotTone> = {
 }
 
 const isDevMode = import.meta.env.DEV
-const { t, locale } = useI18n()
 const authStore = useAuthStore()
 const {
   state,
@@ -57,21 +64,30 @@ const endpointInput = shallowRef(endpoint.value ?? '/connection/websocket')
 const activeChannel = shallowRef('playground:lobby')
 const customChannelInput = shallowRef('playground:lobby')
 const publishChannel = shallowRef('playground:lobby')
-const payloadText = shallowRef(
-  JSON.stringify(
+function buildDefaultPayloadText() {
+  return JSON.stringify(
     {
       type: 'notification.created',
-      title: t('realtime.presetNotifyTitle'),
-      body: t('realtime.presetNotifyBody'),
+      title: m.realtime_preset_notify_title(),
+      body: m.realtime_preset_notify_body(),
       status: 'success',
       category: 'system',
     },
     null,
     2,
-  ),
-)
+  )
+}
+
+const payloadText = shallowRef(buildDefaultPayloadText())
+const payloadDirty = shallowRef(false)
 const isPublishing = shallowRef(false)
 const publishDisabled = computed(() => isPublishing.value || !isDevMode)
+
+watch(currentLocale, () => {
+  if (!payloadDirty.value) {
+    payloadText.value = buildDefaultPayloadText()
+  }
+})
 
 watch(endpoint, (next) => {
   if (next) {
@@ -88,7 +104,7 @@ const quickChannels = computed(() => [
 ])
 
 const lastConnectedLabel = computed(() =>
-  lastConnectedAt.value ? formatUtcDateTime(lastConnectedAt.value, locale.value) : '-',
+  lastConnectedAt.value ? formatUtcDateTime(lastConnectedAt.value, currentLocale.value) : '-',
 )
 const connectionTone = computed(() => CONNECTION_TONES[state.value])
 const subscriptionTone = computed(() => SUBSCRIPTION_TONES[subscriptionState.value])
@@ -116,10 +132,10 @@ async function sendBroadcast(targetChannel: string, rawPayload: unknown) {
   isPublishing.value = true
   try {
     await publishDevMessage(targetChannel, rawPayload)
-    notify.success(t('realtime.publishSuccess', { channel: targetChannel }))
+    notify.success(m.realtime_publish_success({ channel: targetChannel }))
   } catch (err) {
     const message = extractErrorMessage(err, String(err))
-    notify.error(t('realtime.publishFailed', { message }))
+    notify.error(m.realtime_publish_failed({ message }))
   } finally {
     isPublishing.value = false
   }
@@ -128,14 +144,14 @@ async function sendBroadcast(targetChannel: string, rawPayload: unknown) {
 async function handlePublishSubmit() {
   const channel = publishChannel.value.trim()
   if (!channel) {
-    notify.warning(t('realtime.targetChannel'))
+    notify.warning(m.realtime_target_channel())
     return
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(payloadText.value)
   } catch {
-    notify.error(t('realtime.invalidJson'))
+    notify.error(m.realtime_invalid_json())
     return
   }
   await sendBroadcast(channel, parsed)
@@ -146,8 +162,8 @@ function triggerNotificationPreset() {
   publishChannel.value = target
   void sendBroadcast(target, {
     type: 'notification.created',
-    title: t('realtime.presetNotifyTitle'),
-    body: t('realtime.presetNotifyBody'),
+    title: m.realtime_preset_notify_title(),
+    body: m.realtime_preset_notify_body(),
     status: 'info',
     category: 'orders',
     inbox: true,
@@ -167,42 +183,42 @@ function triggerOrderInvalidatePreset() {
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader :title="t('realtime.title')" :description="t('realtime.description')">
+    <PageHeader :title="m.realtime_title()" :description="m.realtime_description()">
       <template #actions>
         <div class="flex flex-wrap items-center gap-2">
           <Badge variant="outline" class="gap-1.5">
             <StatusDot :tone="connectionTone" />
-            <span>{{ t(`realtime.status.${state}`) }}</span>
+            <span>{{ REALTIME_STATE_LABELS[state]() }}</span>
           </Badge>
           <Button v-if="!isConnected" type="button" size="sm" :disabled="isConnecting" @click="applyEndpointAndConnect">
             <Plug data-icon="inline-start" />
-            {{ t('realtime.connect') }}
+            {{ m.realtime_connect() }}
           </Button>
           <Button v-else type="button" variant="outline" size="sm" @click="reconnect">
             <RefreshCw data-icon="inline-start" />
-            {{ t('realtime.reconnect') }}
+            {{ m.realtime_reconnect() }}
           </Button>
           <Button v-if="isConnected || isConnecting" type="button" variant="outline" size="sm" @click="disconnect">
             <Power data-icon="inline-start" />
-            {{ t('realtime.disconnect') }}
+            {{ m.realtime_disconnect() }}
           </Button>
         </div>
       </template>
     </PageHeader>
 
-    <ErrorAlert v-if="error" :title="t('realtime.connectionError')" :description="error" />
-    <ErrorAlert v-if="subscriptionError" :title="t('realtime.subscriptionError')" :description="subscriptionError" />
+    <ErrorAlert v-if="error" :title="m.realtime_connection_error()" :description="error" />
+    <ErrorAlert v-if="subscriptionError" :title="m.realtime_subscription_error()" :description="subscriptionError" />
 
     <div class="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>{{ t('realtime.connectionCardTitle') }}</CardTitle>
-          <CardDescription>{{ t('realtime.connectionCardDesc') }}</CardDescription>
+          <CardTitle>{{ m.realtime_connection_card_title() }}</CardTitle>
+          <CardDescription>{{ m.realtime_connection_card_desc() }}</CardDescription>
         </CardHeader>
         <CardContent class="flex flex-col gap-4">
           <FieldGroup>
             <Field>
-              <FieldLabel for="centrifuge-endpoint">{{ t('realtime.endpointLabel') }}</FieldLabel>
+              <FieldLabel for="centrifuge-endpoint">{{ m.realtime_endpoint_label() }}</FieldLabel>
               <div class="flex items-center gap-2">
                 <Input
                   id="centrifuge-endpoint"
@@ -210,26 +226,26 @@ function triggerOrderInvalidatePreset() {
                   placeholder="wss://centrifugo.example.com/connection/websocket"
                 />
                 <Button type="button" variant="secondary" @click="applyEndpointAndConnect">
-                  {{ t('realtime.applyEndpoint') }}
+                  {{ m.realtime_apply_endpoint() }}
                 </Button>
               </div>
               <FieldDescription>
-                {{ isConfigured ? t('realtime.endpointHintActive') : t('realtime.endpointHintIdle') }}
+                {{ isConfigured ? m.realtime_endpoint_hint_active() : m.realtime_endpoint_hint_idle() }}
               </FieldDescription>
             </Field>
           </FieldGroup>
 
           <div class="grid gap-3 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
             <div class="flex flex-col gap-1">
-              <span class="text-xs text-muted-foreground">{{ t('realtime.clientId') }}</span>
+              <span class="text-xs text-muted-foreground">{{ m.realtime_client_id() }}</span>
               <span class="truncate font-mono text-xs">{{ clientId ?? '-' }}</span>
             </div>
             <div class="flex flex-col gap-1">
-              <span class="text-xs text-muted-foreground">{{ t('realtime.lastConnected') }}</span>
+              <span class="text-xs text-muted-foreground">{{ m.realtime_last_connected() }}</span>
               <span class="truncate text-xs tabular-nums">{{ lastConnectedLabel }}</span>
             </div>
             <div class="flex flex-col gap-1">
-              <span class="text-xs text-muted-foreground">{{ t('realtime.subscriptionState') }}</span>
+              <span class="text-xs text-muted-foreground">{{ m.realtime_subscription_state() }}</span>
               <div class="flex items-center gap-1.5 text-xs">
                 <StatusDot :tone="subscriptionTone" />
                 <span class="truncate">{{ activeChannel }} ({{ subscriptionState }})</span>
@@ -240,13 +256,13 @@ function triggerOrderInvalidatePreset() {
           <FieldGroup>
             <Field>
               <FieldLabel for="centrifuge-channel">
-                {{ t('realtime.subscribeChannelLabel') }}
+                {{ m.realtime_subscribe_channel_label() }}
               </FieldLabel>
               <div class="flex items-center gap-2">
                 <Input id="centrifuge-channel" v-model="customChannelInput" />
                 <Button type="button" variant="outline" @click="applySubscriptionChannel()">
                   <Radio data-icon="inline-start" />
-                  {{ t('realtime.switchChannel') }}
+                  {{ m.realtime_switch_channel() }}
                 </Button>
               </div>
               <ToggleGroup
@@ -267,34 +283,40 @@ function triggerOrderInvalidatePreset() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{{ t('realtime.publishCardTitle') }}</CardTitle>
-          <CardDescription>{{ t('realtime.publishCardDesc') }}</CardDescription>
+          <CardTitle>{{ m.realtime_publish_card_title() }}</CardTitle>
+          <CardDescription>{{ m.realtime_publish_card_desc() }}</CardDescription>
         </CardHeader>
         <CardContent class="flex flex-col gap-4">
           <FieldGroup>
             <Field>
-              <FieldLabel for="publish-channel">{{ t('realtime.targetChannel') }}</FieldLabel>
+              <FieldLabel for="publish-channel">{{ m.realtime_target_channel() }}</FieldLabel>
               <Input id="publish-channel" v-model="publishChannel" />
             </Field>
 
             <Field>
-              <FieldLabel for="publish-payload">{{ t('realtime.jsonPayload') }}</FieldLabel>
-              <Textarea id="publish-payload" v-model="payloadText" rows="6" class="font-mono text-xs" />
+              <FieldLabel for="publish-payload">{{ m.realtime_json_payload() }}</FieldLabel>
+              <Textarea
+                id="publish-payload"
+                v-model="payloadText"
+                rows="6"
+                class="font-mono text-xs"
+                @update:model-value="payloadDirty = true"
+              />
             </Field>
           </FieldGroup>
 
           <div class="flex flex-wrap items-center gap-2">
             <Button type="button" :disabled="publishDisabled" @click="handlePublishSubmit">
               <Send data-icon="inline-start" />
-              {{ t('realtime.publishBtn') }}
+              {{ m.realtime_publish_btn() }}
             </Button>
             <Button type="button" variant="outline" :disabled="publishDisabled" @click="triggerNotificationPreset">
               <BellRing data-icon="inline-start" />
-              {{ t('realtime.presetNotifyBtn') }}
+              {{ m.realtime_preset_notify_btn() }}
             </Button>
             <Button type="button" variant="outline" :disabled="publishDisabled" @click="triggerOrderInvalidatePreset">
               <RefreshCw data-icon="inline-start" />
-              {{ t('realtime.presetInvalidateBtn') }}
+              {{ m.realtime_preset_invalidate_btn() }}
             </Button>
           </div>
         </CardContent>
@@ -303,8 +325,8 @@ function triggerOrderInvalidatePreset() {
 
     <Card>
       <CardHeader>
-        <CardTitle>{{ t('realtime.streamTitle') }}</CardTitle>
-        <CardDescription>{{ t('realtime.streamDesc') }}</CardDescription>
+        <CardTitle>{{ m.realtime_stream_title() }}</CardTitle>
+        <CardDescription>{{ m.realtime_stream_desc() }}</CardDescription>
         <CardAction>
           <Button
             type="button"
@@ -314,7 +336,7 @@ function triggerOrderInvalidatePreset() {
             @click="clearMessages"
           >
             <Trash2 data-icon="inline-start" />
-            {{ t('actions.clear') }}
+            {{ m.actions_clear() }}
           </Button>
         </CardAction>
       </CardHeader>
@@ -322,8 +344,8 @@ function triggerOrderInvalidatePreset() {
         <EmptyState
           v-if="recentMessages.length === 0"
           :icon="Unplug"
-          :title="t('realtime.emptyTitle')"
-          :description="t('realtime.emptyDesc')"
+          :title="m.realtime_empty_title()"
+          :description="m.realtime_empty_desc()"
         />
         <div v-else class="flex flex-col gap-3">
           <div v-for="msg in recentMessages" :key="msg.id" class="flex flex-col gap-2 rounded-lg border p-3">
@@ -335,7 +357,7 @@ function triggerOrderInvalidatePreset() {
                 </span>
               </div>
               <span class="text-muted-foreground tabular-nums">
-                {{ formatUtcDateTime(msg.receivedAt, locale) }}
+                {{ formatUtcDateTime(msg.receivedAt, currentLocale) }}
               </span>
             </div>
             <pre class="overflow-x-auto rounded-md bg-muted p-2.5 font-mono text-xs">{{

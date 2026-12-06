@@ -9,7 +9,7 @@ import {
 } from '@/components/display'
 import { formatCurrencyCents, formatNumber } from '@/lib/format'
 import type { DeepKeyOf } from '@/lib/path'
-import { i18n } from '@/locales'
+import { currentLocale } from '@/locales'
 import type { SummaryType, TableSummarizerConfig } from '../types'
 import { BaseColumn } from './base-column'
 import { buildFormattedSummarizers, renderCellShell, resolveRowOption, resolveSummaryTypes } from './cell-render'
@@ -138,7 +138,7 @@ export class NumberColumn<TData extends object = Record<string, unknown>, TValue
       accessorKey: this.fieldKey,
       customSummarizers: this.customSummarizers,
       formatValue: (val) => {
-        const activeLocale = this.targetLocale ?? i18n.global.locale.value
+        const activeLocale = this.targetLocale ?? currentLocale.value
         const base = formatNumber(val, activeLocale, this.decimalPlaces)
         const staticPrefix = typeof this.prefixOpt === 'string' ? this.prefixOpt : ''
         const staticSuffix = typeof this.suffixOpt === 'string' ? this.suffixOpt : ''
@@ -224,7 +224,7 @@ export class MoneyColumn<TData extends object = Record<string, unknown>, TValue 
       accessorKey: this.fieldKey,
       customSummarizers: this.customSummarizers,
       formatValue: (val) => {
-        const activeLocale = this.targetLocale ?? i18n.global.locale.value
+        const activeLocale = this.targetLocale ?? currentLocale.value
         const minorCents = this.isCents ? Math.round(val) : Math.round(val * 100)
         return formatCurrencyCents(minorCents, activeLocale, this.currencyCode)
       },

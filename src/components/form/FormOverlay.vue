@@ -1,7 +1,6 @@
 <script setup lang="ts" generic="TValues extends FormValues = FormValues">
 import { computed, useTemplateRef } from 'vue'
 import type { ComponentExposed } from 'vue-component-type-helpers'
-import { useI18n } from 'vue-i18n'
 import { AdaptiveOverlay, type OverlayOptions, type ResolvedOverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -9,6 +8,7 @@ import type { z } from 'zod'
 import { hasWizardNode } from './schema-utils'
 import SchemaForm from './SchemaForm.vue'
 import type { FormOperation, FormSchemaInput, FormValues } from './types'
+import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -39,8 +39,6 @@ const {
   busy?: boolean
   onSubmit: (values: TValues) => Promise<void> | void
 }>()
-
-const { t } = useI18n()
 
 type SchemaFormExposed = ComponentExposed<typeof SchemaForm<TValues>>
 const formRef = useTemplateRef<SchemaFormExposed>('schemaFormRef')
@@ -82,11 +80,11 @@ const isBusy = computed(() => Boolean(formRef.value?.isSubmitting || hasActiveUp
 
     <template v-if="!hasWizard" #footer="{ requestClose }">
       <Button type="button" variant="outline" :disabled="isSubmitting" @click="requestClose">
-        {{ t('actions.cancel') }}
+        {{ m.actions_cancel() }}
       </Button>
       <Button type="button" :disabled="isBusy" @click="formRef?.submit()">
         <Spinner v-if="isSubmitting" data-icon="inline-start" />
-        {{ submitLabel || t('actions.save') }}
+        {{ submitLabel || m.actions_save() }}
       </Button>
     </template>
   </AdaptiveOverlay>

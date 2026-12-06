@@ -4,7 +4,6 @@ import { parseDate, type DateValue } from '@internationalized/date'
 import type { RangeCalendarRootProps } from 'reka-ui'
 import { format } from 'date-fns'
 import { CalendarIcon, Clock, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { formatLocalDateInput, parseSafeDate } from '@/lib/date'
 import { resolveLabel } from '@/lib/reactive'
 import { Button } from '@/components/ui/button'
@@ -14,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { RangeCalendar } from '@/components/ui/range-calendar'
 import { cn } from 'cn'
 import type { DatePickerFieldConfig, DatePickerPreset, DateRangeValue } from '../types'
+import { m } from '@/paraglide/messages'
 
 const {
   id,
@@ -33,12 +33,11 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const { t } = useI18n()
 const open = shallowRef(false)
 
 const mode = computed(() => config.mode ?? 'date')
 const stringValue = computed(() => (typeof modelValue.value === 'string' ? modelValue.value : ''))
-const placeholderText = computed(() => resolveLabel(config.placeholder) || t('form.datePlaceholder'))
+const placeholderText = computed(() => resolveLabel(config.placeholder) || m.form_date_placeholder())
 const resolvedPresets = computed(() =>
   (config.presets ?? []).map((preset) => ({
     preset,
@@ -235,7 +234,7 @@ function clearValue() {
       type="button"
       variant="ghost"
       size="icon-xs"
-      :aria-label="t('actions.clear')"
+      :aria-label="m.actions_clear()"
       @click="clearValue"
     >
       <X />

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { watch } from 'vue'
 import { LayoutDashboard } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { scrollPageTopIfSamePath } from '@/router/scroll'
 import {
@@ -20,13 +19,13 @@ import {
 import AppSidebarNavItem from './AppSidebarNavItem.vue'
 import AppSidebarUserMenu from './AppSidebarUserMenu.vue'
 import type { ResolvedNavGroup } from './navigation'
+import { m } from '@/paraglide/messages'
 
 const { navGroups, onResetMock = undefined } = defineProps<{
   navGroups: readonly ResolvedNavGroup[]
   onResetMock?: () => Promise<void>
 }>()
 
-const { t } = useI18n()
 const route = useRoute()
 const { isMobile, setOpenMobile } = useSidebar()
 
@@ -58,9 +57,9 @@ function handleBrandClick() {
                 <LayoutDashboard />
               </div>
               <div class="grid flex-1 text-left text-sm leading-tight">
-                <span class="truncate font-semibold">{{ t('app.name') }}</span>
+                <span class="truncate font-semibold">{{ m.app_name() }}</span>
                 <span class="truncate text-xs text-muted-foreground">
-                  {{ t('app.subtitle') }}
+                  {{ m.app_subtitle() }}
                 </span>
               </div>
             </RouterLink>

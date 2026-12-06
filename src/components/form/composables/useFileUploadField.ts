@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, readonly, shallowRef, watch, type MaybeRefOrGetter, toValue } from 'vue'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 import {
   createUppyInstance,
   isAcceptedFile,
@@ -92,7 +92,6 @@ function resolveQueueFileStatus(file: AppUppyFile): QueueFileItem['status'] {
  * 封装 Uppy v6 上传队列管理、限制提示、预览缓存、并发批次合并与持久化排序操作。
  */
 export function useFileUploadField(options: UseFileUploadFieldOptions) {
-  const t = i18n.global.t
   const localError = shallowRef<string | null>(null)
   const queueFiles = shallowRef<readonly QueueFileItem[]>([])
   const persistedList = shallowRef<readonly UploadedFileItem[]>([])
@@ -191,16 +190,16 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
   function describeRestriction(file: AppUppyFile | undefined): string {
     const cfg = toValue(options.config)
     if (file && !isAcceptedFile({ name: file.name, type: file.type }, cfg.accept)) {
-      return t('form.fileTypeNotAllowed', { accept: cfg.accept ?? '' })
+      return m.form_file_type_not_allowed({ accept: cfg.accept ?? '' })
     }
     if (cfg.maxSizeKb && (file?.size ?? 0) > cfg.maxSizeKb * 1024) {
-      return t('form.fileTooLarge', { size: cfg.maxSizeKb })
+      return m.form_file_too_large({ size: cfg.maxSizeKb })
     }
     const total = persistedList.value.length + queueFiles.value.length
     if (isMultiple.value && cfg.maxFiles && total >= cfg.maxFiles) {
-      return t('form.maxFilesExceeded', { count: cfg.maxFiles })
+      return m.form_max_files_exceeded({ count: cfg.maxFiles })
     }
-    return t('form.uploadFailed')
+    return m.form_upload_failed()
   }
 
   function resolveUppyOptions(): CreateUppyOptions {
@@ -232,17 +231,17 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
         if (toValue(options.disabled)) return false
         const cfg = toValue(options.config)
         if (!isAcceptedFile(currentFile, cfg.accept)) {
-          localError.value = t('form.fileTypeNotAllowed', { accept: cfg.accept ?? '' })
+          localError.value = m.form_file_type_not_allowed({ accept: cfg.accept ?? '' })
           return false
         }
         if (cfg.maxSizeKb && (currentFile.size ?? 0) > cfg.maxSizeKb * 1024) {
-          localError.value = t('form.fileTooLarge', { size: cfg.maxSizeKb })
+          localError.value = m.form_file_too_large({ size: cfg.maxSizeKb })
           return false
         }
         if (isMultiple.value && cfg.maxFiles) {
           const queuedCount = Object.values(files).filter((f) => !f.progress?.uploadComplete).length
           if (persistedList.value.length + queuedCount >= cfg.maxFiles) {
-            localError.value = t('form.maxFilesExceeded', { count: cfg.maxFiles })
+            localError.value = m.form_max_files_exceeded({ count: cfg.maxFiles })
             return false
           }
         }
@@ -261,7 +260,7 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
     })
 
     instance.on('upload-error', (_file, error) => {
-      localError.value = error?.message || t('form.uploadFailed')
+      localError.value = error?.message || m.form_upload_failed()
       syncQueueSnapshot(instance)
     })
 
@@ -282,10 +281,10 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
       const item = toUploadedFileItem(file, response.body)
       if (!item.url) {
         instance.setFileState(file.id, {
-          error: t('form.uploadFailed'),
+          error: m.form_upload_failed(),
           progress: { ...file.progress, uploadComplete: false },
         })
-        localError.value = t('form.uploadFailed')
+        localError.value = m.form_upload_failed()
         syncQueueSnapshot(instance)
         return
       }

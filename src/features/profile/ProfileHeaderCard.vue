@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Calendar, Clock, ShieldCheck, ShieldAlert } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Infolist, TextEntry } from '@/components/infolist'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -9,12 +8,11 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { USER_ROLE_CATALOG, USER_STATUS_CATALOG } from '@/features/users/status'
 import type { AuthUser } from '@/lib/api-types'
+import { m } from '@/paraglide/messages'
 
 const { user } = defineProps<{
   user: AuthUser
 }>()
-
-const { t } = useI18n()
 
 const initials = computed(() => {
   const normalized = user.name.trim()
@@ -23,11 +21,11 @@ const initials = computed(() => {
 
 const metaSchema = [
   TextEntry.make<AuthUser>('lastLoginAt')
-    .label(() => t('profile.lastLoginAt'))
+    .label(() => m.profile_last_login_at())
     .icon(Clock)
     .dateTime(),
   TextEntry.make<AuthUser>('createdAt')
-    .label(() => t('profile.createdAt'))
+    .label(() => m.profile_created_at())
     .icon(Calendar)
     .dateTime(),
 ]
@@ -55,7 +53,7 @@ const metaSchema = [
             <Badge variant="outline" class="gap-1">
               <ShieldCheck v-if="user.emailVerified" class="text-primary" />
               <ShieldAlert v-else class="text-muted-foreground" />
-              {{ user.emailVerified ? t('profile.emailVerified') : t('profile.emailUnverified') }}
+              {{ user.emailVerified ? m.profile_email_verified() : m.profile_email_unverified() }}
             </Badge>
           </div>
 

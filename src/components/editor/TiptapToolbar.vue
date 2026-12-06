@@ -14,7 +14,6 @@ import {
   Trash2,
   Undo2,
 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -27,18 +26,19 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { m } from '@/paraglide/messages'
 import TiptapLinkPopover from './TiptapLinkPopover.vue'
 import TiptapMarkToggles from './TiptapMarkToggles.vue'
 import { HEADING_ACTIONS, insertDefaultTable, TOOLBAR_BLOCK_ACTIONS } from './tiptap-actions'
 
 const ALIGN_OPTIONS: readonly {
   value: 'left' | 'center' | 'right'
-  labelKey: string
+  label: () => string
   icon: Component
 }[] = [
-  { value: 'left', labelKey: 'form.editorAlignLeft', icon: AlignLeft },
-  { value: 'center', labelKey: 'form.editorAlignCenter', icon: AlignCenter },
-  { value: 'right', labelKey: 'form.editorAlignRight', icon: AlignRight },
+  { value: 'left', label: () => m.form_editor_align_left(), icon: AlignLeft },
+  { value: 'center', label: () => m.form_editor_align_center(), icon: AlignCenter },
+  { value: 'right', label: () => m.form_editor_align_right(), icon: AlignRight },
 ]
 
 const {
@@ -56,8 +56,6 @@ const {
 const emit = defineEmits<{
   'pick-image': []
 }>()
-
-const { t } = useI18n()
 
 const activeHeading = computed<string | undefined>(() => {
   const active = HEADING_ACTIONS.find((item) => editor.isActive('heading', { level: item.level }))
@@ -121,7 +119,7 @@ function onAlignChange(next: unknown) {
         v-for="item in HEADING_ACTIONS"
         :key="item.level"
         :value="String(item.level)"
-        :aria-label="t(item.labelKey)"
+        :aria-label="item.label()"
       >
         <component :is="item.icon" />
       </ToggleGroupItem>
@@ -144,7 +142,7 @@ function onAlignChange(next: unknown) {
         v-for="item in TOOLBAR_BLOCK_ACTIONS"
         :key="item.name"
         :value="item.name"
-        :aria-label="t(item.labelKey)"
+        :aria-label="item.label()"
       >
         <component :is="item.icon" />
       </ToggleGroupItem>
@@ -154,7 +152,7 @@ function onAlignChange(next: unknown) {
       variant="ghost"
       size="icon-sm"
       :disabled="disabled"
-      :aria-label="t('form.editorHorizontalRule')"
+      :aria-label="m.form_editor_horizontal_rule()"
       @click="editor.chain().focus().setHorizontalRule().run()"
     >
       <Minus />
@@ -169,12 +167,7 @@ function onAlignChange(next: unknown) {
       :model-value="activeAlign"
       @update:model-value="onAlignChange"
     >
-      <ToggleGroupItem
-        v-for="item in ALIGN_OPTIONS"
-        :key="item.value"
-        :value="item.value"
-        :aria-label="t(item.labelKey)"
-      >
+      <ToggleGroupItem v-for="item in ALIGN_OPTIONS" :key="item.value" :value="item.value" :aria-label="item.label()">
         <component :is="item.icon" />
       </ToggleGroupItem>
     </ToggleGroup>
@@ -188,7 +181,7 @@ function onAlignChange(next: unknown) {
       variant="ghost"
       size="icon-sm"
       :disabled="disabled || uploadingImage"
-      :aria-label="t('form.editorInsertImage')"
+      :aria-label="m.form_editor_insert_image()"
       @click="emit('pick-image')"
     >
       <Spinner v-if="uploadingImage" />
@@ -202,7 +195,7 @@ function onAlignChange(next: unknown) {
           :variant="editor.isActive('table') ? 'secondary' : 'ghost'"
           size="icon-sm"
           :disabled="disabled"
-          :aria-label="t('form.editorTable')"
+          :aria-label="m.form_editor_table()"
         >
           <Table2 />
         </Button>
@@ -211,30 +204,30 @@ function onAlignChange(next: unknown) {
         <DropdownMenuGroup>
           <DropdownMenuItem :disabled="editor.isActive('table')" @select="insertDefaultTable(editor)">
             <Table2 />
-            <span>{{ t('form.editorInsertTable') }}</span>
+            <span>{{ m.form_editor_insert_table() }}</span>
           </DropdownMenuItem>
           <template v-if="editor.isActive('table')">
             <DropdownMenuSeparator />
             <DropdownMenuItem @select="editor.chain().focus().addColumnAfter().run()">
               <Columns3 />
-              <span>{{ t('form.editorAddColumn') }}</span>
+              <span>{{ m.form_editor_add_column() }}</span>
             </DropdownMenuItem>
             <DropdownMenuItem @select="editor.chain().focus().deleteColumn().run()">
               <Columns3 />
-              <span>{{ t('form.editorDeleteColumn') }}</span>
+              <span>{{ m.form_editor_delete_column() }}</span>
             </DropdownMenuItem>
             <DropdownMenuItem @select="editor.chain().focus().addRowAfter().run()">
               <Rows3 />
-              <span>{{ t('form.editorAddRow') }}</span>
+              <span>{{ m.form_editor_add_row() }}</span>
             </DropdownMenuItem>
             <DropdownMenuItem @select="editor.chain().focus().deleteRow().run()">
               <Rows3 />
-              <span>{{ t('form.editorDeleteRow') }}</span>
+              <span>{{ m.form_editor_delete_row() }}</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" @select="editor.chain().focus().deleteTable().run()">
               <Trash2 />
-              <span>{{ t('form.editorDeleteTable') }}</span>
+              <span>{{ m.form_editor_delete_table() }}</span>
             </DropdownMenuItem>
           </template>
         </DropdownMenuGroup>
@@ -248,7 +241,7 @@ function onAlignChange(next: unknown) {
       variant="ghost"
       size="icon-sm"
       :disabled="disabled || !editor.can().undo()"
-      :aria-label="t('form.editorUndo')"
+      :aria-label="m.form_editor_undo()"
       @click="editor.chain().focus().undo().run()"
     >
       <Undo2 />
@@ -258,7 +251,7 @@ function onAlignChange(next: unknown) {
       variant="ghost"
       size="icon-sm"
       :disabled="disabled || !editor.can().redo()"
-      :aria-label="t('form.editorRedo')"
+      :aria-label="m.form_editor_redo()"
       @click="editor.chain().focus().redo().run()"
     >
       <Redo2 />

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { useI18n } from 'vue-i18n'
 import type { ChartConfig } from '@/components/ui/chart'
 import { ChartWidget, type ChartCurveMode, type WidgetFilterField, type WidgetFilterValues } from '@/components/widget'
 import { formatCurrencyCents } from '@/lib/format'
 import { createEnumSetter } from '@/lib/reactive'
 import type { OverviewCategoryItem, OverviewTrendPoint } from './api'
+import { currentLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 const {
   trendData,
@@ -23,8 +24,6 @@ const {
   onRefresh: () => Promise<void> | void
 }>()
 
-const { t, locale } = useI18n()
-
 const trendChartType = shallowRef<'area' | 'line' | 'bar' | 'stacked-bar'>('area')
 const categoryChartType = shallowRef<'horizontal-bar' | 'bar' | 'donut' | 'pie'>('horizontal-bar')
 const trendFilterValues = shallowRef<WidgetFilterValues>({
@@ -34,34 +33,34 @@ const trendFilterValues = shallowRef<WidgetFilterValues>({
 
 const trendConfig = computed<ChartConfig>(() => ({
   revenueCents: {
-    label: t('overview.revenueLabel'),
+    label: m.overview_revenue_label(),
     color: 'var(--chart-1)',
   },
 }))
 
 const trendChartTypeOptions = computed(() => [
-  { label: t('overview.chartArea'), value: 'area' },
-  { label: t('overview.chartLine'), value: 'line' },
-  { label: t('overview.chartBar'), value: 'bar' },
-  { label: t('overview.chartStackedBar'), value: 'stacked-bar' },
+  { label: m.overview_chart_area(), value: 'area' },
+  { label: m.overview_chart_line(), value: 'line' },
+  { label: m.overview_chart_bar(), value: 'bar' },
+  { label: m.overview_chart_stacked_bar(), value: 'stacked-bar' },
 ])
 
 const trendFilterFields = computed<WidgetFilterField[]>(() => [
   {
     key: 'curveType',
     kind: 'toggle-group',
-    label: t('overview.curveMode'),
+    label: m.overview_curve_mode(),
     defaultValue: 'monotone',
     options: [
-      { label: t('overview.curveMonotone'), value: 'monotone' },
-      { label: t('overview.curveLinear'), value: 'linear' },
-      { label: t('overview.curveStep'), value: 'step' },
+      { label: m.overview_curve_monotone(), value: 'monotone' },
+      { label: m.overview_curve_linear(), value: 'linear' },
+      { label: m.overview_curve_step(), value: 'step' },
     ],
   },
   {
     key: 'showAvg',
     kind: 'switch',
-    label: t('overview.showAverageLine'),
+    label: m.overview_show_average_line(),
     defaultValue: true,
   },
 ])
@@ -71,22 +70,22 @@ const avgRevenueLine = computed(() => {
   const total = trendData.reduce((acc, p) => acc + p.revenueCents, 0)
   return {
     value: Math.round(total / trendData.length),
-    label: t('overview.avgReference'),
+    label: m.overview_avg_reference(),
   }
 })
 
 const categoryConfig = computed<ChartConfig>(() => ({
   revenueCents: {
-    label: t('overview.revenueLabel'),
+    label: m.overview_revenue_label(),
     color: 'var(--chart-2)',
   },
 }))
 
 const categoryFilters = computed(() => [
-  { label: t('overview.chartHorizontalBar'), value: 'horizontal-bar' },
-  { label: t('overview.chartBar'), value: 'bar' },
-  { label: t('overview.chartDonut'), value: 'donut' },
-  { label: t('overview.chartPie'), value: 'pie' },
+  { label: m.overview_chart_horizontal_bar(), value: 'horizontal-bar' },
+  { label: m.overview_chart_bar(), value: 'bar' },
+  { label: m.overview_chart_donut(), value: 'donut' },
+  { label: m.overview_chart_pie(), value: 'pie' },
 ])
 
 const onTrendTypeChange = createEnumSetter(['area', 'line', 'bar', 'stacked-bar'], (next) => {
@@ -103,15 +102,15 @@ const onCategoryChartFilterChange = createEnumSetter(['horizontal-bar', 'bar', '
     <ChartWidget
       class="lg:col-span-4"
       :type="trendChartType"
-      :title="t('overview.trendTitle')"
-      :description="t('overview.trendDesc')"
+      :title="m.overview_trend_title()"
+      :description="m.overview_trend_desc()"
       :data="trendData"
       :config="trendConfig"
       label-key="date"
       value-key="revenueCents"
       :curve-type="String(trendFilterValues.curveType || 'monotone') as ChartCurveMode"
       :reference-line="avgRevenueLine"
-      :y-tick-format="(v) => formatCurrencyCents(Number(v), locale, { maximumFractionDigits: 0 })"
+      :y-tick-format="(v) => formatCurrencyCents(Number(v), currentLocale, { maximumFractionDigits: 0 })"
       :filters="trendChartTypeOptions"
       :filter="trendChartType"
       :filter-fields="trendFilterFields"
@@ -129,14 +128,14 @@ const onCategoryChartFilterChange = createEnumSetter(['horizontal-bar', 'bar', '
     <ChartWidget
       class="lg:col-span-3"
       :type="categoryChartType"
-      :title="t('overview.categoryTitle')"
-      :description="t('overview.categoryDesc')"
+      :title="m.overview_category_title()"
+      :description="m.overview_category_desc()"
       :data="categoryData"
       :config="categoryConfig"
       label-key="category"
       value-key="revenueCents"
-      :central-label="formatCurrencyCents(totalRevenueCents, locale)"
-      :y-tick-format="(v) => formatCurrencyCents(Number(v), locale, { maximumFractionDigits: 0 })"
+      :central-label="formatCurrencyCents(totalRevenueCents, currentLocale)"
+      :y-tick-format="(v) => formatCurrencyCents(Number(v), currentLocale, { maximumFractionDigits: 0 })"
       :filters="categoryFilters"
       :filter="categoryChartType"
       :exportable="true"

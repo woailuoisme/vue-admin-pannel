@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { resolveLabel } from '@/lib/reactive'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { KeyValueEntryConfig } from '../types'
 import { resolveEntryShellProps } from '../utils'
 import InfolistEntryShell from './InfolistEntryShell.vue'
+import { m } from '@/paraglide/messages'
 
 const {
   config,
@@ -20,8 +20,6 @@ const {
   hideLabel?: boolean
 }>()
 
-const { t } = useI18n()
-
 const entries = computed<Array<{ key: string; value: string }>>(() => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return []
@@ -32,9 +30,9 @@ const entries = computed<Array<{ key: string; value: string }>>(() => {
   }))
 })
 
-const placeholderText = computed(() => resolveLabel(config.placeholder) || t('table.emptyTitle'))
-const keyHeader = computed(() => resolveLabel(config.keyLabel) || t('infolist.keyHeader'))
-const valueHeader = computed(() => resolveLabel(config.valueLabel) || t('infolist.valueHeader'))
+const placeholderText = computed(() => resolveLabel(config.placeholder) || m.table_empty_title())
+const keyHeader = computed(() => resolveLabel(config.keyLabel) || m.infolist_key_header())
+const valueHeader = computed(() => resolveLabel(config.valueLabel) || m.infolist_value_header())
 const shellProps = computed(() => resolveEntryShellProps(config, record, value, hideLabel))
 </script>
 

@@ -6,7 +6,6 @@ import { createDeleteAction, resolveActionValue } from '@/components/action'
 import { useCrudMutations } from '@/composables/useCrudMutations'
 import { ApiError } from '@/lib/api-error'
 import type { PaginatedResponse } from '@/lib/api-types'
-import { i18n } from '@/locales'
 
 const { mockToastSuccess, mockToastError } = vi.hoisted(() => ({
   mockToastSuccess: vi.fn<(...args: unknown[]) => unknown>(),
@@ -79,7 +78,7 @@ describe('useCrudMutations & createDeleteAction', () => {
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+      global: { plugins: [[VueQueryPlugin, { queryClient }]] },
     })
 
     // 422 error inside submitRecord should reject without triggering error toast
@@ -142,7 +141,7 @@ describe('useCrudMutations & createDeleteAction', () => {
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+      global: { plugins: [[VueQueryPlugin, { queryClient }]] },
     })
 
     const first = muts.optimisticPatch({ id: 'd1', data: { status: 'archived' } })
@@ -212,7 +211,7 @@ describe('useCrudMutations & createDeleteAction', () => {
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+      global: { plugins: [[VueQueryPlugin, { queryClient }]] },
     })
 
     await muts.optimisticPatch({
@@ -273,7 +272,7 @@ describe('useCrudMutations & createDeleteAction', () => {
       template: '<div />',
     })
     const emptyWrapper = mount(EmptyHost, {
-      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+      global: { plugins: [[VueQueryPlugin, { queryClient }]] },
     })
 
     await expect(unconfigured.createMutation.mutateAsync({ name: 'x' })).rejects.toThrow('createFn is not configured')
@@ -302,7 +301,7 @@ describe('useCrudMutations & createDeleteAction', () => {
       template: '<div />',
     })
     const fullWrapper = mount(FullHost, {
-      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+      global: { plugins: [[VueQueryPlugin, { queryClient }]] },
     })
 
     await configured.createMutation.mutateAsync({ name: 'One' })

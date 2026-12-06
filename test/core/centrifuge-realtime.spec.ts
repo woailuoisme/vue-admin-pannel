@@ -11,7 +11,6 @@ import { resetInboxNotifications, useNotificationCenter } from '@/components/not
 import { useCentrifuge, useChannelSubscription } from '@/composables/useCentrifuge'
 import { useRealtimeBridge } from '@/composables/useRealtimeBridge'
 import RealtimeShowcaseView from '@/features/showcase/realtime/RealtimeShowcaseView.vue'
-import { i18n } from '@/locales'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
@@ -371,7 +370,7 @@ describe('Centrifuge WSS realtime integration', () => {
     await router.isReady()
 
     const badgeWrapper = mount(RealtimeStatusBadge, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     expect(badgeWrapper.text()).toContain('实时未启用')
     const badgeLink = badgeWrapper.find('a[data-test="realtime-status-badge"]')
@@ -386,7 +385,7 @@ describe('Centrifuge WSS realtime integration', () => {
     badgeWrapper.unmount()
 
     const showcaseWrapper = mount(RealtimeShowcaseView, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     expect(showcaseWrapper.text()).toContain('Centrifuge 实时联机控制台')
     expect(showcaseWrapper.text()).toContain('暂无实时推送帧')
@@ -541,7 +540,7 @@ describe('Centrifuge WSS realtime integration', () => {
     await router.isReady()
 
     const wrapper = mount(RealtimeShowcaseView, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     // Connect with endpoint input

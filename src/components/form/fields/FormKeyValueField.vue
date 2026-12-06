@@ -3,7 +3,6 @@ import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import { compact, countBy } from 'es-toolkit/array'
 import { isEqual } from 'es-toolkit/predicate'
-import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { resolveLabel } from '@/lib/reactive'
 import { Button } from '@/components/ui/button'
@@ -16,6 +15,7 @@ import SortableItemRow from '../sortable/SortableItemRow.vue'
 import SortableListContainer from '../sortable/SortableListContainer.vue'
 import { moveArrayItem, reorderArrayItem } from '../sortable/sortable-utils'
 import { toKeyValueRecord } from './string-record'
+import { m } from '@/paraglide/messages'
 
 interface KeyValueEntryRow {
   rowId: number
@@ -43,7 +43,6 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const { t } = useI18n()
 const formCtx = tryUseFormSchemaContext()
 
 let nextRowId = 1
@@ -114,11 +113,11 @@ const canEditValues = computed(() => !disabled && config.editableValues !== fals
 const canAdd = computed(() => !disabled && config.addable !== false)
 const canDelete = computed(() => !disabled && config.deletable !== false)
 
-const keyHeader = computed(() => resolveLabel(config.keyLabel) || t('infolist.keyHeader'))
-const valueHeader = computed(() => resolveLabel(config.valueLabel) || t('infolist.valueHeader'))
+const keyHeader = computed(() => resolveLabel(config.keyLabel) || m.infolist_key_header())
+const valueHeader = computed(() => resolveLabel(config.valueLabel) || m.infolist_value_header())
 const keyPlaceholderText = computed(() => resolveLabel(config.keyPlaceholder))
 const valuePlaceholderText = computed(() => resolveLabel(config.valuePlaceholder))
-const addButtonLabel = computed(() => resolveLabel(config.addLabel) || t('form.addRow'))
+const addButtonLabel = computed(() => resolveLabel(config.addLabel) || m.form_add_row())
 
 function commitRows(nextRows: readonly KeyValueEntryRow[], commitBlur = false) {
   rows.value = nextRows
@@ -190,7 +189,7 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
         <span v-if="canDelete || isReorderable" class="w-20 shrink-0" aria-hidden="true" />
       </div>
 
-      <EmptyState v-if="rows.length === 0" :description="t('table.emptyTitle')" class="border-0 py-6" />
+      <EmptyState v-if="rows.length === 0" :description="m.table_empty_title()" class="border-0 py-6" />
 
       <SortableListContainer
         v-else
@@ -246,7 +245,7 @@ function updateRow(idx: number, field: 'key' | 'value', val: string | number) {
     </div>
 
     <FieldError v-if="!formCtx && duplicateKeys.size > 0">
-      {{ t('form.duplicateKeyError') }}
+      {{ m.form_duplicate_key_error() }}
     </FieldError>
 
     <div v-if="canAdd">

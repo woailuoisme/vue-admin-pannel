@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Search } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { SafeTooltip } from '@/components/feedback'
 import { NotificationBell } from '@/components/notification'
@@ -20,6 +19,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import AppPreferencesActions from './AppPreferencesActions.vue'
 import RealtimeStatusBadge from './RealtimeStatusBadge.vue'
 import type { NavBreadcrumbItem } from './navigation'
+import { m } from '@/paraglide/messages'
 
 const { sectionTitle = undefined, breadcrumbs = undefined } = defineProps<{
   sectionTitle?: string
@@ -29,8 +29,6 @@ const { sectionTitle = undefined, breadcrumbs = undefined } = defineProps<{
 const emit = defineEmits<{
   openCommand: []
 }>()
-
-const { t } = useI18n()
 
 const isApplePlatform =
   typeof navigator === 'undefined'
@@ -68,7 +66,7 @@ const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to
           <template v-else>
             <BreadcrumbItem class="hidden md:block">
               <BreadcrumbLink as-child>
-                <RouterLink to="/">{{ t('nav.home') }}</RouterLink>
+                <RouterLink to="/">{{ m.nav_home() }}</RouterLink>
               </BreadcrumbLink>
             </BreadcrumbItem>
 
@@ -90,17 +88,17 @@ const isHomeOnly = computed(() => trail.value.length === 1 && trail.value[0]?.to
     </div>
 
     <div class="flex shrink-0 items-center gap-2">
-      <SafeTooltip :content="`${t('actions.searchShortcut')} (${shortcutLabel})`">
+      <SafeTooltip :content="`${m.actions_search_shortcut()} (${shortcutLabel})`">
         <Button
           variant="outline"
           class="w-8 max-sm:px-0! sm:w-48 sm:justify-between sm:px-2.5 md:w-60 lg:w-72"
-          :aria-label="t('actions.searchShortcut')"
+          :aria-label="m.actions_search_shortcut()"
           @click="emit('openCommand')"
         >
           <span class="flex min-w-0 items-center gap-2 text-muted-foreground">
             <Search data-icon="inline-start" />
             <span class="hidden truncate font-normal sm:inline">
-              {{ t('actions.searchShortcut') }}
+              {{ m.actions_search_shortcut() }}
             </span>
           </span>
           <Kbd class="hidden shrink-0 sm:inline-flex">{{ shortcutLabel }}</Kbd>

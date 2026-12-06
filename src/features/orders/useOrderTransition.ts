@@ -1,7 +1,7 @@
 import { computed, shallowRef } from 'vue'
-import { i18n } from '@/locales'
 import type { CrudRecord, OptimisticPatchInput } from '@/composables/useCrudMutations'
 import type { OrderDetail, OrderStatus, PatchOrderPayload } from './api'
+import { m } from '@/paraglide/messages'
 
 type OrderTransitionFields = CrudRecord & {
   status: OrderStatus
@@ -23,7 +23,7 @@ export function useOrderTransition<TItem extends OrderTransitionFields>(
       return await optimisticPatch({
         id,
         data: { status: nextStatus },
-        successMessage: i18n.global.t('orders.messages.updated'),
+        successMessage: m.orders_messages_updated(),
         mapResultToItem: (detail) =>
           ({
             status: detail.status,

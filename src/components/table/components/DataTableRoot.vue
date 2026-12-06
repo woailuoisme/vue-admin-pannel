@@ -18,6 +18,7 @@ import type {
   TableGridConfig,
   TableGroupingOption,
   TableTabInput,
+  TableVirtualScrollConfig,
 } from '../types'
 import DataTable from './DataTable.vue'
 import DataTableBulkBar from './DataTableBulkBar.vue'
@@ -44,6 +45,7 @@ const {
   emptyTitle = undefined,
   emptyDescription = undefined,
   emptyState = undefined,
+  virtualScroll = undefined,
   recordUrl = undefined,
   onRowClick = undefined,
   onRowHover = undefined,
@@ -66,6 +68,7 @@ const {
   emptyTitle?: string
   emptyDescription?: string
   emptyState?: TableEmptyStateConfig
+  virtualScroll?: boolean | TableVirtualScrollConfig
   recordUrl?: (row: TData) => string | undefined
   onRowClick?: (row: TData) => void
   onRowHover?: (row: TData) => void
@@ -134,6 +137,7 @@ provideDataTableContext<TData>({
   emptyTitle: () => emptyTitle,
   emptyDescription: () => emptyDescription,
   emptyState: () => emptyState,
+  virtualScroll: () => virtualScroll,
   get recordUrl() {
     return recordUrl
   },

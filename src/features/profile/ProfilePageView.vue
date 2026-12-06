@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { shallowRef, useTemplateRef } from 'vue'
 import { KeyRound, SlidersHorizontal, User } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ConfirmDialog } from '@/components/feedback'
 import { PageHeader } from '@/components/layout'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -10,10 +9,10 @@ import ProfileGeneralTab from './ProfileGeneralTab.vue'
 import ProfileHeaderCard from './ProfileHeaderCard.vue'
 import ProfilePreferencesTab from './ProfilePreferencesTab.vue'
 import ProfileSecurityTab from './ProfileSecurityTab.vue'
+import { m } from '@/paraglide/messages'
 
 type ProfileTab = 'general' | 'security' | 'preferences'
 
-const { t } = useI18n()
 const authStore = useAuthStore()
 
 const activeTab = shallowRef<ProfileTab>('general')
@@ -56,7 +55,7 @@ function handleConfirmDiscard() {
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader :title="t('profile.title')" :description="t('profile.description')" />
+    <PageHeader :title="m.profile_title()" :description="m.profile_description()" />
 
     <ProfileHeaderCard v-if="authStore.user" :user="authStore.user" />
 
@@ -64,15 +63,15 @@ function handleConfirmDiscard() {
       <TabsList class="w-fit">
         <TabsTrigger value="general">
           <User data-icon="inline-start" />
-          {{ t('profile.tabGeneral') }}
+          {{ m.profile_tab_general() }}
         </TabsTrigger>
         <TabsTrigger value="security">
           <KeyRound data-icon="inline-start" />
-          {{ t('profile.tabSecurity') }}
+          {{ m.profile_tab_security() }}
         </TabsTrigger>
         <TabsTrigger value="preferences">
           <SlidersHorizontal data-icon="inline-start" />
-          {{ t('profile.tabPreferences') }}
+          {{ m.profile_tab_preferences() }}
         </TabsTrigger>
       </TabsList>
 
@@ -91,9 +90,9 @@ function handleConfirmDiscard() {
 
     <ConfirmDialog
       :open="pendingTab !== null"
-      :title="t('form.unsavedTitle')"
-      :description="t('form.unsavedDescription')"
-      :confirm-label="t('form.discardChanges')"
+      :title="m.form_unsaved_title()"
+      :description="m.form_unsaved_description()"
+      :confirm-label="m.form_discard_changes()"
       variant="destructive"
       @update:open="
         (val) => {

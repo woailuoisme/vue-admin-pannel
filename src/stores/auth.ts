@@ -9,9 +9,9 @@ import type {
   UpdateProfilePayload,
 } from '@/lib/api-types'
 import { http, registerHttpAuthHandlers } from '@/lib/http'
-import { i18n } from '@/locales'
 import { resetAbilityRules, updateAbilityRules } from '@/plugins/casl'
 import type { MeRolesResponse, PermissionsResponse, RoleSummary } from '@/types/permission'
+import { m } from '@/paraglide/messages'
 
 let onAuthFailureRedirect: (() => void) | null = null
 
@@ -190,7 +190,7 @@ export const useAuthStore = defineStore('auth', () => {
       onAuthFailureRedirect?.()
     },
     onForbidden: (error) => {
-      notify.error(error.message || i18n.global.t('auth.forbidden'))
+      notify.error(error.message || m.auth_forbidden())
     },
   })
 

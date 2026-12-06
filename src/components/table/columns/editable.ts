@@ -4,7 +4,6 @@ import { isApiError } from '@/lib/api-error'
 import { notify } from '@/components/notification'
 import type { BadgeVariants } from '@/components/ui/badge'
 import type { DeepKeyOf } from '@/lib/path'
-import { i18n } from '@/locales'
 import type { StatusDotTone } from '@/components/display'
 import type { AdminTableFeatures } from '../features'
 import type { FilterOption } from '../types'
@@ -13,6 +12,7 @@ import { renderCellShell, resolveRowOption, resolveText } from './cell-render'
 import EditableBooleanCell from './EditableBooleanCell.vue'
 import EditableSelectCell from './EditableSelectCell.vue'
 import EditableTextInputCell from './EditableTextInputCell.vue'
+import { m } from '@/paraglide/messages'
 
 interface EditablePendingState {
   pendingKeys: Set<string>
@@ -46,7 +46,7 @@ async function runCellMutation(
     await task()
   } catch (error) {
     if (!(isApiError(error) && error.isForbidden)) {
-      const msg = error instanceof Error && error.message ? error.message : i18n.global.t('table.editable.updateFailed')
+      const msg = error instanceof Error && error.message ? error.message : m.table_editable_update_failed()
       notify.error(msg)
     }
     if (rethrow) {

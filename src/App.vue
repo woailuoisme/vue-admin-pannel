@@ -3,10 +3,12 @@ import { RouterView } from 'vue-router'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useThemeToggle } from '@/components/layout'
+import { usePwaUpdate } from '@/composables/usePwaUpdate'
 import { useRealtimeBridge } from '@/composables/useRealtimeBridge'
 
 useThemeToggle()
 useRealtimeBridge()
+usePwaUpdate()
 </script>
 
 <template>

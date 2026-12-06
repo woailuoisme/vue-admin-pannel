@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
 import { AlertCircle, RefreshCw } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { m } from '@/paraglide/messages'
 
 const {
   title = undefined,
@@ -25,22 +25,20 @@ const {
 const emit = defineEmits<{
   retry: []
 }>()
-
-const { t } = useI18n()
 </script>
 
 <template>
   <Alert variant="destructive" :class="className">
     <AlertCircle />
-    <AlertTitle>{{ title ?? t('table.loadErrorTitle') }}</AlertTitle>
+    <AlertTitle>{{ title ?? m.table_load_error_title() }}</AlertTitle>
     <AlertDescription v-if="description || !title">
-      {{ description || t('table.loadErrorDesc') }}
+      {{ description || m.table_load_error_desc() }}
     </AlertDescription>
     <AlertAction v-if="showRetry">
       <Button type="button" variant="outline" size="xs" :disabled="retrying" @click="emit('retry')">
         <Spinner v-if="retrying" data-icon="inline-start" />
         <RefreshCw v-else data-icon="inline-start" />
-        {{ retryLabel ?? t('actions.retry') }}
+        {{ retryLabel ?? m.actions_retry() }}
       </Button>
     </AlertAction>
   </Alert>

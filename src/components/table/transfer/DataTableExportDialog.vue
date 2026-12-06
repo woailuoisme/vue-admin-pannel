@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, useId, watch } from 'vue'
 import { CheckCheck, Download, RotateCcw } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ErrorAlert } from '@/components/feedback'
 import { notify } from '@/components/notification'
 import { AdaptiveOverlay } from '@/components/overlay'
@@ -25,6 +24,7 @@ import { useDataTableContext } from '../context'
 import { exportServerTable } from './api'
 import { deriveServerExportColumns } from './columns'
 import type { TableExportColumnOption, TableExportFormat, TableExportScope } from './types'
+import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -32,7 +32,6 @@ const { initialScope = 'filtered' } = defineProps<{
   initialScope?: TableExportScope
 }>()
 
-const { t } = useI18n()
 const ctx = useDataTableContext()
 const idPrefix = useId()
 
@@ -78,7 +77,7 @@ watch(
     }
     errorMessage.value = null
     format.value = formats.value[0] ?? 'xlsx'
-    scope.value = initialScope === 'selected' && selectedCount.value > 0 ? 'selected' : initialScope
+    scope.value = initialScope === 'selected' && selectedCount.value === 0 ? 'filtered' : initialScope
     resetColumnSelections()
   },
   { immediate: true },
@@ -160,11 +159,11 @@ async function handleExport(requestClose: () => void) {
     const fallbackFilename = cfg.filename || ctx.list.resource
     await exportServerTable(resource, payload, fallbackFilename, signal)
     if (signal.aborted) return
-    notify.success(t('table.export.success'))
+    notify.success(m.table_export_success())
     requestClose()
   } catch (error) {
     if (signal.aborted || (error as { name?: unknown })?.name === 'AbortError') return
-    errorMessage.value = extractErrorMessage(error, t('table.export.failed'))
+    errorMessage.value = extractErrorMessage(error, m.table_export_failed())
   } finally {
     abortController = null
     exporting.value = false
@@ -175,22 +174,22 @@ async function handleExport(requestClose: () => void) {
 <template>
   <AdaptiveOverlay
     v-model:open="open"
-    :title="t('table.export.title')"
-    :description="t('table.export.description')"
+    :title="m.table_export_title()"
+    :description="m.table_export_description()"
     :options="{ presentation: 'dialog', size: 'lg', scrollable: 'body', responsive: 'drawer' }"
     :busy="exporting"
   >
     <div class="flex flex-col gap-5">
       <ErrorAlert
         v-if="errorMessage"
-        :title="t('table.export.failed')"
+        :title="m.table_export_failed()"
         :description="errorMessage"
         :show-retry="false"
       />
 
       <FieldGroup>
         <Field>
-          <FieldTitle :id="`${idPrefix}-format-label`">{{ t('table.export.formatLabel') }}</FieldTitle>
+          <FieldTitle :id="`${idPrefix}-format-label`">{{ m.table_export_format_label() }}</FieldTitle>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -200,13 +199,13 @@ async function handleExport(requestClose: () => void) {
             @update:model-value="onFormatChange"
           >
             <ToggleGroupItem v-for="item in formats" :key="item" :value="item">
-              {{ item === 'xlsx' ? t('table.export.formatXlsx') : t('table.export.formatCsv') }}
+              {{ item === 'xlsx' ? m.table_export_format_xlsx() : m.table_export_format_csv() }}
             </ToggleGroupItem>
           </ToggleGroup>
         </Field>
 
         <Field>
-          <FieldTitle :id="`${idPrefix}-scope-label`">{{ t('table.export.scopeLabel') }}</FieldTitle>
+          <FieldTitle :id="`${idPrefix}-scope-label`">{{ m.table_export_scope_label() }}</FieldTitle>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -216,13 +215,13 @@ async function handleExport(requestClose: () => void) {
             @update:model-value="onScopeChange"
           >
             <ToggleGroupItem v-if="selectedCount > 0" value="selected">
-              {{ t('table.export.scopeSelected', { count: selectedCount }) }}
+              {{ m.table_export_scope_selected({ count: selectedCount }) }}
             </ToggleGroupItem>
             <ToggleGroupItem value="filtered">
-              {{ t('table.export.scopeFiltered') }}
+              {{ m.table_export_scope_filtered() }}
             </ToggleGroupItem>
             <ToggleGroupItem value="all">
-              {{ t('table.export.scopeAll') }}
+              {{ m.table_export_scope_all() }}
             </ToggleGroupItem>
           </ToggleGroup>
         </Field>
@@ -231,20 +230,20 @@ async function handleExport(requestClose: () => void) {
           <div class="flex items-center justify-between gap-2">
             <div class="flex flex-col gap-0.5">
               <FieldLegend variant="label" class="mb-0">
-                {{ t('table.export.columnsTitle') }}
+                {{ m.table_export_columns_title() }}
               </FieldLegend>
               <FieldDescription>
-                {{ t('table.export.columnsDesc', { count: selectedColumns.length, total: columns.length }) }}
+                {{ m.table_export_columns_desc({ count: selectedColumns.length, total: columns.length }) }}
               </FieldDescription>
             </div>
             <div class="flex items-center gap-1">
               <Button v-if="!allSelected" type="button" variant="ghost" size="xs" @click="selectAllColumns">
                 <CheckCheck data-icon="inline-start" />
-                {{ t('table.export.selectAllColumns') }}
+                {{ m.table_export_select_all_columns() }}
               </Button>
               <Button type="button" variant="ghost" size="xs" @click="resetColumnSelections">
                 <RotateCcw data-icon="inline-start" />
-                {{ t('table.export.resetColumns') }}
+                {{ m.table_export_reset_columns() }}
               </Button>
             </div>
           </div>
@@ -271,8 +270,8 @@ async function handleExport(requestClose: () => void) {
                 <Input
                   :model-value="col.label"
                   :disabled="!col.selected || exporting"
-                  :aria-label="t('table.export.columnHeaderAria', { column: col.originalLabel })"
-                  :placeholder="t('table.export.columnHeaderPlaceholder')"
+                  :aria-label="m.table_export_column_header_aria({ column: col.originalLabel })"
+                  :placeholder="m.table_export_column_header_placeholder()"
                   class="sm:max-w-60"
                   @update:model-value="(val) => updateColumnLabel(col.key, val)"
                 />
@@ -285,12 +284,12 @@ async function handleExport(requestClose: () => void) {
 
     <template #footer="{ requestClose }">
       <Button type="button" variant="outline" :disabled="exporting" @click="requestClose">
-        {{ t('actions.cancel') }}
+        {{ m.actions_cancel() }}
       </Button>
       <Button type="button" :disabled="exporting || selectedColumns.length === 0" @click="handleExport(requestClose)">
         <Spinner v-if="exporting" data-icon="inline-start" />
         <Download v-else data-icon="inline-start" />
-        {{ exporting ? t('table.export.exporting') : t('table.export.submit') }}
+        {{ exporting ? m.table_export_exporting() : m.table_export_submit() }}
       </Button>
     </template>
   </AdaptiveOverlay>

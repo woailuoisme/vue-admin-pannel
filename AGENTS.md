@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Vue 3 + TypeScript admin architecture (`Vite`, `Tailwind v4`, `shadcn-vue`, `TanStack Query/Table/Form/Pacer`, `Pinia`, `Vue Router`, `vue-i18n`, `MSW`).
+Vue 3 + TypeScript admin architecture (`Vite`, `Tailwind v4`, `shadcn-vue`, `TanStack Query/Table/Form/Pacer`, `Pinia`, `Vue Router`, `@inlang/paraglide-js`, `MSW`).
 
 ## Architecture Map
 
@@ -14,7 +14,7 @@ Vue 3 + TypeScript admin architecture (`Vite`, `Tailwind v4`, `shadcn-vue`, `Tan
 - `src/pages/` — Thin file-based route shells (~10 lines each) delegating to resource or feature views.
 - `src/layouts/` — Route layouts only (`vite-plugin-vue-layouts-next` auto-registers every `.vue` file here).
 - `src/resources.ts` — Central resource registry installed in `src/main.ts`.
-- `src/locales/` — i18n catalogs; `src/mocks/` — MSW handlers & seed DB matching `api.md`.
+- `messages/` & `src/locales/` — Paraglide JSON catalogs (`messages/{locale}.json`) & reactive runtime (`src/paraglide/` generated); `src/mocks/` — MSW handlers & seed DB matching `api.md`.
 
 <important if="running build, format, lint, type-check, or test commands">
 
@@ -51,7 +51,7 @@ Read `.agents/skills/shadcn-vue/SKILL.md` first.
 - Compose existing `src/components/ui/` primitives; keep `src/components/ui/` and `src/style.css` untouched.
 - Style with semantic Tailwind v4 tokens (`bg-background`, `bg-card`, `bg-accent`, `text-foreground`, `text-muted-foreground`, `border`, `bg-primary`, `bg-destructive`, `gap-*`, `size-*`, `data-icon="inline-start"`) and `cn()`; avoid raw palette colors and `space-x-*`/`space-y-*`.
 - Bind Reka UI v2 `Switch` and `Checkbox` with `:model-value` and `@update:model-value`.
-- Use `SchemaForm` + `useFormSchema` with static Zod schemas and lazy `{ error: () => i18n.global.t(...) }` so locale switching updates errors.
+- Use `SchemaForm` + `useFormSchema` with static Zod schemas and lazy `zMsg(() => m.xxx())` so locale switching updates errors.
 
 </important>
 
@@ -75,7 +75,7 @@ Read the matching skill under `.agents/skills/`: `vue-best-practices`, `create-a
 <important if="editing API contracts, MSW mocks, locales, or Vitest tests">
 
 - Follow `api.md` for REST conventions (`{ items, meta }`, `422 VALIDATION_FAILED`, `204` empty body, UTC ISO `Z` timestamps, integer minor currency units).
-- Keep all locale files in `src/locales/` at exact 1:1 key parity; escape literal `@` as `{'@'}`.
+- Keep all locale files in `messages/` (`zh-CN.json`, `en-US.json`) at exact 1:1 flat `snake_case` key and `{param}` placeholder parity; run `bun run i18n:compile` after editing messages.
 - For tests, read `.agents/skills/vue-testing-best-practices/SKILL.md`: specify explicit generics on `vi.fn<(...)>()`, and activate Reka UI `TabsTrigger` in jsdom with `new MouseEvent('mousedown', { bubbles: true, button: 0 })`.
 
 </important>

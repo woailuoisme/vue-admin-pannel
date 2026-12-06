@@ -2,7 +2,6 @@
 import { computed, type Component } from 'vue'
 import { createReusableTemplate, useEventListener } from '@vueuse/core'
 import { Download, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ActionModalHost, resolveActionValue, useScopedActionRunner, type ActionConfig } from '@/components/action'
 import { Button, type ButtonVariants } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -10,6 +9,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { hasOpenFloatingOverlay, isEditableElement } from '@/lib/dom'
 import { useDataTableContext } from '../context'
+import { m } from '@/paraglide/messages'
 
 interface ResolvedBulkAction {
   config: ActionConfig<readonly string[]>
@@ -21,7 +21,6 @@ interface ResolvedBulkAction {
 }
 
 const ctx = useDataTableContext()
-const { t } = useI18n()
 const { runner: bulkRunner, ownsHost: ownsActionHost } = useScopedActionRunner<readonly string[]>()
 const [DefineBulkActionButton, ReuseBulkActionButton] = createReusableTemplate<{
   action: ResolvedBulkAction
@@ -49,13 +48,13 @@ const resolvedActions = computed<ResolvedBulkAction[]>(() => {
         config: {
           ...cfg,
           requiresConfirmation: needsConfirm,
-          confirmTitle: cfg.confirmTitle ?? (() => t('table.bulk.confirmTitle')),
+          confirmTitle: cfg.confirmTitle ?? (() => m.table_bulk_confirm_title()),
           confirmDescription:
             cfg.confirmDescription ??
             (() =>
               variant === 'destructive'
-                ? t('table.bulk.confirmDestructive', { count: ids.length })
-                : t('table.bulk.confirmDescription', {
+                ? m.table_bulk_confirm_destructive({ count: ids.length })
+                : m.table_bulk_confirm_description({
                     count: ids.length,
                     action: label,
                   })),
@@ -106,19 +105,19 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
     >
       <div
         role="region"
-        :aria-label="t('table.selectedCount', { count: selectedIds.length })"
+        :aria-label="m.table_selected_count({ count: selectedIds.length })"
         class="pointer-events-auto mr-14 flex max-w-full flex-wrap items-center justify-between gap-3 rounded-xl border bg-popover/95 px-4 py-2.5 text-popover-foreground shadow-lg backdrop-blur-md md:mr-0"
       >
         <div class="flex items-center gap-3">
           <span class="text-sm font-medium tabular-nums">
-            {{ t('table.selectedCount', { count: selectedIds.length }) }}
+            {{ m.table_selected_count({ count: selectedIds.length }) }}
           </span>
           <span v-if="isBusy && progress && progress.total > 0" class="text-xs text-muted-foreground tabular-nums">
             {{ progress.settled }} / {{ progress.total }}
           </span>
           <Button variant="ghost" size="xs" :disabled="isBusy" @click="ctx.list.clearSelection()">
             <X data-icon="inline-start" />
-            <span>{{ t('table.clearSelection') }}</span>
+            <span>{{ m.table_clear_selection() }}</span>
             <Kbd class="hidden sm:inline-flex">Esc</Kbd>
           </Button>
         </div>
@@ -146,7 +145,7 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
             @click="ctx.openExportDialog('selected')"
           >
             <Download data-icon="inline-start" />
-            {{ t('actions.export') }}
+            {{ m.actions_export() }}
           </Button>
 
           <ReuseBulkActionButton v-for="action in regularActions" :key="action.key" :action="action" />

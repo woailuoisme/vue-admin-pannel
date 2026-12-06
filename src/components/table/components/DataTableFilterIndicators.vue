@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { RotateCcw, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
@@ -15,6 +14,7 @@ import {
   parseTernaryChoice,
 } from '../filters/filter-state'
 import type { QueryBuilderConstraint, TableFilterConfig } from '../types'
+import { m } from '@/paraglide/messages'
 
 interface ActiveChip {
   id: string
@@ -24,16 +24,15 @@ interface ActiveChip {
 }
 
 const ctx = useDataTableContext()
-const { t } = useI18n()
 
 function formatTernaryValue(filter: Extract<TableFilterConfig, { kind: 'ternary' }>, val: FilterValue): string {
   const mode = filter.mode ?? 'boolean'
   const choice = parseTernaryChoice(val, mode)
   if (choice === 'true') {
-    return resolveLabel(filter.trueLabel) || (mode === 'nullable' ? t('table.ternary.present') : t('table.ternary.yes'))
+    return resolveLabel(filter.trueLabel) || (mode === 'nullable' ? m.table_ternary_present() : m.table_ternary_yes())
   }
   if (choice === 'false') {
-    return resolveLabel(filter.falseLabel) || (mode === 'nullable' ? t('table.ternary.blank') : t('table.ternary.no'))
+    return resolveLabel(filter.falseLabel) || (mode === 'nullable' ? m.table_ternary_blank() : m.table_ternary_no())
   }
   return String(val)
 }
@@ -52,12 +51,12 @@ function formatQueryValue(raw: string, constraint?: QueryBuilderConstraint): str
   const { op, operand } = parseFilterCondition(raw)
   if (op === 'isNull:') {
     return operand === 'false' || operand === '0'
-      ? t('table.queryBuilder.ops.isNotEmpty')
-      : t('table.queryBuilder.ops.isEmpty')
+      ? m.table_query_builder_ops_is_not_empty()
+      : m.table_query_builder_ops_is_empty()
   }
-  if (op === '^=') return `${t('table.queryBuilder.ops.startsWith')} "${operand}"`
-  if (op === '$=') return `${t('table.queryBuilder.ops.endsWith')} "${operand}"`
-  if (op === '!~') return `${t('table.queryBuilder.ops.notContains')} "${operand}"`
+  if (op === '^=') return `${m.table_query_builder_ops_starts_with()} "${operand}"`
+  if (op === '$=') return `${m.table_query_builder_ops_ends_with()} "${operand}"`
+  if (op === '!~') return `${m.table_query_builder_ops_not_contains()} "${operand}"`
   if (op in SIMPLE_OP_FORMATTERS) {
     return SIMPLE_OP_FORMATTERS[op]!(operand)
   }
@@ -66,7 +65,7 @@ function formatQueryValue(raw: string, constraint?: QueryBuilderConstraint): str
     return matched ? resolveLabel(matched.label) : operand
   }
   if (constraint?.type === 'boolean') {
-    return operand === 'true' ? t('table.ternary.yes') : t('table.ternary.no')
+    return operand === 'true' ? m.table_ternary_yes() : m.table_ternary_no()
   }
   return operand
 }
@@ -77,7 +76,7 @@ const chips = computed<ActiveChip[]>(() => {
   if (trimmedSearch) {
     result.push({
       id: '__search__',
-      label: t('table.searchChipLabel'),
+      label: m.table_search_chip_label(),
       valueLabel: trimmedSearch,
       onRemove: () => ctx.list.setSearch(''),
     })
@@ -181,7 +180,7 @@ onScopeDispose(() => clearTimeout(hideTimer))
 
 <template>
   <div v-if="barVisible" class="flex flex-wrap items-center gap-2">
-    <span v-if="chips.length > 0" class="text-xs text-muted-foreground"> {{ t('table.activeFilters') }}: </span>
+    <span v-if="chips.length > 0" class="text-xs text-muted-foreground"> {{ m.table_active_filters() }}: </span>
 
     <TransitionGroup
       tag="div"
@@ -200,7 +199,7 @@ onScopeDispose(() => clearTimeout(hideTimer))
         <button
           type="button"
           class="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          :aria-label="`${t('actions.clear')} ${chip.label}`"
+          :aria-label="`${m.actions_clear()} ${chip.label}`"
           @click="chip.onRemove"
         >
           <X class="size-3" />
@@ -210,7 +209,7 @@ onScopeDispose(() => clearTimeout(hideTimer))
 
     <Button v-if="chips.length > 0" variant="ghost" size="xs" @click="ctx.list.resetFilters({ keepSorting: true })">
       <RotateCcw data-icon="inline-start" />
-      {{ t('table.clearAll') }}
+      {{ m.table_clear_all() }}
     </Button>
   </div>
 </template>

@@ -6,7 +6,7 @@ import { ChordCanvas, GraphCanvas, SankeyCanvas, TreemapCanvas, type RelationNod
 import { resolveRelationColor, unwrapRelationNode } from '@/components/graph/utils'
 import type { ChartConfig } from '@/components/ui/chart'
 import { clearChartTooltipCache } from '@/components/widget'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
 
 const capturedProps = vi.hoisted(() => ({
   singleData: null as unknown,
@@ -79,7 +79,7 @@ describe('graph components (graph/, Unovis props, immutability)', () => {
   })
 
   afterEach(() => {
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
   })
 
   it('clones relation data before passing to Unovis and emits clean source nodes on click', () => {

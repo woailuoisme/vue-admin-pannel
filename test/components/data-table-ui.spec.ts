@@ -3,7 +3,6 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useI18n } from 'vue-i18n'
 import { Action, ActionModalHost } from '@/components/action'
 import { TextInput } from '@/components/form'
 import {
@@ -23,7 +22,8 @@ import {
   type TableTabInput,
 } from '@/components/table'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 interface DemoRow {
   id: string
@@ -41,7 +41,7 @@ const ALL_ROWS: DemoRow[] = [
 
 describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
   afterEach(() => {
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
     localStorage.clear()
     vi.restoreAllMocks()
   })
@@ -74,19 +74,18 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const Host = defineComponent({
       setup() {
-        const { t } = useI18n()
         const columns = computed<TableColumnInput<DemoRow>[]>(() => [
           SelectionColumn.make<DemoRow>()
-            .selectAllLabel(() => t('table.selectAll'))
-            .selectRowLabel(() => t('table.selectRow')),
-          TextColumn.make<DemoRow, string>('name').label(() => t('products.columns.name')),
+            .selectAllLabel(() => m.table_select_all())
+            .selectRowLabel(() => m.table_select_row()),
+          TextColumn.make<DemoRow, string>('name').label(() => m.products_columns_name()),
           TextColumn.make<DemoRow, number>('amount')
             .label('Amount')
             .numeric()
             .summarizers([{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }]),
           TextColumn.make<DemoRow, DemoRow['status']>('status')
-            .label(() => t('products.columns.status'))
-            .format((val) => t(`products.status.${val}`)),
+            .label(() => m.products_columns_status())
+            .format((val) => (val === 'active' ? m.products_status_active() : m.products_status_draft())),
         ])
 
         const list = useResourceTable({
@@ -96,24 +95,24 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
         })
 
         const tabs = computed<TableTabInput[]>(() => [
-          TableTab.make('all').label(() => t('products.tabs.all')),
+          TableTab.make('all').label(() => m.products_tabs_all()),
           TableTab.make('active')
-            .label(() => t('products.tabs.active'))
+            .label(() => m.products_tabs_active())
             .filter('status', 'active'),
         ])
 
         const filters = computed<TableFilterInput[]>(() => [
           SelectFilter.make('status')
-            .label(() => t('products.facets.status'))
+            .label(() => m.products_facets_status())
             .options([
-              { label: () => t('products.status.active'), value: 'active' },
-              { label: () => t('products.status.draft'), value: 'draft' },
+              { label: () => m.products_status_active(), value: 'active' },
+              { label: () => m.products_status_draft(), value: 'draft' },
             ]),
         ])
 
         const bulkActions = computed<BulkAction[]>(() => [
           Action.make<readonly string[]>('delete')
-            .label(() => t('products.bulk.delete'))
+            .label(() => m.products_bulk_delete())
             .variant('destructive')
             .handler(bulkDeleteSpy),
         ])
@@ -136,7 +135,6 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       global: {
         plugins: [
           [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
-          i18n,
           router,
         ],
       },
@@ -168,7 +166,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     expect(wrapper.text()).not.toContain('DockX Pro')
 
     // Live locale switch updates column headers, pagination, and bulk bar text
-    i18n.global.locale.value = 'en-US'
+    setAppLocale('en-US')
     await flushPromises()
     expect(wrapper.text()).toContain('1 selected')
     expect(wrapper.text()).toContain('2 records total')
@@ -239,7 +237,6 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       global: {
         plugins: [
           [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
-          i18n,
           router,
         ],
       },
@@ -285,19 +282,18 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const Host = defineComponent({
       setup() {
-        const { t } = useI18n()
         const columns = computed<TableColumnInput<DemoRow>[]>(() => [
           SelectionColumn.make<DemoRow>()
-            .selectAllLabel(() => t('table.selectAll'))
-            .selectRowLabel(() => t('table.selectRow')),
-          TextColumn.make<DemoRow, string>('name').label(() => t('products.columns.name')),
+            .selectAllLabel(() => m.table_select_all())
+            .selectRowLabel(() => m.table_select_row()),
+          TextColumn.make<DemoRow, string>('name').label(() => m.products_columns_name()),
           TextColumn.make<DemoRow, number>('amount')
-            .label(() => t('products.columns.priceCents'))
+            .label(() => m.products_columns_price_cents())
             .numeric()
             .summarizers([{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }]),
-          ActionsColumn.make<DemoRow>(() => t('products.columns.actions')).actions([
+          ActionsColumn.make<DemoRow>(() => m.products_columns_actions()).actions([
             Action.make<DemoRow>('view')
-              .label(() => t('actions.view'))
+              .label(() => m.actions_view())
               .handler(() => {}),
           ]),
         ])
@@ -319,7 +315,6 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       global: {
         plugins: [
           [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
-          i18n,
           router,
         ],
       },
@@ -364,7 +359,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     expect(wrapper.findAll('thead th').at(-1)!.classes()).toContain('sticky')
 
     // 4. Switching locale updates summary strip & pagination
-    i18n.global.locale.value = 'en-US'
+    setAppLocale('en-US')
     await flushPromises()
     expect(summaryBar.text()).toContain('Page Summary')
     expect(summaryBar.text()).toContain('3 rows')
@@ -420,7 +415,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, [VueQueryPlugin, { queryClient }]] },
+      global: { plugins: [[VueQueryPlugin, { queryClient }]] },
     })
 
     await flushPromises()
@@ -459,17 +454,17 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
   it('evaluates static filter/tab getters lazily on locale switch and keeps above-content panel user-toggleable', async () => {
     const staticTabs: TableTabInput[] = [
-      TableTab.make('all').label(() => i18n.global.t('products.tabs.all')),
+      TableTab.make('all').label(() => m.products_tabs_all()),
       TableTab.make('active')
-        .label(() => i18n.global.t('products.status.active'))
+        .label(() => m.products_status_active())
         .filter('status', 'active'),
     ]
     const staticFilters: TableFilterInput[] = [
       SelectFilter.make('status')
-        .label(() => i18n.global.t('products.facets.status'))
+        .label(() => m.products_facets_status())
         .options([
-          { label: () => i18n.global.t('products.status.active'), value: 'active' },
-          { label: () => i18n.global.t('products.status.draft'), value: 'draft' },
+          { label: () => m.products_status_active(), value: 'active' },
+          { label: () => m.products_status_draft(), value: 'draft' },
         ]),
     ]
 
@@ -490,15 +485,15 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
-    expect(wrapper.text()).toContain(i18n.global.t('products.facets.status'))
-    expect(wrapper.text()).toContain(i18n.global.t('products.status.active'))
+    expect(wrapper.text()).toContain(m.products_facets_status())
+    expect(wrapper.text()).toContain(m.products_status_active())
 
     // Collapse the above-content filter panel while status='active' chip is active
-    const toggleBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('table.filter')))
+    const toggleBtn = wrapper.findAll('button').find((b) => b.text().includes(m.table_filter()))
     expect(toggleBtn).toBeTruthy()
     expect(toggleBtn!.attributes('aria-expanded')).toBe('true')
     await toggleBtn!.trigger('click')
@@ -507,12 +502,12 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     // Expand again and switch locale on static (non-computed) filter/tab definitions
     await toggleBtn!.trigger('click')
-    i18n.global.locale.value = 'en-US'
+    setAppLocale('en-US')
     await flushPromises()
 
-    expect(wrapper.text()).toContain(i18n.global.t('products.tabs.all'))
-    expect(wrapper.text()).toContain(i18n.global.t('products.facets.status'))
-    expect(wrapper.text()).toContain(i18n.global.t('products.status.draft'))
+    expect(wrapper.text()).toContain(m.products_tabs_all())
+    expect(wrapper.text()).toContain(m.products_facets_status())
+    expect(wrapper.text()).toContain(m.products_status_draft())
     wrapper.unmount()
   })
 
@@ -556,7 +551,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -596,11 +591,11 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
     // 3. EmptyState split: active search shows filtered empty + reset button instead of business CTA
     wrapper.vm.list.setSearch('NoSuchItem999')
     await flushPromises()
-    expect(wrapper.text()).toContain(i18n.global.t('table.filteredEmptyTitle'))
+    expect(wrapper.text()).toContain(m.table_filtered_empty_title())
     expect(wrapper.text()).not.toContain('Business Empty Title')
     expect(wrapper.text()).not.toContain('Create Item')
 
-    const resetBtn = wrapper.findAll('button').find((b) => b.text().includes(i18n.global.t('table.resetFilters')))
+    const resetBtn = wrapper.findAll('button').find((b) => b.text().includes(m.table_reset_filters()))
     expect(resetBtn).toBeTruthy()
     await resetBtn!.trigger('click')
     await flushPromises()
@@ -640,17 +635,17 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const initialWrapper = mount(InitialHost, {
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
     expect(initialWrapper.vm.list.hasUserFilters.value).toBe(false)
     expect(initialWrapper.text()).toContain('No Matching Business Records')
-    expect(initialWrapper.text()).not.toContain(i18n.global.t('table.filteredEmptyTitle'))
+    expect(initialWrapper.text()).not.toContain(m.table_filtered_empty_title())
 
     initialWrapper.vm.list.setSearch('extra')
     await flushPromises()
     expect(initialWrapper.vm.list.hasUserFilters.value).toBe(true)
-    expect(initialWrapper.text()).toContain(i18n.global.t('table.filteredEmptyTitle'))
+    expect(initialWrapper.text()).toContain(m.table_filtered_empty_title())
     initialWrapper.unmount()
 
     // SavedViews key-order equality & case-insensitive upsert + open popover guard
@@ -676,7 +671,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const guardWrapper = mount(GuardHost, {
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -749,7 +744,6 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       global: {
         plugins: [
           [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
-          i18n,
           router,
         ],
       },
@@ -758,7 +752,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     try {
       // 1. Trailing whitespace in DataTableToolbar search stays intact after debounce + URL sync
-      const searchInput = wrapper.find(`input[placeholder="${i18n.global.t('table.searchPlaceholder')}"]`)
+      const searchInput = wrapper.find(`input[placeholder="${m.table_search_placeholder()}"]`)
       expect(searchInput.exists()).toBe(true)
       await searchInput.setValue('Aura ')
       vi.advanceTimersByTime(260)

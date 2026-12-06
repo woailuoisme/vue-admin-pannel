@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onUnmounted, shallowRef, watchEffect } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterView } from 'vue-router'
 import { BackToTop, ErrorAlert, NetworkStatusBanner } from '@/components/feedback'
 import TopProgressBar from '@/components/feedback/TopProgressBar.vue'
@@ -8,6 +7,7 @@ import { AppCommandPalette, AppSidebar, AppTopbar, provideSidebarNav, useAppNavi
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
+import { m } from '@/paraglide/messages'
 
 const isMockEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK === 'true'
 
@@ -20,7 +20,6 @@ async function handleResetMock() {
   await resetMockDatabase()
 }
 
-const { t } = useI18n()
 const authStore = useAuthStore()
 const commandOpen = shallowRef(false)
 const {
@@ -44,12 +43,12 @@ provideSidebarNav({
 const appTitle = import.meta.env.VITE_APP_TITLE?.trim() || ''
 
 watchEffect(() => {
-  const appName = appTitle || t('app.name')
+  const appName = appTitle || m.app_name()
   document.title = activeSectionTitle.value ? `${activeSectionTitle.value} - ${appName}` : appName
 })
 
 onUnmounted(() => {
-  document.title = appTitle || t('app.name')
+  document.title = appTitle || m.app_name()
 })
 </script>
 
@@ -69,8 +68,8 @@ onUnmounted(() => {
           @retry="authStore.syncAuthorization()"
         />
         <Alert v-else-if="authStore.user && !authStore.isAdmin">
-          <AlertTitle>{{ t('auth.viewerTitle') }}</AlertTitle>
-          <AlertDescription>{{ t('auth.viewerBanner') }}</AlertDescription>
+          <AlertTitle>{{ m.auth_viewer_title() }}</AlertTitle>
+          <AlertDescription>{{ m.auth_viewer_banner() }}</AlertDescription>
         </Alert>
 
         <RouterView />

@@ -3,7 +3,6 @@ import { computed, shallowRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Bell, ChevronUp, LogOut, RotateCcw, User } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import { navigateSafely } from '@/router/navigation'
 import { notify, useNotificationCenter } from '@/components/notification'
@@ -20,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/stores/auth'
+import { m } from '@/paraglide/messages'
 
 const { onResetMock = undefined } = defineProps<{
   onResetMock?: () => Promise<void>
@@ -29,7 +29,6 @@ const router = useRouter()
 const authStore = useAuthStore()
 const { user, isAdmin } = storeToRefs(authStore)
 const queryClient = useQueryClient()
-const { t } = useI18n()
 const { unreadCount } = useNotificationCenter()
 
 const resettingMock = shallowRef(false)
@@ -44,7 +43,7 @@ async function handleSignOut() {
     await authStore.signOut()
   } finally {
     queryClient.clear()
-    await navigateSafely(router, '/login', notify.error, t('actions.operationFailed'))
+    await navigateSafely(router, '/login', notify.error, m.actions_operation_failed())
   }
 }
 
@@ -54,9 +53,9 @@ async function handleResetMock() {
   try {
     await onResetMock()
     await queryClient.invalidateQueries()
-    notify.success(t('actions.resetMockSuccess'))
+    notify.success(m.actions_reset_mock_success())
   } catch {
-    notify.error(t('actions.resetMockFailed'))
+    notify.error(m.actions_reset_mock_failed())
   } finally {
     resettingMock.value = false
   }
@@ -98,13 +97,13 @@ async function handleResetMock() {
               <DropdownMenuItem as-child>
                 <RouterLink to="/profile">
                   <User />
-                  <span>{{ t('nav.profile') }}</span>
+                  <span>{{ m.nav_profile() }}</span>
                 </RouterLink>
               </DropdownMenuItem>
               <DropdownMenuItem as-child>
                 <RouterLink to="/notifications">
                   <Bell />
-                  <span>{{ t('nav.notifications') }}</span>
+                  <span>{{ m.nav_notifications() }}</span>
                   <Badge v-if="unreadCount > 0" variant="secondary" class="ml-auto">
                     {{ unreadCount > 99 ? '99+' : unreadCount }}
                   </Badge>
@@ -116,7 +115,7 @@ async function handleResetMock() {
               <DropdownMenuGroup>
                 <DropdownMenuItem :disabled="resettingMock" @click="handleResetMock">
                   <RotateCcw />
-                  <span>{{ t('actions.resetMock') }}</span>
+                  <span>{{ m.actions_reset_mock() }}</span>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </template>
@@ -124,7 +123,7 @@ async function handleResetMock() {
             <DropdownMenuGroup>
               <DropdownMenuItem @click="handleSignOut">
                 <LogOut />
-                <span>{{ t('actions.signOut') }}</span>
+                <span>{{ m.actions_sign_out() }}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

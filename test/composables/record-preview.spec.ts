@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { RecordPreviewSheet } from '@/components/overlay'
 import { useRecordPreview } from '@/composables/useRecordPreview'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 describe('useRecordPreview & RecordPreviewSheet', () => {
   it('navigates prev/next via methods and J/K hotkeys while skipping editable targets', async () => {
@@ -70,12 +70,12 @@ describe('useRecordPreview & RecordPreviewSheet', () => {
         onRetry,
       },
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
     expect(document.body.textContent).toContain('Server timeout')
     const retryBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes(i18n.global.t('actions.retry')),
+      b.textContent?.includes(m.actions_retry()),
     )
     expect(retryBtn).toBeDefined()
     retryBtn!.click()
@@ -103,7 +103,7 @@ describe('useRecordPreview & RecordPreviewSheet', () => {
         default: '<div data-testid="preview-body">Body Content</div>',
       },
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
@@ -115,7 +115,7 @@ describe('useRecordPreview & RecordPreviewSheet', () => {
     expect(onNext).toHaveBeenCalledTimes(1)
 
     const editBtn = Array.from(document.body.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === i18n.global.t('actions.edit'),
+      (b) => b.textContent?.trim() === m.actions_edit(),
     )
     editBtn!.click()
     expect(onEdit).toHaveBeenCalledTimes(1)

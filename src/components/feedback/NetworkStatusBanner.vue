@@ -3,16 +3,15 @@ import type { HTMLAttributes } from 'vue'
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useOnline } from '@vueuse/core'
 import { RefreshCw, Wifi, WifiOff } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { tryUseQueryClient } from '@/lib/query'
+import { m } from '@/paraglide/messages'
 
 const { class: className = undefined } = defineProps<{
   class?: HTMLAttributes['class']
 }>()
 
-const { t } = useI18n()
 const isOnline = useOnline()
 const queryClient = tryUseQueryClient()
 
@@ -66,17 +65,17 @@ async function handleRefreshNow() {
     <div v-if="visible" data-slot="network-status-banner" :class="className">
       <Alert v-if="!isOnline" variant="destructive">
         <WifiOff />
-        <AlertTitle>{{ t('network.offlineTitle') }}</AlertTitle>
-        <AlertDescription>{{ t('network.offlineDesc') }}</AlertDescription>
+        <AlertTitle>{{ m.network_offline_title() }}</AlertTitle>
+        <AlertDescription>{{ m.network_offline_desc() }}</AlertDescription>
       </Alert>
 
       <Alert v-else>
         <Wifi class="text-primary" />
-        <AlertTitle>{{ t('network.restored') }}</AlertTitle>
+        <AlertTitle>{{ m.network_restored() }}</AlertTitle>
         <AlertAction>
           <Button type="button" variant="outline" size="xs" @click="handleRefreshNow">
             <RefreshCw data-icon="inline-start" />
-            {{ t('network.refreshNow') }}
+            {{ m.network_refresh_now() }}
           </Button>
         </AlertAction>
       </Alert>

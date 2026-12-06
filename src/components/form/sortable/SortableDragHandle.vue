@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { GripVertical } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
+import { m } from '@/paraglide/messages'
 
 const { disabled = false } = defineProps<{
   disabled?: boolean
 }>()
-
-const { t } = useI18n()
 </script>
 
 <template>
@@ -17,7 +15,7 @@ const { t } = useI18n()
     variant="ghost"
     size="icon-xs"
     :disabled="disabled"
-    :aria-label="t('form.dragToReorder')"
+    :aria-label="m.form_drag_to_reorder()"
     :class="cn('shrink-0 text-muted-foreground', !disabled && 'cursor-grab active:cursor-grabbing')"
   >
     <GripVertical />

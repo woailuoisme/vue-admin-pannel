@@ -5,7 +5,7 @@ import { VisDonut, VisSingleContainer } from '@unovis/vue'
 import { Button } from '@/components/ui/button'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { createChartTooltipTemplate, getStableFnId, resolveChartConfigColor } from '@/lib/chart'
-import { i18n } from '@/locales'
+import { currentLocale } from '@/locales'
 import { cn } from 'cn'
 import type { ChartWidgetSelectPayload } from '../types'
 
@@ -133,7 +133,7 @@ const radialTooltipTriggers = computed(() => {
       labelKey,
       valueKey,
       yTickFormat ? getStableFnId(yTickFormat) : 'default',
-      i18n.global.locale.value,
+      currentLocale.value,
     ].join('|'),
     transformPayload: (_raw, extracted) => {
       const slice = extracted as unknown as RadialSlice<TDatum>

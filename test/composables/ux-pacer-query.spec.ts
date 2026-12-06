@@ -9,7 +9,6 @@ import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { useGlobalSearch } from '@/composables/useGlobalSearch'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { defineResourceMeta } from '@/lib/resource-meta'
-import { i18n } from '@/locales'
 
 const { mockToastSuccess, mockToastError } = vi.hoisted(() => ({
   mockToastSuccess: vi.fn<(...args: unknown[]) => unknown>(),
@@ -131,7 +130,7 @@ describe('UX Pacer & Query composables', () => {
 
     const hostWrapper = mount(Host, {
       global: {
-        plugins: [[VueQueryPlugin, { queryClient }], i18n],
+        plugins: [[VueQueryPlugin, { queryClient }]],
       },
     })
 
@@ -217,7 +216,7 @@ describe('UX Pacer & Query composables', () => {
       template: '<div />',
     })
     const hostWrapper = mount(Host, {
-      global: { plugins: [[VueQueryPlugin, { queryClient }], i18n] },
+      global: { plugins: [[VueQueryPlugin, { queryClient }]] },
     })
 
     const patchA = patcher.optimisticPatch({ id: 'p1', data: { status: 'draft' } })
@@ -255,7 +254,7 @@ describe('UX Pacer & Query composables', () => {
 
     const hostWrapper = mount(Host, {
       global: {
-        plugins: [[VueQueryPlugin, { queryClient }], i18n],
+        plugins: [[VueQueryPlugin, { queryClient }]],
       },
     })
 
@@ -318,7 +317,7 @@ describe('UX Pacer & Query composables', () => {
 
     const hostWrapper = mount(Host, {
       global: {
-        plugins: [[VueQueryPlugin, { queryClient }], i18n],
+        plugins: [[VueQueryPlugin, { queryClient }]],
       },
     })
 
@@ -419,7 +418,7 @@ describe('UX Pacer & Query composables', () => {
 
     const searchHostWrapper = mount(Host, {
       global: {
-        plugins: [i18n],
+        plugins: [],
       },
     })
 

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/vue-que
 import { notify } from '@/components/notification'
 import { isApiError } from '@/lib/api-error'
 import type { PaginatedResponse } from '@/lib/api-types'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 export interface CrudRecord {
   id: string
@@ -61,7 +61,7 @@ export interface UseCrudMutationsOptions<
 
 function defaultHandleMutationError(error: unknown, suppressValidationToast = false) {
   if (!isApiError(error)) {
-    notify.error(error instanceof Error ? error.message : i18n.global.t('actions.operationFailed'))
+    notify.error(error instanceof Error ? error.message : m.actions_operation_failed())
     return
   }
   if (error.isForbidden || (suppressValidationToast && error.isValidationError)) {
@@ -231,7 +231,7 @@ export function useCrudMutations<
         .title(input.successMessage)
         .success()
         .action({
-          label: i18n.global.t('actions.undo'),
+          label: m.actions_undo(),
           onClick: () => {
             void scheduleOptimisticPatch(
               {
@@ -239,7 +239,7 @@ export function useCrudMutations<
                 data: undoPayload,
                 optimisticFields: input.undoOptimisticFields,
                 mapResultToItem: input.mapResultToItem,
-                successMessage: input.undoMessage ?? i18n.global.t('actions.undoDone'),
+                successMessage: input.undoMessage ?? m.actions_undo_done(),
               },
               true,
             ).catch(() => {})

@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { Check, RotateCcw, Trash2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { routerKey } from 'vue-router'
 import { cn } from 'cn'
 import { StatusDot } from '@/components/display'
 import { Button } from '@/components/ui/button'
@@ -10,6 +9,8 @@ import { formatRelativeTime } from '@/lib/date'
 import { executeNotificationAction } from '../actions'
 import { NOTIFICATION_STATUS_META } from '../status'
 import type { InboxNotification, NotificationAction } from '../types'
+import { currentLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 const { item } = defineProps<{
   item: InboxNotification
@@ -22,12 +23,11 @@ const emit = defineEmits<{
   navigated: []
 }>()
 
-const { t, locale } = useI18n()
-const router = useRouter()
+const router = inject(routerKey, null)
 
 const isUnread = computed(() => item.readAt === null)
 const statusMeta = computed(() => NOTIFICATION_STATUS_META[item.status])
-const relativeTime = computed(() => formatRelativeTime(item.createdAt, locale.value))
+const relativeTime = computed(() => formatRelativeTime(item.createdAt, currentLocale.value))
 
 function handleAction(action: NotificationAction) {
   void executeNotificationAction(action, {
@@ -66,7 +66,7 @@ function handleAction(action: NotificationAction) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            :aria-label="isUnread ? t('notification.markAsRead') : t('notification.markAsUnread')"
+            :aria-label="isUnread ? m.notification_mark_as_read() : m.notification_mark_as_unread()"
             @click="isUnread ? emit('read', item.id) : emit('unread', item.id)"
           >
             <Check v-if="isUnread" />
@@ -77,7 +77,7 @@ function handleAction(action: NotificationAction) {
             variant="ghost"
             size="icon-sm"
             class="text-muted-foreground"
-            :aria-label="t('notification.remove')"
+            :aria-label="m.notification_remove()"
             @click="emit('remove', item.id)"
           >
             <Trash2 />

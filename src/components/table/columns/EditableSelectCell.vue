@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Badge, type BadgeVariants } from '@/components/ui/badge'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
@@ -9,6 +8,7 @@ import { cn } from 'cn'
 import { StatusDot, type StatusDotTone } from '@/components/display'
 import { resolveLabel } from '@/lib/reactive'
 import type { FilterOption } from '../types'
+import { m } from '@/paraglide/messages'
 
 const {
   value,
@@ -30,7 +30,6 @@ const {
   onCommit: (nextValue: string) => Promise<void> | void
 }>()
 
-const { t } = useI18n()
 const editing = shallowRef(editMode === 'always')
 const open = shallowRef(false)
 const pending = shallowRef(false)
@@ -95,7 +94,7 @@ async function handleSelect(nextVal: unknown) {
       v-if="editMode === 'click' && !editing"
       type="button"
       :disabled="disabled"
-      :aria-label="ariaLabel ? `${ariaLabel} (${t('table.editable.clickToEdit')})` : t('table.editable.clickToEdit')"
+      :aria-label="ariaLabel ? `${ariaLabel} (${m.table_editable_click_to_edit()})` : m.table_editable_click_to_edit()"
       :class="
         cn(
           'group/edit inline-flex items-center gap-1.5 rounded px-1 py-0.5 transition-colors',

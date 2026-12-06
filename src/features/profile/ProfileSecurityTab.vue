@@ -1,22 +1,21 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import { SchemaForm } from '@/components/form'
 import { notify } from '@/components/notification'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuthStore } from '@/stores/auth'
 import { createPasswordFormNodes, passwordValidationSchema, type PasswordFormValues } from './schemas'
+import { m } from '@/paraglide/messages'
 
 const emit = defineEmits<{
   'dirty-change': [dirty: boolean]
 }>()
 
-const { t } = useI18n()
 const authStore = useAuthStore()
 const formRef = useTemplateRef<ComponentExposed<typeof SchemaForm>>('schemaFormRef')
 
-const schema = createPasswordFormNodes(t)
+const schema = createPasswordFormNodes()
 
 const emptyValues: PasswordFormValues = {
   currentPassword: '',
@@ -31,8 +30,8 @@ async function handleUpdatePassword(values: PasswordFormValues) {
   })
   formRef.value?.reset(emptyValues)
   notify()
-    .title(t('profile.passwordUpdatedTitle'))
-    .body(t('profile.passwordUpdatedBody'))
+    .title(m.profile_password_updated_title())
+    .body(m.profile_password_updated_body())
     .success()
     .send({ inbox: true })
 }
@@ -55,8 +54,8 @@ defineExpose({
 <template>
   <Card>
     <CardHeader>
-      <CardTitle>{{ t('profile.securityTitle') }}</CardTitle>
-      <CardDescription>{{ t('profile.securityDescription') }}</CardDescription>
+      <CardTitle>{{ m.profile_security_title() }}</CardTitle>
+      <CardDescription>{{ m.profile_security_description() }}</CardDescription>
     </CardHeader>
 
     <CardContent>
@@ -69,7 +68,7 @@ defineExpose({
         hide-submit-footer
         floating-unsaved-bar
         warn-on-unsaved-changes
-        :submit-label="t('profile.updatePassword')"
+        :submit-label="m.profile_update_password()"
         :on-submit="handleUpdatePassword"
       />
     </CardContent>

@@ -4,7 +4,7 @@ import { Treemap } from '@unovis/ts'
 import { VisSingleContainer, VisTreemap } from '@unovis/vue'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { createChartTooltipTemplate, getStableFnId, hashTooltipParts } from '@/lib/chart'
-import { i18n } from '@/locales'
+import { currentLocale } from '@/locales'
 import { cn } from 'cn'
 import type { TreemapRow } from './types'
 import { fieldOf, formatRelationValue, resolveRelationColor } from './utils'
@@ -91,7 +91,7 @@ const tooltipTriggers = computed(() => {
     layerVersionSignature.value,
     valueKey,
     labelKey,
-    i18n.global.locale.value,
+    currentLocale.value,
   ].join('|')
   const tpl = createChartTooltipTemplate(config, ChartTooltipContent, {
     instanceId: tooltipInstanceId,

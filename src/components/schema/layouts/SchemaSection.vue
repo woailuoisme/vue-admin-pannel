@@ -2,7 +2,6 @@
 import { computed, shallowRef, watch } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { ChevronDown } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ActionGroup } from '@/components/action'
 import { resolveGridColumnsClass, resolveSpanClass } from '@/lib/layout-grid'
 import { resolveLabel } from '@/lib/reactive'
@@ -10,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from 'cn'
+import { m } from '@/paraglide/messages'
 import { RenderSchemaNode, useSchemaActionContext, useSchemaDefaultColumns } from '../context'
 import type { SchemaSectionConfig } from '../types'
 
@@ -17,7 +17,6 @@ const { config } = defineProps<{
   config: SchemaSectionConfig
 }>()
 
-const { t } = useI18n()
 const defaultColumns = useSchemaDefaultColumns(1)
 const open = shallowRef(config.defaultOpen ?? true)
 const [DefineSectionHeader, ReuseSectionHeader] = createReusableTemplate()
@@ -39,7 +38,9 @@ const descText = computed(() => resolveLabel(config.description))
 const gridClass = computed(() => resolveGridColumnsClass(config.columns ?? defaultColumns))
 const spanClass = computed(() => resolveSpanClass(config.columnSpan))
 const hasHeaderActions = computed(() => Boolean(config.headerActions?.length))
-const toggleAriaLabel = computed(() => t(open.value ? 'table.grouping.collapseGroup' : 'table.grouping.expandGroup'))
+const toggleAriaLabel = computed(() =>
+  open.value ? m.table_grouping_collapse_group() : m.table_grouping_expand_group(),
+)
 </script>
 
 <template>

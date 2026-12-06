@@ -2,7 +2,6 @@
 import { computed, shallowRef, watch } from 'vue'
 import { clamp } from 'es-toolkit/math'
 import { ChevronLeft, ChevronRight, ExternalLink, ImageOff } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { sanitizeLinkUrl } from '@/lib/url'
 import { Badge } from '@/components/ui/badge'
@@ -19,6 +18,7 @@ import {
   type ImageDisplayShape,
   type ImageDisplaySize,
 } from './status-tone'
+import { m } from '@/paraglide/messages'
 
 const {
   items,
@@ -46,8 +46,6 @@ const {
   title?: string
 }>()
 
-const { t } = useI18n()
-
 const COUNT_SIZE_CLASSES: Record<ImageDisplaySize, string> = {
   sm: 'h-6 min-w-6 px-1 text-xs',
   default: 'h-8 min-w-8 px-1.5 text-xs',
@@ -63,7 +61,7 @@ const activeIndex = shallowRef(0)
 const stageError = shallowRef(false)
 
 const activeItem = computed(() => items[activeIndex.value] ?? items[0])
-const lightboxTitle = computed(() => activeItem.value?.alt || title || t('table.image.lightboxTitle'))
+const lightboxTitle = computed(() => activeItem.value?.alt || title || m.table_image_lightbox_title())
 
 /** 仅允许安全外链或站内相对路径，禁止 data:image/svg+xml 等潜在脚本载荷用于顶层跳转 */
 const originHref = computed(() => {
@@ -183,7 +181,7 @@ const countBadgeClass = computed(() =>
         :ring="ring || layout === 'stacked'"
         :interactive="previewEnabled"
         :class="stackedOffsetClass(idx)"
-        :aria-label="previewEnabled ? t('table.image.previewAria', { index: idx + 1, total: items.length }) : undefined"
+        :aria-label="previewEnabled ? m.table_image_preview_aria({ index: idx + 1, total: items.length }) : undefined"
         @select="openAt(idx)"
       />
 
@@ -191,7 +189,7 @@ const countBadgeClass = computed(() =>
         <HoverCardTrigger as-child>
           <button
             type="button"
-            :aria-label="t('table.image.moreImages', { count: overflowCount })"
+            :aria-label="m.table_image_more_images({ count: overflowCount })"
             :class="cn(countBadgeClass, stackedOffsetClass(visibleItems.length))"
             @click.stop="openAt(visibleItems.length)"
           >
@@ -211,7 +209,7 @@ const countBadgeClass = computed(() =>
               size="lg"
               :interactive="previewEnabled"
               :show-hover-cue="previewEnabled"
-              :aria-label="t('table.image.previewAria', { index: idx + 1, total: items.length })"
+              :aria-label="m.table_image_preview_aria({ index: idx + 1, total: items.length })"
               @select="openAt(idx)"
             />
           </div>
@@ -220,7 +218,7 @@ const countBadgeClass = computed(() =>
     </div>
 
     <Dialog v-if="previewEnabled" v-model:open="lightboxOpen">
-      <DialogContent class="max-w-3xl gap-3 p-4 sm:p-5" @click.stop @keydown="handleLightboxKeydown">
+      <DialogContent class="sm:max-w-3xl gap-3 p-4 sm:p-5" @click.stop @keydown="handleLightboxKeydown">
         <DialogHeader class="flex-row items-center justify-between gap-3 pr-6 text-left">
           <div class="flex min-w-0 items-center gap-2">
             <DialogTitle class="truncate text-sm font-medium">
@@ -231,7 +229,7 @@ const countBadgeClass = computed(() =>
             </Badge>
           </div>
           <DialogDescription class="sr-only">
-            {{ t('table.image.lightboxDescription') }}
+            {{ m.table_image_lightbox_description() }}
           </DialogDescription>
         </DialogHeader>
 
@@ -245,7 +243,7 @@ const countBadgeClass = computed(() =>
             class="max-h-[65vh] w-auto max-w-full object-contain"
             @error="stageError = true"
           />
-          <EmptyState v-else :icon="ImageOff" :description="t('table.image.brokenImage')" class="border-0 py-12" />
+          <EmptyState v-else :icon="ImageOff" :description="m.table_image_broken_image()" class="border-0 py-12" />
 
           <template v-if="items.length > 1">
             <Button
@@ -253,7 +251,7 @@ const countBadgeClass = computed(() =>
               variant="secondary"
               size="icon-sm"
               class="absolute left-2 top-1/2 -translate-y-1/2 rounded-full opacity-90 shadow-sm"
-              :aria-label="t('table.image.prevImage')"
+              :aria-label="m.table_image_prev_image()"
               @click="showPrev"
             >
               <ChevronLeft />
@@ -263,7 +261,7 @@ const countBadgeClass = computed(() =>
               variant="secondary"
               size="icon-sm"
               class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full opacity-90 shadow-sm"
-              :aria-label="t('table.image.nextImage')"
+              :aria-label="m.table_image_next_image()"
               @click="showNext"
             >
               <ChevronRight />
@@ -277,7 +275,7 @@ const countBadgeClass = computed(() =>
               v-for="(item, idx) in items"
               :key="`strip-${item.src}-${idx}`"
               type="button"
-              :aria-label="t('table.image.previewAria', { index: idx + 1, total: items.length })"
+              :aria-label="m.table_image_preview_aria({ index: idx + 1, total: items.length })"
               :class="
                 cn(
                   'shrink-0 overflow-hidden rounded-md border transition-opacity',
@@ -307,7 +305,7 @@ const countBadgeClass = computed(() =>
           <Button v-if="originHref" variant="outline" size="sm" as-child class="shrink-0">
             <a :href="originHref" target="_blank" rel="noopener noreferrer">
               <ExternalLink data-icon="inline-start" />
-              {{ t('table.image.openOriginal') }}
+              {{ m.table_image_open_original() }}
             </a>
           </Button>
         </div>

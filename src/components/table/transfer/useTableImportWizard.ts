@@ -1,6 +1,5 @@
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { extractErrorMessage } from '@/lib/api-error'
-import { i18n } from '@/locales'
 import { dryRunServerImport, fetchServerImportJob, inspectServerImportFile, startServerImportJob } from './api'
 import type {
   TableImportDryRunResult,
@@ -10,6 +9,7 @@ import type {
   TableImportWizardStep,
   TableServerImportConfig,
 } from './types'
+import { m } from '@/paraglide/messages'
 
 const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024
 const POLL_INTERVAL_MS = 400
@@ -115,14 +115,14 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
     const acceptList = config.accept ?? ['.xlsx', '.csv']
     const lowerName = file.name.toLowerCase()
     if (!acceptList.some((ext) => lowerName.endsWith(ext.toLowerCase()))) {
-      errorMessage.value = i18n.global.t('table.import.errors.invalidType', {
+      errorMessage.value = m.table_import_errors_invalid_type({
         accept: acceptList.join(', '),
       })
       return false
     }
 
     if (file.size > MAX_IMPORT_FILE_BYTES) {
-      errorMessage.value = i18n.global.t('table.import.errors.fileTooLarge', {
+      errorMessage.value = m.table_import_errors_file_too_large({
         maxMb: Math.round(MAX_IMPORT_FILE_BYTES / (1024 * 1024)),
       })
       return false
@@ -147,7 +147,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
       return true
     } catch (error) {
       if (gen !== operationGen || isAbort(error)) return false
-      errorMessage.value = extractErrorMessage(error, i18n.global.t('table.import.errors.inspectFailed'))
+      errorMessage.value = extractErrorMessage(error, m.table_import_errors_inspect_failed())
       return false
     } finally {
       if (gen === operationGen) {
@@ -185,7 +185,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
       return true
     } catch (error) {
       if (gen !== operationGen || isAbort(error)) return false
-      errorMessage.value = extractErrorMessage(error, i18n.global.t('table.import.errors.dryRunFailed'))
+      errorMessage.value = extractErrorMessage(error, m.table_import_errors_dry_run_failed())
       return false
     } finally {
       if (gen === operationGen) {
@@ -238,7 +238,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
       if (gen !== operationGen || isAbort(error)) return false
       starting.value = false
       polling.value = false
-      errorMessage.value = extractErrorMessage(error, i18n.global.t('table.import.errors.startFailed'))
+      errorMessage.value = extractErrorMessage(error, m.table_import_errors_start_failed())
       jobProgress.value = {
         ...jobProgress.value,
         status: 'failed',
@@ -258,7 +258,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
       }
     } catch (error) {
       if (gen !== operationGen) return
-      errorMessage.value = extractErrorMessage(error, i18n.global.t('table.import.errors.pollFailed'))
+      errorMessage.value = extractErrorMessage(error, m.table_import_errors_poll_failed())
     }
   }
 
@@ -295,7 +295,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
         return
       }
       polling.value = false
-      errorMessage.value = extractErrorMessage(error, i18n.global.t('table.import.errors.pollFailed'))
+      errorMessage.value = extractErrorMessage(error, m.table_import_errors_poll_failed())
       if (jobProgress.value) {
         jobProgress.value = {
           ...jobProgress.value,

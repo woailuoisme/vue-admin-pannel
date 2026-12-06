@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { cloneDeep } from 'es-toolkit/object'
 import { ChevronDown, Plus } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { resolveLabel } from '@/lib/reactive'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -22,6 +21,7 @@ import SortableItemRow from '../sortable/SortableItemRow.vue'
 import SortableListContainer from '../sortable/SortableListContainer.vue'
 import { useKeyedCollapsibleItems } from '../composables/useKeyedCollapsibleItems'
 import { useListFieldItems } from '../composables/useListFieldItems'
+import { m } from '@/paraglide/messages'
 
 const {
   id,
@@ -43,7 +43,6 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const { t } = useI18n()
 const formCtx = useFormSchemaContext()
 
 const {
@@ -64,7 +63,7 @@ const items = computed<BuilderFieldValueItem[]>(() =>
 
 const blockMap = computed(() => new Map(config.blocks.map((b) => [b.type, b] as const)))
 const isReorderable = computed(() => config.reorderable !== false)
-const addBlockLabel = computed(() => resolveLabel(config.addLabel) || t('form.addBlock'))
+const addBlockLabel = computed(() => resolveLabel(config.addLabel) || m.form_add_block())
 
 function commitBlocks(next: BuilderFieldValueItem[]) {
   modelValue.value = next

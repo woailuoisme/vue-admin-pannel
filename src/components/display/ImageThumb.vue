@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { Expand, ImageOff } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
 import {
@@ -10,6 +9,7 @@ import {
   type ImageDisplayShape,
   type ImageDisplaySize,
 } from './status-tone'
+import { m } from '@/paraglide/messages'
 
 const {
   src = undefined,
@@ -38,8 +38,6 @@ const {
 const emit = defineEmits<{
   select: []
 }>()
-
-const { t } = useI18n()
 
 const SIZE_CLASSES: Record<ImageDisplaySize, string> = {
   sm: 'h-6',
@@ -90,7 +88,7 @@ function handleClick(event: MouseEvent) {
   <component
     :is="interactive ? 'button' : 'span'"
     :type="interactive ? 'button' : undefined"
-    :aria-label="interactive ? (ariaLabel ?? (alt || t('table.image.previewSingleAria'))) : undefined"
+    :aria-label="interactive ? (ariaLabel ?? (alt || m.table_image_preview_single_aria())) : undefined"
     :class="containerClass"
     @click="handleClick"
   >

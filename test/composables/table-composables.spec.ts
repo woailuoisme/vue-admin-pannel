@@ -20,7 +20,6 @@ import { toSummaryNumber } from '@/components/table/utils/summary'
 import { ApiError } from '@/lib/api-error'
 import { escapeCsvCell } from '@/lib/csv'
 import { formatUtcDateTime } from '@/lib/date'
-import { i18n } from '@/locales'
 
 const readAmount = (r: { amount: number }) => r.amount
 const readNullableVal = (r: { val: number | string | null | undefined }) => toSummaryNumber(r.val)
@@ -224,7 +223,7 @@ describe('DataTable composables, client engine, summaries & export utilities', (
 
     const hostWrapper = mount(Host, {
       global: {
-        plugins: [[VueQueryPlugin, { queryClient }], i18n],
+        plugins: [[VueQueryPlugin, { queryClient }]],
       },
     })
 
@@ -277,7 +276,7 @@ describe('DataTable composables, client engine, summaries & export utilities', (
 
     const hostWrapper = mount(Host, {
       global: {
-        plugins: [[VueQueryPlugin, { queryClient }], i18n],
+        plugins: [[VueQueryPlugin, { queryClient }]],
       },
     })
 
@@ -327,7 +326,7 @@ describe('DataTable composables, client engine, summaries & export utilities', (
     })
 
     const wrapper = mount(Host, {
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 

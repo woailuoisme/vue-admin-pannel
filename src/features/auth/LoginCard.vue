@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue'
 import { ShieldCheck, UserCheck } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { motion, useAnimate, useReducedMotion } from 'motion-v'
 import { notify } from '@/components/notification'
@@ -12,6 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Spinner } from '@/components/ui/spinner'
 import { isApiError } from '@/lib/api-error'
 import { createEmailSchema, zMsg } from '@/lib/validation'
+import { m } from '@/paraglide/messages'
 import { resolveSafeRedirect } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
 
@@ -22,13 +22,15 @@ type LoginFormValues = {
 
 const loginSchema = z.object({
   email: createEmailSchema(),
-  password: z.string().min(6, zMsg('validation.passwordMin')),
+  password: z.string().min(
+    6,
+    zMsg(() => m.validation_password_min()),
+  ),
 })
 
 const authStore = useAuthStore()
 const router = useRouter()
 const route = useRoute()
-const { t } = useI18n()
 
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1]
 
@@ -41,14 +43,14 @@ const formContext = useFormSchema<LoginFormValues>({
   onSubmit: async (values) => {
     try {
       const user = await authStore.signIn(values)
-      notify.success(t('auth.welcomeBack', { name: user.name }))
+      notify.success(m.auth_welcome_back({ name: user.name }))
       const redirect = resolveSafeRedirect(route.query.redirect, '/')
       await router.replace(redirect)
     } catch (error) {
       if (isApiError(error) || error instanceof Error) {
         throw error
       }
-      throw new Error(t('auth.loginFailed'), { cause: error })
+      throw new Error(m.auth_login_failed(), { cause: error })
     }
   },
 })
@@ -69,13 +71,13 @@ const schema = computed<FormSchemaInput<LoginFormValues>[]>(() => [
   TextInput.make<LoginFormValues>('email')
     .email()
     .autocomplete('email')
-    .label(() => t('auth.email'))
-    .placeholder(() => t('auth.emailPlaceholder'))
+    .label(() => m.auth_email())
+    .placeholder(() => m.auth_email_placeholder())
     .required(),
   TextInput.make<LoginFormValues>('password')
     .password()
     .autocomplete('current-password')
-    .label(() => t('auth.password'))
+    .label(() => m.auth_password())
     .placeholder('••••••')
     .required(),
 ])
@@ -98,8 +100,8 @@ function fillDemo(role: 'admin' | 'viewer') {
     >
       <Card>
         <CardHeader>
-          <CardTitle class="text-xl">{{ t('auth.title') }}</CardTitle>
-          <CardDescription>{{ t('auth.description') }}</CardDescription>
+          <CardTitle class="text-xl">{{ m.auth_title() }}</CardTitle>
+          <CardDescription>{{ m.auth_description() }}</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -117,7 +119,7 @@ function fillDemo(role: 'admin' | 'viewer') {
                 >
                   <Button type="submit" class="w-full" :disabled="isSubmitting">
                     <Spinner v-if="isSubmitting" data-icon="inline-start" />
-                    {{ t('auth.submit') }}
+                    {{ m.auth_submit() }}
                   </Button>
                 </motion.div>
               </template>
@@ -132,16 +134,16 @@ function fillDemo(role: 'admin' | 'viewer') {
         >
           <CardFooter class="flex flex-col items-stretch gap-3">
             <p class="text-xs font-medium text-muted-foreground">
-              {{ t('auth.demoSection') }}
+              {{ m.auth_demo_section() }}
             </p>
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Button type="button" variant="outline" size="sm" @click="fillDemo('admin')">
                 <ShieldCheck data-icon="inline-start" />
-                {{ t('auth.demoAdmin') }}
+                {{ m.auth_demo_admin() }}
               </Button>
               <Button type="button" variant="outline" size="sm" @click="fillDemo('viewer')">
                 <UserCheck data-icon="inline-start" />
-                {{ t('auth.demoViewer') }}
+                {{ m.auth_demo_viewer() }}
               </Button>
             </div>
           </CardFooter>

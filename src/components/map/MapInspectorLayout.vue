@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
 import { List, Map as MapIcon, MapPin, Search } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { EmptyState } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -13,6 +12,7 @@ import { formatLngLat, MAP_TONE_CLASSES } from './geo'
 import MapCanvas from './MapCanvas.vue'
 import MapRichMarker from './MapRichMarker.vue'
 import type { LngLatTuple, MapCanvasExpose, MapInspectorMode, MapPointFeature } from './types'
+import { m } from '@/paraglide/messages'
 
 export interface MapInspectorLayoutProps {
   points: readonly MapPointFeature[]
@@ -45,7 +45,6 @@ const emit = defineEmits<{
   select: [point: MapPointFeature]
 }>()
 
-const { t } = useI18n()
 const canvasRef = useTemplateRef<MapCanvasExpose>('canvasRef')
 const keyword = shallowRef('')
 const mobileView = shallowRef<'map' | 'list'>(defaultMobileView)
@@ -91,7 +90,7 @@ defineExpose({
     <!-- 窄容器顶部视图切换栏 -->
     <div class="flex items-center justify-between gap-2 @[760px]:hidden">
       <span class="text-xs font-medium text-muted-foreground">
-        {{ t('map.totalPoints', { count: filteredPoints.length }) }}
+        {{ m.map_total_points({ count: filteredPoints.length }) }}
       </span>
       <ToggleGroup
         :model-value="mobileView"
@@ -102,11 +101,11 @@ defineExpose({
       >
         <ToggleGroupItem value="map">
           <MapIcon data-icon="inline-start" />
-          <span>{{ t('map.mapView') }}</span>
+          <span>{{ m.map_map_view() }}</span>
         </ToggleGroupItem>
         <ToggleGroupItem value="list">
           <List data-icon="inline-start" />
-          <span>{{ t('map.listView') }}</span>
+          <span>{{ m.map_list_view() }}</span>
         </ToggleGroupItem>
       </ToggleGroup>
     </div>
@@ -130,7 +129,7 @@ defineExpose({
             </InputGroupAddon>
             <InputGroupInput
               v-model="keyword"
-              :placeholder="searchPlaceholder ?? t('map.searchPointsPlaceholder')"
+              :placeholder="searchPlaceholder ?? m.map_search_points_placeholder()"
               class="h-8 text-xs"
             />
           </InputGroup>
@@ -180,7 +179,7 @@ defineExpose({
             <EmptyState
               v-if="filteredPoints.length === 0"
               :icon="MapPin"
-              :title="t('map.emptyPoints')"
+              :title="m.map_empty_points()"
               class="border-0 py-10"
             />
           </div>

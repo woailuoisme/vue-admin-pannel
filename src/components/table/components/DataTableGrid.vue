@@ -1,33 +1,19 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
-import { routerKey } from 'vue-router'
+import { computed } from 'vue'
 import { FlexRender } from '@tanstack/vue-table'
-import { useI18n } from 'vue-i18n'
 import { RenderVNode } from '@/components/schema'
 import { ErrorAlert } from '@/components/feedback'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import { cn } from 'cn'
-import { useDataTableContext } from '../context'
-import { handleTableRowActivation } from '../utils/row-click'
+import { useTableViewState } from '../composables/useTableViewState'
 import DataTableEmptyState from './DataTableEmptyState.vue'
 import DataTablePagination from './DataTablePagination.vue'
+import { m } from '@/paraglide/messages'
 
-const ctx = useDataTableContext()
-const router = inject(routerKey, null)
-const { t } = useI18n()
-
-const loading = computed(() => ctx.list.query.isPending.value)
-const showLoadingSkeleton = useDelayedLoading(loading, { delayMs: 150, minDurationMs: 250 })
-const fetching = computed(() => ctx.list.query.isFetching.value)
-const isError = computed(() => ctx.list.query.isError.value)
-const errorMessage = computed(() => {
-  const err = ctx.list.query.error.value
-  return err instanceof Error ? err.message : undefined
-})
+const { ctx, showLoadingSkeleton, fetching, isError, errorMessage, isClickable, activateRow } = useTableViewState()
 const gridConfig = computed(() => ctx.gridConfig?.())
 
 const leafRowCards = computed(() =>
@@ -56,11 +42,7 @@ const gridClass = computed(() => {
   )
 })
 
-function handleCardClick(event: MouseEvent, original: Record<string, unknown>) {
-  handleTableRowActivation(event, original, ctx, router)
-}
-
-const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
+const isEmpty = computed(() => !showLoadingSkeleton.value && leafRowCards.value.length === 0)
 </script>
 
 <template>
@@ -86,7 +68,7 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
             isClickable && 'cursor-pointer hover:bg-muted/40',
           )
         "
-        @click="handleCardClick($event, row.original)"
+        @click="activateRow($event, row.original)"
       >
         <div class="flex flex-col gap-3">
           <div class="flex items-start justify-between gap-3">
@@ -94,7 +76,7 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
               <div v-if="row.getCanSelect()" class="pt-0.5" @click.stop>
                 <Checkbox
                   :model-value="row.getIsSelected()"
-                  :aria-label="t('table.selectRow')"
+                  :aria-label="m.table_select_row()"
                   @update:model-value="(val) => row.toggleSelected(Boolean(val))"
                 />
               </div>
@@ -139,7 +121,7 @@ const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
       </div>
     </div>
 
-    <div v-else-if="!isError" class="rounded-lg border bg-card py-10">
+    <div v-else-if="isEmpty && !isError" class="rounded-lg border bg-card py-10">
       <DataTableEmptyState />
     </div>
 

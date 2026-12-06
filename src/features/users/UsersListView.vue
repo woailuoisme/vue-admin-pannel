@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Ban, Pencil, Plus, ShieldAlert, ShieldCheck, Trash2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import {
   Action,
   ActionModalHost,
@@ -37,8 +36,8 @@ import { overviewKeys } from '@/features/overview/keys'
 import { createUser, deleteUser, fetchUsers, updateUser, usersKeys, type UserItem, type UserPayload } from './api'
 import { buildUserFormSchema, toUserFormValues, toUserPayload, userFormSchema, type UserFormValues } from './schemas'
 import { USER_ROLE_CATALOG, USER_STATUS_CATALOG } from './status'
+import { m } from '@/paraglide/messages'
 
-const { t } = useI18n()
 const { can } = usePermissions()
 
 const canCreate = computed(() => can('create', 'users'))
@@ -60,18 +59,18 @@ const mutations = useCrudMutations<UserItem, UserPayload, Partial<UserPayload>>(
   deleteFn: deleteUser,
   extraInvalidateKeys: [overviewKeys.all],
   messages: () => ({
-    created: t('users.messages.created'),
-    updated: t('users.messages.updated'),
-    deleted: t('users.messages.deleted'),
+    created: m.users_messages_created(),
+    updated: m.users_messages_updated(),
+    deleted: m.users_messages_deleted(),
   }),
 })
 
 const actionRunner = provideActionRunner(useActionRunner<UserItem>())
 
 const deleteAction = createDeleteAction<UserItem>({
-  label: () => t('actions.delete'),
-  confirmTitle: () => t('users.deleteTitle'),
-  confirmDescription: (item) => t('users.deleteDesc', { name: item.name }),
+  label: () => m.actions_delete(),
+  confirmTitle: () => m.users_delete_title(),
+  confirmDescription: (item) => m.users_delete_desc({ name: item.name }),
   onDelete: async (item) => {
     await mutations.deleteMutation.mutateAsync(item.id)
     list.pruneSelection([item.id])
@@ -82,20 +81,20 @@ const bulkActions = computed<BulkAction[]>(() => {
   if (!can('bulk', 'users')) return []
   return [
     Action.make<readonly string[]>('activate')
-      .label(() => t('users.bulk.activate'))
+      .label(() => m.users_bulk_activate())
       .icon(ShieldCheck)
       .handler(async (ids) => {
         await bulk.runBatch('activate', ids, (id) => updateUser(id, { status: 'active' }))
       }),
     Action.make<readonly string[]>('ban')
-      .label(() => t('users.bulk.ban'))
+      .label(() => m.users_bulk_ban())
       .icon(ShieldAlert)
       .requiresConfirmation()
       .handler(async (ids) => {
         await bulk.runBatch('ban', ids, (id) => updateUser(id, { status: 'banned' }))
       }),
     createBulkDeleteAction({
-      label: () => t('users.bulk.delete'),
+      label: () => m.users_bulk_delete(),
       onDeleteIds: (ids) => bulk.runBatch('delete', ids, deleteUser),
     }),
   ]
@@ -104,7 +103,7 @@ const bulkActions = computed<BulkAction[]>(() => {
 const columns = computed<readonly TableColumnInput<UserItem>[]>(() => [
   ...(bulkActions.value.length > 0 ? [SelectionColumn.make<UserItem>()] : []),
   TextColumn.make<UserItem, string>('name')
-    .label(() => t('users.columns.name'))
+    .label(() => m.users_columns_name())
     .minSize(200)
     .leading({
       circular: true,
@@ -116,16 +115,16 @@ const columns = computed<readonly TableColumnInput<UserItem>[]>(() => [
     .copyable({ format: (row) => row.email, mode: 'hover' })
     .description((row) => row.email),
   StatusColumn.make<UserItem, UserItem['role']>('role')
-    .label(() => t('users.columns.role'))
+    .label(() => m.users_columns_role())
     .options(USER_ROLE_CATALOG.toColumnOptions()),
   StatusColumn.make<UserItem, UserItem['status']>('status')
-    .label(() => t('users.columns.status'))
+    .label(() => m.users_columns_status())
     .options(USER_STATUS_CATALOG.toColumnOptions()),
   CheckboxColumn.make<UserItem>('emailVerified')
-    .label(() => t('users.columns.emailVerified'))
+    .label(() => m.users_columns_email_verified())
     .disabled((row) => !can('edit', 'users', row))
-    .ariaLabel((row) => `${row.name} - ${t('users.columns.emailVerified')}`)
-    .tooltip((row) => (row.emailVerified ? t('users.verified.true') : t('users.verified.false')))
+    .ariaLabel((row) => `${row.name} - ${m.users_columns_email_verified()}`)
+    .tooltip((row) => (row.emailVerified ? m.users_verified_true() : m.users_verified_false()))
     .onUpdate(async (item, next) => {
       await mutations.optimisticPatch({
         id: item.id,
@@ -134,18 +133,18 @@ const columns = computed<readonly TableColumnInput<UserItem>[]>(() => [
       })
     }),
   DateTimeColumn.make<UserItem>('lastLoginAt')
-    .label(() => t('users.columns.lastLoginAt'))
+    .label(() => m.users_columns_last_login_at())
     .sortable()
     .since()
-    .placeholder(() => t('table.ternary.blank')),
-  ActionsColumn.make<UserItem>(() => t('users.columns.actions')).actions([
+    .placeholder(() => m.table_ternary_blank()),
+  ActionsColumn.make<UserItem>(() => m.users_columns_actions()).actions([
     Action.make<UserItem>('edit')
-      .label(() => t('actions.edit'))
+      .label(() => m.actions_edit())
       .icon(Pencil)
       .visible((row) => can('edit', 'users', row))
       .handler(openEdit),
     Action.make<UserItem>('toggleBan')
-      .label((item) => (item.status === 'active' ? t('users.banAction') : t('users.unbanAction')))
+      .label((item) => (item.status === 'active' ? m.users_ban_action() : m.users_unban_action()))
       .icon(Ban)
       .grouped()
       .visible((row) => can('edit', 'users', row))
@@ -156,7 +155,7 @@ const columns = computed<readonly TableColumnInput<UserItem>[]>(() => [
           await mutations.optimisticPatch({
             id: item.id,
             data: { status: nextStatus },
-            successMessage: t('users.messages.updated'),
+            successMessage: m.users_messages_updated(),
             undoData: { status: prevStatus },
           })
         } catch {
@@ -164,7 +163,7 @@ const columns = computed<readonly TableColumnInput<UserItem>[]>(() => [
         }
       }),
     Action.make<UserItem>('delete')
-      .label(() => t('actions.delete'))
+      .label(() => m.actions_delete())
       .icon(Trash2)
       .grouped()
       .variant('destructive')
@@ -194,31 +193,31 @@ const bulk = useBulkActions({
 })
 
 const tabs = [
-  TableTab.make('all').label(() => t('users.tabs.all')),
+  TableTab.make('all').label(() => m.users_tabs_all()),
   TableTab.make('admin')
-    .label(() => t('users.tabs.admin'))
+    .label(() => m.users_tabs_admin())
     .filter('role', 'admin'),
   TableTab.make('viewer')
-    .label(() => t('users.tabs.viewer'))
+    .label(() => m.users_tabs_viewer())
     .filter('role', 'viewer'),
   TableTab.make('banned')
-    .label(() => t('users.tabs.banned'))
+    .label(() => m.users_tabs_banned())
     .filter('status', 'banned'),
 ]
 
 const filters = [
   SelectFilter.make('role')
-    .label(() => t('users.facets.role'))
+    .label(() => m.users_facets_role())
     .options(USER_ROLE_CATALOG.toLazyFilterOptions()),
   SelectFilter.make('status')
-    .label(() => t('users.facets.status'))
+    .label(() => m.users_facets_status())
     .options(USER_STATUS_CATALOG.toLazyFilterOptions()),
   TernaryFilter.make('emailVerified')
-    .label(() => t('users.facets.emailVerified'))
-    .trueLabel(() => t('users.verified.true'))
-    .falseLabel(() => t('users.verified.false')),
+    .label(() => m.users_facets_email_verified())
+    .trueLabel(() => m.users_verified_true())
+    .falseLabel(() => m.users_verified_false()),
   TernaryFilter.make('lastLoginAt')
-    .label(() => t('users.columns.lastLoginAt'))
+    .label(() => m.users_columns_last_login_at())
     .nullable(),
 ]
 
@@ -227,7 +226,7 @@ const emptyState = computed<TableEmptyStateConfig>(() => ({
     ? [
         {
           key: 'create',
-          label: t('users.createBtn'),
+          label: m.users_create_btn(),
           icon: Plus,
           onClick: openCreate,
         },
@@ -235,13 +234,13 @@ const emptyState = computed<TableEmptyStateConfig>(() => ({
     : [],
 }))
 
-const formSchema = buildUserFormSchema(t)
+const formSchema = buildUserFormSchema()
 const formDefaultValues = computed(() => toUserFormValues(editingRecord.value))
 const formTitle = computed(() =>
-  editingRecord.value ? t('users.form.editTitle', { name: editingRecord.value.name }) : t('users.form.createTitle'),
+  editingRecord.value ? m.users_form_edit_title({ name: editingRecord.value.name }) : m.users_form_create_title(),
 )
 const formSubmitLabel = computed(() =>
-  editingRecord.value ? t('users.form.updateSubmit') : t('users.form.createSubmit'),
+  editingRecord.value ? m.users_form_update_submit() : m.users_form_create_submit(),
 )
 
 async function handleFormSubmit(values: FormValues) {
@@ -253,11 +252,11 @@ async function handleFormSubmit(values: FormValues) {
 
 <template>
   <div class="flex min-w-0 flex-col gap-6">
-    <PageHeader :title="t('users.title')" :description="t('users.description')">
+    <PageHeader :title="m.users_title()" :description="m.users_description()">
       <template #actions>
         <Button v-if="canCreate" type="button" @click="openCreate">
           <Plus data-icon="inline-start" />
-          {{ t('users.createBtn') }}
+          {{ m.users_create_btn() }}
         </Button>
       </template>
     </PageHeader>
@@ -271,7 +270,7 @@ async function handleFormSubmit(values: FormValues) {
       :bulk-progress="bulk.progress.value"
       :server-export="{ filename: 'users' }"
       :empty-state="emptyState"
-      :search-placeholder="t('users.searchPlaceholder')"
+      :search-placeholder="m.users_search_placeholder()"
     />
 
     <FormOverlay
@@ -279,7 +278,7 @@ async function handleFormSubmit(values: FormValues) {
       :form-key="editingRecord?.id ?? 'create'"
       :operation="editingRecord ? 'edit' : 'create'"
       :title="formTitle"
-      :description="t('users.form.description')"
+      :description="m.users_form_description()"
       :options="{ presentation: 'dialog', size: 'lg', scrollable: 'body', responsive: 'drawer' }"
       :schema="formSchema"
       :default-values="formDefaultValues"

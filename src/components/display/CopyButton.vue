@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Check, Copy } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { SafeTooltip } from '@/components/feedback'
 import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { cn } from 'cn'
 import type { CopyableMode } from './status-tone'
+import { m } from '@/paraglide/messages'
 
 const {
   text,
@@ -16,7 +16,6 @@ const {
   customMessage?: string
 }>()
 
-const { t } = useI18n()
 const { copyText, copied } = useCopyWithToast(1500)
 
 async function handleCopy(event: MouseEvent) {
@@ -26,10 +25,10 @@ async function handleCopy(event: MouseEvent) {
 </script>
 
 <template>
-  <SafeTooltip :content="copied ? t('table.copyable.copied') : t('table.copyable.copyTooltip')">
+  <SafeTooltip :content="copied ? m.table_copyable_copied() : m.table_copyable_copy_tooltip()">
     <button
       type="button"
-      :aria-label="t('table.copyable.copyAria', { value: text })"
+      :aria-label="m.table_copyable_copy_aria({ value: text })"
       :class="
         cn(
           'inline-flex shrink-0 items-center rounded p-0.5 transition-all hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

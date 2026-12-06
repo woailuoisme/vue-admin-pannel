@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import {
   presentBooleanValue,
@@ -32,6 +31,7 @@ import type {
 } from '../types'
 import { resolveEntryShellProps } from '../utils'
 import InfolistEntryShell from './InfolistEntryShell.vue'
+import { currentLocale } from '@/locales'
 
 type PresentableEntryConfig =
   | TextEntryConfig
@@ -53,8 +53,6 @@ const {
   record: Record<string, unknown>
   hideLabel?: boolean
 }>()
-
-const { locale } = useI18n()
 
 const placeholderText = computed(() => resolveLabel(config.placeholder) || '—')
 
@@ -174,7 +172,7 @@ function presentTextEntry(
   cfg: TextEntryConfig,
   val: unknown,
   rec: Record<string, unknown>,
-  currentLocale: string,
+  localeCode: string,
   customFormat: string | undefined,
 ): PresentedNodeResult {
   if (cfg.link) {
@@ -192,14 +190,14 @@ function presentTextEntry(
     return presentMoneyValue(val, {
       cents: moneyCfg.cents,
       currency: moneyCfg.currency,
-      locale: moneyCfg.locale ?? currentLocale,
+      locale: moneyCfg.locale ?? localeCode,
     })
   }
 
   if (cfg.since || cfg.dateTime) {
     return presentDateTimeValue(val, {
       since: cfg.since,
-      locale: currentLocale,
+      locale: localeCode,
       pattern: cfg.dateTimePattern,
       customText: customFormat,
       variant: 'entry',
@@ -210,7 +208,7 @@ function presentTextEntry(
     const numCfg = typeof cfg.number === 'object' ? cfg.number : undefined
     return presentNumberValue(val, {
       decimals: numCfg?.decimals,
-      locale: numCfg?.locale ?? currentLocale,
+      locale: numCfg?.locale ?? localeCode,
       delta: numCfg?.trend,
       customText: customFormat,
     })
@@ -230,7 +228,7 @@ function presentTextEntry(
 
 const presented = computed<PresentedNodeResult>(() => {
   if (config.kind === 'text') {
-    return presentTextEntry(config, value, record, locale.value, textCustomFormat.value)
+    return presentTextEntry(config, value, record, currentLocale.value, textCustomFormat.value)
   }
   return KIND_PRESENTERS[config.kind](config, value, record, placeholderText.value)
 })

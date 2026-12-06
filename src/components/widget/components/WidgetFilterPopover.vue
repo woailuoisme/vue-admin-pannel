@@ -2,7 +2,6 @@
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { isEqual } from 'es-toolkit/predicate'
 import { SlidersHorizontal } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import {
   CheckboxField,
   SchemaForm,
@@ -18,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator'
 import { useWidgetFilters } from '../composables/useWidgetFilters'
 import type { WidgetFilterField, WidgetFilterValues } from '../types'
+import { m } from '@/paraglide/messages'
 
 const {
   fields = undefined,
@@ -33,7 +33,6 @@ const emit = defineEmits<{
   'update:modelValue': [value: WidgetFilterValues]
 }>()
 
-const { t } = useI18n()
 const open = shallowRef(false)
 const filterFormRef = useTemplateRef<{ reset: (next?: FormValues) => void; values: FormValues }>('filterFormRef')
 
@@ -113,7 +112,7 @@ function handleReset() {
     <PopoverTrigger as-child>
       <Button type="button" variant="outline" size="xs">
         <SlidersHorizontal data-icon="inline-start" />
-        <span>{{ t('widget.filters') }}</span>
+        <span>{{ m.widget_filters() }}</span>
         <Badge v-if="filterState.activeFilterCount.value > 0" variant="secondary" class="tabular-nums">
           {{ filterState.activeFilterCount.value }}
         </Badge>
@@ -143,10 +142,10 @@ function handleReset() {
           <Separator />
           <div class="flex items-center justify-end gap-2">
             <Button type="button" variant="ghost" size="xs" @click="handleReset">
-              {{ t('widget.reset') }}
+              {{ m.widget_reset() }}
             </Button>
             <Button v-if="deferred" type="button" size="xs" :disabled="!filterState.isDirty.value" @click="handleApply">
-              {{ t('widget.apply') }}
+              {{ m.widget_apply() }}
             </Button>
           </div>
         </template>

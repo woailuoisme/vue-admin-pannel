@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Check, Copy, Eye, EyeOff, X } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ActionModalHost, resolveActionValue, useScopedActionRunner, type Action } from '@/components/action'
 import { SafeTooltip } from '@/components/feedback'
 import { useCopyWithToast } from '@/composables/useCopyWithToast'
@@ -16,6 +15,7 @@ import {
 } from '@/components/ui/input-group'
 import type { FieldInlineActionContext, FormValues, TextInputFieldConfig, TextInputInlineAction } from '../types'
 import { tryUseFormSchemaContext } from '../useFormSchema'
+import { m } from '@/paraglide/messages'
 
 const {
   id,
@@ -37,7 +37,6 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const { t } = useI18n()
 const formCtx = tryUseFormSchemaContext()
 const revealed = shallowRef(false)
 const { copyText, copied } = useCopyWithToast()
@@ -184,13 +183,13 @@ function handleClear() {
       />
 
       <InputGroupAddon v-if="hasSuffix" align="inline-end">
-        <InputGroupButton v-if="showClearBtn" size="icon-xs" :aria-label="t('actions.clear')" @click="handleClear">
+        <InputGroupButton v-if="showClearBtn" size="icon-xs" :aria-label="m.actions_clear()" @click="handleClear">
           <X />
         </InputGroupButton>
         <InputGroupButton
           v-if="showPasswordToggle"
           size="icon-xs"
-          :aria-label="revealed ? t('form.hidePassword') : t('form.showPassword')"
+          :aria-label="revealed ? m.form_hide_password() : m.form_show_password()"
           @click="revealed = !revealed"
         >
           <EyeOff v-if="revealed" />
@@ -199,7 +198,7 @@ function handleClear() {
         <InputGroupButton
           v-if="showCopyBtn"
           size="icon-xs"
-          :aria-label="t('table.copyable.copyTooltip')"
+          :aria-label="m.table_copyable_copy_tooltip()"
           @click="handleCopy"
         >
           <Check v-if="copied" />

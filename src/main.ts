@@ -2,7 +2,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { isApiError } from '@/lib/api-error'
-import { i18n } from '@/locales'
+import { initI18n } from '@/locales'
 import { caslPlugin } from '@/plugins/casl'
 
 import App from './App.vue'
@@ -31,12 +31,13 @@ async function bootstrap() {
     await startMockWorker()
   }
 
+  initI18n()
+
   const app = createApp(App)
 
   app.use(createPinia())
   app.use(VueQueryPlugin, { queryClient })
   app.use(caslPlugin)
-  app.use(i18n)
   app.use(router)
 
   await router.isReady()

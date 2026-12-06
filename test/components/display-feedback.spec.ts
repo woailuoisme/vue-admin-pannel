@@ -12,11 +12,12 @@ import {
   presentTextValue,
 } from '@/components/display'
 import { TopProgressBar } from '@/components/feedback'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 describe('Display & Feedback fixes', () => {
   afterEach(() => {
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
   })
 
   it('mounts TopProgressBar safely when Vue Router is not installed', () => {
@@ -36,10 +37,10 @@ describe('Display & Feedback fixes', () => {
         items: ['alpha', 'beta', 'gamma'],
         limit: 1,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     const btn = wrapper.find('button')
-    expect(btn.attributes('aria-label')).toBe(i18n.global.t('display.moreTags', { count: 2 }))
+    expect(btn.attributes('aria-label')).toBe(m.display_more_tags({ count: 2 }))
     wrapper.unmount()
   })
 
@@ -54,7 +55,7 @@ describe('Display & Feedback fixes', () => {
         ],
       },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     const thumbs = wrapper.findAll('button[type="button"]')
@@ -67,7 +68,7 @@ describe('Display & Feedback fixes', () => {
     expect(img).toBeTruthy()
     img.dispatchEvent(new Event('error'))
     await flushPromises()
-    expect(document.body.textContent).toContain(i18n.global.t('table.image.brokenImage'))
+    expect(document.body.textContent).toContain(m.table_image_broken_image())
 
     // Shrink items while activeIndex === 2 -> clamps to 0 (1 / 1)
     await wrapper.setProps({
@@ -80,7 +81,7 @@ describe('Display & Feedback fixes', () => {
     const firstImg = document.body.querySelector('[data-slot="dialog-content"] img[alt="One"]') as HTMLImageElement
     firstImg.dispatchEvent(new Event('error'))
     await flushPromises()
-    expect(document.body.textContent).toContain(i18n.global.t('table.image.brokenImage'))
+    expect(document.body.textContent).toContain(m.table_image_broken_image())
 
     const closeBtn = document.body.querySelector('[data-slot="dialog-close"]') as HTMLButtonElement | null
     closeBtn?.click()
@@ -124,11 +125,11 @@ describe('Display & Feedback fixes', () => {
         return () => [progress.node, rating.node]
       },
     })
-    const wrapper = mount(Host, { global: { plugins: [i18n] } })
+    const wrapper = mount(Host, { global: { plugins: [] } })
     const progressEl = wrapper.find('[data-slot="progress"]')
     expect(progressEl.classes()).toContain('**:data-[slot=progress-indicator]:bg-destructive')
     expect(wrapper.find('.text-destructive').exists()).toBe(true)
-    expect(wrapper.find('.sr-only').text()).toBe(i18n.global.t('display.ratingAria', { value: '4.2', max: 5 }))
+    expect(wrapper.find('.sr-only').text()).toBe(m.display_rating_aria({ value: '4.2', max: 5 }))
     wrapper.unmount()
   })
 })

@@ -102,6 +102,7 @@ const KINDS_REQUIRING_VALUES = new Set<FormFieldConfig['kind']>([
 ])
 
 const KINDS_ACCEPTING_LABEL_ID = new Set<FormFieldConfig['kind']>([
+  'combobox',
   'checkbox-list',
   'radio',
   'toggle-buttons',

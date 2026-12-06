@@ -5,7 +5,6 @@ import type { EditorState } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { BubbleMenu, FloatingMenu } from '@tiptap/vue-3/menus'
 import { ImagePlus, Table2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
@@ -13,6 +12,7 @@ import TiptapLinkPopover from './TiptapLinkPopover.vue'
 import TiptapMarkToggles from './TiptapMarkToggles.vue'
 import { FLOATING_BLOCK_ACTIONS, insertDefaultTable } from './tiptap-actions'
 import { refreshEditorMenus } from './useTiptapEditor'
+import { m } from '@/paraglide/messages'
 
 const {
   editor,
@@ -34,7 +34,6 @@ const emit = defineEmits<{
   'pick-image': []
 }>()
 
-const { t } = useI18n()
 const isLinkPopoverOpen = shallowRef(false)
 
 function shouldShowBubble({
@@ -112,7 +111,7 @@ watch(
             variant="ghost"
             size="icon-sm"
             :disabled="disabled"
-            :aria-label="t(item.labelKey)"
+            :aria-label="item.label()"
             @click="item.run(editor)"
           >
             <component :is="item.icon" />
@@ -123,7 +122,7 @@ watch(
             variant="ghost"
             size="icon-sm"
             :disabled="disabled || editor.isActive('table')"
-            :aria-label="t('form.editorInsertTable')"
+            :aria-label="m.form_editor_insert_table()"
             @click="insertDefaultTable(editor)"
           >
             <Table2 />
@@ -133,7 +132,7 @@ watch(
             variant="ghost"
             size="icon-sm"
             :disabled="disabled || uploadingImage"
-            :aria-label="t('form.editorInsertImage')"
+            :aria-label="m.form_editor_insert_image()"
             @click="emit('pick-image')"
           >
             <Spinner v-if="uploadingImage" />

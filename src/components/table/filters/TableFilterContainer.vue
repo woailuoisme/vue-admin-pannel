@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
 import { ChevronDown, Filter } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
@@ -17,12 +16,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from 'cn'
 import TableFilterPanel from './TableFilterPanel.vue'
 import { useFilterDraft } from './useFilterDraft'
+import { m } from '@/paraglide/messages'
 
 const { placement = 'toolbar' } = defineProps<{
   placement?: 'toolbar' | 'above-content'
 }>()
 
-const { t } = useI18n()
 const [DefineFilterPanel, ReuseFilterPanel] = createReusableTemplate<{ inline?: boolean }>()
 const [DefineTriggerContent, ReuseTriggerContent] = createReusableTemplate()
 
@@ -60,7 +59,7 @@ const {
 
   <DefineTriggerContent>
     <Filter data-icon="inline-start" />
-    <span>{{ t('table.filter') }}</span>
+    <span>{{ m.table_filter() }}</span>
     <Badge v-if="activeCount > 0" variant="secondary">
       {{ activeCount }}
     </Badge>
@@ -87,8 +86,8 @@ const {
         </DialogTrigger>
         <DialogContent class="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{{ t('table.filter') }}</DialogTitle>
-            <DialogDescription>{{ t('table.filterModalDescription') }}</DialogDescription>
+            <DialogTitle>{{ m.table_filter() }}</DialogTitle>
+            <DialogDescription>{{ m.table_filter_modal_description() }}</DialogDescription>
           </DialogHeader>
           <ReuseFilterPanel inline />
         </DialogContent>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { SchemaForm, useFormSchema } from '@/components/form'
 import { notify } from '@/components/notification'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,16 +8,16 @@ import { usersKeys } from '@/features/users/api'
 import { tryUseQueryClient } from '@/lib/query'
 import { useAuthStore } from '@/stores/auth'
 import { createProfileFormNodes, profileValidationSchema, type ProfileFormValues } from './schemas'
+import { m } from '@/paraglide/messages'
 
 const emit = defineEmits<{
   'dirty-change': [dirty: boolean]
 }>()
 
-const { t } = useI18n()
 const authStore = useAuthStore()
 const queryClient = tryUseQueryClient()
 
-const schema = createProfileFormNodes(t)
+const schema = createProfileFormNodes()
 
 const formContext = useFormSchema<ProfileFormValues>({
   defaultValues: () => ({
@@ -42,7 +41,7 @@ const formContext = useFormSchema<ProfileFormValues>({
         queryClient.invalidateQueries({ queryKey: [...overviewKeys.all] }),
       ])
     }
-    notify.success(t('profile.saveSuccess'))
+    notify.success(m.profile_save_success())
   },
 })
 
@@ -62,15 +61,15 @@ defineExpose({
 <template>
   <Card>
     <CardHeader>
-      <CardTitle>{{ t('profile.generalTitle') }}</CardTitle>
-      <CardDescription>{{ t('profile.generalDescription') }}</CardDescription>
+      <CardTitle>{{ m.profile_general_title() }}</CardTitle>
+      <CardDescription>{{ m.profile_general_description() }}</CardDescription>
     </CardHeader>
 
     <CardContent>
       <SchemaForm
         :schema="schema"
         :context="formContext"
-        :submit-label="t('profile.saveProfile')"
+        :submit-label="m.profile_save_profile()"
         hide-submit-footer
         floating-unsaved-bar
         warn-on-unsaved-changes

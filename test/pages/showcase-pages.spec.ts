@@ -12,7 +12,6 @@ import InfolistShowcaseView from '@/features/showcase/infolist/InfolistShowcaseV
 import MapShowcaseView from '@/features/showcase/map/MapShowcaseView.vue'
 import TableShowcaseView from '@/features/showcase/table/TableShowcaseView.vue'
 import WidgetShowcaseView from '@/features/showcase/widget/WidgetShowcaseView.vue'
-import { i18n } from '@/locales'
 import { showcaseHandlers } from '@/mocks/handlers/showcase'
 import { resetShowcaseDb } from '@/mocks/showcase/db'
 
@@ -133,7 +132,7 @@ async function mountShowcaseComponent(component: unknown, path: string, stubs?: 
     mount(component as never, {
       attachTo: document.body,
       global: {
-        plugins: [pinia, [VueQueryPlugin, { queryClient }], router, i18n],
+        plugins: [pinia, [VueQueryPlugin, { queryClient }], router],
         ...(stubs ? { stubs } : {}),
       },
     }),
@@ -167,7 +166,6 @@ describe('Showcase Pages & Navigation Group', () => {
     while (activeWrappers.length > 0) {
       activeWrappers.pop()?.unmount()
     }
-    localStorage.clear()
     vi.restoreAllMocks()
   })
 
@@ -189,7 +187,7 @@ describe('Showcase Pages & Navigation Group', () => {
 
     const probeWrapper = mount(Probe, {
       global: {
-        plugins: [pinia, router, i18n],
+        plugins: [pinia, router],
       },
     })
 

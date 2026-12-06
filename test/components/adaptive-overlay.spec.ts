@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AdaptiveOverlay, RecordPreviewSheet, resolveOverlayOptions, type OverlayOptions } from '@/components/overlay'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
 
 const originalMatchMedia = window.matchMedia
 
@@ -21,7 +21,7 @@ function mockMatchMedia(matches: boolean) {
 describe('AdaptiveOverlay & resolveOverlayOptions', () => {
   afterEach(() => {
     window.matchMedia = originalMatchMedia
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
     document.body.innerHTML = ''
     vi.restoreAllMocks()
   })
@@ -64,7 +64,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
         footer: '<button type="button">保存</button>',
       },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -110,7 +110,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
       },
       slots: { default: '<div>内容</div>' },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -128,7 +128,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
       },
       slots: { default: '<div>整页内容</div>' },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -149,7 +149,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
       },
       slots: { default: '<div>Mobile Body</div>' },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -165,7 +165,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
       },
       slots: { default: '<div>Kept Dialog</div>' },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -187,7 +187,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
         footer: '<button type="button" data-test="close-btn">关闭</button>',
       },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -220,7 +220,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
         default: '<div class="h-[1000px]">Body</div>',
       },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 
@@ -243,7 +243,7 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
         totalCount: 0,
       },
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
 

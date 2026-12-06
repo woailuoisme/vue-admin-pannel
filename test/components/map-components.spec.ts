@@ -1,7 +1,7 @@
 import { defineComponent, h, nextTick, onMounted } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
 
 const mapSpy = {
   flyTo: vi.fn<(opts: Record<string, unknown>) => void>(),
@@ -196,7 +196,7 @@ import OrderLogisticsCard from '@/features/orders/OrderLogisticsCard.vue'
 import { buildDashboardDensityGeoJson, buildDashboardFulfillmentPoints } from '@/features/overview/fulfillment-map'
 
 afterEach(() => {
-  i18n.global.locale.value = 'zh-CN'
+  setAppLocale('zh-CN')
   vi.clearAllMocks()
 })
 
@@ -255,7 +255,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
       `,
     })
 
-    const wrapper = mount(Harness, { global: { plugins: [i18n] } })
+    const wrapper = mount(Harness, { global: { plugins: [] } })
     await flushPromises()
 
     expect(mapSpy.fitBounds).toHaveBeenCalledTimes(1)
@@ -298,7 +298,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
       `,
     })
 
-    const wrapper = mount(Harness, { global: { plugins: [i18n] } })
+    const wrapper = mount(Harness, { global: { plugins: [] } })
     await flushPromises()
 
     await wrapper.find('[data-testid="trigger-cluster-click"]').trigger('click')
@@ -317,7 +317,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
         presets: getLocationPresets(),
         'onUpdate:modelValue': picked,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     await flushPromises()
@@ -340,7 +340,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
         selectedId: null,
         onSelect,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
 
     const searchInput = inspector.find('input')
@@ -388,7 +388,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
 
     const shippedView = mount(OrderLogisticsCard, {
       props: { record: baseOrder },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
     expect(shippedView.findComponent(MapRouteLayer).exists()).toBe(true)
@@ -397,7 +397,7 @@ describe('Admin Map Components Suite (src/components/map)', () => {
 
     const cancelledView = mount(OrderLogisticsCard, {
       props: { record: { ...baseOrder, status: 'cancelled' } },
-      global: { plugins: [i18n] },
+      global: { plugins: [] },
     })
     await flushPromises()
     expect(cancelledView.find('[data-slot="map-location-card"]').exists()).toBe(true)

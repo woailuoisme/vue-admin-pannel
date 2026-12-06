@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { ArrowDown, ArrowUp, Columns3 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -10,9 +9,9 @@ import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useDataTableContext } from '../context'
 import { resolveColumnLabel } from '../utils/summary'
+import { m } from '@/paraglide/messages'
 
 const ctx = useDataTableContext()
-const { t } = useI18n()
 const baseId = useId()
 const pinActionsId = useId()
 
@@ -44,15 +43,15 @@ function togglePinActionsEnd(pinned: boolean) {
     <PopoverTrigger as-child>
       <Button variant="outline" size="sm">
         <Columns3 data-icon="inline-start" />
-        {{ t('table.columns') }}
+        {{ m.table_columns() }}
       </Button>
     </PopoverTrigger>
     <PopoverContent align="end" class="w-64">
       <div class="flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-medium">{{ t('table.columnManagerTitle') }}</span>
+          <span class="text-sm font-medium">{{ m.table_column_manager_title() }}</span>
           <Button variant="ghost" size="xs" @click="ctx.list.resetColumns()">
-            {{ t('table.resetColumns') }}
+            {{ m.table_reset_columns() }}
           </Button>
         </div>
         <Separator />
@@ -78,7 +77,7 @@ function togglePinActionsEnd(pinned: boolean) {
                 variant="ghost"
                 size="icon-xs"
                 :disabled="index === 0"
-                :aria-label="t('table.moveUp')"
+                :aria-label="m.table_move_up()"
                 @click="ctx.list.moveColumnOrder(column.id, 'up', manageableColumnIds)"
               >
                 <ArrowUp />
@@ -87,7 +86,7 @@ function togglePinActionsEnd(pinned: boolean) {
                 variant="ghost"
                 size="icon-xs"
                 :disabled="index === manageableColumns.length - 1"
-                :aria-label="t('table.moveDown')"
+                :aria-label="m.table_move_down()"
                 @click="ctx.list.moveColumnOrder(column.id, 'down', manageableColumnIds)"
               >
                 <ArrowDown />
@@ -100,12 +99,12 @@ function togglePinActionsEnd(pinned: boolean) {
           <FieldGroup>
             <Field orientation="horizontal" class="justify-between gap-2">
               <FieldLabel :for="pinActionsId" class="cursor-pointer text-sm font-normal">
-                {{ t('table.pinActions') }}
+                {{ m.table_pin_actions() }}
               </FieldLabel>
               <Switch
                 :id="pinActionsId"
                 :model-value="isActionsPinnedEnd"
-                :aria-label="t('table.pinActions')"
+                :aria-label="m.table_pin_actions()"
                 @update:model-value="togglePinActionsEnd"
               />
             </Field>

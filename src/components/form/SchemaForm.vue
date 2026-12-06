@@ -2,7 +2,6 @@
 import { computed, h, inject, nextTick, onBeforeUnmount, useSlots, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, routeLocationKey } from 'vue-router'
 import type { z } from 'zod'
-import { useI18n } from 'vue-i18n'
 import { ActionModalHost, useActionScope } from '@/components/action'
 import { provideSchemaActionContext, provideSchemaNodeRenderer } from '@/components/schema'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -15,6 +14,7 @@ import UnsavedChangesBar from './UnsavedChangesBar.vue'
 import { resolveFormNodes, hasWizardNode } from './schema-utils'
 import type { FormOperation, FormSchemaInput, FormSchemaNode, FormValidateMode, FormValues } from './types'
 import { provideFormSchemaContext, useFormSchema, type FormSchemaContext } from './useFormSchema'
+import { m } from '@/paraglide/messages'
 
 const {
   schema,
@@ -46,7 +46,6 @@ const {
   class?: string
 }>()
 
-const { t } = useI18n()
 const slots = useSlots()
 
 const resolvedSchema = computed(() => resolveFormNodes(schema))
@@ -85,7 +84,7 @@ if (hasRoute) {
   onBeforeRouteLeave(() => {
     if (!warnOnUnsavedChanges) return true
     if (!resolvedContext.isDirty.value || resolvedContext.isSubmitting.value) return true
-    return window.confirm(t('form.unsavedDescription'))
+    return window.confirm(m.form_unsaved_description())
   })
 }
 
@@ -161,7 +160,7 @@ defineExpose({
       <div v-if="!hideSubmitFooter && !hasWizard && !isViewOnly" class="flex items-center justify-end gap-2">
         <Button type="submit" :disabled="resolvedContext.isSubmitting.value">
           <Spinner v-if="resolvedContext.isSubmitting.value" data-icon="inline-start" />
-          {{ submitLabel || t('actions.save') }}
+          {{ submitLabel || m.actions_save() }}
         </Button>
       </div>
     </slot>

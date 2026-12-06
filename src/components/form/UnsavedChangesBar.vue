@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import { useI18n } from 'vue-i18n'
 import StatusDot from '@/components/display/StatusDot.vue'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
+import { m } from '@/paraglide/messages'
 
 const {
   dirty,
@@ -28,8 +28,6 @@ const emit = defineEmits<{
   discard: []
   save: []
 }>()
-
-const { t } = useI18n()
 </script>
 
 <template>
@@ -56,16 +54,16 @@ const { t } = useI18n()
         >
           <div class="flex items-center gap-2 text-sm font-medium">
             <StatusDot tone="warning" pulse />
-            <span>{{ message ?? t('form.unsavedBarMessage') }}</span>
+            <span>{{ message ?? m.form_unsaved_bar_message() }}</span>
           </div>
 
           <div class="flex items-center gap-2">
             <Button type="button" variant="ghost" size="sm" :disabled="submitting" @click="emit('discard')">
-              {{ discardLabel ?? t('form.discardDraft') }}
+              {{ discardLabel ?? m.form_discard_draft() }}
             </Button>
             <Button type="button" size="sm" :disabled="submitting || disabled" @click="emit('save')">
               <Spinner v-if="submitting" data-icon="inline-start" />
-              {{ saveLabel ?? t('actions.save') }}
+              {{ saveLabel ?? m.actions_save() }}
             </Button>
           </div>
         </div>

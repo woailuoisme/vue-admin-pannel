@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { MoreHorizontal } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import {
   ActionDropdownItems,
   ActionModalHost,
@@ -16,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
+import { m } from '@/paraglide/messages'
 
 type ActionRow = Record<string, unknown>
 
@@ -24,7 +24,6 @@ const { row, actions } = defineProps<{
   actions: readonly Action<ActionRow>[]
 }>()
 
-const { t } = useI18n()
 const { runner: actionRunner, ownsHost: ownsActionHost } = useScopedActionRunner<ActionRow>()
 
 interface ResolvedCellAction extends ResolvedDropdownActionItem<ActionRow> {
@@ -101,7 +100,7 @@ const hasGroupedActions = computed(() => regularGrouped.value.length > 0 || dest
     <div v-if="hasGroupedActions" class="inline-flex" @click.stop>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="ghost" size="icon-sm" :aria-label="t('table.moreActions')">
+          <Button type="button" variant="ghost" size="icon-sm" :aria-label="m.table_more_actions()">
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>

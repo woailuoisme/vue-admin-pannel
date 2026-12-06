@@ -26,6 +26,10 @@ export function defineEnumCatalog<TValue extends string>(entries: readonly EnumC
     return byValue.get(value)
   }
 
+  function getLabel(value: TValue): string {
+    return byValue.get(value)?.label() ?? String(value)
+  }
+
   function getVariant(value: string, fallback: EnumBadgeVariant = 'outline'): EnumBadgeVariant {
     return byValue.get(value as TValue)?.variant ?? fallback
   }
@@ -85,6 +89,7 @@ export function defineEnumCatalog<TValue extends string>(entries: readonly EnumC
   return {
     entries,
     get,
+    getLabel,
     getVariant,
     getDot,
     toColumnOptions,

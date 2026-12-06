@@ -1,13 +1,13 @@
 import { FolderTree } from '@lucide/vue'
 import { defineResourceMeta } from '@/lib/resource-meta'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 export const categoriesMeta = defineResourceMeta({
   name: 'categories',
   routes: { list: '/categories' },
   meta: {
     icon: FolderTree,
-    label: () => i18n.global.t('nav.categories'),
-    title: () => i18n.global.t('categories.title'),
+    label: () => m.nav_categories(),
+    title: () => m.categories_title(),
   },
 })

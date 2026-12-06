@@ -17,9 +17,10 @@ import type { z } from 'zod'
 import { notify } from '@/components/notification'
 import { extractErrorMessage, isApiError } from '@/lib/api-error'
 import { extractFormFieldErrors, toAlternateArrayPaths } from '@/lib/form-errors'
-import { i18n } from '@/locales'
 import { applyDehydration, collectFieldConfigs, extractRequiredFieldsFromZod, resolveFormNodes } from './schema-utils'
 import type { FormOperation, FormSchemaInput, FormValidateMode, FormValues } from './types'
+import { currentLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 export interface UseFormSchemaOptions<TValues extends FormValues> {
   defaultValues: MaybeRefOrGetter<TValues>
@@ -147,7 +148,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     const nextErrs = { ...structureErrors.value }
     if (hasDuplicate) {
       next.add(fieldName)
-      nextErrs[fieldName] = [i18n.global.t('form.duplicateKeyError')]
+      nextErrs[fieldName] = [m.form_duplicate_key_error()]
     } else {
       next.delete(fieldName)
       delete nextErrs[fieldName]
@@ -160,7 +161,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     const nextErrors: Record<string, string[]> = {}
 
     for (const kvField of duplicateKeyValueFields.value) {
-      nextErrors[kvField] = [i18n.global.t('form.duplicateKeyError')]
+      nextErrors[kvField] = [m.form_duplicate_key_error()]
     }
 
     if (resolvedNodes.value) {
@@ -181,7 +182,7 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
             for (const indices of seen.values()) {
               if (indices.length > 1) {
                 for (const idx of indices) {
-                  nextErrors[`${cfg.name}[${idx}].${cfg.distinct}`] = [i18n.global.t('form.distinctFieldError')]
+                  nextErrors[`${cfg.name}[${idx}].${cfg.distinct}`] = [m.form_distinct_field_error()]
                 }
               }
             }
@@ -220,9 +221,20 @@ export function useFormSchema<TValues extends FormValues>(options: UseFormSchema
     return extractFormFieldErrors(fieldName, showClientErrors ? metaErrors : [], mergedServer)
   }
 
+  watch(currentLocale, () => {
+    if (Object.keys(structureErrors.value).length > 0) {
+      validateStructuralRules()
+    }
+    const metas = form.state.fieldMeta as Record<string, { errors?: readonly unknown[] } | undefined>
+    const hasFieldErrors = Object.values(metas).some((meta) => (meta?.errors?.length ?? 0) > 0)
+    if (resolvedZodSchema.value && (submissionAttempts.value > 0 || hasFieldErrors)) {
+      void form.validate('submit')
+    }
+  })
+
   async function handleSubmit() {
     if (hasActiveUploads.value) {
-      notify.warning(i18n.global.t('form.uploadInProgress'))
+      notify.warning(m.form_upload_in_progress())
       return
     }
     if (!validateStructuralRules()) {

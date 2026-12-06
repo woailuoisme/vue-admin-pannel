@@ -1,46 +1,46 @@
 import { Check, CheckCircle2, Truck, XCircle } from '@lucide/vue'
 import { defineEnumCatalog } from '@/lib/enum-catalog'
-import { i18n } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'completed' | 'cancelled'
 
 export const ORDER_STATUS_CATALOG = defineEnumCatalog<OrderStatus>([
   {
     value: 'pending',
-    label: () => i18n.global.t('orders.status.pending'),
-    tabLabel: () => i18n.global.t('orders.tabs.pending'),
+    label: () => m.orders_status_pending(),
+    tabLabel: () => m.orders_tabs_pending(),
     variant: 'outline',
     dot: 'warning',
     icon: Check,
   },
   {
     value: 'paid',
-    label: () => i18n.global.t('orders.status.paid'),
-    tabLabel: () => i18n.global.t('orders.tabs.paid'),
+    label: () => m.orders_status_paid(),
+    tabLabel: () => m.orders_tabs_paid(),
     variant: 'secondary',
     dot: 'info',
     icon: CheckCircle2,
   },
   {
     value: 'shipped',
-    label: () => i18n.global.t('orders.status.shipped'),
-    tabLabel: () => i18n.global.t('orders.tabs.shipped'),
+    label: () => m.orders_status_shipped(),
+    tabLabel: () => m.orders_tabs_shipped(),
     variant: 'default',
     dot: 'info',
     icon: Truck,
   },
   {
     value: 'completed',
-    label: () => i18n.global.t('orders.status.completed'),
-    tabLabel: () => i18n.global.t('orders.tabs.completed'),
+    label: () => m.orders_status_completed(),
+    tabLabel: () => m.orders_tabs_completed(),
     variant: 'secondary',
     dot: 'success',
     icon: Check,
   },
   {
     value: 'cancelled',
-    label: () => i18n.global.t('orders.status.cancelled'),
-    tabLabel: () => i18n.global.t('orders.tabs.cancelled'),
+    label: () => m.orders_status_cancelled(),
+    tabLabel: () => m.orders_tabs_cancelled(),
     variant: 'destructive',
     dot: 'danger',
     icon: XCircle,

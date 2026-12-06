@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ChevronDown, ChevronUp, ExternalLink, Pencil, Trash2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { DetailSkeleton, ErrorAlert } from '@/components/feedback'
 import { AdaptiveOverlay, resolveOverlayOptions, type OverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -62,8 +62,6 @@ const emit = defineEmits<{
   delete: []
 }>()
 
-const { t } = useI18n()
-
 const hasValidPosition = computed(() => totalCount > 0 && currentIndex >= 0 && currentIndex < totalCount)
 
 const resolvedOverlayOptions = computed(() =>
@@ -103,11 +101,11 @@ const resolvedOverlayOptions = computed(() =>
             size="sm"
             data-slot="preview-prev-record"
             :disabled="!hasPrev"
-            :aria-label="t('actions.prevRecord')"
+            :aria-label="m.actions_prev_record()"
             @click="emit('prev')"
           >
             <ChevronUp data-icon="inline-start" />
-            <span>{{ t('actions.prevRecord') }}</span>
+            <span>{{ m.actions_prev_record() }}</span>
             <Kbd class="hidden sm:inline-flex">K</Kbd>
           </Button>
           <span
@@ -123,10 +121,10 @@ const resolvedOverlayOptions = computed(() =>
             size="sm"
             data-slot="preview-next-record"
             :disabled="!hasNext"
-            :aria-label="t('actions.nextRecord')"
+            :aria-label="m.actions_next_record()"
             @click="emit('next')"
           >
-            <span>{{ t('actions.nextRecord') }}</span>
+            <span>{{ m.actions_next_record() }}</span>
             <Kbd class="hidden sm:inline-flex">J</Kbd>
             <ChevronDown data-icon="inline-end" />
           </Button>
@@ -142,7 +140,7 @@ const resolvedOverlayOptions = computed(() =>
             @click="emit('delete')"
           >
             <Trash2 data-icon="inline-start" />
-            {{ t('actions.delete') }}
+            {{ m.actions_delete() }}
           </Button>
           <Button
             v-if="canEdit && hasRecord"
@@ -157,12 +155,12 @@ const resolvedOverlayOptions = computed(() =>
             "
           >
             <Pencil data-icon="inline-start" />
-            {{ t('actions.edit') }}
+            {{ m.actions_edit() }}
           </Button>
           <Button v-if="showUrl" variant="outline" as-child @click="requestClose">
             <RouterLink :to="showUrl">
               <ExternalLink data-icon="inline-start" />
-              {{ openDetailLabel ?? t('actions.view') }}
+              {{ openDetailLabel ?? m.actions_view() }}
             </RouterLink>
           </Button>
         </div>

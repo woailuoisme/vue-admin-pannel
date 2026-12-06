@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { EditorContent, type Editor } from '@tiptap/vue-3'
 import { AlertCircle, Code2, Columns2, Pencil } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -12,6 +11,7 @@ import { createEnumSetter } from '@/lib/reactive'
 import TiptapMenus from './TiptapMenus.vue'
 import TiptapToolbar from './TiptapToolbar.vue'
 import { useTiptapEditor, type EditorOutputFormat } from './useTiptapEditor'
+import { m } from '@/paraglide/messages'
 
 export type MarkdownViewMode = 'wysiwyg' | 'split' | 'source'
 
@@ -51,7 +51,6 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const { t } = useI18n()
 const viewMode = shallowRef<MarkdownViewMode>(defaultViewMode)
 const sourceFocused = shallowRef(false)
 const imageInputRef = useTemplateRef<HTMLInputElement>('imageInput')
@@ -84,9 +83,6 @@ const sourceSyncDebouncer = useDebouncer(
   },
   { wait: 160 },
 )
-onScopeDispose(() => {
-  sourceSyncDebouncer.cancel()
-})
 
 const sourceText = computed(() => {
   if (typeof modelValue.value === 'string') return modelValue.value
@@ -250,7 +246,7 @@ function handleImageChange(event: Event) {
       class="flex items-center justify-between gap-2 border-t bg-muted/20 px-3 py-1 text-[11px] text-muted-foreground tabular-nums"
     >
       <span>
-        {{ maxLength ? `${characterCount} / ${maxLength}` : t('form.editorCharacters', { count: characterCount }) }}
+        {{ maxLength ? `${characterCount} / ${maxLength}` : m.form_editor_characters({ count: characterCount }) }}
       </span>
 
       <ToggleGroup
@@ -261,13 +257,13 @@ function handleImageChange(event: Event) {
         :model-value="viewMode"
         @update:model-value="onViewModeChange"
       >
-        <ToggleGroupItem value="wysiwyg" :aria-label="t('form.editorWysiwyg')">
+        <ToggleGroupItem value="wysiwyg" :aria-label="m.form_editor_wysiwyg()">
           <Pencil />
         </ToggleGroupItem>
-        <ToggleGroupItem value="split" :aria-label="t('form.editorSplit')" class="hidden sm:inline-flex">
+        <ToggleGroupItem value="split" :aria-label="m.form_editor_split()" class="hidden sm:inline-flex">
           <Columns2 />
         </ToggleGroupItem>
-        <ToggleGroupItem value="source" :aria-label="t('form.editorSource')">
+        <ToggleGroupItem value="source" :aria-label="m.form_editor_source()">
           <Code2 />
         </ToggleGroupItem>
       </ToggleGroup>

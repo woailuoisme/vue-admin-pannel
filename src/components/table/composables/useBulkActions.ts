@@ -1,8 +1,8 @@
 import { onScopeDispose, readonly, shallowRef } from 'vue'
 import { useAsyncQueuer } from '@tanstack/vue-pacer'
-import { useI18n } from 'vue-i18n'
 import { notify } from '@/components/notification'
 import { isApiError } from '@/lib/api-error'
+import { m } from '@/paraglide/messages'
 
 export interface BulkExecutionSummary {
   total: number
@@ -32,7 +32,6 @@ interface QueuedBulkTask {
 }
 
 export function useBulkActions(options: UseBulkActionsOptions) {
-  const { t } = useI18n()
   const isRunning = shallowRef(false)
   const activeActionKey = shallowRef<string | null>(null)
   const progress = shallowRef<BulkProgressState>({ total: 0, settled: 0 })
@@ -170,23 +169,23 @@ export function useBulkActions(options: UseBulkActionsOptions) {
       const summary = createSummary(ids.length)
 
       if (forbidden) {
-        notify().title(t('table.bulk.forbidden')).danger().send({ inbox: true })
+        notify().title(m.table_bulk_forbidden()).danger().send({ inbox: true })
       } else if (failed === 0) {
-        notify.success(t('table.bulk.allSuccess', { count: succeeded }))
+        notify.success(m.table_bulk_all_success({ count: succeeded }))
       } else if (succeeded > 0) {
         notify()
           .title(
-            t('table.bulk.partialSummary', {
+            m.table_bulk_partial_summary({
               succeeded,
               failed,
-              reason: errors[0] ?? t('table.bulk.unknownReason'),
+              reason: errors[0] ?? m.table_bulk_unknown_reason(),
             }),
           )
           .warning()
           .send({ inbox: true })
       } else {
         notify()
-          .title(errors[0] ?? t('table.bulk.allFailed'))
+          .title(errors[0] ?? m.table_bulk_all_failed())
           .danger()
           .send({ inbox: true })
       }

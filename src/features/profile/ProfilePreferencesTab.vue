@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { Check, Languages, Monitor, Moon, Sun } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import {
   THEME_PRESET_VALUES,
   ThemePresetSwatch,
@@ -13,21 +12,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { setAppLocale, type AppLocale } from '@/locales'
+import { currentLocale, setAppLocale, type AppLocale } from '@/locales'
 import { createEnumSetter } from '@/lib/reactive'
+import { m } from '@/paraglide/messages'
 
-const { t, locale } = useI18n()
 const { mode: colorMode, setThemeMode, preset: themePreset, presets: themePresets, setThemePreset } = useThemeToggle()
 
 const themeOptions = computed<readonly { value: ThemeMode; label: string; icon: Component }[]>(() => [
-  { value: 'light', label: t('profile.themeLight'), icon: Sun },
-  { value: 'dark', label: t('profile.themeDark'), icon: Moon },
-  { value: 'auto', label: t('profile.themeSystem'), icon: Monitor },
+  { value: 'light', label: m.profile_theme_light(), icon: Sun },
+  { value: 'dark', label: m.profile_theme_dark(), icon: Moon },
+  { value: 'auto', label: m.profile_theme_system(), icon: Monitor },
 ])
 
 const languageOptions = computed<readonly { value: AppLocale; label: string }[]>(() => [
-  { value: 'zh-CN', label: t('profile.languageZh') },
-  { value: 'en-US', label: t('profile.languageEn') },
+  { value: 'zh-CN', label: m.profile_language_zh() },
+  { value: 'en-US', label: m.profile_language_en() },
 ])
 
 const onThemeChange = createEnumSetter<ThemeMode>(['light', 'dark', 'auto'], (next) => {
@@ -46,21 +45,21 @@ const onLocaleChange = createEnumSetter<AppLocale>(['zh-CN', 'en-US'], (next) =>
 <template>
   <Card>
     <CardHeader>
-      <CardTitle>{{ t('profile.preferencesTitle') }}</CardTitle>
-      <CardDescription>{{ t('profile.preferencesDescription') }}</CardDescription>
+      <CardTitle>{{ m.profile_preferences_title() }}</CardTitle>
+      <CardDescription>{{ m.profile_preferences_description() }}</CardDescription>
     </CardHeader>
 
     <CardContent class="flex flex-col gap-6">
       <FieldSet>
-        <FieldLegend variant="label">{{ t('profile.themeLabel') }}</FieldLegend>
-        <FieldDescription>{{ t('profile.themeDescription') }}</FieldDescription>
+        <FieldLegend variant="label">{{ m.profile_theme_label() }}</FieldLegend>
+        <FieldDescription>{{ m.profile_theme_description() }}</FieldDescription>
 
         <ToggleGroup
           type="single"
           variant="outline"
           :spacing="3"
           :model-value="colorMode"
-          :aria-label="t('profile.themeLabel')"
+          :aria-label="m.profile_theme_label()"
           class="grid w-full grid-cols-1 gap-3 sm:grid-cols-3"
           @update:model-value="onThemeChange"
         >
@@ -82,15 +81,15 @@ const onLocaleChange = createEnumSetter<AppLocale>(['zh-CN', 'en-US'], (next) =>
       <Separator />
 
       <FieldSet>
-        <FieldLegend variant="label">{{ t('profile.themePresetLabel') }}</FieldLegend>
-        <FieldDescription>{{ t('profile.themePresetDescription') }}</FieldDescription>
+        <FieldLegend variant="label">{{ m.profile_theme_preset_label() }}</FieldLegend>
+        <FieldDescription>{{ m.profile_theme_preset_description() }}</FieldDescription>
 
         <ToggleGroup
           type="single"
           variant="outline"
           :spacing="3"
           :model-value="themePreset"
-          :aria-label="t('profile.themePresetLabel')"
+          :aria-label="m.profile_theme_preset_label()"
           class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2"
           @update:model-value="onPresetChange"
         >
@@ -103,7 +102,7 @@ const onLocaleChange = createEnumSetter<AppLocale>(['zh-CN', 'en-US'], (next) =>
           >
             <span class="flex items-center gap-2.5 font-medium">
               <ThemePresetSwatch :swatches="item.swatches" />
-              {{ t(item.labelKey) }}
+              {{ item.label() }}
             </span>
             <Check v-if="themePreset === item.value" class="text-primary" />
           </ToggleGroupItem>
@@ -113,15 +112,15 @@ const onLocaleChange = createEnumSetter<AppLocale>(['zh-CN', 'en-US'], (next) =>
       <Separator />
 
       <FieldSet>
-        <FieldLegend variant="label">{{ t('profile.languageLabel') }}</FieldLegend>
-        <FieldDescription>{{ t('profile.languageDescription') }}</FieldDescription>
+        <FieldLegend variant="label">{{ m.profile_language_label() }}</FieldLegend>
+        <FieldDescription>{{ m.profile_language_description() }}</FieldDescription>
 
         <ToggleGroup
           type="single"
           variant="outline"
           :spacing="3"
-          :model-value="locale"
-          :aria-label="t('profile.languageLabel')"
+          :model-value="currentLocale"
+          :aria-label="m.profile_language_label()"
           class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2"
           @update:model-value="onLocaleChange"
         >
@@ -135,7 +134,7 @@ const onLocaleChange = createEnumSetter<AppLocale>(['zh-CN', 'en-US'], (next) =>
               <Languages class="text-muted-foreground" />
               {{ item.label }}
             </span>
-            <Check v-if="locale === item.value" class="text-primary" />
+            <Check v-if="currentLocale === item.value" class="text-primary" />
           </ToggleGroupItem>
         </ToggleGroup>
       </FieldSet>

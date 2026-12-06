@@ -96,6 +96,7 @@ export type {
   TableTabConfig,
   TableTabInput,
   TableViewMode,
+  TableVirtualScrollConfig,
 } from './types'
 export { deriveServerExportColumns } from './transfer/columns'
 export type {

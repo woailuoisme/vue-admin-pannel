@@ -1,7 +1,7 @@
 import { shallowReadonly, shallowRef } from 'vue'
 import { useClipboard, useTimeoutFn } from '@vueuse/core'
-import { useI18n } from 'vue-i18n'
 import { notify } from '@/components/notification'
+import { m } from '@/paraglide/messages'
 
 /**
  * 带双通道通知反馈的剪贴板复制组合式函数。
@@ -9,7 +9,6 @@ import { notify } from '@/components/notification'
  * 不可用或受限时回退至 VueUse `useClipboard({ legacy: true })`。
  */
 export function useCopyWithToast(copiedDuring = 1500) {
-  const { t } = useI18n()
   const { copy: legacyCopy, copied: legacyCopied } = useClipboard({ copiedDuring, legacy: true })
   const copied = shallowRef(false)
   const { start: scheduleReset } = useTimeoutFn(
@@ -42,10 +41,10 @@ export function useCopyWithToast(copiedDuring = 1500) {
       }
       copied.value = true
       scheduleReset()
-      notify.success(customSuccess ?? t('table.copyable.copied'))
+      notify.success(customSuccess ?? m.table_copyable_copied())
       return true
     } catch {
-      notify.error(t('table.copyable.failed'))
+      notify.error(m.table_copyable_failed())
       return false
     }
   }

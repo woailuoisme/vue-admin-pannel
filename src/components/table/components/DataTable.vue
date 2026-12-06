@@ -1,46 +1,34 @@
 <script setup lang="ts">
-import { computed, inject, shallowRef, useTemplateRef, watch, type CSSProperties } from 'vue'
-import { routerKey } from 'vue-router'
+import { computed, shallowRef, useTemplateRef, watch, type CSSProperties } from 'vue'
 import { FlexRender, type Column, type Row } from '@tanstack/vue-table'
 import { ChevronDown, ChevronRight } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { ErrorAlert, IndeterminateBar } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useDelayedLoading } from '@/composables/useDelayedLoading'
+import { useVirtualWindow } from '@/composables/useVirtualWindow'
 import { cn } from 'cn'
 import type { AdminTableFeatures } from '../features'
-import { useDataTableContext } from '../context'
-import type { TableColumnMeta } from '../types'
-import { handleTableRowActivation } from '../utils/row-click'
+import { useTableViewState } from '../composables/useTableViewState'
+import type { TableColumnMeta, TableVirtualScrollConfig } from '../types'
 import { collectColumnSummaries } from '../utils/summary'
 import DataTableColumnHeader from './DataTableColumnHeader.vue'
 import DataTableEmptyState from './DataTableEmptyState.vue'
 import DataTablePagination from './DataTablePagination.vue'
 import DataTableSummaryRow from './DataTableSummaryRow.vue'
+import { m } from '@/paraglide/messages'
 
-const { hidePagination = false } = defineProps<{
+const { hidePagination = false, virtualScroll = undefined } = defineProps<{
   hidePagination?: boolean
+  virtualScroll?: boolean | TableVirtualScrollConfig
 }>()
 
-const ctx = useDataTableContext()
-const router = inject(routerKey, null)
-const { t } = useI18n()
-
-const loading = computed(() => ctx.list.query.isPending.value)
-const showLoadingSkeleton = useDelayedLoading(loading, { delayMs: 150, minDurationMs: 250 })
-const fetching = computed(() => ctx.list.query.isFetching.value)
-const isError = computed(() => ctx.list.query.isError.value)
-const errorMessage = computed(() => {
-  const err = ctx.list.query.error.value
-  return err instanceof Error ? err.message : undefined
-})
+const { ctx, loading, showLoadingSkeleton, fetching, isError, errorMessage, isClickable, activateRow } =
+  useTableViewState()
 const striped = computed(() => ctx.list.striped.value)
 const groupsOnly = computed(() => ctx.list.groupsOnly.value)
 const isGrouped = computed(() => ctx.list.grouping.value.length > 0)
-const isClickable = computed(() => Boolean(ctx.onRowClick || ctx.recordUrl))
 
 const rows = computed(() => {
   const all = ctx.list.table.getRowModel().rows
@@ -67,11 +55,11 @@ function getOrderedCells(row: Row<AdminTableFeatures, Record<string, unknown>>) 
 }
 
 const tableWrapperRef = useTemplateRef<HTMLDivElement>('tableWrapper')
+const scrollContainerRef = shallowRef<HTMLElement | null>(null)
 const canScrollStart = shallowRef(false)
 const canScrollEnd = shallowRef(false)
-let activeScrollContainer: HTMLElement | null = null
 
-function updateScrollShadows(container: HTMLElement | null = activeScrollContainer) {
+function updateScrollShadows(container: HTMLElement | null = scrollContainerRef.value) {
   if (!container) {
     canScrollStart.value = false
     canScrollEnd.value = false
@@ -86,7 +74,7 @@ watch(
   tableWrapperRef,
   (wrapper, _, onCleanup) => {
     const container = wrapper?.querySelector<HTMLElement>('[data-slot="table-container"]') ?? null
-    activeScrollContainer = container
+    scrollContainerRef.value = container
     if (!container) {
       updateScrollShadows(null)
       return
@@ -108,8 +96,8 @@ watch(
     onCleanup(() => {
       container.removeEventListener('scroll', syncShadows)
       resizeObserver?.disconnect()
-      if (activeScrollContainer === container) {
-        activeScrollContainer = null
+      if (scrollContainerRef.value === container) {
+        scrollContainerRef.value = null
       }
     })
   },
@@ -143,6 +131,7 @@ function getAlignClass(meta: TableColumnMeta | undefined): string {
 function getPinnedClass(
   column: Column<AdminTableFeatures, Record<string, unknown>, unknown>,
   isHeader = false,
+  isStriped = false,
 ): string {
   const pinned = column.getIsPinned()
   if (!pinned) return ''
@@ -151,12 +140,17 @@ function getPinnedClass(
   const showEndShadow = pinned === 'end' && column.getIsFirstColumn('end') && canScrollEnd.value
 
   return cn(
-    'sticky bg-card',
+    'sticky',
     showStartShadow &&
       'shadow-[1px_0_0_var(--border),4px_0_8px_-4px_color-mix(in_oklch,var(--foreground)_12%,transparent)]',
     showEndShadow &&
       'shadow-[-1px_0_0_var(--border),-4px_0_8px_-4px_color-mix(in_oklch,var(--foreground)_12%,transparent)]',
-    isHeader ? 'z-20' : 'z-10 group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+    isHeader
+      ? 'z-30 bg-card'
+      : cn(
+          'z-10 group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+          isStriped ? 'bg-[color-mix(in_oklch,var(--muted)_30%,var(--card))]' : 'bg-card',
+        ),
   )
 }
 
@@ -220,9 +214,41 @@ const groupSummariesByRowId = computed(() => {
   return map
 })
 
-function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
-  handleTableRowActivation(event, original, ctx, router)
-}
+const virtualConfig = computed(() => {
+  const input = virtualScroll ?? ctx.virtualScroll?.()
+  const disabled = input === false || (typeof input === 'object' && input.enabled === false)
+  const opts = typeof input === 'object' ? input : undefined
+  const threshold = opts?.threshold ?? (input === true ? 1 : 50)
+  return {
+    active: !disabled && !showLoadingSkeleton.value && rows.value.length >= threshold,
+    estimateSize: opts?.estimateSize ?? 44,
+    maxHeight: opts?.maxHeight ?? '36rem',
+    overscan: opts?.overscan ?? 8,
+  }
+})
+
+const virtualWindow = useVirtualWindow({
+  enabled: () => virtualConfig.value.active,
+  count: () => rows.value.length,
+  getScrollElement: () => scrollContainerRef.value,
+  estimateSize: () => virtualConfig.value.estimateSize,
+  overscan: () => virtualConfig.value.overscan,
+  initialHeight: 560,
+})
+
+const renderedRows = computed(() => {
+  if (!virtualConfig.value.active) {
+    return rows.value.map((row, index) => ({ row, virtualIndex: index }))
+  }
+  return virtualWindow.virtualItems.value
+    .map((item) => ({
+      row: rows.value[item.index],
+      virtualIndex: item.index,
+    }))
+    .filter((entry): entry is { row: Row<AdminTableFeatures, Record<string, unknown>>; virtualIndex: number } =>
+      Boolean(entry.row),
+    )
+})
 </script>
 
 <template>
@@ -231,11 +257,18 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
     <div
       v-if="!isError || rows.length > 0"
       ref="tableWrapper"
-      class="relative min-w-0 overflow-hidden rounded-lg border bg-card"
+      :style="virtualConfig.active ? { '--table-virtual-max-h': virtualConfig.maxHeight } : undefined"
+      :class="
+        cn(
+          'relative min-w-0 overflow-hidden rounded-lg border bg-card',
+          virtualConfig.active &&
+            '[&_[data-slot=table-container]]:max-h-(--table-virtual-max-h) [&_[data-slot=table-container]]:overflow-y-auto',
+        )
+      "
     >
-      <IndeterminateBar v-if="fetching && !loading" class="absolute inset-x-0 top-0 z-30" />
+      <IndeterminateBar v-if="fetching && !loading" class="absolute inset-x-0 top-0 z-40" />
       <Table>
-        <TableHeader>
+        <TableHeader :class="cn(virtualConfig.active && 'sticky top-0 z-20 bg-card shadow-[0_1px_0_var(--border)]')">
           <TableRow v-for="headerGroup in headerGroups" :key="headerGroup.id">
             <TableHead
               v-for="header in headerGroup.headers"
@@ -244,6 +277,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
               :class="
                 cn(
                   'group/head relative',
+                  virtualConfig.active && 'bg-card',
                   densityCellClass,
                   getAlignClass(header.column.columnDef.meta as TableColumnMeta | undefined),
                   getPinnedClass(header.column, true),
@@ -255,7 +289,10 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
           </TableRow>
         </TableHeader>
 
-        <TableBody :class="cn(fetching && !loading && 'opacity-70 transition-opacity duration-150')">
+        <TableBody
+          :data-virtualized="virtualConfig.active ? 'true' : undefined"
+          :class="cn(fetching && !loading && 'opacity-70 transition-opacity duration-150')"
+        >
           <template v-if="showLoadingSkeleton">
             <TableRow v-for="n in 5" :key="n">
               <TableCell v-for="c in visibleColCount" :key="c" :class="densityCellClass">
@@ -264,9 +301,25 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
             </TableRow>
           </template>
 
-          <template v-else-if="rows.length > 0">
-            <template v-for="row in rows" :key="row.id">
-              <TableRow v-if="row.getIsGrouped()" class="bg-muted/50 font-medium hover:bg-muted/70">
+          <template v-else-if="renderedRows.length > 0">
+            <tr
+              v-if="virtualConfig.active && virtualWindow.paddingTop.value > 0"
+              aria-hidden="true"
+              data-virtual-spacer="top"
+            >
+              <td
+                :colspan="visibleColCount"
+                :style="{ height: `${virtualWindow.paddingTop.value}px`, padding: 0, border: 0 }"
+              />
+            </tr>
+
+            <template v-for="entry in renderedRows" :key="entry.row.id">
+              <TableRow
+                v-if="entry.row.getIsGrouped()"
+                :ref="virtualConfig.active ? virtualWindow.measureElement : undefined"
+                :data-index="virtualConfig.active ? entry.virtualIndex : undefined"
+                class="bg-muted/50 font-medium hover:bg-muted/70"
+              >
                 <TableCell :colspan="visibleColCount" :class="densityCellClass">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
@@ -276,26 +329,28 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                         variant="ghost"
                         size="icon-xs"
                         :aria-label="
-                          row.getIsExpanded() ? t('table.grouping.collapseGroup') : t('table.grouping.expandGroup')
+                          entry.row.getIsExpanded()
+                            ? m.table_grouping_collapse_group()
+                            : m.table_grouping_expand_group()
                         "
-                        @click="row.toggleExpanded()"
+                        @click="entry.row.toggleExpanded()"
                       >
-                        <ChevronDown v-if="row.getIsExpanded()" />
+                        <ChevronDown v-if="entry.row.getIsExpanded()" />
                         <ChevronRight v-else />
                       </Button>
-                      <span class="text-xs text-muted-foreground">{{ getGroupLabel(row) }}:</span>
+                      <span class="text-xs text-muted-foreground">{{ getGroupLabel(entry.row) }}:</span>
                       <span class="text-sm font-semibold text-foreground">
-                        {{ row.groupingValue ?? '—' }}
+                        {{ entry.row.groupingValue ?? '—' }}
                       </span>
-                      <Badge variant="secondary">{{ row.subRows.length }}</Badge>
+                      <Badge variant="secondary">{{ entry.row.subRows.length }}</Badge>
                     </div>
 
                     <div
-                      v-if="(groupSummariesByRowId.get(row.id)?.length ?? 0) > 0"
+                      v-if="(groupSummariesByRowId.get(entry.row.id)?.length ?? 0) > 0"
                       class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums"
                     >
                       <span
-                        v-for="(summaryItem, sIdx) in groupSummariesByRowId.get(row.id)"
+                        v-for="(summaryItem, sIdx) in groupSummariesByRowId.get(entry.row.id)"
                         :key="`${sIdx}-${summaryItem}`"
                       >
                         {{ summaryItem }}
@@ -307,18 +362,24 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
 
               <TableRow
                 v-else
-                :data-state="row.getIsSelected() ? 'selected' : undefined"
+                :ref="virtualConfig.active ? virtualWindow.measureElement : undefined"
+                :data-index="virtualConfig.active ? entry.virtualIndex : undefined"
+                :data-state="entry.row.getIsSelected() ? 'selected' : undefined"
                 :class="
-                  cn('group/row', striped && 'even:bg-muted/30', isClickable && 'cursor-pointer hover:bg-muted/50')
+                  cn(
+                    'group/row',
+                    striped && entry.virtualIndex % 2 === 1 && 'bg-muted/30',
+                    isClickable && 'cursor-pointer hover:bg-muted/50',
+                  )
                 "
-                @mouseenter="ctx.onRowHover?.(row.original)"
+                @mouseenter="ctx.onRowHover?.(entry.row.original)"
                 @mouseleave="ctx.onRowLeave?.()"
-                @focusin="ctx.onRowHover?.(row.original)"
+                @focusin="ctx.onRowHover?.(entry.row.original)"
                 @focusout="ctx.onRowLeave?.()"
-                @click="handleRowClick($event, row.original)"
+                @click="activateRow($event, entry.row.original)"
               >
                 <TableCell
-                  v-for="cell in orderedCellsByRowId.get(row.id) ?? []"
+                  v-for="cell in orderedCellsByRowId.get(entry.row.id) ?? []"
                   :key="cell.id"
                   :style="columnStylesById[cell.column.id]"
                   :class="
@@ -326,7 +387,7 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                       densityCellClass,
                       (cell.column.columnDef.meta as TableColumnMeta | undefined)?.truncate && 'max-w-0 truncate',
                       getAlignClass(cell.column.columnDef.meta as TableColumnMeta | undefined),
-                      getPinnedClass(cell.column),
+                      getPinnedClass(cell.column, false, striped && entry.virtualIndex % 2 === 1),
                     )
                   "
                 >
@@ -334,6 +395,17 @@ function handleRowClick(event: MouseEvent, original: Record<string, unknown>) {
                 </TableCell>
               </TableRow>
             </template>
+
+            <tr
+              v-if="virtualConfig.active && virtualWindow.paddingBottom.value > 0"
+              aria-hidden="true"
+              data-virtual-spacer="bottom"
+            >
+              <td
+                :colspan="visibleColCount"
+                :style="{ height: `${virtualWindow.paddingBottom.value}px`, padding: 0, border: 0 }"
+              />
+            </tr>
           </template>
 
           <TableRow v-else-if="!loading">

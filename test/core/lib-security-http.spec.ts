@@ -5,20 +5,18 @@ import { toAlternateArrayPaths } from '@/lib/form-errors'
 import { http } from '@/lib/http'
 import { resolveUploadEndpoint } from '@/lib/upload'
 import { sanitizeLinkUrl, sanitizeUploadedUrl } from '@/lib/url'
-import enUS from '@/locales/en-US'
-import zhCN from '@/locales/zh-CN'
 import { resolveSafeRedirect } from '@/router/permission'
+import enUS from '../../messages/en-US.json'
+import zhCN from '../../messages/zh-CN.json'
 
-function collectLeafKeys(node: unknown, prefix = ''): string[] {
-  if (typeof node !== 'object' || node === null) {
-    return prefix ? [prefix] : []
-  }
-  const keys: string[] = []
-  for (const [k, v] of Object.entries(node)) {
-    const next = prefix ? `${prefix}.${k}` : k
-    keys.push(...collectLeafKeys(v, next))
-  }
-  return keys.toSorted()
+function collectMessageKeys(dict: Record<string, string>): string[] {
+  return Object.keys(dict)
+    .filter((key) => key !== '$schema')
+    .toSorted()
+}
+
+function extractPlaceholders(text: string): string[] {
+  return [...new Set(text.match(/\{([a-zA-Z0-9_]+)\}/g) ?? [])].toSorted()
 }
 
 describe('Core lib security, error handling, and locale parity', () => {
@@ -64,8 +62,18 @@ describe('Core lib security, error handling, and locale parity', () => {
     })
   })
 
-  it('maintains strict 1:1 leaf key parity between zh-CN and en-US locales', () => {
-    expect(collectLeafKeys(zhCN)).toEqual(collectLeafKeys(enUS))
+  it('maintains strict 1:1 key and placeholder parity between zh-CN and en-US messages', () => {
+    const zhKeys = collectMessageKeys(zhCN)
+    const enKeys = collectMessageKeys(enUS)
+    expect(zhKeys).toEqual(enKeys)
+
+    const zhMap = zhCN as Record<string, string>
+    const enMap = enUS as Record<string, string>
+    for (const key of zhKeys) {
+      expect(zhMap[key]).not.toContain("{'@'}")
+      expect(enMap[key]).not.toContain("{'@'}")
+      expect(extractPlaceholders(zhMap[key] ?? '')).toEqual(extractPlaceholders(enMap[key] ?? ''))
+    }
   })
 
   it('sanitizes image URLs inside display image normalization', () => {

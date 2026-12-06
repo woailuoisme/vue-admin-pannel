@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { Action, ActionButton, ActionGroup, ActionModalHost, useActionRunner } from '@/components/action'
 import { TextInput } from '@/components/form'
-import { i18n } from '@/locales'
+import { setAppLocale } from '@/locales'
+import { m } from '@/paraglide/messages'
 
 interface DemoRecord {
   id: string
@@ -25,7 +26,7 @@ function createTestRouter() {
 
 describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', () => {
   afterEach(() => {
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
     document.body.innerHTML = ''
   })
 
@@ -52,7 +53,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     await wrapper.find('button').trigger('click')
@@ -103,7 +104,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     await wrapper.find('button').trigger('click')
@@ -153,7 +154,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     expect(wrapper.text()).toContain('查看详情')
@@ -193,7 +194,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     expect(wrapper.find('a[href="/items/7"]').exists()).toBe(false)
@@ -234,7 +235,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     await wrapper.find('button').trigger('click')
@@ -302,7 +303,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     expect(wrapper.findAllComponents(ActionModalHost)).toHaveLength(1)
@@ -342,7 +343,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
       },
       template: '<div />',
     })
-    const wrapper = mount(Host, { global: { plugins: [i18n] } })
+    const wrapper = mount(Host, { global: { plugins: [] } })
 
     const record: DemoRecord = { id: '9', name: 'Item', locked: false }
     await runner.trigger(editAction, record)
@@ -368,16 +369,16 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await router.isReady()
 
     const confirmAction = Action.make<DemoRecord>('archive')
-      .label(() => i18n.global.t('actions.confirm'))
+      .label(() => m.actions_confirm())
       .requiresConfirmation()
-      .confirmTitle((ctx) => `${i18n.global.t('actions.confirmAction')}: ${ctx.name}`)
+      .confirmTitle((ctx) => `${m.actions_confirm_action()}: ${ctx.name}`)
       .handler(vi.fn<() => void>())
 
     const modalAction = Action.make<DemoRecord>('edit')
       .label('Edit')
       .modal({
-        title: () => i18n.global.t('actions.edit'),
-        submitLabel: () => i18n.global.t('actions.save'),
+        title: () => m.actions_edit(),
+        submitLabel: () => m.actions_save(),
         schema: [TextInput.make('name').label('Name')],
       })
       .handler(vi.fn<() => void>())
@@ -394,7 +395,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     const record: DemoRecord = { id: '1', name: 'Alpha', locked: false }
@@ -402,7 +403,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await flushPromises()
     expect(document.body.textContent).toContain('确认执行操作: Alpha')
 
-    i18n.global.locale.value = 'en-US'
+    setAppLocale('en-US')
     await flushPromises()
     expect(document.body.textContent).toContain('Confirm Action: Alpha')
 
@@ -412,13 +413,13 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     const confirmDialog = wrapper.findComponent({ name: 'ConfirmDialog' })
     expect(confirmDialog.props('title')).toBe('Confirm Action: Alpha')
 
-    i18n.global.locale.value = 'zh-CN'
+    setAppLocale('zh-CN')
     await runner.trigger(modalAction, record)
     await flushPromises()
     expect(document.body.textContent).toContain('编辑')
     expect(document.body.textContent).toContain('保存')
 
-    i18n.global.locale.value = 'en-US'
+    setAppLocale('en-US')
     await flushPromises()
     expect(document.body.textContent).toContain('Edit')
     expect(document.body.textContent).toContain('Save')
@@ -454,7 +455,7 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     const wrapper = mount(Host, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
 
     const trigger = wrapper.find('button')

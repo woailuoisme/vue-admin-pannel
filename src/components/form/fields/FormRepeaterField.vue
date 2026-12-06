@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { cloneDeep } from 'es-toolkit/object'
 import { ChevronDown, Plus } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { resolveLabel } from '@/lib/reactive'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
@@ -14,6 +13,7 @@ import SortableItemRow from '../sortable/SortableItemRow.vue'
 import SortableListContainer from '../sortable/SortableListContainer.vue'
 import { useKeyedCollapsibleItems } from '../composables/useKeyedCollapsibleItems'
 import { useListFieldItems } from '../composables/useListFieldItems'
+import { m } from '@/paraglide/messages'
 
 const {
   id,
@@ -35,7 +35,6 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const { t } = useI18n()
 const formCtx = useFormSchemaContext()
 
 const {
@@ -54,7 +53,7 @@ const items = computed<FormValues[]>(() => (Array.isArray(modelValue.value) ? (m
 
 const isReorderable = computed(() => Boolean(config.reorderable))
 const isCompact = computed(() => Boolean(config.compact))
-const addButtonLabel = computed(() => resolveLabel(config.addLabel) || t('form.addItem'))
+const addButtonLabel = computed(() => resolveLabel(config.addLabel) || m.form_add_item())
 
 function commitItems(next: FormValues[]) {
   modelValue.value = next

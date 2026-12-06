@@ -2,7 +2,7 @@ import { computed, useId } from 'vue'
 import { ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { createChartTooltipTemplate, hashTooltipParts, resolveChartConfigColor } from '@/lib/chart'
 import { formatNumber } from '@/lib/format'
-import { i18n } from '@/locales'
+import { currentLocale } from '@/locales'
 import type { RelationGraphData, RelationNode } from './types'
 
 /** 复用 Widget 统一样式解析函数（兼容 color、theme 与 var(--color-*)） */
@@ -63,7 +63,7 @@ export function resolveGroupLabel(config: ChartConfig, group: string | null | un
 
 /** 数值格式化：按当前应用语言千分位格式化并附带可选单位 */
 export function formatRelationValue(value: number, suffix = ''): string {
-  return `${formatNumber(value, i18n.global.locale.value)}${suffix}`
+  return `${formatNumber(value, currentLocale.value)}${suffix}`
 }
 
 /** 读取正向流向/关系权重，非正数回退为 0 */
@@ -259,7 +259,7 @@ export function useRelationGraph(options: {
         nodeLabelKey,
         nodeGroupKey,
         nodeValueKey,
-        i18n.global.locale.value,
+        currentLocale.value,
       ].join('|')
 
       return createNodeTooltipTriggers({

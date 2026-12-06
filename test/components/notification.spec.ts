@@ -13,7 +13,6 @@ import {
   setNotificationPreference,
   useNotificationCenter,
 } from '@/components/notification'
-import { i18n } from '@/locales'
 
 const { mockToastSuccess, mockToastInfo, mockToastWarning, mockToastError, mockToastCustom, mockToastDismiss } =
   vi.hoisted(() => ({
@@ -154,7 +153,7 @@ describe('Filament 5 Notification Engine (src/components/notification)', () => {
     const wrapper = mount(NotificationBell, {
       attachTo: document.body,
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
 

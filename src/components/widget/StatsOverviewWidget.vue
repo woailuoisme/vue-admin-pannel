@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { EmptyState, ErrorAlert } from '@/components/feedback'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
@@ -10,6 +9,7 @@ import WidgetPollingControls from './components/WidgetPollingControls.vue'
 import { useWidgetState } from './composables/useWidgetState'
 import type { StatsOverviewColumns } from './types'
 import { resolveStatsGridClass } from './utils'
+import { m } from '@/paraglide/messages'
 
 const {
   stats,
@@ -39,7 +39,6 @@ const emit = defineEmits<{
   retry: []
 }>()
 
-const { t } = useI18n()
 const gridClass = computed(() => resolveStatsGridClass(columns))
 const { polling, showSkeleton, activeError, errorMessage, handleRetry } = useWidgetState({
   loading: () => loading,
@@ -75,8 +74,8 @@ const { polling, showSkeleton, activeError, errorMessage, handleRetry } = useWid
 
     <EmptyState
       v-else-if="stats.length === 0"
-      :title="t('table.emptyTitle')"
-      :description="t('widget.noChartData')"
+      :title="m.table_empty_title()"
+      :description="m.widget_no_chart_data()"
       class="border py-8"
     />
 

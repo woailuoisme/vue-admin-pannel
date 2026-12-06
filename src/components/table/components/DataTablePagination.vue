@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ChevronLeft, ChevronRight, MoreHorizontal } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import {
   Pagination,
   PaginationContent,
@@ -12,9 +11,9 @@ import {
 } from '@/components/ui/pagination'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useDataTableContext } from '../context'
+import { m } from '@/paraglide/messages'
 
 const ctx = useDataTableContext()
-const { t } = useI18n()
 
 const total = computed(() => ctx.list.total.value)
 const page = computed(() => ctx.list.page.value)
@@ -32,11 +31,11 @@ function handlePageSizeChange(val: unknown) {
 <template>
   <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
     <div class="flex items-center gap-3 text-sm text-muted-foreground">
-      <span class="tabular-nums">{{ t('table.totalRecords', { total }) }}</span>
+      <span class="tabular-nums">{{ m.table_total_records({ total }) }}</span>
       <div class="flex items-center gap-2">
-        <span>{{ t('table.perPage') }}</span>
+        <span>{{ m.table_per_page() }}</span>
         <Select :model-value="String(pageSize)" @update:model-value="handlePageSizeChange">
-          <SelectTrigger class="h-8 w-20" :aria-label="t('table.pagination.pageSizeAria')">
+          <SelectTrigger class="h-8 w-20" :aria-label="m.table_pagination_page_size_aria()">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -56,25 +55,25 @@ function handlePageSizeChange(val: unknown) {
       :items-per-page="pageSize"
       :total="total"
       :page="page"
-      :aria-label="t('table.pagination.navLabel')"
+      :aria-label="m.table_pagination_nav_label()"
       class="mx-0 w-auto justify-end"
       @update:page="(nextPage) => ctx.list.setPage(nextPage)"
     >
       <PaginationContent v-slot="{ items }">
         <PaginationPrevious
-          :aria-label="t('table.pagination.previousAria')"
+          :aria-label="m.table_pagination_previous_aria()"
           @mouseenter="ctx.list.prefetchPage(page - 1)"
           @focus="ctx.list.prefetchPage(page - 1)"
         >
           <ChevronLeft data-icon="inline-start" class="cn-rtl-flip" />
-          <span class="hidden sm:block">{{ t('table.pagination.previous') }}</span>
+          <span class="hidden sm:block">{{ m.table_pagination_previous() }}</span>
         </PaginationPrevious>
         <template v-for="(item, index) in items" :key="index">
           <PaginationItem
             v-if="item.type === 'page'"
             :value="item.value"
             :is-active="item.value === page"
-            :aria-label="t('table.pagination.pageAria', { page: item.value })"
+            :aria-label="m.table_pagination_page_aria({ page: item.value })"
             @mouseenter="ctx.list.prefetchPage(item.value)"
             @focus="ctx.list.prefetchPage(item.value)"
           >
@@ -82,15 +81,15 @@ function handlePageSizeChange(val: unknown) {
           </PaginationItem>
           <PaginationEllipsis v-else :index="index">
             <MoreHorizontal />
-            <span class="sr-only">{{ t('table.pagination.morePages') }}</span>
+            <span class="sr-only">{{ m.table_pagination_more_pages() }}</span>
           </PaginationEllipsis>
         </template>
         <PaginationNext
-          :aria-label="t('table.pagination.nextAria')"
+          :aria-label="m.table_pagination_next_aria()"
           @mouseenter="ctx.list.prefetchPage(page + 1)"
           @focus="ctx.list.prefetchPage(page + 1)"
         >
-          <span class="hidden sm:block">{{ t('table.pagination.next') }}</span>
+          <span class="hidden sm:block">{{ m.table_pagination_next() }}</span>
           <ChevronRight data-icon="inline-end" class="cn-rtl-flip" />
         </PaginationNext>
       </PaginationContent>

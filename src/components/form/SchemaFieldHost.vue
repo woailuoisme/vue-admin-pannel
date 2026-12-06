@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, useId } from 'vue'
+import { computed, useId } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { RenderVNode } from '@/components/schema'
 import { resolveSpanClass } from '@/lib/layout-grid'
@@ -50,8 +50,6 @@ const changeDebouncer = useDebouncer(
     wait: Math.max(0, regularField.value?.debounceMs ?? 0),
   }),
 )
-
-onScopeDispose(() => changeDebouncer.cancel())
 
 function emitValueChange(val: unknown) {
   const handler = regularField.value?.onValueChange

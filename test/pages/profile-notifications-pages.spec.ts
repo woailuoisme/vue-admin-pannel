@@ -17,11 +17,12 @@ import { SidebarProvider } from '@/components/ui/sidebar'
 import NotificationsPageView from '@/features/notifications/NotificationsPageView.vue'
 import ProfilePageView from '@/features/profile/ProfilePageView.vue'
 import { isApiError } from '@/lib/api-error'
-import { i18n, setAppLocale } from '@/locales'
+import { currentLocale } from '@/locales'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
 import { useAuthStore } from '@/stores/auth'
+import { m } from '@/paraglide/messages'
 
 const server = setupServer(...handlers)
 
@@ -44,8 +45,6 @@ beforeAll(() => {
 })
 
 beforeEach(async () => {
-  localStorage.clear()
-  setAppLocale('zh-CN')
   setActivePinia(createPinia())
   resetAuthAndIdempotencyState()
   resetInboxNotifications(true)
@@ -55,8 +54,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   server.resetHandlers()
-  vi.useRealTimers()
-  localStorage.clear()
 })
 
 afterAll(() => {
@@ -136,7 +133,7 @@ describe('Profile & Notifications pages', () => {
     const wrapper = mount(ProfilePageView, {
       attachTo: document.body,
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
     await flushPromises()
@@ -186,7 +183,7 @@ describe('Profile & Notifications pages', () => {
     await enBtn!.trigger('click')
     await flushPromises()
 
-    expect(i18n.global.locale.value).toBe('en-US')
+    expect(currentLocale.value).toBe('en-US')
     expect(wrapper.text()).toContain('Appearance & Language')
 
     // Verify reactive Zod validation updates after locale change
@@ -218,7 +215,7 @@ describe('Profile & Notifications pages', () => {
 
     const wrapper = mount(ProfilePageView, {
       attachTo: document.body,
-      global: { plugins: [i18n, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
@@ -238,7 +235,7 @@ describe('Profile & Notifications pages', () => {
     const alertDialog = document.body.querySelector('[role="alertdialog"]')
     expect(alertDialog).not.toBeNull()
     const cancelBtn = Array.from(alertDialog!.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes(i18n.global.t('actions.cancel')),
+      b.textContent?.includes(m.actions_cancel()),
     )
     expect(cancelBtn).toBeDefined()
     cancelBtn!.click()
@@ -249,7 +246,7 @@ describe('Profile & Notifications pages', () => {
     await flushPromises()
     const confirmAlertDialog = document.body.querySelector('[role="alertdialog"]')
     const discardBtn = Array.from(confirmAlertDialog!.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes(i18n.global.t('form.discardChanges')),
+      b.textContent?.includes(m.form_discard_changes()),
     )
     expect(discardBtn).toBeDefined()
     discardBtn!.click()
@@ -268,7 +265,7 @@ describe('Profile & Notifications pages', () => {
     const wrapper = mount(NotificationsPageView, {
       attachTo: document.body,
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
     await flushPromises()
@@ -366,7 +363,7 @@ describe('Profile & Notifications pages', () => {
     }
     const navWrapper = mount(NavProbe, {
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
     expect(navResult!.navGroups.value.flatMap((g) => g.items).some((i) => i.to === '/profile')).toBe(false)
@@ -384,7 +381,7 @@ describe('Profile & Notifications pages', () => {
       },
       attachTo: document.body,
       global: {
-        plugins: [i18n, router],
+        plugins: [router],
       },
     })
     await flushPromises()
@@ -420,7 +417,7 @@ describe('Profile & Notifications pages', () => {
       {
         attachTo: document.body,
         global: {
-          plugins: [i18n, router, [VueQueryPlugin, { queryClient: new QueryClient() }]],
+          plugins: [router, [VueQueryPlugin, { queryClient: new QueryClient() }]],
         },
       },
     )

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { shallowRef } from 'vue'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
 import type { MapLegendItem } from './types'
+import { m } from '@/paraglide/messages'
 
 export interface MapLegendHudProps {
   title?: string
@@ -26,7 +26,6 @@ const emit = defineEmits<{
   toggleItem: [id: string]
 }>()
 
-const { t } = useI18n()
 const collapsed = shallowRef(defaultCollapsed)
 </script>
 
@@ -41,12 +40,12 @@ const collapsed = shallowRef(defaultCollapsed)
     data-slot="map-legend-hud"
   >
     <div class="flex items-center justify-between gap-3">
-      <span class="font-semibold">{{ title ?? t('map.legend') }}</span>
+      <span class="font-semibold">{{ title ?? m.map_legend() }}</span>
       <Button
         type="button"
         variant="ghost"
         size="icon-xs"
-        :aria-label="collapsed ? t('map.expand') : t('map.collapse')"
+        :aria-label="collapsed ? m.map_expand() : m.map_collapse()"
         @click="collapsed = !collapsed"
       >
         <ChevronDown v-if="collapsed" />

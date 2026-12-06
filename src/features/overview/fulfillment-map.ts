@@ -1,11 +1,11 @@
 import type { MapPointFeature } from '@/components/map'
-import { FULFILLMENT_HUBS, resolveHubGeo, type TranslateFn } from '@/features/orders/logistics-geo'
-import { i18n } from '@/locales'
+import { FULFILLMENT_HUBS, resolveHubGeo } from '@/features/orders/logistics-geo'
+import { m } from '@/paraglide/messages'
 
-export function buildDashboardFulfillmentPoints(translate: TranslateFn = (k) => i18n.global.t(k)): MapPointFeature[] {
-  const unit = translate('overview.fulfillmentOrderUnit')
+export function buildDashboardFulfillmentPoints(): MapPointFeature[] {
+  const unit = m.overview_fulfillment_order_unit()
   return FULFILLMENT_HUBS.map((hub) => {
-    const resolved = resolveHubGeo(hub, translate)
+    const resolved = resolveHubGeo(hub)
     return {
       id: resolved.id,
       title: resolved.label,
@@ -21,13 +21,14 @@ export function buildDashboardFulfillmentPoints(translate: TranslateFn = (k) => 
   })
 }
 
-export function buildDashboardDensityGeoJson(
-  translate: TranslateFn = (k) => i18n.global.t(k),
-): GeoJSON.FeatureCollection<GeoJSON.Point, { metricValue: number; title: string }> {
+export function buildDashboardDensityGeoJson(): GeoJSON.FeatureCollection<
+  GeoJSON.Point,
+  { metricValue: number; title: string }
+> {
   return {
     type: 'FeatureCollection',
     features: FULFILLMENT_HUBS.map((hub) => {
-      const resolved = resolveHubGeo(hub, translate)
+      const resolved = resolveHubGeo(hub)
       return {
         type: 'Feature',
         geometry: { type: 'Point', coordinates: resolved.coordinates },

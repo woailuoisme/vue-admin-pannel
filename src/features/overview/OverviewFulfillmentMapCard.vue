@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { useI18n } from 'vue-i18n'
 import {
   MAP_TONE_HEX,
   MapClusterLayer,
@@ -13,27 +12,26 @@ import {
 } from '@/components/map'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { buildDashboardDensityGeoJson, buildDashboardFulfillmentPoints } from './fulfillment-map'
-
-const { t } = useI18n()
+import { m } from '@/paraglide/messages'
 
 const selectedHubId = shallowRef<string | null>('hub-shanghai')
 const showHubClusterLayer = shallowRef(true)
 const showHeatmapLayer = shallowRef(false)
 
-const fulfillmentPoints = computed(() => buildDashboardFulfillmentPoints(t))
-const fulfillmentDensityGeoJson = computed(() => buildDashboardDensityGeoJson(t))
+const fulfillmentPoints = computed(() => buildDashboardFulfillmentPoints())
+const fulfillmentDensityGeoJson = computed(() => buildDashboardDensityGeoJson())
 
 const mapLayerToggles = computed<MapLayerToggleItem[]>(() => [
   {
     id: 'hubs',
-    label: t('overview.fulfillmentHubsLayer'),
+    label: m.overview_fulfillment_hubs_layer(),
     visible: showHubClusterLayer.value,
     color: MAP_TONE_HEX.primary,
     count: fulfillmentPoints.value.length,
   },
   {
     id: 'heat',
-    label: t('overview.fulfillmentHeatLayer'),
+    label: m.overview_fulfillment_heat_layer(),
     visible: showHeatmapLayer.value,
     color: MAP_TONE_HEX.warning,
   },
@@ -56,27 +54,27 @@ const mapLegendItems = computed<MapLegendItem[]>(() => {
   return [
     {
       id: 'success',
-      label: t('overview.fulfillmentHubLegendEast'),
+      label: m.overview_fulfillment_hub_legend_east(),
       color: MAP_TONE_HEX.success,
-      count: t('overview.fulfillmentHubCount', { count: counts.success }),
+      count: m.overview_fulfillment_hub_count({ count: counts.success }),
     },
     {
       id: 'primary',
-      label: t('overview.fulfillmentHubLegendNorth'),
+      label: m.overview_fulfillment_hub_legend_north(),
       color: MAP_TONE_HEX.primary,
-      count: t('overview.fulfillmentHubCount', { count: counts.primary }),
+      count: m.overview_fulfillment_hub_count({ count: counts.primary }),
     },
     {
       id: 'warning',
-      label: t('overview.fulfillmentHubLegendSouthwest'),
+      label: m.overview_fulfillment_hub_legend_southwest(),
       color: MAP_TONE_HEX.warning,
-      count: t('overview.fulfillmentHubCount', { count: counts.warning }),
+      count: m.overview_fulfillment_hub_count({ count: counts.warning }),
     },
     {
       id: 'neutral',
-      label: t('overview.fulfillmentHubLegendNorthwest'),
+      label: m.overview_fulfillment_hub_legend_northwest(),
       color: MAP_TONE_HEX.neutral,
-      count: t('overview.fulfillmentHubCount', { count: counts.neutral }),
+      count: m.overview_fulfillment_hub_count({ count: counts.neutral }),
     },
   ].filter((item) => {
     const toneCount = counts[item.id as keyof typeof counts] ?? 0
@@ -93,8 +91,8 @@ function handleToggleMapLayer(id: string, visible: boolean) {
 <template>
   <Card>
     <CardHeader class="flex flex-col gap-1">
-      <CardTitle>{{ t('overview.fulfillmentMapTitle') }}</CardTitle>
-      <CardDescription>{{ t('overview.fulfillmentMapDesc') }}</CardDescription>
+      <CardTitle>{{ m.overview_fulfillment_map_title() }}</CardTitle>
+      <CardDescription>{{ m.overview_fulfillment_map_desc() }}</CardDescription>
     </CardHeader>
     <CardContent>
       <MapInspectorLayout v-model:selected-id="selectedHubId" :points="fulfillmentPoints" height-class="h-[380px]">

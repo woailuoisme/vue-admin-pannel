@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { shallowRef, useTemplateRef } from 'vue'
 import { UploadCloud } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { compact } from 'es-toolkit/array'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
+import { m } from '@/paraglide/messages'
 
 const {
   id,
@@ -28,7 +28,6 @@ const emit = defineEmits<{
   'select-files': [files: File[]]
 }>()
 
-const { t } = useI18n()
 const isDragging = shallowRef(false)
 const fileInputRef = useTemplateRef<HTMLInputElement>('fileInput')
 
@@ -111,7 +110,7 @@ function handleFileInputChange(event: Event) {
     <Spinner v-if="uploading" class="size-6 text-muted-foreground" />
     <UploadCloud v-else class="size-6 text-muted-foreground" />
     <div class="flex flex-col gap-0.5 text-xs">
-      <span class="font-medium">{{ t('form.uploadDropHint') }}</span>
+      <span class="font-medium">{{ m.form_upload_drop_hint() }}</span>
       <span v-if="accept || maxSizeKb" class="text-muted-foreground">
         {{ compact([accept, maxSizeKb ? `<= ${maxSizeKb} KB` : '']).join(' · ') }}
       </span>

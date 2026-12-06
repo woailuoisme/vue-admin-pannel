@@ -2,7 +2,6 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { Plus, Trash2 } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -10,6 +9,7 @@ import type { FilterValue } from '@/lib/api-types'
 import { resolveLabel } from '@/lib/reactive'
 import type { QueryBuilderConstraint, QueryBuilderFilterConfig, QueryBuilderRule, QueryConstraintType } from '../types'
 import { applyQueryBuilderRules, extractQueryBuilderRules, getOperatorsForConstraint } from './filter-state'
+import { m } from '@/paraglide/messages'
 
 const {
   filter,
@@ -24,8 +24,6 @@ const {
 const emit = defineEmits<{
   'update:filters': [nextFilters: Record<string, FilterValue>]
 }>()
-
-const { t } = useI18n()
 
 const filterLabel = computed(() => resolveLabel(filter.label))
 const constraintMap = computed(() => new Map(filter.constraints.map((c) => [c.field, c])))
@@ -191,7 +189,7 @@ function isUnaryOperator(op: string): boolean {
       <span class="text-xs font-medium text-muted-foreground">{{ filterLabel }}</span>
       <Button type="button" variant="outline" size="xs" :disabled="filter.constraints.length === 0" @click="addRule">
         <Plus data-icon="inline-start" />
-        {{ t('table.queryBuilder.addRule') }}
+        {{ m.table_query_builder_add_rule() }}
       </Button>
     </div>
 
@@ -199,7 +197,7 @@ function isUnaryOperator(op: string): boolean {
       v-if="resolvedRuleRows.length === 0"
       class="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground"
     >
-      {{ t('table.queryBuilder.emptyHint') }}
+      {{ m.table_query_builder_empty_hint() }}
     </div>
 
     <div v-else class="flex flex-col gap-2">
@@ -230,13 +228,13 @@ function isUnaryOperator(op: string): boolean {
           :model-value="rule.operator"
           @update:model-value="(val) => typeof val === 'string' && updateRuleOperator(index, val)"
         >
-          <SelectTrigger class="h-8 w-28 text-xs" :aria-label="`${fieldLabel} ${t('table.filter')}`">
+          <SelectTrigger class="h-8 w-28 text-xs" :aria-label="`${fieldLabel} ${m.table_filter()}`">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectItem v-for="op in operators" :key="op.op" :value="op.op">
-                {{ t(op.labelKey) }}
+                {{ op.label() }}
               </SelectItem>
             </SelectGroup>
           </SelectContent>
@@ -250,9 +248,9 @@ function isUnaryOperator(op: string): boolean {
           >
             <SelectTrigger
               class="h-8 min-w-28 flex-1 text-xs"
-              :aria-label="`${fieldLabel} ${t('table.queryBuilder.valuePlaceholder')}`"
+              :aria-label="`${fieldLabel} ${m.table_query_builder_value_placeholder()}`"
             >
-              <SelectValue :placeholder="t('table.queryBuilder.valuePlaceholder')" />
+              <SelectValue :placeholder="m.table_query_builder_value_placeholder()" />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -270,14 +268,14 @@ function isUnaryOperator(op: string): boolean {
           >
             <SelectTrigger
               class="h-8 min-w-24 flex-1 text-xs"
-              :aria-label="`${fieldLabel} ${t('table.queryBuilder.valuePlaceholder')}`"
+              :aria-label="`${fieldLabel} ${m.table_query_builder_value_placeholder()}`"
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="true">{{ t('table.ternary.yes') }}</SelectItem>
-                <SelectItem value="false">{{ t('table.ternary.no') }}</SelectItem>
+                <SelectItem value="true">{{ m.table_ternary_yes() }}</SelectItem>
+                <SelectItem value="false">{{ m.table_ternary_no() }}</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
@@ -286,8 +284,8 @@ function isUnaryOperator(op: string): boolean {
             v-else
             :type="inputType"
             :model-value="rule.value"
-            :aria-label="`${fieldLabel} ${t('table.queryBuilder.valuePlaceholder')}`"
-            :placeholder="t('table.queryBuilder.valuePlaceholder')"
+            :aria-label="`${fieldLabel} ${m.table_query_builder_value_placeholder()}`"
+            :placeholder="m.table_query_builder_value_placeholder()"
             class="h-8 min-w-24 flex-1 text-xs"
             @update:model-value="(val) => updateRuleValue(index, String(val))"
           />
@@ -297,7 +295,7 @@ function isUnaryOperator(op: string): boolean {
           type="button"
           variant="ghost"
           size="icon-xs"
-          :aria-label="t('table.queryBuilder.removeRule')"
+          :aria-label="m.table_query_builder_remove_rule()"
           @click="removeRule(index)"
         >
           <Trash2 />

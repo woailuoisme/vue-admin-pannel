@@ -1,12 +1,13 @@
 import { computed, shallowReadonly, watchEffect } from 'vue'
 import { useColorMode, useStorage } from '@vueuse/core'
+import { m } from '@/paraglide/messages'
 
 export type ThemeMode = 'light' | 'dark' | 'auto'
 export type ThemePreset = 'default' | 'claude' | 'supabase' | 'twitter'
 
 export interface ThemePresetMeta {
   value: ThemePreset
-  labelKey: string
+  label: () => string
   /** 背景 / 主色 / 辅色三色预览色板 */
   swatches: readonly [string, string, string]
 }
@@ -16,22 +17,22 @@ export const THEME_PRESET_STORAGE_KEY = 'vue-admin:theme-preset'
 export const THEME_PRESETS: readonly ThemePresetMeta[] = [
   {
     value: 'default',
-    labelKey: 'theme.presets.default',
+    label: () => m.theme_presets_default(),
     swatches: ['oklch(0.967 0.001 286.375)', 'oklch(0.511 0.096 186.391)', 'oklch(0.704 0.14 182.503)'],
   },
   {
     value: 'claude',
-    labelKey: 'theme.presets.claude',
+    label: () => m.theme_presets_claude(),
     swatches: ['oklch(0.9341 0.0153 90.239)', 'oklch(0.6171 0.1375 39.0427)', 'oklch(0.6898 0.1581 290.4107)'],
   },
   {
     value: 'supabase',
-    labelKey: 'theme.presets.supabase',
+    label: () => m.theme_presets_supabase(),
     swatches: ['oklch(0.9461 0 0)', 'oklch(0.5568 0.1355 155.812)', 'oklch(0.8348 0.1302 160.908)'],
   },
   {
     value: 'twitter',
-    labelKey: 'theme.presets.twitter',
+    label: () => m.theme_presets_twitter(),
     swatches: ['oklch(0.9392 0.0166 250.8453)', 'oklch(0.6723 0.1606 244.9955)', 'oklch(0.1884 0.0128 248.5103)'],
   },
 ] as const
