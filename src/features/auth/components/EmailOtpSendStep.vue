@@ -6,8 +6,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { m } from '@/paraglide/messages'
 import AuthSubmitButton from './AuthSubmitButton.vue'
-import { rethrowAuthError } from './helpers'
-import { buildSendOtpFormSchema, sendOtpSchema, type SendOtpFormValues } from './schemas'
+import { rethrowAuthError } from '../helpers'
+import { buildSendOtpFormSchema, sendOtpSchema, type SendOtpFormValues } from '../schemas'
 
 const { showRememberMe = false, onSend } = defineProps<{
   showRememberMe?: boolean

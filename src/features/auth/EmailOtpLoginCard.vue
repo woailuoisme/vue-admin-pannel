@@ -7,10 +7,10 @@ import { Button } from '@/components/ui/button'
 import { m } from '@/paraglide/messages'
 import { resolveSafeRedirect } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
-import AuthCardShell from './AuthCardShell.vue'
-import DemoAccountButtons from './DemoAccountButtons.vue'
-import EmailOtpSendStep from './EmailOtpSendStep.vue'
-import EmailOtpVerifyStep from './EmailOtpVerifyStep.vue'
+import AuthCardShell from './components/AuthCardShell.vue'
+import DemoAccountButtons from './components/DemoAccountButtons.vue'
+import EmailOtpSendStep from './components/EmailOtpSendStep.vue'
+import EmailOtpVerifyStep from './components/EmailOtpVerifyStep.vue'
 import {
   buildRedirectQuery,
   clearRememberedEmail,

@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { m } from '@/paraglide/messages'
 import AuthSubmitButton from './AuthSubmitButton.vue'
-import { rethrowAuthError } from './helpers'
-import { buildVerifyOtpFormSchema, verifyOtpSchema, type VerifyOtpFormValues } from './schemas'
+import { rethrowAuthError } from '../helpers'
+import { buildVerifyOtpFormSchema, verifyOtpSchema, type VerifyOtpFormValues } from '../schemas'
 
 const {
   email,

@@ -11,9 +11,9 @@ import { Separator } from '@/components/ui/separator'
 import { m } from '@/paraglide/messages'
 import { resolveSafeRedirect } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
-import AuthCardShell from './AuthCardShell.vue'
-import AuthSubmitButton from './AuthSubmitButton.vue'
-import DemoAccountButtons from './DemoAccountButtons.vue'
+import AuthCardShell from './components/AuthCardShell.vue'
+import AuthSubmitButton from './components/AuthSubmitButton.vue'
+import DemoAccountButtons from './components/DemoAccountButtons.vue'
 import {
   buildRedirectQuery,
   clearRememberedEmail,
