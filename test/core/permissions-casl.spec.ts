@@ -275,6 +275,8 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
       routes: [
         { path: '/', component: { template: '<div />' } },
         { path: '/login', component: { template: '<div />' }, meta: { public: true } },
+        { path: '/otp-login', component: { template: '<div />' }, meta: { public: true } },
+        { path: '/forgot-password', component: { template: '<div />' }, meta: { public: true } },
         { path: '/403', component: ForbiddenPage },
         {
           path: '/combo-any',
@@ -311,11 +313,15 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
     await router.push('/combo-all')
     expect(router.currentRoute.value.path).toBe('/403')
 
-    // Authenticated visit to /login honors safe internal redirect and rejects protocol-relative URLs
+    // Authenticated visit to /login or /otp-login honors safe internal redirect and rejects protocol-relative URLs
     await router.push('/login?redirect=/combo-any')
+    expect(router.currentRoute.value.path).toBe('/combo-any')
+    await router.push('/otp-login?redirect=/combo-any')
     expect(router.currentRoute.value.path).toBe('/combo-any')
     await router.push('/login?redirect=//evil.example.com')
     expect(router.currentRoute.value.path).toBe('/')
+    await router.push('/forgot-password')
+    expect(router.currentRoute.value.path).toBe('/forgot-password')
 
     // Failing /v1/permissions records permissionsError and fails closed (empty ability)
     server.use(

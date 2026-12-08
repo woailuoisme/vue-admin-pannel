@@ -26,6 +26,39 @@ export function createEmailSchema(error: () => string = () => m.validation_email
   return z.email(zMsg(error))
 }
 
+/** 构造新密码与确认密码字段组 */
+export function createPasswordPairShape() {
+  return {
+    newPassword: z.string().min(
+      6,
+      zMsg(() => m.profile_new_password_min_error()),
+    ),
+    confirmPassword: z.string().min(
+      1,
+      zMsg(() => m.profile_confirm_password_required()),
+    ),
+  }
+}
+
+/** 为包含 newPassword 与 confirmPassword 的 Schema 附加一致性校验 */
+export function withPasswordMatchRefine<T extends z.ZodRawShape>(schema: z.ZodObject<T>) {
+  return schema.refine(
+    (values) => {
+      const pair = values as { newPassword?: string; confirmPassword?: string }
+      return pair.newPassword === pair.confirmPassword
+    },
+    {
+      path: ['confirmPassword'],
+      ...zMsg(() => m.profile_password_mismatch()),
+    },
+  )
+}
+
+/** 构造带一致性校验的新密码与确认密码 Schema */
+export function createConfirmedPasswordSchema() {
+  return withPasswordMatchRefine(z.object(createPasswordPairShape()))
+}
+
 /** 构造可复用的日期字符串校验规则（支持 YYYY-MM-DD 与 ISO 8601） */
 export function createDateStringSchema(error: () => string = () => m.validation_date_invalid()) {
   return z

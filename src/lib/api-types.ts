@@ -60,6 +60,43 @@ export interface AuthUser {
 export interface SignInPayload {
   email: string
   password: string
+  rememberMe?: boolean
+}
+
+export type EmailOtpPurpose = 'sign-in' | 'reset-password'
+
+export interface SendEmailOtpPayload {
+  email: string
+  purpose: EmailOtpPurpose
+}
+
+export interface SendEmailOtpResponse {
+  expiresIn: number
+  cooldownSeconds: number
+  debugOtp?: string
+}
+
+export interface VerifyEmailOtpPayload {
+  email: string
+  otp: string
+  purpose: EmailOtpPurpose
+}
+
+export interface VerifyEmailOtpResponse {
+  verified: boolean
+  resetToken?: string
+}
+
+export interface SignInWithEmailOtpPayload {
+  email: string
+  otp: string
+  rememberMe?: boolean
+}
+
+export interface ResetPasswordWithOtpPayload {
+  email: string
+  resetToken: string
+  newPassword: string
 }
 
 export interface AuthSessionResponse {

@@ -6,6 +6,7 @@ import type {
   AuthUser,
   ChangePasswordPayload,
   SignInPayload,
+  SignInWithEmailOtpPayload,
   UpdateProfilePayload,
 } from '@/lib/api-types'
 import { http, registerHttpAuthHandlers } from '@/lib/http'
@@ -142,11 +143,7 @@ export const useAuthStore = defineStore('auth', () => {
     return bootstrapPromise
   }
 
-  async function signIn(payload: SignInPayload): Promise<AuthUser> {
-    const session = await http.post<AuthSessionResponse>('/auth/sign-in/email', payload, {
-      skipAuth: true,
-      skipAuthRefresh: true,
-    })
+  async function establishSession(session: AuthSessionResponse): Promise<AuthUser> {
     applySession(session)
     const loginEpoch = authEpoch
     await syncAuthorization()
@@ -154,6 +151,22 @@ export const useAuthStore = defineStore('auth', () => {
       bootstrapped.value = true
     }
     return session.user
+  }
+
+  async function signIn(payload: SignInPayload): Promise<AuthUser> {
+    const session = await http.post<AuthSessionResponse>('/auth/sign-in/email', payload, {
+      skipAuth: true,
+      skipAuthRefresh: true,
+    })
+    return establishSession(session)
+  }
+
+  async function signInWithEmailOtp(payload: SignInWithEmailOtpPayload): Promise<AuthUser> {
+    const session = await http.post<AuthSessionResponse>('/auth/sign-in/email-otp', payload, {
+      skipAuth: true,
+      skipAuthRefresh: true,
+    })
+    return establishSession(session)
   }
 
   async function fetchMe(): Promise<AuthUser> {
@@ -208,6 +221,7 @@ export const useAuthStore = defineStore('auth', () => {
     hasRole,
     syncAuthorization,
     signIn,
+    signInWithEmailOtp,
     signOut,
     fetchMe,
     updateProfile,

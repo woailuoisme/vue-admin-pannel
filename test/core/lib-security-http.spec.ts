@@ -96,6 +96,11 @@ describe('Core lib security, error handling, and locale parity', () => {
     expect(resolveSafeRedirect('/\\evil.com')).toBe('/')
     expect(resolveSafeRedirect('/login?redirect=/orders')).toBe('/')
     expect(resolveSafeRedirect('/login#hash')).toBe('/')
+    expect(resolveSafeRedirect('/otp-login?redirect=/orders')).toBe('/')
+    expect(resolveSafeRedirect('/otp-login/')).toBe('/')
+    expect(resolveSafeRedirect('/login/')).toBe('/')
+    expect(resolveSafeRedirect('/forgot-password')).toBe('/')
+    expect(resolveSafeRedirect('/forgot-password/')).toBe('/')
   })
 
   it('defers URL.revokeObjectURL during CSV downloads to support Safari cancellation', () => {

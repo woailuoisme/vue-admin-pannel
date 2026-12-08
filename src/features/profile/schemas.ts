@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { Grid, TextInput, type FormSchemaInput } from '@/components/form'
-import { createEmailSchema, createUserNameSchema, zMsg } from '@/lib/validation'
+import {
+  createEmailSchema,
+  createPasswordPairShape,
+  createUserNameSchema,
+  withPasswordMatchRefine,
+  zMsg,
+} from '@/lib/validation'
 import { m } from '@/paraglide/messages'
 
 export type ProfileFormValues = {
@@ -37,25 +43,15 @@ export function createProfileFormNodes(): FormSchemaInput<ProfileFormValues>[] {
   ]
 }
 
-export const passwordValidationSchema = z
-  .object({
+export const passwordValidationSchema = withPasswordMatchRefine(
+  z.object({
     currentPassword: z.string().min(
       1,
       zMsg(() => m.profile_current_password_required()),
     ),
-    newPassword: z.string().min(
-      6,
-      zMsg(() => m.profile_new_password_min_error()),
-    ),
-    confirmPassword: z.string().min(
-      1,
-      zMsg(() => m.profile_confirm_password_required()),
-    ),
-  })
-  .refine((values) => values.newPassword === values.confirmPassword, {
-    path: ['confirmPassword'],
-    ...zMsg(() => m.profile_password_mismatch()),
-  })
+    ...createPasswordPairShape(),
+  }),
+)
 
 export function createPasswordFormNodes(): FormSchemaInput<PasswordFormValues>[] {
   return [

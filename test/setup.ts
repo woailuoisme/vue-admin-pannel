@@ -52,6 +52,45 @@ if (typeof Element !== 'undefined') {
       configurable: true,
     })
   }
+  if (typeof globalThis.KeyframeEffect === 'undefined') {
+    globalThis.KeyframeEffect = class KeyframeEffectMock {
+      target: Element | null
+      constructor(target: Element | null) {
+        this.target = target
+      }
+      getKeyframes() {
+        return []
+      }
+      setKeyframes() {}
+      getTiming() {
+        return {}
+      }
+      getComputedTiming() {
+        return {}
+      }
+    } as unknown as typeof KeyframeEffect
+  }
+  if (typeof globalThis.Animation === 'undefined') {
+    globalThis.Animation = class AnimationMock {
+      playState = 'finished'
+      startTime: number | null = null
+      currentTime: number | null = null
+      playbackRate = 1
+      finished = Promise.resolve(this)
+      ready = Promise.resolve(this)
+      oncancel: ((this: Animation, ev: AnimationPlaybackEvent) => unknown) | null = null
+      onfinish: ((this: Animation, ev: AnimationPlaybackEvent) => unknown) | null = null
+      cancel() {}
+      finish() {}
+      pause() {}
+      play() {}
+      reverse() {}
+      updatePlaybackRate() {}
+      commitStyles() {}
+      addEventListener() {}
+      removeEventListener() {}
+    } as unknown as typeof Animation
+  }
   if (typeof Element.prototype.animate !== 'function') {
     Object.defineProperty(Element.prototype, 'animate', {
       value: () => ({

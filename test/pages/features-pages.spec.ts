@@ -32,6 +32,8 @@ function createTestRouter(initialPath = '/login') {
     routes: [
       { path: '/', component: { template: '<div>Home</div>' } },
       { path: '/login', component: { template: '<div>Login</div>' } },
+      { path: '/otp-login', component: { template: '<div>OtpLogin</div>' } },
+      { path: '/forgot-password', component: { template: '<div>ForgotPassword</div>' } },
       { path: '/orders', component: { template: '<div>Orders</div>' } },
       { path: '/orders/:id', component: { template: '<div>OrderDetail</div>' } },
       { path: '/products', component: { template: '<div>Products</div>' } },
@@ -128,13 +130,80 @@ describe('Features: auth & overview modules', () => {
       expect(signInSpy).toHaveBeenCalledWith({
         email: 'admin@example.com',
         password: 'Admin123!',
+        rememberMe: false,
       })
     })
     await vi.waitFor(() => {
       expect(router.currentRoute.value.fullPath).toBe('/orders')
     })
     expect(mockToastSuccess).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem('vue-admin:remembered-email')).toBeNull()
     wrapper.unmount()
+  })
+
+  it('persists remembered email when rememberMe is checked and links to forgot-password & otp-login', async () => {
+    const { router } = createTestRouter()
+    await router.push('/login?redirect=/orders')
+    await router.isReady()
+
+    const authStore = useAuthStore()
+    const signInSpy = vi.spyOn(authStore, 'signIn').mockResolvedValue({
+      id: 'usr_1',
+      name: 'Admin User',
+      email: 'admin@example.com',
+      role: 'admin',
+      status: 'active',
+      emailVerified: true,
+      lastLoginAt: null,
+      createdAt: '2026-01-01T00:00:00Z',
+    })
+
+    const wrapper = mount(LoginCard, {
+      global: {
+        plugins: [router],
+      },
+    })
+
+    const adminBtn = wrapper.findAll('button').find((b) => b.text().includes('管理员'))
+    await adminBtn!.trigger('click')
+    const checkbox = wrapper.find('[role="checkbox"]')
+    expect(checkbox.exists()).toBe(true)
+    await checkbox.trigger('click')
+    await flushPromises()
+
+    const links = wrapper.findAll('a')
+    const forgotHref = links.find((a) => a.text().includes(m.auth_forgot_password()))?.attributes('href')
+    const otpHref = links.find((a) => a.text().includes(m.auth_otp_login_entry()))?.attributes('href')
+    expect(forgotHref).toContain('/forgot-password')
+    expect(forgotHref).toContain('redirect=/orders')
+    expect(otpHref).toContain('/otp-login')
+    expect(otpHref).toContain('redirect=/orders')
+
+    await wrapper.find('form').trigger('submit')
+    await vi.waitFor(() => {
+      expect(signInSpy).toHaveBeenCalledWith({
+        email: 'admin@example.com',
+        password: 'Admin123!',
+        rememberMe: true,
+      })
+    })
+    expect(localStorage.getItem('vue-admin:remembered-email')).toBe('admin@example.com')
+    wrapper.unmount()
+
+    // Re-mounting LoginCard pre-fills remembered email and keeps rememberMe checked
+    await router.push('/login')
+    const secondWrapper = mount(LoginCard, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+    expect((secondWrapper.findAll('input')[0]!.element as HTMLInputElement).value).toBe('admin@example.com')
+    expect(secondWrapper.find('[role="checkbox"]').attributes('aria-checked')).toBe('true')
+
+    // Unchecking Remember me clears localStorage immediately even without submitting
+    await secondWrapper.find('[role="checkbox"]').trigger('click')
+    await flushPromises()
+    expect(localStorage.getItem('vue-admin:remembered-email')).toBeNull()
+    secondWrapper.unmount()
   })
 
   it('renders empty state and recent order rows in OverviewRecentOrdersCard', async () => {

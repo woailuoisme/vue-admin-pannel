@@ -35,12 +35,31 @@ export function revokeAccessToken(token: string): void {
   activeTokens.delete(token)
 }
 
-export function setRefreshSessionUser(userId: string | null): void {
-  if (typeof sessionStorage !== 'undefined') {
-    if (userId) {
-      sessionStorage.setItem(REFRESH_STORAGE_KEY, userId)
-    } else {
+export function setRefreshSessionUser(userId: string | null, persistent = false): void {
+  if (!userId) {
+    if (typeof sessionStorage !== 'undefined') {
       sessionStorage.removeItem(REFRESH_STORAGE_KEY)
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(REFRESH_STORAGE_KEY)
+    }
+    inMemoryRefreshUserId = null
+    return
+  }
+
+  if (persistent) {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(REFRESH_STORAGE_KEY, userId)
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(REFRESH_STORAGE_KEY)
+    }
+  } else {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(REFRESH_STORAGE_KEY, userId)
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(REFRESH_STORAGE_KEY)
     }
   }
   inMemoryRefreshUserId = userId
@@ -53,7 +72,13 @@ export function getRefreshSessionUserId(): string | null {
     return inMemoryRefreshUserId
   }
   if (typeof sessionStorage !== 'undefined') {
-    return sessionStorage.getItem(REFRESH_STORAGE_KEY)
+    const sessionUserId = sessionStorage.getItem(REFRESH_STORAGE_KEY)
+    if (sessionUserId) {
+      return sessionUserId
+    }
+  }
+  if (typeof localStorage !== 'undefined') {
+    return localStorage.getItem(REFRESH_STORAGE_KEY)
   }
   return null
 }
@@ -75,20 +100,25 @@ export function getRequestId(request: Request): string {
   return request.headers.get('x-request-id') ?? `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
 }
 
-export function jsonResponse(data: unknown, status: number, request: Request): HttpResponse<JsonBodyType> {
+export function jsonResponse(
+  data: unknown,
+  status: number,
+  request: Request,
+  extraHeaders?: Record<string, string>,
+): HttpResponse<JsonBodyType> {
+  const headers = {
+    'x-request-id': getRequestId(request),
+    ...extraHeaders,
+  }
   if (status === 204) {
     return new HttpResponse(null, {
       status: 204,
-      headers: {
-        'x-request-id': getRequestId(request),
-      },
+      headers,
     })
   }
   return HttpResponse.json(data as JsonBodyType, {
     status,
-    headers: {
-      'x-request-id': getRequestId(request),
-    },
+    headers,
   })
 }
 
@@ -98,8 +128,9 @@ export function errorResponse(
   message: string,
   request: Request,
   errors?: Record<string, string[]>,
+  extraHeaders?: Record<string, string>,
 ): HttpResponse<JsonBodyType> {
-  return jsonResponse(errors ? { code, message, errors } : { code, message }, status, request)
+  return jsonResponse(errors ? { code, message, errors } : { code, message }, status, request, extraHeaders)
 }
 
 export async function requireAuth(

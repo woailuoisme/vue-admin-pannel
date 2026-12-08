@@ -52,6 +52,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/forgot-password': RouteRecordInfo<
+      '/forgot-password',
+      '/forgot-password',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/login': RouteRecordInfo<
       '/login',
       '/login',
@@ -78,6 +85,13 @@ declare module 'vue-router/auto-routes' {
       '/orders/:id',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
+      | never
+    >,
+    '/otp-login': RouteRecordInfo<
+      '/otp-login',
+      '/otp-login',
+      Record<never, never>,
+      Record<never, never>,
       | never
     >,
     '/products/': RouteRecordInfo<
@@ -187,6 +201,14 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/forgot-password.vue': {
+      routes:
+        | '/forgot-password'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/login.vue': {
       routes:
         | '/login'
@@ -218,6 +240,14 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | 'id'
+    }
+    'src/pages/otp-login.vue': {
+      routes:
+        | '/otp-login'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
     'src/pages/products/index.vue': {
       routes:

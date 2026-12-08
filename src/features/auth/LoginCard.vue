@@ -1,154 +1,146 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
-import { ShieldCheck, UserCheck } from '@lucide/vue'
-import { useRoute, useRouter } from 'vue-router'
-import { motion, useAnimate, useReducedMotion } from 'motion-v'
+import { computed, useId, watch } from 'vue'
+import { Mail } from '@lucide/vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { notify } from '@/components/notification'
-import { z } from 'zod'
-import { SchemaForm, TextInput, useFormSchema, type FormSchemaInput } from '@/components/form'
+import { SchemaForm, useFormSchema } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/spinner'
-import { isApiError } from '@/lib/api-error'
-import { createEmailSchema, zMsg } from '@/lib/validation'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Separator } from '@/components/ui/separator'
 import { m } from '@/paraglide/messages'
 import { resolveSafeRedirect } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
-
-type LoginFormValues = {
-  email: string
-  password: string
-}
-
-const loginSchema = z.object({
-  email: createEmailSchema(),
-  password: z.string().min(
-    6,
-    zMsg(() => m.validation_password_min()),
-  ),
-})
+import AuthCardShell from './AuthCardShell.vue'
+import AuthSubmitButton from './AuthSubmitButton.vue'
+import DemoAccountButtons from './DemoAccountButtons.vue'
+import {
+  buildRedirectQuery,
+  clearRememberedEmail,
+  DEMO_ACCOUNTS,
+  readRememberedEmail,
+  resolveQueryEmail,
+  rethrowAuthError,
+  saveRememberedEmail,
+} from './helpers'
+import { buildLoginFormSchema, loginSchema, type LoginFormValues } from './schemas'
 
 const authStore = useAuthStore()
 const router = useRouter()
 const route = useRoute()
+const rememberMeId = useId()
 
-const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1]
+const rememberedEmail = readRememberedEmail()
 
 const formContext = useFormSchema<LoginFormValues>({
   defaultValues: {
-    email: '',
+    email: resolveQueryEmail(route) ?? rememberedEmail ?? '',
     password: '',
+    rememberMe: Boolean(rememberedEmail),
   },
   schema: loginSchema,
   onSubmit: async (values) => {
     try {
       const user = await authStore.signIn(values)
+      if (values.rememberMe) {
+        saveRememberedEmail(values.email)
+      } else {
+        clearRememberedEmail()
+      }
       notify.success(m.auth_welcome_back({ name: user.name }))
       const redirect = resolveSafeRedirect(route.query.redirect, '/')
       await router.replace(redirect)
     } catch (error) {
-      if (isApiError(error) || error instanceof Error) {
-        throw error
-      }
-      throw new Error(m.auth_login_failed(), { cause: error })
+      rethrowAuthError(error, m.auth_login_failed())
     }
   },
 })
 
-const cardEl = useTemplateRef<HTMLDivElement>('cardEl')
-const [, animateCard] = useAnimate()
-const prefersReducedMotion = useReducedMotion()
-
 watch(
-  () => formContext.submitError.value,
-  (error) => {
-    if (!error || prefersReducedMotion.value || !cardEl.value) return
-    void animateCard(cardEl.value, { x: [0, -9, 9, -6, 6, -3, 0] }, { duration: 0.45 })
+  () => formContext.values.value.rememberMe,
+  (checked) => {
+    if (!checked) {
+      clearRememberedEmail()
+    }
   },
 )
 
-const schema = computed<FormSchemaInput<LoginFormValues>[]>(() => [
-  TextInput.make<LoginFormValues>('email')
-    .email()
-    .autocomplete('email')
-    .label(() => m.auth_email())
-    .placeholder(() => m.auth_email_placeholder())
-    .required(),
-  TextInput.make<LoginFormValues>('password')
-    .password()
-    .autocomplete('current-password')
-    .label(() => m.auth_password())
-    .placeholder('••••••')
-    .required(),
-])
+const schema = computed(() => buildLoginFormSchema())
+
+const forgotPasswordTo = computed(() => ({
+  path: '/forgot-password',
+  query: buildRedirectQuery(route, {
+    email: formContext.values.value.email.trim() || undefined,
+  }),
+}))
+
+const otpLoginTo = computed(() => ({
+  path: '/otp-login',
+  query: buildRedirectQuery(route, {
+    email: formContext.values.value.email.trim() || undefined,
+  }),
+}))
 
 function fillDemo(role: 'admin' | 'viewer') {
-  formContext.reset(
-    role === 'admin'
-      ? { email: 'admin@example.com', password: 'Admin123!' }
-      : { email: 'viewer@example.com', password: 'Viewer123!' },
-  )
+  const demo = DEMO_ACCOUNTS[role]
+  formContext.reset({
+    email: demo.email,
+    password: demo.password,
+    rememberMe: formContext.values.value.rememberMe,
+  })
 }
 </script>
 
 <template>
-  <div ref="cardEl">
-    <motion.div
-      :initial="{ opacity: 0, y: 18, scale: 0.985 }"
-      :animate="{ opacity: 1, y: 0, scale: 1 }"
-      :transition="{ type: 'spring', stiffness: 300, damping: 28, mass: 0.9 }"
-    >
-      <Card>
-        <CardHeader>
-          <CardTitle class="text-xl">{{ m.auth_title() }}</CardTitle>
-          <CardDescription>{{ m.auth_description() }}</CardDescription>
-        </CardHeader>
+  <AuthCardShell
+    :title="m.auth_title()"
+    :description="m.auth_description()"
+    :error-signal="formContext.submitError.value"
+  >
+    <div class="flex flex-col gap-4">
+      <SchemaForm :schema="schema" :context="formContext">
+        <template #footer="{ isSubmitting }">
+          <div class="flex flex-col gap-4">
+            <div class="flex items-center justify-between gap-2">
+              <Field orientation="horizontal" class="w-auto">
+                <Checkbox
+                  :id="rememberMeId"
+                  :model-value="formContext.values.value.rememberMe"
+                  @update:model-value="(next) => formContext.setFieldValue('rememberMe', Boolean(next))"
+                />
+                <FieldLabel :for="rememberMeId" class="font-normal">
+                  {{ m.auth_remember_me() }}
+                </FieldLabel>
+              </Field>
 
-        <CardContent>
-          <motion.div
-            :initial="{ opacity: 0, y: 8 }"
-            :animate="{ opacity: 1, y: 0 }"
-            :transition="{ duration: 0.4, delay: 0.12, ease: EASE_OUT }"
-          >
-            <SchemaForm :schema="schema" :context="formContext">
-              <template #footer="{ isSubmitting }">
-                <motion.div
-                  class="w-full"
-                  :while-press="{ scale: 0.98 }"
-                  :transition="{ type: 'spring', stiffness: 520, damping: 34 }"
-                >
-                  <Button type="submit" class="w-full" :disabled="isSubmitting">
-                    <Spinner v-if="isSubmitting" data-icon="inline-start" />
-                    {{ m.auth_submit() }}
-                  </Button>
-                </motion.div>
-              </template>
-            </SchemaForm>
-          </motion.div>
-        </CardContent>
-
-        <motion.div
-          :initial="{ opacity: 0, y: 8 }"
-          :animate="{ opacity: 1, y: 0 }"
-          :transition="{ duration: 0.4, delay: 0.2, ease: EASE_OUT }"
-        >
-          <CardFooter class="flex flex-col items-stretch gap-3">
-            <p class="text-xs font-medium text-muted-foreground">
-              {{ m.auth_demo_section() }}
-            </p>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Button type="button" variant="outline" size="sm" @click="fillDemo('admin')">
-                <ShieldCheck data-icon="inline-start" />
-                {{ m.auth_demo_admin() }}
-              </Button>
-              <Button type="button" variant="outline" size="sm" @click="fillDemo('viewer')">
-                <UserCheck data-icon="inline-start" />
-                {{ m.auth_demo_viewer() }}
+              <Button as-child variant="link" size="sm">
+                <RouterLink :to="forgotPasswordTo">
+                  {{ m.auth_forgot_password() }}
+                </RouterLink>
               </Button>
             </div>
-          </CardFooter>
-        </motion.div>
-      </Card>
-    </motion.div>
-  </div>
+
+            <AuthSubmitButton :label="m.auth_submit()" :submitting="isSubmitting" />
+          </div>
+        </template>
+      </SchemaForm>
+
+      <div class="flex items-center gap-3">
+        <Separator class="flex-1" />
+        <span class="text-xs text-muted-foreground uppercase">{{ m.auth_or_divider() }}</span>
+        <Separator class="flex-1" />
+      </div>
+
+      <Button as-child variant="outline" class="w-full">
+        <RouterLink :to="otpLoginTo">
+          <Mail data-icon="inline-start" />
+          {{ m.auth_otp_login_entry() }}
+        </RouterLink>
+      </Button>
+    </div>
+
+    <template #footer>
+      <DemoAccountButtons :title="m.auth_demo_section()" @select="fillDemo" />
+    </template>
+  </AuthCardShell>
 </template>
