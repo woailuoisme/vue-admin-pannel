@@ -24,20 +24,10 @@ export type AppAbilities = [PermissionAction, PermissionSubject]
 export type AppAbility = MongoAbility<AppAbilities>
 export type PermissionRule = RawRuleOf<AppAbility>
 
-export interface RoleSummary {
-  id: string
-  code: string
-  name: string
-  description?: string
-}
-
 export interface PermissionsResponse {
+  version: string
+  roles: string[]
   rules: PermissionRule[]
-  codes: string[]
-}
-
-export interface MeRolesResponse {
-  roles: RoleSummary[]
 }
 
 export interface RoutePermissionRule {

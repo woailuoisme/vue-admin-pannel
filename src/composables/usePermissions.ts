@@ -43,7 +43,7 @@ export function usePermissions() {
     return roleCodes.some((code) => authStore.hasRole(code))
   }
 
-  const { roles, roleCodes, permissionCodes, permissionsLoaded } = storeToRefs(authStore)
+  const { roles, roleCodes, permissionsVersion, permissionsLoaded } = storeToRefs(authStore)
 
   return {
     can,
@@ -55,7 +55,7 @@ export function usePermissions() {
     hasAnyRole,
     roles,
     roleCodes,
-    permissionCodes,
+    permissionsVersion,
     permissionsLoaded,
     refreshPermissions: () => authStore.syncAuthorization(),
   }

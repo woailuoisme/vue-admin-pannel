@@ -11,7 +11,7 @@ import type {
 } from '@/lib/api-types'
 import { http, registerHttpAuthHandlers } from '@/lib/http'
 import { resetAbilityRules, updateAbilityRules } from '@/plugins/casl'
-import type { MeRolesResponse, PermissionsResponse, RoleSummary } from '@/types/permission'
+import type { PermissionsResponse } from '@/types/permission'
 import { m } from '@/paraglide/messages'
 
 let onAuthFailureRedirect: (() => void) | null = null
@@ -28,15 +28,18 @@ export const useAuthStore = defineStore('auth', () => {
   const accessToken = shallowRef<string | null>(null)
   const user = shallowRef<AuthUser | null>(null)
   const bootstrapped = shallowRef(false)
-  const roles = shallowRef<readonly RoleSummary[]>([])
-  const permissionCodes = shallowRef<readonly string[]>([])
+  const roles = shallowRef<readonly string[]>([])
+  const permissionsVersion = shallowRef<string | null>(null)
   const permissionsLoaded = shallowRef(false)
   const permissionsError = shallowRef<string | null>(null)
 
   let authEpoch = 0
+  let activeSyncPromise: Promise<boolean> | null = null
+  let activeSyncEpoch = -1
+  let activeSyncSeq = 0
 
   const isAuthenticated = computed(() => Boolean(accessToken.value && user.value))
-  const roleCodes = computed(() => roles.value.map((item) => item.code))
+  const roleCodes = computed(() => roles.value)
 
   function hasRole(code: string): boolean {
     if (permissionsLoaded.value) {
@@ -52,7 +55,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearAuthorizationState() {
     roles.value = []
-    permissionCodes.value = []
+    permissionsVersion.value = null
     permissionsLoaded.value = false
     permissionsError.value = null
     resetAbilityRules()
@@ -77,27 +80,41 @@ export const useAuthStore = defineStore('auth', () => {
       return false
     }
     const epoch = authEpoch
-    permissionsError.value = null
-    try {
-      const [permissionsRes, rolesRes] = await Promise.all([
-        http.get<PermissionsResponse>('/permissions'),
-        http.get<MeRolesResponse>('/me/roles'),
-      ])
-      if (epoch !== authEpoch || !accessToken.value) {
-        return false
-      }
-      roles.value = rolesRes.roles
-      permissionCodes.value = permissionsRes.codes
-      permissionsLoaded.value = true
-      updateAbilityRules(permissionsRes.rules)
-      return true
-    } catch (error) {
-      if (epoch === authEpoch) {
-        clearAuthorizationState()
-        permissionsError.value = error instanceof Error ? error.message : String(error)
-      }
-      return false
+    if (activeSyncPromise && activeSyncEpoch === epoch) {
+      return activeSyncPromise
     }
+
+    permissionsError.value = null
+    const syncSeq = ++activeSyncSeq
+    const promise = (async () => {
+      try {
+        const res = await http.get<PermissionsResponse>('/me/permissions', {
+          skipPermissionsSync: true,
+        })
+        if (epoch !== authEpoch || !accessToken.value) {
+          return false
+        }
+        roles.value = res.roles
+        permissionsVersion.value = res.version
+        permissionsLoaded.value = true
+        updateAbilityRules(res.rules)
+        return true
+      } catch (error) {
+        if (epoch === authEpoch) {
+          clearAuthorizationState()
+          permissionsError.value = error instanceof Error ? error.message : String(error)
+        }
+        return false
+      } finally {
+        if (activeSyncSeq === syncSeq) {
+          activeSyncPromise = null
+        }
+      }
+    })()
+
+    activeSyncEpoch = epoch
+    activeSyncPromise = promise
+    return promise
   }
 
   async function refreshSession(): Promise<string | null> {
@@ -202,8 +219,16 @@ export const useAuthStore = defineStore('auth', () => {
       clearSession()
       onAuthFailureRedirect?.()
     },
-    onForbidden: (error) => {
+    onForbidden: (error, ctx) => {
       notify.error(error.message || m.auth_forbidden())
+      if (!ctx?.skipPermissionsSync && accessToken.value) {
+        void syncAuthorization()
+      }
+    },
+    onPermissionsVersion: (nextVersion) => {
+      if (accessToken.value && permissionsVersion.value !== nextVersion) {
+        void syncAuthorization()
+      }
     },
   })
 
@@ -213,7 +238,7 @@ export const useAuthStore = defineStore('auth', () => {
     bootstrapped,
     roles,
     roleCodes,
-    permissionCodes,
+    permissionsVersion,
     permissionsLoaded,
     permissionsError,
     isAuthenticated,

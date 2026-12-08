@@ -3,9 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { usePermissions } from '@/composables/usePermissions'
+import { http as httpClient } from '@/lib/http'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
@@ -30,40 +31,31 @@ beforeEach(async () => {
 afterAll(() => server.close())
 
 describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/permission, MSW)', () => {
-  it('returns 401 when unauthenticated and returns exact roles + CASL rules on /v1/permissions and /v1/me/roles', async () => {
-    const unauthPerms = await fetch('/v1/permissions')
-    const unauthRoles = await fetch('/v1/me/roles')
+  it('returns 401 when unauthenticated and returns { version, roles, rules } snapshot on /v1/me/permissions', async () => {
+    const unauthPerms = await fetch('/v1/me/permissions')
     expect(unauthPerms.status).toBe(401)
-    expect(unauthRoles.status).toBe(401)
 
     const authStore = useAuthStore()
     await authStore.signIn({ email: 'viewer@example.com', password: 'Viewer123!' })
 
-    const [permsRes, rolesRes] = await Promise.all([
-      fetch('/v1/permissions', {
-        headers: { Authorization: `Bearer ${authStore.accessToken}` },
-      }),
-      fetch('/v1/me/roles', {
-        headers: { Authorization: `Bearer ${authStore.accessToken}` },
-      }),
-    ])
+    const permsRes = await fetch('/v1/me/permissions', {
+      headers: { Authorization: `Bearer ${authStore.accessToken}` },
+    })
 
     expect(permsRes.status).toBe(200)
-    expect(rolesRes.status).toBe(200)
+    expect(permsRes.headers.get('X-Permissions-Version')).toBe('2026.12.casl-v1-viewer')
+    expect(permsRes.headers.get('Vary')).toContain('Authorization')
 
     const permsJson = (await permsRes.json()) as {
+      version: string
+      roles: string[]
       rules: Array<{ action: unknown; subject: unknown }>
-      codes: string[]
-    }
-    const rolesJson = (await rolesRes.json()) as {
-      roles: Array<{ code: string; name: string }>
     }
 
-    expect(rolesJson.roles).toHaveLength(1)
-    expect(rolesJson.roles[0]?.code).toBe('viewer')
-    expect(permsJson.codes).toContain('products:list')
-    expect(permsJson.codes).not.toContain('products:create')
+    expect(permsJson.version).toBe('2026.12.casl-v1-viewer')
+    expect(permsJson.roles).toEqual(['viewer'])
     expect(permsJson.rules[0]?.action).toEqual(['list', 'show'])
+    expect(Array.isArray(permsJson.rules[0]?.subject)).toBe(true)
   })
 
   it('syncs CASL ability on signIn/refreshSession and clears on signOut', async () => {
@@ -84,7 +76,7 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
     await authStore.signOut()
     expect(authStore.permissionsLoaded).toBe(false)
     expect(authStore.roles).toEqual([])
-    expect(authStore.permissionCodes).toEqual([])
+    expect(authStore.permissionsVersion).toBeNull()
     expect(appAbility.rules).toEqual([])
     expect(appAbility.can('list', 'products')).toBe(false)
 
@@ -323,14 +315,84 @@ describe('CASL RBAC/ABAC architecture (plugins/casl, usePermissions, router/perm
     await router.push('/forgot-password')
     expect(router.currentRoute.value.path).toBe('/forgot-password')
 
-    // Failing /v1/permissions records permissionsError and fails closed (empty ability)
+    // Failing /v1/me/permissions records permissionsError and fails closed (empty ability)
     server.use(
-      http.get('/v1/permissions', () => HttpResponse.json({ message: 'Permissions unavailable' }, { status: 500 })),
+      http.get('/v1/me/permissions', () => HttpResponse.json({ message: 'Permissions unavailable' }, { status: 500 })),
     )
     await authStore.signOut()
     await authStore.signIn({ email: 'admin@example.com', password: 'Admin123!' })
     expect(authStore.permissionsLoaded).toBe(false)
     expect(authStore.permissionsError).toBeTruthy()
     expect(appAbility.can('manage', 'all')).toBe(false)
+  })
+
+  it('coalesces concurrent syncAuthorization calls and resyncs on X-Permissions-Version drift or 403', async () => {
+    const authStore = useAuthStore()
+    await authStore.signIn({ email: 'viewer@example.com', password: 'Viewer123!' })
+    expect(authStore.permissionsVersion).toBe('2026.12.casl-v1-viewer')
+    expect(appAbility.can('create', 'products')).toBe(false)
+
+    // 1. Concurrent syncAuthorization calls coalesce into one request
+    let permissionsFetchCount = 0
+    let activeVersion = '2026.12.casl-v1-viewer'
+    server.use(
+      http.get('/v1/me/permissions', () => {
+        permissionsFetchCount += 1
+        if (activeVersion === '2026.12.casl-v2-operator') {
+          return HttpResponse.json({
+            version: activeVersion,
+            roles: ['operator'],
+            rules: [{ action: ['list', 'show', 'create'], subject: ['products'] }],
+          })
+        }
+        return HttpResponse.json({
+          version: activeVersion,
+          roles: ['viewer'],
+          rules: [{ action: ['list', 'show'], subject: ['products'] }],
+        })
+      }),
+    )
+
+    await Promise.all([authStore.syncAuthorization(), authStore.syncAuthorization(), authStore.syncAuthorization()])
+    expect(permissionsFetchCount).toBe(1)
+
+    // 2. X-Permissions-Version header drift on any /v1/* response triggers background resync
+    activeVersion = '2026.12.casl-v2-operator'
+    server.use(
+      http.get('/v1/categories', () =>
+        HttpResponse.json(
+          { items: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 } },
+          { headers: { 'X-Permissions-Version': '2026.12.casl-v2-operator' } },
+        ),
+      ),
+    )
+
+    await httpClient.get('/categories')
+    await vi.waitFor(() => {
+      expect(authStore.permissionsVersion).toBe('2026.12.casl-v2-operator')
+    })
+    expect(authStore.roles).toEqual(['operator'])
+    expect(appAbility.can('create', 'products')).toBe(true)
+    expect(permissionsFetchCount).toBe(2)
+
+    // 3. 403 Forbidden triggers single-flight permissions resync without looping when /me/permissions itself fails
+    server.use(
+      http.post('/v1/products', () => HttpResponse.json({ code: 'FORBIDDEN', message: 'Forbidden' }, { status: 403 })),
+    )
+    await expect(httpClient.post('/products', {})).rejects.toThrow('Forbidden')
+    await vi.waitFor(() => {
+      expect(permissionsFetchCount).toBe(3)
+    })
+
+    // Ensure /me/permissions 403 does not recurse
+    server.use(
+      http.get('/v1/me/permissions', () => {
+        permissionsFetchCount += 1
+        return HttpResponse.json({ code: 'FORBIDDEN', message: 'Denied' }, { status: 403 })
+      }),
+    )
+    const ok = await authStore.syncAuthorization()
+    expect(ok).toBe(false)
+    expect(permissionsFetchCount).toBe(4)
   })
 })

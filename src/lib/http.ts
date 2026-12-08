@@ -9,7 +9,8 @@ export interface HttpAuthHandlers {
   getAccessToken: () => string | null
   refreshToken: () => Promise<string | null>
   onAuthFailure: () => void
-  onForbidden?: (error: ApiError) => void
+  onForbidden?: (error: ApiError, context?: { skipPermissionsSync?: boolean }) => void
+  onPermissionsVersion?: (version: string) => void
 }
 
 let authHandlers: HttpAuthHandlers | null = null
@@ -57,6 +58,7 @@ export interface RequestOptions<R extends 'json' | 'blob' = 'json'> extends Omit
   idempotencyKey?: string
   skipAuth?: boolean
   skipAuthRefresh?: boolean
+  skipPermissionsSync?: boolean
 }
 
 export interface DownloadResponse {
@@ -174,19 +176,50 @@ function computeRetryDelay(attempt: number, retryAfterHeader: string | null): nu
   return base + jitter
 }
 
-function handleTerminalApiError(error: ApiError, allowAuthFailure: boolean): void {
+function handleTerminalApiError(error: ApiError, allowAuthFailure: boolean, skipPermissionsSync = false): void {
   if (allowAuthFailure && error.isUnauthorized) {
     authHandlers?.onAuthFailure()
   } else if (error.isForbidden) {
-    authHandlers?.onForbidden?.(error)
+    authHandlers?.onForbidden?.(error, { skipPermissionsSync })
+  }
+}
+
+function invokeCallerOnResponse<R extends 'json' | 'blob'>(
+  callerOnResponse: RequestOptions<R>['onResponse'],
+  ctx: Parameters<Extract<NonNullable<RequestOptions<R>['onResponse']>, (...args: never[]) => unknown>>[0],
+) {
+  if (typeof callerOnResponse === 'function') {
+    return callerOnResponse(ctx)
+  }
+  if (Array.isArray(callerOnResponse)) {
+    return Promise.all(callerOnResponse.map((fn) => fn(ctx))).then(() => undefined)
+  }
+  return undefined
+}
+
+function handlePermissionsVersionHeader(response: Response, skipPermissionsSync: boolean): void {
+  if (skipPermissionsSync || response.status === 401) return
+  const version = response.headers.get('X-Permissions-Version')
+  if (version) {
+    authHandlers?.onPermissionsVersion?.(version)
   }
 }
 
 async function executeWithAuthAndRetry<T, R extends 'json' | 'blob' = 'json'>(
   runner: (headers: Headers) => Promise<T>,
-  options: Pick<RequestOptions<R>, 'method' | 'idempotencyKey' | 'skipAuth' | 'skipAuthRefresh' | 'headers'>,
+  options: Pick<
+    RequestOptions<R>,
+    'method' | 'idempotencyKey' | 'skipAuth' | 'skipAuthRefresh' | 'skipPermissionsSync' | 'headers'
+  >,
 ): Promise<T> {
-  const { method = 'GET', idempotencyKey, skipAuth = false, skipAuthRefresh = false, headers: customHeaders } = options
+  const {
+    method = 'GET',
+    idempotencyKey,
+    skipAuth = false,
+    skipAuthRefresh = false,
+    skipPermissionsSync = false,
+    headers: customHeaders,
+  } = options
   const stableIdempotencyKey = idempotencyKey ?? (MUTATION_METHODS.has(method) ? crypto.randomUUID() : undefined)
 
   const buildAuthHeaders = (): Headers =>
@@ -217,13 +250,13 @@ async function executeWithAuthAndRetry<T, R extends 'json' | 'blob' = 'json'>(
             throw retryAbort
           }
           const finalError = await toApiError(retryError)
-          handleTerminalApiError(finalError, true)
+          handleTerminalApiError(finalError, true, skipPermissionsSync)
           throw finalError
         }
       }
       authHandlers.onAuthFailure()
     } else {
-      handleTerminalApiError(initialError, false)
+      handleTerminalApiError(initialError, false, skipPermissionsSync)
     }
 
     throw initialError
@@ -250,6 +283,7 @@ function prepareRequest<R extends 'json' | 'blob'>(path: string, options: Reques
     idempotencyKey,
     skipAuth = false,
     skipAuthRefresh = false,
+    skipPermissionsSync = false,
     headers: customHeaders,
     ...restOptions
   } = options
@@ -260,12 +294,13 @@ function prepareRequest<R extends 'json' | 'blob'>(path: string, options: Reques
     method,
     body,
     restOptions,
-    authOptions: { method, idempotencyKey, skipAuth, skipAuthRefresh, headers: customHeaders },
+    authOptions: { method, idempotencyKey, skipAuth, skipAuthRefresh, skipPermissionsSync, headers: customHeaders },
   }
 }
 
 export async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { url, method, body, restOptions, authOptions } = prepareRequest(path, options)
+  const callerOnResponse = restOptions.onResponse
 
   return executeWithAuthAndRetry(
     (headers) =>
@@ -275,6 +310,10 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
         method,
         body: body as FetchOptions<'json'>['body'],
         headers,
+        onResponse(ctx) {
+          handlePermissionsVersionHeader(ctx.response, authOptions.skipPermissionsSync)
+          return invokeCallerOnResponse(callerOnResponse, ctx)
+        },
       }),
     authOptions,
   )
@@ -295,14 +334,9 @@ export async function httpDownload(path: string, options: RequestOptions<'blob'>
       headers,
       responseType: 'blob',
       onResponse(ctx) {
+        handlePermissionsVersionHeader(ctx.response, authOptions.skipPermissionsSync)
         contentDisposition = ctx.response.headers.get('content-disposition')
-        if (typeof callerOnResponse === 'function') {
-          return callerOnResponse(ctx)
-        }
-        if (Array.isArray(callerOnResponse)) {
-          return Promise.all(callerOnResponse.map((fn) => fn(ctx))).then(() => undefined)
-        }
-        return undefined
+        return invokeCallerOnResponse(callerOnResponse, ctx)
       },
     })
     return {

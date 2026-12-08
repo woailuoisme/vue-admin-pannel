@@ -10,13 +10,13 @@
 
 ### 1.1 快速开始 (Quick Start)
 
-**第 1 步**：调用认证接口获取访问令牌。
+**第 1 步**：调用认证接口获取访问令牌（后台登录端点 `POST /v1/auth/login`，可选 `rememberMe?: boolean` 控制长效/会话级令牌）。
 
 ```bash
 curl -X POST https://api.example.com/v1/auth/sign-in/email \
   -H "Content-Type: application/json" \
   -H "Accept: application/json" \
-  -d '{"email":"user@example.com","password":"<your_password>"}'
+  -d '{"email":"user@example.com","password":"<your_password>","rememberMe":false}'
 ```
 
 **第 2 步**：携带令牌调用受保护资源。
@@ -116,6 +116,55 @@ Authorization: Bearer <your_access_token>
   - 处理器返回错误的请求不写入缓存，可用同一 Key 安全重试；
   - Key 默认保留 30 分钟，可通过中间件配置调整；
   - 幂等作用域按认证用户 / 凭据 / 会话 / 客户端标识 / IP+UA 隔离，不同主体使用相同 Key 互不影响。
+
+### 3.4 细粒度权限规则下发 (Casbin -> CASL RBAC + ABAC)
+
+后端基于 **Casbin**（含 `g` 角色继承与扩展约束列）聚合当前登录主体全部有效角色与策略后，编译为单一原子快照（遵循 §5.1 无 `data` 包装规范），直接供前端 `@casl/ability` 与路由守卫消费，用于菜单、路由、按钮、行记录（ABAC）及字段级裁剪；所有敏感操作与敏感字段仍以服务端 Casbin `Enforce()` 返回 `403 Forbidden` 为最终防线：
+
+```http
+GET /v1/me/permissions
+Authorization: Bearer <your_access_token>
+```
+
+**响应示例 (`200 OK`)**：
+
+```http
+HTTP/1.1 200 OK
+Cache-Control: private, no-cache
+Vary: Authorization
+X-Permissions-Version: 2026.12.casl-v1-viewer
+```
+
+```json
+{
+  "version": "2026.12.casl-v1-viewer",
+  "roles": ["viewer"],
+  "rules": [
+    {
+      "action": ["list", "show"],
+      "subject": ["overview", "categories", "products", "orders", "users", "showcase", "profile", "notifications"]
+    },
+    { "action": ["create"], "subject": ["products", "categories"] },
+    {
+      "action": ["edit"],
+      "subject": ["products"],
+      "fields": ["name", "slug", "description", "categoryId", "stock", "status"]
+    },
+    {
+      "action": ["edit"],
+      "subject": ["orders"],
+      "conditions": { "status": { "$in": ["pending", "paid"] } }
+    }
+  ]
+}
+```
+
+**Casbin 与 CASL 最佳实践对齐规范**：
+
+1. **单一原子快照（无 `data` 信封）**：通过 `GET /v1/me/permissions` 一次返回 `{ version, roles, rules }`，确保角色码列表（Casbin `GetRolesForUser`）与编译后的 `rules` 处于同一版本快照，杜绝拆分 `/permissions` 与 `/me/roles` 带来的 Split-Brain 与冗余请求；前端校验后直接将 `rules` 传入 `createMongoAbility(rules)`。
+2. **强类型统一数组（Go/Rust/OpenAPI 友好）**：`roles`、`action` 与 `subject` 始终序列化为字符串数组（`[]string`），避免联合类型（`string | string[]`）带来的强类型结构体反序列化复杂度；`fields`、`conditions` 与 `inverted` 按 `omitempty` 省略默认空值，不传输调试字段 `reason`。
+3. **单源语义编译与排序对齐（关键）**：后端由 `GetImplicitPermissionsForUser` 经语义资源映射并按 `(action, inverted, fields, conditions)` 归并导出；策略表扩展 `eft`、`fields` 与结构化 JSON `cond`（服务端 Custom Matcher 与前端共用同一套 JSON 条件），并**固定先输出 `allow`，再输出 `deny`（`inverted: true`）**，精确对齐 Casbin `deny-override` 与 CASL“后匹配覆盖先匹配”语义。
+4. **策略漂移即时同步**：权限快照返回 `Cache-Control: private, no-cache`、`Vary: Authorization` 与 `X-Permissions-Version`（服务端可选附加 `ETag` 供 HTTP 缓存复用）；任意 `/v1/*` 业务响应可附带 `X-Permissions-Version`，前端在检测到版本号变化或收到 `403 Forbidden` 时自动触发单飞重拉 `GET /v1/me/permissions` 刷新本地 CASL 实例。
 
 ---
 
@@ -347,117 +396,3 @@ X-RateLimit-Reset: 1756137600
 - **破坏性变更**：修改字段类型、将可选参数改为必填、删除或改名既有字段、变更既有成功状态码——此类变更仅通过新版本（如 `/v2`）提供。
 
 请调用方对响应中的新增字段保持宽容（忽略未知字段），以平滑获取新能力。
-
----
-
-## 9. 角色与有效权限契约 (RBAC & CASL Permissions)
-
-客户端登录或刷新会话成功后并行拉取当前用户角色与有效 CASL 权限规则：
-
-### `GET /v1/permissions`
-
-返回当前登录用户的有效 CASL 规则集与权限码列表（未携带有效 Bearer Token 时返回 `401`）：
-
-```json
-{
-  "rules": [{ "action": "manage", "subject": "all" }],
-  "codes": ["*"]
-}
-```
-
-只读角色（`viewer`）示例：
-
-```json
-{
-  "rules": [
-    {
-      "action": ["list", "show"],
-      "subject": ["overview", "categories", "products", "orders", "users", "showcase", "profile", "notifications"]
-    }
-  ],
-  "codes": ["overview:list", "overview:show", "categories:list", "categories:show"]
-}
-```
-
-### `GET /v1/me/roles`
-
-返回当前登录用户生效的角色摘要列表（未携带有效 Bearer Token 时返回 `401`）：
-
-```json
-{
-  "roles": [
-    {
-      "id": "role_admin",
-      "code": "admin",
-      "name": "系统管理员",
-      "description": "拥有控制台全部资源与系统配置权限"
-    }
-  ]
-}
-```
-
----
-
-## 10. 实时连接与订阅令牌契约 (Centrifuge Realtime)
-
-前端集成 `centrifuge` SDK 时通过以下两个 REST 端点获取连接与频道订阅 JWT（均要求携带 Bearer Token，未认证返回 `401`）：
-
-### `POST /v1/realtime/token`
-
-签发当前认证用户的 Centrifugo Connection JWT：
-
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "expiresAt": "2026-11-30T10:45:00Z"
-}
-```
-
-### `POST /v1/realtime/subscription-token`
-
-为受保护频道签发 Channel Subscription JWT（请求体 `{ "channel": "notifications#usr_01" }`）：
-
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "channel": "notifications#usr_01",
-  "expiresAt": "2026-11-30T10:45:00Z"
-}
-```
-
----
-
-## 11. 服务端表格 Excel/CSV 导出与分步导入契约
-
-### 11.1 同步流式导出
-
-`POST /v1/{resources}/export`
-
-请求体：
-
-```json
-{
-  "format": "xlsx",
-  "scope": "filtered",
-  "ids": ["prd_1"],
-  "search": "router",
-  "filters": { "status": "active" },
-  "sorting": [{ "id": "createdAt", "desc": true }],
-  "columns": [
-    { "key": "sku", "label": "SKU" },
-    { "key": "name", "label": "商品名称" }
-  ]
-}
-```
-
-- 响应状态码：`200 OK`，直接返回 `.xlsx`（`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`）或 UTF-8 BOM `.csv`（`text/csv;charset=utf-8`）二进制流，并在 `Content-Disposition` 头回传建议文件名。
-- 校验失败（如未勾选列或非法的范围/格式）返回 `422 VALIDATION_FAILED`。
-
-### 11.2 服务端分步导入与阻塞轮询任务
-
-1. **下载模板**：`GET /v1/{resources}/import/template?format=xlsx|csv` 返回带标准表头与示例行的高保真模板文件流。
-2. **上传与表头识别**：`POST /v1/{resources}/import/inspect`（`multipart/form-data`，字段名 `file`）返回 `{ fileToken, filename, fileSize, totalRows, headers, sampleRows, suggestedMapping }`。
-3. **预校验预览 (Dry-Run)**：`POST /v1/{resources}/import/dry-run` 传入 `{ fileToken, mapping, mode: "upsert" | "create" }`，返回 `{ validCount, errorCount, previewRows, errors }`。
-4. **启动导入任务**：`POST /v1/{resources}/import`（支持 `Idempotency-Key`）传入 `{ fileToken, mapping, mode }`，返回 `202 Accepted { jobId }`。
-5. **进度轮询**：`GET /v1/import-jobs/:jobId` 返回 `{ jobId, status: "queued" | "processing" | "completed" | "failed", total, processed, created, updated, failed, failureReportFilename?, errorMessage? }`。
-6. **失败行报告**：`GET /v1/import-jobs/:jobId/failures?format=xlsx|csv` 返回附带「失败原因」尾列的错误明细文件流。
