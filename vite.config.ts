@@ -4,7 +4,6 @@ import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import tailwindcss from '@tailwindcss/vite'
 import Vue from '@vitejs/plugin-vue'
 import { defineConfig, loadEnv } from 'vite'
-import { VitePWA } from 'vite-plugin-pwa'
 import VueDevTools from 'vite-plugin-vue-devtools'
 import Layouts from 'vite-plugin-vue-layouts-next'
 import VueRouter from 'vue-router/vite'
@@ -146,84 +145,6 @@ export default defineConfig(({ mode }) => {
         dts: 'src/types/layouts.d.ts',
       }),
       tailwindcss(),
-      ...(process.env.VITEST
-        ? []
-        : [
-            VitePWA({
-              registerType: 'prompt',
-              devOptions: {
-                enabled: false,
-              },
-              includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon-180x180.png'],
-              manifest: {
-                name: env.VITE_APP_TITLE || 'Vue Admin',
-                short_name: 'VueAdmin',
-                description: 'Vue 3 + TypeScript Enterprise Admin Dashboard',
-                theme_color: '#ffffff',
-                background_color: '#ffffff',
-                display: 'standalone',
-                icons: [
-                  {
-                    src: 'pwa-192x192.png',
-                    sizes: '192x192',
-                    type: 'image/png',
-                  },
-                  {
-                    src: 'pwa-512x512.png',
-                    sizes: '512x512',
-                    type: 'image/png',
-                    purpose: 'any',
-                  },
-                  {
-                    src: 'maskable-icon-512x512.png',
-                    sizes: '512x512',
-                    type: 'image/png',
-                    purpose: 'maskable',
-                  },
-                  {
-                    src: 'icon.svg',
-                    sizes: 'any',
-                    type: 'image/svg+xml',
-                  },
-                ],
-              },
-              workbox: {
-                globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-                // 排除 MSW 调试 Worker 与按需懒加载的重型图表/地图/编辑器/Mock 分包，改由运行时按需缓存
-                globIgnores: [
-                  '**/mockServiceWorker.js',
-                  '**/elk.bundled-*.js',
-                  '**/vendor-maplibre-*.js',
-                  '**/maplibre-gl-worker-*.js',
-                  '**/vendor-faker-*.js',
-                  '**/vendor-msw-*.js',
-                  '**/vendor-tiptap-*.js',
-                  '**/vendor-unovis-*.js',
-                  '**/vendor-shiki-core-*.js',
-                ],
-                runtimeCaching: [
-                  {
-                    urlPattern: ({ url }) => url.pathname.startsWith('/assets/'),
-                    handler: 'CacheFirst',
-                    options: {
-                      cacheName: 'lazy-assets-cache',
-                      expiration: {
-                        maxEntries: 80,
-                        maxAgeSeconds: 60 * 60 * 24 * 30,
-                      },
-                    },
-                  },
-                ],
-                navigateFallbackDenylist: [
-                  /^\/v1\//,
-                  /^\/connection\//,
-                  /^\/_centrifuge\//,
-                  /^\/mockServiceWorker\.js$/,
-                ],
-                cleanupOutdatedCaches: true,
-              },
-            }),
-          ]),
     ],
   }
 })

@@ -943,8 +943,5 @@
   "network_restored": "Connection restored",
   "network_refresh_now": "Refresh now",
   "display_more_tags": "View {count} more tags",
-  "display_rating_aria": "{value} out of {max} stars",
-  "pwa_update_available_title": "Update available",
-  "pwa_update_available_desc": "A new version of the app is ready. Refresh to load the latest build.",
-  "pwa_update_refresh_action": "Refresh now"
+  "display_rating_aria": "{value} out of {max} stars"
 }

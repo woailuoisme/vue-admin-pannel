@@ -943,8 +943,5 @@
   "network_restored": "网络已恢复连接",
   "network_refresh_now": "立即刷新",
   "display_more_tags": "查看其余 {count} 个标签",
-  "display_rating_aria": "{value} / {max} 分",
-  "pwa_update_available_title": "发现新版本",
-  "pwa_update_available_desc": "应用已有更新可用，点击刷新即可加载最新版本。",
-  "pwa_update_refresh_action": "立即刷新"
+  "display_rating_aria": "{value} / {max} 分"
 }
