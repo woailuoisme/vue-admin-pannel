@@ -1,33 +1,28 @@
-import { defineComponent, h } from 'vue'
+import { defineComponent } from 'vue'
+import { RouterLink, createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Activity, DollarSign, TrendingUp } from '@lucide/vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ColorSwatch, ImageThumb, SectionCard } from '@/components/display'
 import {
-  CodeEntry,
-  ColorEntry,
-  CustomEntry,
-  Grid,
-  IconEntry,
-  ImageEntry,
-  Infolist,
-  KeyValueEntry,
-  RepeatableEntry,
-  Section,
-  Tab,
-  Tabs,
-  TextEntry,
-  type InfolistNodeInput,
+  AsyncDetailCodeBlock,
+  DetailItem,
+  DetailKeyValue,
+  DetailList,
+  DetailRepeatable,
+  type DetailRepeatableColumn,
 } from '@/components/infolist'
+import { Badge } from '@/components/ui/badge'
 import {
   ChartWidget,
   exportChartSvg,
-  Stat,
   StatsOverviewWidget,
   WidgetCard,
   type ChartWidgetType,
+  type StatCardItem,
   type WidgetFilterField,
 } from '@/components/widget'
+import { formatCurrencyCents } from '@/lib/format'
 import { setAppLocale } from '@/locales'
 import { m } from '@/paraglide/messages'
 
@@ -41,82 +36,93 @@ function createTestRouter() {
   })
 }
 
-describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () => {
+describe('DetailList & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () => {
   afterEach(() => {
     setAppLocale('zh-CN')
     document.body.innerHTML = ''
   })
 
-  it('renders Infolist entry types including nested path, badge, money, repeatable table & code block', async () => {
+  it('renders SectionCard, DetailList, DetailItem, DetailKeyValue, AsyncDetailCodeBlock, and DetailRepeatable', async () => {
     const router = createTestRouter()
 
-    const record: Record<string, unknown> = {
-      orderNo: 'ORD-2026-001',
-      status: 'paid',
-      amountCents: 12800,
-      verified: true,
-      brandColor: '#3b82f6',
-      avatar: '',
-      customer: { name: '张三' },
-      metadata: { source: 'web', channel: 'direct' },
-      payload: '{"ok":true}',
-      lines: [
-        { id: 'l1', title: '机械键盘', qty: 2 },
-        { id: 'l2', title: '鼠标垫', qty: 1 },
-      ],
+    interface LineItem {
+      id: string
+      title: string
+      qty: number
     }
 
-    const schema: InfolistNodeInput[] = [
-      Section.make('订单概况')
-        .columns(2)
-        .schema([
-          TextEntry.make('orderNo').label('订单号').mono().copyable(),
-          TextEntry.make('customer.name').label('客户'),
-          TextEntry.make('status')
-            .label('状态')
-            .statusDot('success')
-            .badge({ variant: 'default', label: () => '已支付' }),
-          TextEntry.make('amountCents').label('金额').money(),
-          TextEntry.make('orderNo').label('图标链接订单').icon(Activity).to('/orders'),
-          TextEntry.make('amountCents').label('金额链接').money().to('/orders'),
-          IconEntry.make('verified').label('核验').boolean(),
-          ColorEntry.make('brandColor').label('主题色'),
-          ImageEntry.make('avatar').label('头像').fallback('Z').circular(),
-          CustomEntry.make('_custom')
-            .label('自定义标记')
-            .render(() => h('span', { class: 'custom-chip' }, 'VIP-ONLY')),
-        ]),
-      Grid.make(1).schema([
-        KeyValueEntry.make('metadata').label('扩展键值'),
-        CodeEntry.make('payload').label('回调报文').language('json'),
-        RepeatableEntry.make('lines')
-          .label('商品明细')
-          .layout('table')
-          .schema([
-            Grid.make(2).schema([
-              TextEntry.make('title').label('商品名'),
-              TextEntry.make('qty').label('数量').numeric(),
-            ]),
-          ]),
-      ]),
-      Tabs.make().tabs([
-        Tab.make('cards')
-          .label('卡片模式')
-          .schema([
-            RepeatableEntry.make('lines')
-              .label('明细卡片')
-              .layout('cards')
-              .schema([TextEntry.make('title').label('商品')]),
-          ]),
-      ]),
+    const lineColumns: readonly DetailRepeatableColumn<LineItem>[] = [
+      { key: 'title', label: '商品名' },
+      { key: 'qty', label: '数量', align: 'end' },
     ]
 
     const Host = defineComponent({
-      components: { Infolist },
-      setup() {
-        return { record, schema }
+      components: {
+        AsyncDetailCodeBlock,
+        Badge,
+        ColorSwatch,
+        DetailItem,
+        DetailKeyValue,
+        DetailList,
+        DetailRepeatable,
+        ImageThumb,
+        RouterLink,
+        SectionCard,
+        Activity,
       },
-      template: '<Infolist :record="record" :schema="schema" :columns="2" />',
+      setup() {
+        return {
+          formattedMoney: formatCurrencyCents(12800, 'zh-CN'),
+          metadata: { source: 'web', channel: 'direct' },
+          payload: '{"ok":true}',
+          lines: [
+            { id: 'l1', title: '机械键盘', qty: 2 },
+            { id: 'l2', title: '鼠标垫', qty: 1 },
+          ] as LineItem[],
+          lineColumns,
+        }
+      },
+      template: `
+        <DetailList :columns="2">
+          <SectionCard title="订单概况" :columns="2">
+            <DetailItem label="订单号" value="ORD-2026-001" mono copyable />
+            <DetailItem label="客户" value="张三" />
+            <DetailItem label="状态" value="paid">
+              <Badge variant="default">已支付</Badge>
+            </DetailItem>
+            <DetailItem label="金额" :value="formattedMoney" numeric />
+            <DetailItem label="图标链接订单">
+              <RouterLink to="/orders" class="inline-flex items-center gap-1 underline">
+                <Activity class="size-3.5" />
+                ORD-2026-001
+              </RouterLink>
+            </DetailItem>
+            <DetailItem label="金额链接">
+              <RouterLink to="/orders" class="underline">{{ formattedMoney }}</RouterLink>
+            </DetailItem>
+            <DetailItem label="主题色" value="#3b82f6">
+              <ColorSwatch color="#3b82f6" show-label />
+            </DetailItem>
+            <DetailItem label="头像">
+              <ImageThumb fallback="Z" shape="circle" />
+            </DetailItem>
+            <DetailItem label="自定义标记">
+              <span class="custom-chip">VIP-ONLY</span>
+            </DetailItem>
+          </SectionCard>
+
+          <DetailKeyValue label="扩展键值" :record="metadata" span="full" />
+          <AsyncDetailCodeBlock label="回调报文" :value="payload" language="json" span="full" />
+
+          <DetailRepeatable label="商品明细" :items="lines" layout="table" :table-columns="lineColumns" span="full" />
+
+          <DetailRepeatable label="明细卡片" :items="lines" layout="cards" :columns="2" span="full">
+            <template #item="{ item }">
+              <span>{{ item.title }}</span>
+            </template>
+          </DetailRepeatable>
+        </DetailList>
+      `,
     })
 
     const wrapper = mount(Host, {
@@ -139,19 +145,16 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(text).toContain('机械键盘')
     expect(text).toContain('{"ok":true}')
 
-    // RouterLink inside PresentedEntryView preserves icon & formatted money text instead of raw copyValue
     const orderLinks = wrapper.findAll('a[href="/orders"]')
     expect(orderLinks).toHaveLength(2)
     expect(orderLinks[0]!.text()).toContain('ORD-2026-001')
     expect(orderLinks[0]!.find('svg').exists()).toBe(true)
     expect(orderLinks[1]!.text()).toContain('128.00')
 
-    // RepeatableEntry table mode extracts entries nested inside Grid layout nodes
     const tables = wrapper.findAll('table')
     expect(tables).toHaveLength(2)
     expect(tables[1]!.findAll('th').map((th) => th.text())).toEqual(['商品名', '数量'])
 
-    // RepeatableEntry cards mode uses shadcn-vue Card shell
     expect(wrapper.findAll('[data-slot="card"]').length).toBeGreaterThanOrEqual(2)
 
     wrapper.unmount()
@@ -164,35 +167,43 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     const pushSpy = vi.spyOn(router, 'push')
     const clickSpy = vi.fn<() => void>()
 
-    const stats: Stat[] = [
-      Stat.make('总营收', '¥9,900.00')
-        .key('rev')
-        .badge('本月', 'outline')
-        .delta(14.5, 'vs 上期')
-        .icon(DollarSign)
-        .tooltip('近30日营收总额')
-        .chart(
-          [
-            { value: 10, label: '05/01' },
-            { value: 20, label: '05/02' },
-            { value: 35, label: '05/03' },
-          ],
-          'area',
-        )
-        .progress(68, 100, '月度目标')
-        .to('/orders'),
-      Stat.make('订单数', 42)
-        .key('orders')
-        .delta(-3.2)
-        .icon(Activity, 'start')
-        .chart([4, 8, 6, 12], 'bar')
-        .description('较上周小幅波动')
-        .descriptionIcon(TrendingUp, 'after')
-        .onClick(clickSpy),
-      Stat.make('评分', 4.5).key('rating'),
-      Stat.make('命中率', 0.1234).key('precision'),
-      Stat.make('均值', 12.3456).key('avg').maximumFractionDigits(3),
-      Stat.make('退款额', null).key('blank').placeholder('暂无记录'),
+    const stats: StatCardItem[] = [
+      {
+        key: 'rev',
+        label: '总营收',
+        value: '¥9,900.00',
+        badge: { label: '本月', variant: 'outline' },
+        deltaPct: 14.5,
+        deltaLabel: 'vs 上期',
+        icon: DollarSign,
+        tooltip: '近30日营收总额',
+        chart: [
+          { value: 10, label: '05/01' },
+          { value: 20, label: '05/02' },
+          { value: 35, label: '05/03' },
+        ],
+        chartType: 'area',
+        progress: { value: 68, max: 100, label: '月度目标' },
+        to: '/orders',
+      },
+      {
+        key: 'orders',
+        label: '订单数',
+        value: 42,
+        deltaPct: -3.2,
+        icon: Activity,
+        iconPosition: 'start',
+        chart: [4, 8, 6, 12],
+        chartType: 'bar',
+        description: '较上周小幅波动',
+        descriptionIcon: TrendingUp,
+        descriptionIconPosition: 'after',
+        onClick: clickSpy,
+      },
+      { key: 'rating', label: '评分', value: 4.5 },
+      { key: 'precision', label: '命中率', value: 0.1234 },
+      { key: 'avg', label: '均值', value: 12.3456, maximumFractionDigits: 3 },
+      { key: 'blank', label: '退款额', value: null, placeholder: '暂无记录' },
     ]
 
     const wrapper = mount(StatsOverviewWidget, {
@@ -221,7 +232,6 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(wrapper.find('svg polyline').exists()).toBe(true)
     expect(wrapper.findAll('svg rect')).toHaveLength(4)
 
-    // `to` without `onClick` renders native RouterLink anchor without nesting tooltip button inside it
     const linkTrigger = wrapper.find('a[data-slot="stat-card-trigger"]')
     expect(linkTrigger.exists()).toBe(true)
     expect(linkTrigger.attributes('href')).toBe('/orders')
@@ -232,13 +242,11 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await linkTrigger.trigger('click')
     expect(pushSpy).toHaveBeenCalledWith('/orders')
 
-    // `onClick` renders button trigger
     const buttonTrigger = wrapper.find('button[data-slot="stat-card-trigger"]')
     expect(buttonTrigger.exists()).toBe(true)
     await buttonTrigger.trigger('click')
     expect(clickSpy).toHaveBeenCalledTimes(1)
 
-    // Loading state renders skeletons instead of cards after anti-flicker delay (150ms)
     vi.useFakeTimers()
     await wrapper.setProps({ loading: true })
     await vi.advanceTimersByTimeAsync(160)
@@ -290,7 +298,6 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     })
 
     expect(wrapper.text()).toContain('趋势分析')
-    // Interactive legend toggles '营收' visibility and handles hiding all series cleanly
     const legendButtons = wrapper.findAll('button[aria-pressed]')
     expect(legendButtons).toHaveLength(2)
     await legendButtons[0]!.trigger('click')
@@ -301,7 +308,6 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(resetSeriesBtn).toBeTruthy()
     await resetSeriesBtn!.trigger('click')
 
-    // Switch across multi-series XY chart types sequentially
     await wrapper.setProps({ type: 'line' })
     expect(wrapper.find('[data-slot="chart"]').exists()).toBe(true)
     await wrapper.setProps({ type: 'stacked-area' })
@@ -315,7 +321,6 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await wrapper.setProps({ type: 'scatter' })
     expect(wrapper.find('[data-slot="chart"]').exists()).toBe(true)
 
-    // Donut & Pie interactive slice toggle & percentage
     await wrapper.setProps({ type: 'donut' })
     expect(wrapper.find('ul').exists()).toBe(true)
     expect(wrapper.text()).toContain('Jan')
@@ -333,16 +338,16 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     await wrapper.setProps({ data: [] })
     expect(wrapper.text()).toContain(m.widget_no_chart_data())
 
-    // WidgetFilterPopover renders SchemaForm controls cleanly when opened and resets in-place without remounting
+    // WidgetFilterPopover renders native shadcn-vue controls cleanly when opened and resets in-place without remounting
     await wrapper.setProps({ data: sampleData })
     const filterTrigger = wrapper.findAll('button').find((b) => b.text().includes(m.widget_filters()))
     expect(filterTrigger).toBeTruthy()
     await filterTrigger!.trigger('click')
     await flushPromises()
-    const formEl = document.body.querySelector('form')
-    expect(formEl).toBeTruthy()
+    const popoverEl = document.body.querySelector('[data-slot="popover-content"]')
+    expect(popoverEl).toBeTruthy()
 
-    const switchEl = formEl!.querySelector<HTMLElement>('[role="switch"]')
+    const switchEl = popoverEl!.querySelector<HTMLElement>('[role="switch"]')
     expect(switchEl).toBeTruthy()
     switchEl!.click()
     await flushPromises()
@@ -353,7 +358,7 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     expect(resetFilterBtn).toBeTruthy()
     resetFilterBtn!.click()
     await flushPromises()
-    expect(document.body.querySelector('form')).toBe(formEl)
+    expect(document.body.querySelector('[data-slot="popover-content"]')).toBe(popoverEl)
 
     wrapper.unmount()
   })
@@ -408,16 +413,19 @@ describe('Infolist & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () =
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
+    vi.useFakeTimers()
     try {
       expect(exportChartSvg('metrics', root)).toBe(true)
       expect(createObjectURL).toHaveBeenCalledTimes(1)
       expect(clickSpy).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1000)
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-svg')
       expect(capturedBlob).not.toBeNull()
       const serializedXml = await capturedBlob!.text()
       expect(serializedXml).toContain('data-id="chart-canvas"')
       expect(serializedXml).not.toContain('data-id="header-icon"')
     } finally {
+      vi.useRealTimers()
       clickSpy.mockRestore()
       vi.unstubAllGlobals()
     }

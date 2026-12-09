@@ -1,7 +1,7 @@
 import Uppy, { type Body, type Meta, type UppyFile } from '@uppy/core'
 import XHRUpload, { type XhrUploadOpts } from '@uppy/xhr-upload'
 import { compact } from 'es-toolkit/array'
-import { buildApiRequestHeaders, getApiBaseUrl, refreshAuthToken } from './http'
+import { buildApiRequestHeaders, getApiBaseUrl, notifyHttpAuthFailure, refreshAuthToken } from './http'
 import type { SharedFileUploadOptions, UploadedFileItem } from './upload-types'
 import { compactUrlString, sanitizeUploadedUrl } from './url'
 
@@ -40,7 +40,7 @@ export function resolveUploadEndpoint(endpoint?: string): string {
   return `${baseUrl}${normalized}`
 }
 
-export function parseAllowedFileTypes(accept?: string): string[] | undefined {
+function parseAllowedFileTypes(accept?: string): string[] | undefined {
   if (!accept) return undefined
   const items = compact(accept.split(',').map((part) => part.trim()))
   return items.length > 0 ? items : undefined
@@ -87,7 +87,7 @@ function resolveCallbackFile(
   return null
 }
 
-export function buildUppyRequestHeaders(
+function buildUppyRequestHeaders(
   headersOption: SharedFileUploadOptions['headers'],
   fileData: unknown,
   fallbackMeta?: { name?: string | null; type?: string | null },
@@ -145,7 +145,7 @@ export function toUploadedFileItem(
 }
 
 /** 归一化自定义上传结果（URL 字符串或完整文件描述） */
-export function normalizeUploadResult(file: File, result: UploadedFileItem | string): UploadedFileItem {
+function normalizeUploadResult(file: File, result: UploadedFileItem | string): UploadedFileItem {
   const body = typeof result === 'string' ? { url: result } : result
   return toUploadedFileItem(
     {
@@ -341,9 +341,16 @@ export async function uploadFileWithUppy(
 ): Promise<UploadedFileItem> {
   const first = await runSingleUppyAttempt(file, options)
   if (first.item) return first.item
-  if (first.unauthorized && (await refreshAuthToken())) {
-    const retried = await runSingleUppyAttempt(file, options)
-    if (retried.item) return retried.item
+  if (first.unauthorized) {
+    if (await refreshAuthToken()) {
+      const retried = await runSingleUppyAttempt(file, options)
+      if (retried.item) return retried.item
+      if (retried.unauthorized) {
+        notifyHttpAuthFailure()
+      }
+    } else {
+      notifyHttpAuthFailure()
+    }
   }
   throw new Error(`Failed to upload ${file.name}`)
 }

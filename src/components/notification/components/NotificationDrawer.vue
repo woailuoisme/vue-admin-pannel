@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { ArrowRight, BellOff, CheckCheck, Trash2 } from '@lucide/vue'
-import { routerKey } from 'vue-router'
-import { navigateSafely } from '@/router/navigation'
+import { navigateSafely, tryUseRouter } from '@/router/navigation'
 import { EmptyState } from '@/components/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,7 +17,7 @@ import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
 
-const router = inject(routerKey, null)
+const router = tryUseRouter()
 const { notifications, unreadNotifications, unreadCount, markAsRead, markAsUnread, markAllAsRead, remove, clear } =
   useNotificationCenter()
 

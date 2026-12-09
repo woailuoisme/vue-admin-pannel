@@ -15,8 +15,10 @@ const ctx = useDataTableContext()
 const baseId = useId()
 const pinActionsId = useId()
 
+const SYSTEM_COLUMN_IDS = new Set(['select', 'actions', '__index__'])
+
 const manageableColumns = computed(() => {
-  const leafCols = ctx.list.table.getAllLeafColumns().filter((col) => col.id !== 'select' && col.id !== 'actions')
+  const leafCols = ctx.list.table.getAllLeafColumns().filter((col) => !SYSTEM_COLUMN_IDS.has(col.id))
   const order = ctx.list.columnOrder.value
   if (order.length === 0) {
     return leafCols

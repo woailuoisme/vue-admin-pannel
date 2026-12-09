@@ -56,3 +56,15 @@ export function sanitizeLinkUrl(rawUrl: string): string {
   if (!compactUrl) return ''
   return isSafeLinkUrl(compactUrl) ? compactUrl : ''
 }
+
+const AUTH_REDIRECT_LOOP_RE = /^\/(?:login|otp-login|forgot-password)(?:\/|[?#]|$)/
+
+/** 校验并归一化站内重定向路径，防御协议相对地址、反斜杠与认证页自循环 */
+export function resolveSafeRedirect(raw: unknown, fallback = '/'): string {
+  if (typeof raw !== 'string') return fallback
+  const normalized = compactUrlString(raw.trim())
+  if (!normalized.startsWith('/') || normalized.startsWith('//') || normalized.startsWith('/\\')) {
+    return fallback
+  }
+  return AUTH_REDIRECT_LOOP_RE.test(normalized) ? fallback : normalized
+}

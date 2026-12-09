@@ -1,4 +1,5 @@
 import { computed, shallowRef } from 'vue'
+import { safeStorageGet, safeStorageSet } from '@/lib/storage'
 import {
   baseLocale,
   isLocale,
@@ -12,11 +13,9 @@ import {
 export type AppLocale = (typeof locales)[number]
 
 function getInitialLocale(): AppLocale {
-  if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem(localStorageKey)
-    if (isLocale(saved)) {
-      return saved
-    }
+  const saved = safeStorageGet(localStorageKey)
+  if (isLocale(saved)) {
+    return saved
   }
   return baseLocale
 }
@@ -40,13 +39,7 @@ export function initI18n(): void {
   overwriteSetLocale((next) => {
     if (!isLocale(next)) return
     activeLocale.value = next
-    if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem(localStorageKey, next)
-      } catch {
-        // 忽略受限存储上下文错误
-      }
-    }
+    safeStorageSet(localStorageKey, next)
     syncDocumentLang(next)
   })
 }

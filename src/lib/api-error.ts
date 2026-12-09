@@ -34,6 +34,10 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError
 }
 
+export function isAbortError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
+}
+
 export function extractErrorMessage(error: unknown, fallback = 'Request failed'): string {
   if (error instanceof Error) {
     return error.message || fallback

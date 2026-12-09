@@ -37,7 +37,8 @@ export function useCopyWithToast(copiedDuring = 1500) {
     try {
       const wrote = await writeClipboard(value)
       if (!wrote) {
-        throw new Error('Clipboard copy failed')
+        notify.error(m.table_copyable_failed())
+        return false
       }
       copied.value = true
       scheduleReset()

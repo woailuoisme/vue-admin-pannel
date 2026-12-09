@@ -1,7 +1,7 @@
 import { onScopeDispose, shallowRef } from 'vue'
 import { notify } from '@/components/notification'
 import { isApiError } from '@/lib/api-error'
-import type { EmailOtpPurpose } from '@/lib/api-types'
+import type { EmailOtpPurpose } from '@/features/auth/api'
 import { m } from '@/paraglide/messages'
 import { sendEmailOtp } from './api'
 

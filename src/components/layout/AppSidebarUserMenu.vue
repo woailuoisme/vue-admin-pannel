@@ -3,8 +3,8 @@ import { computed, shallowRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Bell, ChevronUp, LogOut, RotateCcw, User } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { RouterLink, useRouter } from 'vue-router'
-import { navigateSafely } from '@/router/navigation'
+import { RouterLink } from 'vue-router'
+import { navigateSafely, tryUseRouter } from '@/router/navigation'
 import { notify, useNotificationCenter } from '@/components/notification'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -25,7 +25,7 @@ const { onResetMock = undefined } = defineProps<{
   onResetMock?: () => Promise<void>
 }>()
 
-const router = useRouter()
+const router = tryUseRouter()
 const authStore = useAuthStore()
 const { user, isAdmin } = storeToRefs(authStore)
 const queryClient = useQueryClient()
@@ -43,7 +43,9 @@ async function handleSignOut() {
     await authStore.signOut()
   } finally {
     queryClient.clear()
-    await navigateSafely(router, '/login', notify.error, m.actions_operation_failed())
+    if (router) {
+      await navigateSafely(router, '/login', notify.error, m.actions_operation_failed())
+    }
   }
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, shallowRef, useId, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, useId, watch } from 'vue'
 import { MapPin } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { MapMarker, MapPopup } from '@/components/ui/map'
@@ -104,9 +104,7 @@ function handlePopupClose() {
   localOpen.value = false
 }
 
-onBeforeUnmount(() => {
-  handlePopupClose()
-})
+onScopeDispose(handlePopupClose)
 
 function handleDragEnd(e: { lngLat: { lng: number; lat: number } }) {
   const next: LngLatTuple = [e.lngLat.lng, e.lngLat.lat]

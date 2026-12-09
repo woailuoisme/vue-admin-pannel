@@ -1,11 +1,4 @@
-import {
-  measureElement as defaultMeasureElement,
-  observeElementRect,
-  useVirtualizer,
-  type Rect,
-  type VirtualItem,
-  type Virtualizer,
-} from '@tanstack/vue-virtual'
+import { useVirtualizer, type Rect, type VirtualItem } from '@tanstack/vue-virtual'
 import { computed, type ComponentPublicInstance, type MaybeRefOrGetter, toValue } from 'vue'
 
 export interface UseVirtualWindowOptions {
@@ -19,16 +12,13 @@ export interface UseVirtualWindowOptions {
   estimateSize?: MaybeRefOrGetter<number>
   /** 可视区外上下额外保留条目数 */
   overscan?: MaybeRefOrGetter<number>
-  /** 首帧 / jsdom 无布局尺寸时的默认视口高度 (px) */
+  /** 首帧无布局尺寸时的默认视口高度 (px) */
   initialHeight?: number
   /** 列表容器默认预估宽度 (px) */
   initialWidth?: number
 }
 
-/**
- * 从普通 DOM 元素或 Vue 组件实例中解包底层 `HTMLElement`，供 `measureElement` 使用。
- */
-export function unwrapVirtualElement(target: Element | ComponentPublicInstance | null): HTMLElement | null {
+function unwrapVirtualElement(target: Element | ComponentPublicInstance | null): HTMLElement | null {
   if (!target) return null
   const node = target instanceof Element ? target : target.$el
   return node instanceof HTMLElement ? node : null
@@ -44,42 +34,23 @@ export function useVirtualWindow(options: UseVirtualWindowOptions) {
   const estimatedSize = computed(() => (options.estimateSize !== undefined ? toValue(options.estimateSize) : 44))
   const overscanCount = computed(() => (options.overscan !== undefined ? toValue(options.overscan) : 8))
 
-  const fallbackWidth = options.initialWidth ?? 800
-  const fallbackHeight = options.initialHeight ?? 560
-  const isTestEnv = import.meta.env.MODE === 'test'
+  const initialRect: Rect = {
+    width: options.initialWidth ?? 800,
+    height: options.initialHeight ?? 560,
+  }
 
   const virtualizer = useVirtualizer(
-    computed(() => ({
-      enabled: isEnabled.value,
-      count: totalCount.value,
-      getScrollElement: options.getScrollElement,
-      estimateSize: () => estimatedSize.value,
-      overscan: overscanCount.value,
-      initialRect: {
-        width: fallbackWidth,
-        height: fallbackHeight,
-      },
-      observeElementRect: (instance: Virtualizer<HTMLElement, Element>, cb: (rect: Rect) => void) =>
-        observeElementRect(instance, (rect) => {
-          if (rect.height > 0 || !isTestEnv) {
-            cb(rect)
-            return
-          }
-          cb({
-            width: rect.width > 0 ? rect.width : fallbackWidth,
-            height: fallbackHeight,
-          })
-        }),
-      measureElement: (
-        element: Element,
-        entry: ResizeObserverEntry | undefined,
-        instance: Virtualizer<HTMLElement, Element>,
-      ) => {
-        const measured = defaultMeasureElement(element, entry, instance)
-        if (measured > 0 || !isTestEnv) return measured
-        return estimatedSize.value
-      },
-    })),
+    computed(() => {
+      const size = estimatedSize.value
+      return {
+        enabled: isEnabled.value,
+        count: totalCount.value,
+        getScrollElement: options.getScrollElement,
+        estimateSize: () => size,
+        overscan: overscanCount.value,
+        initialRect,
+      }
+    }),
   )
 
   const virtualItems = computed<VirtualItem[]>(() =>

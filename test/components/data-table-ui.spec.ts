@@ -1,25 +1,26 @@
-import { computed, defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, ref, type PropType } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Action, ActionModalHost } from '@/components/action'
-import { TextInput } from '@/components/form'
+import { ActionModalHost, defineAction } from '@/components/action'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
-  ActionsColumn,
   DataTableRoot,
-  SelectFilter,
-  SelectionColumn,
-  TableTab,
-  TextColumn,
+  actionsColumn,
+  selectFilter,
+  selectionColumn,
+  tableTab,
+  textColumn,
   useResourceTable,
   type BulkAction,
-  type TableColumnInput,
+  type TableColumnDef,
   type TableEmptyStateConfig,
-  type TableFilterInput,
+  type TableFilterConfig,
   type TableGridConfig,
   type TableGroupingOption,
-  type TableTabInput,
+  type TableTabConfig,
 } from '@/components/table'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { setAppLocale } from '@/locales'
@@ -74,18 +75,21 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<DemoRow>[]>(() => [
-          SelectionColumn.make<DemoRow>()
-            .selectAllLabel(() => m.table_select_all())
-            .selectRowLabel(() => m.table_select_row()),
-          TextColumn.make<DemoRow, string>('name').label(() => m.products_columns_name()),
-          TextColumn.make<DemoRow, number>('amount')
-            .label('Amount')
-            .numeric()
-            .summarizers([{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }]),
-          TextColumn.make<DemoRow, DemoRow['status']>('status')
-            .label(() => m.products_columns_status())
-            .format((val) => (val === 'active' ? m.products_status_active() : m.products_status_draft())),
+        const columns = computed<TableColumnDef<DemoRow>[]>(() => [
+          selectionColumn<DemoRow>({
+            selectAllLabel: () => m.table_select_all(),
+            selectRowLabel: () => m.table_select_row(),
+          }),
+          textColumn<DemoRow, string>('name', { label: () => m.products_columns_name() }),
+          textColumn<DemoRow, number>('amount', {
+            label: 'Amount',
+            numeric: true,
+            summarizers: [{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }],
+          }),
+          textColumn<DemoRow, DemoRow['status']>('status', {
+            label: () => m.products_columns_status(),
+            format: (val) => (val === 'active' ? m.products_status_active() : m.products_status_draft()),
+          }),
         ])
 
         const list = useResourceTable({
@@ -94,27 +98,32 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
           fetcher: fetcherSpy,
         })
 
-        const tabs = computed<TableTabInput[]>(() => [
-          TableTab.make('all').label(() => m.products_tabs_all()),
-          TableTab.make('active')
-            .label(() => m.products_tabs_active())
-            .filter('status', 'active'),
+        const tabs = computed<TableTabConfig[]>(() => [
+          tableTab('all', { label: () => m.products_tabs_all() }),
+          tableTab('active', {
+            label: () => m.products_tabs_active(),
+            filterKey: 'status',
+            value: 'active',
+          }),
         ])
 
-        const filters = computed<TableFilterInput[]>(() => [
-          SelectFilter.make('status')
-            .label(() => m.products_facets_status())
-            .options([
+        const filters = computed<TableFilterConfig[]>(() => [
+          selectFilter('status', {
+            label: () => m.products_facets_status(),
+            options: [
               { label: () => m.products_status_active(), value: 'active' },
               { label: () => m.products_status_draft(), value: 'draft' },
-            ]),
+            ],
+          }),
         ])
 
         const bulkActions = computed<BulkAction[]>(() => [
-          Action.make<readonly string[]>('delete')
-            .label(() => m.products_bulk_delete())
-            .variant('destructive')
-            .handler(bulkDeleteSpy),
+          defineAction<readonly string[]>({
+            key: 'delete',
+            label: () => m.products_bulk_delete(),
+            variant: 'destructive',
+            handler: bulkDeleteSpy,
+          }),
         ])
 
         return { list, tabs, filters, bulkActions }
@@ -187,12 +196,13 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<DemoRow>[]>(() => [
-          TextColumn.make<DemoRow, string>('name').label('Name'),
-          TextColumn.make<DemoRow, string>('category').label('Category'),
-          TextColumn.make<DemoRow, number>('amount')
-            .label('Amount')
-            .summarizers([{ id: 'sum', type: 'sum', accessor: (r) => r.amount }]),
+        const columns = computed<TableColumnDef<DemoRow>[]>(() => [
+          textColumn<DemoRow, string>('name', { label: 'Name' }),
+          textColumn<DemoRow, string>('category', { label: 'Category' }),
+          textColumn<DemoRow, number>('amount', {
+            label: 'Amount',
+            summarizers: [{ id: 'sum', type: 'sum', accessor: (r) => r.amount }],
+          }),
         ])
 
         const list = useResourceTable({
@@ -282,20 +292,27 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<DemoRow>[]>(() => [
-          SelectionColumn.make<DemoRow>()
-            .selectAllLabel(() => m.table_select_all())
-            .selectRowLabel(() => m.table_select_row()),
-          TextColumn.make<DemoRow, string>('name').label(() => m.products_columns_name()),
-          TextColumn.make<DemoRow, number>('amount')
-            .label(() => m.products_columns_price_cents())
-            .numeric()
-            .summarizers([{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }]),
-          ActionsColumn.make<DemoRow>(() => m.products_columns_actions()).actions([
-            Action.make<DemoRow>('view')
-              .label(() => m.actions_view())
-              .handler(() => {}),
-          ]),
+        const columns = computed<TableColumnDef<DemoRow>[]>(() => [
+          selectionColumn<DemoRow>({
+            selectAllLabel: () => m.table_select_all(),
+            selectRowLabel: () => m.table_select_row(),
+          }),
+          textColumn<DemoRow, string>('name', { label: () => m.products_columns_name() }),
+          textColumn<DemoRow, number>('amount', {
+            label: () => m.products_columns_price_cents(),
+            numeric: true,
+            summarizers: [{ id: 'sumAmount', type: 'sum', accessor: (r) => r.amount }],
+          }),
+          actionsColumn<DemoRow>({
+            label: () => m.products_columns_actions(),
+            actions: [
+              defineAction<DemoRow>({
+                key: 'view',
+                label: () => m.actions_view(),
+                handler: () => {},
+              }),
+            ],
+          }),
         ])
 
         const list = useResourceTable({
@@ -375,20 +392,43 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       async () => {},
     )
 
+    const BatchNoteModal = defineComponent({
+      components: { Button, Input },
+      props: {
+        onSubmit: { type: Function as PropType<(payload?: unknown) => void>, required: true },
+      },
+      setup() {
+        const note = ref('')
+        return { note }
+      },
+      template: `
+        <form class="flex flex-col gap-3" @submit.prevent="onSubmit({ note })">
+          <Input v-model="note" />
+          <div class="flex justify-end">
+            <Button type="submit">确认备注</Button>
+          </div>
+        </form>
+      `,
+    })
+
     const Host = defineComponent({
       components: { DataTableRoot },
       setup() {
         const list = useResourceTable<DemoRow>({
           resource: 'demo-scoped-actions',
           columns: [
-            SelectionColumn.make<DemoRow>(),
-            TextColumn.make<DemoRow, string>('name').label('Name'),
-            ActionsColumn.make<DemoRow>().actions([
-              Action.make<DemoRow>('ping')
-                .label('Ping')
-                .requiresConfirmation()
-                .handler(() => {}),
-            ]),
+            selectionColumn<DemoRow>(),
+            textColumn<DemoRow, string>('name', { label: 'Name' }),
+            actionsColumn<DemoRow>({
+              actions: [
+                defineAction<DemoRow>({
+                  key: 'ping',
+                  label: 'Ping',
+                  requiresConfirmation: true,
+                  handler: () => {},
+                }),
+              ],
+            }),
           ],
           fetcher: async () => ({
             items: ALL_ROWS,
@@ -397,14 +437,15 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
         })
 
         const bulkActions: BulkAction[] = [
-          Action.make<readonly string[]>('batchNote')
-            .label('批量备注')
-            .modal({
+          defineAction<readonly string[]>({
+            key: 'batchNote',
+            label: '批量备注',
+            modal: {
               title: (ids) => `为 ${ids.length} 条记录添加备注`,
-              submitLabel: '确认备注',
-              schema: [TextInput.make('note').label('备注').required()],
-            })
-            .handler(bulkModalSpy),
+              component: BatchNoteModal,
+            },
+            handler: (ids, payload) => bulkModalSpy(ids, payload as Record<string, unknown> | undefined),
+          }),
         ]
 
         return { list, bulkActions }
@@ -453,19 +494,22 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
   })
 
   it('evaluates static filter/tab getters lazily on locale switch and keeps above-content panel user-toggleable', async () => {
-    const staticTabs: TableTabInput[] = [
-      TableTab.make('all').label(() => m.products_tabs_all()),
-      TableTab.make('active')
-        .label(() => m.products_status_active())
-        .filter('status', 'active'),
+    const staticTabs: TableTabConfig[] = [
+      tableTab('all', { label: () => m.products_tabs_all() }),
+      tableTab('active', {
+        label: () => m.products_status_active(),
+        filterKey: 'status',
+        value: 'active',
+      }),
     ]
-    const staticFilters: TableFilterInput[] = [
-      SelectFilter.make('status')
-        .label(() => m.products_facets_status())
-        .options([
+    const staticFilters: TableFilterConfig[] = [
+      selectFilter('status', {
+        label: () => m.products_facets_status(),
+        options: [
           { label: () => m.products_status_active(), value: 'active' },
           { label: () => m.products_status_draft(), value: 'draft' },
-        ]),
+        ],
+      }),
     ]
 
     const Host = defineComponent({
@@ -474,7 +518,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
         const list = useResourceTable<DemoRow>({
           resource: 'demo-lazy-filters',
           initialFilters: { status: 'active' },
-          columns: [TextColumn.make<DemoRow, string>('name').label('Name')],
+          columns: [textColumn<DemoRow, string>('name', { label: 'Name' })],
           data: ALL_ROWS,
         })
         return { list, staticTabs, staticFilters }
@@ -522,22 +566,25 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
         const list = useResourceTable<DemoRow>({
           resource: 'demo-ux-views',
           columns: [
-            SelectionColumn.make<DemoRow>(),
-            TextColumn.make<DemoRow, string>('name').label('Name'),
-            TextColumn.make<DemoRow, string>('status').label('Status'),
+            selectionColumn<DemoRow>(),
+            textColumn<DemoRow, string>('name', { label: 'Name' }),
+            textColumn<DemoRow, string>('status', { label: 'Status' }),
           ],
           data: localRows,
           searchFields: ['name'],
         })
-        const filters: TableFilterInput[] = [
-          SelectFilter.make('status')
-            .label('Status')
-            .options([
+        const filters: TableFilterConfig[] = [
+          selectFilter('status', {
+            label: 'Status',
+            options: [
               { label: 'Active', value: 'active' },
               { label: 'Draft', value: 'draft' },
-            ]),
+            ],
+          }),
         ]
-        const bulkActions: BulkAction[] = [Action.make<readonly string[]>('archive').label('Archive').handler(bulkSpy)]
+        const bulkActions: BulkAction[] = [
+          defineAction<readonly string[]>({ key: 'archive', label: 'Archive', handler: bulkSpy }),
+        ]
         const emptyState: TableEmptyStateConfig = {
           heading: 'Business Empty Title',
           description: 'Business Empty Desc',
@@ -619,7 +666,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       setup() {
         const list = useResourceTable<DemoRow>({
           resource: 'orders-initial-filters',
-          columns: [TextColumn.make<DemoRow, string>('name').label('Name')],
+          columns: [textColumn<DemoRow, string>('name', { label: 'Name' })],
           data: emptyRows,
           initialFilters: { status: 'active' },
           syncUrl: false,
@@ -657,12 +704,16 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       setup() {
         const list = useResourceTable<DemoRow>({
           resource: 'saved-views-guard-test',
-          columns: [SelectionColumn.make<DemoRow>(), TextColumn.make<DemoRow, string>('name').label('Name')],
+          columns: [selectionColumn<DemoRow>(), textColumn<DemoRow, string>('name', { label: 'Name' })],
           data: seededRows,
           syncUrl: false,
         })
         const bulkActions: BulkAction[] = [
-          Action.make<readonly string[]>('archive').label('Archive').handler(vi.fn<() => Promise<void>>()),
+          defineAction<readonly string[]>({
+            key: 'archive',
+            label: 'Archive',
+            handler: vi.fn<() => Promise<void>>(),
+          }),
         ]
         return { list, bulkActions }
       },
@@ -724,7 +775,7 @@ describe('DataTableRoot Scoped Context UI & Filament 5 Modes', () => {
       setup() {
         const list = useResourceTable<DemoRow>({
           resource: 'reactive-row-url',
-          columns: [TextColumn.make<DemoRow, string>('name').label('Name')],
+          columns: [textColumn<DemoRow, string>('name', { label: 'Name' })],
           fetcher: async (params) => {
             const q = (params.search ?? '').toLowerCase()
             const filtered = ALL_ROWS.filter((r) => !q || r.name.toLowerCase().includes(q))

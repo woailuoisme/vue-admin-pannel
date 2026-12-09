@@ -1,6 +1,6 @@
-import { inject, nextTick, watch, type Ref } from 'vue'
-import { watchPausable } from '@vueuse/core'
-import { routeLocationKey, routerKey, type LocationQuery, type LocationQueryRaw } from 'vue-router'
+import { nextTick, watch, type Ref } from 'vue'
+import type { LocationQuery, LocationQueryRaw } from 'vue-router'
+import { navigateSafely, tryUseRoute, tryUseRouter } from '@/router/navigation'
 import type { SortingState } from '@tanstack/vue-table'
 import { areFilterMapsEqual, hasFilterOperatorPrefix } from '../filters/filter-state'
 import { compact } from 'es-toolkit/array'
@@ -165,8 +165,8 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
     return
   }
 
-  const route = inject(routeLocationKey, null)
-  const router = inject(routerKey, null)
+  const route = tryUseRoute()
+  const router = tryUseRouter()
   if (!route || !router) {
     return
   }
@@ -187,7 +187,7 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
 
   const defaultSortStr = stringifySort(options.defaultSort)
 
-  const { pause: pauseStateSync, resume: resumeStateSync } = watchPausable(
+  const { pause: pauseStateSync, resume: resumeStateSync } = watch(
     [options.page, options.pageSize, options.search, options.sorting, options.filters],
     () => {
       if (route.path !== initialPath) {
@@ -231,7 +231,7 @@ export function useUrlQuerySync(options: UrlQuerySyncOptions): void {
 
       if (!areQueriesEqual(nextQuery, route.query)) {
         pendingSelfQueries.push(nextQuery)
-        void router.replace({ query: nextQuery }).finally(() => {
+        void navigateSafely(router, { query: nextQuery }, undefined, '', { replace: true }).finally(() => {
           void nextTick(() => {
             const idx = pendingSelfQueries.indexOf(nextQuery)
             if (idx !== -1) {

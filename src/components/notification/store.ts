@@ -1,16 +1,10 @@
 import { computed, shallowRef } from 'vue'
 import { subHours, subMinutes } from 'date-fns'
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from '@/lib/storage'
 import { currentLocale } from '@/locales'
 import { m } from '@/paraglide/messages'
-import { NOTIFICATION_STATUS_META } from './status'
-import { getSafeStorage } from './storage'
-import type {
-  InboxNotification,
-  NotificationAction,
-  NotificationPayload,
-  NotificationProvider,
-  NotificationStatus,
-} from './types'
+import type { InboxNotification, NotificationAction, NotificationPayload } from './types'
+import { isNotificationStatus } from './types'
 
 const STORAGE_KEY = 'vue-admin:notifications:v1'
 const MAX_INBOX_ITEMS = 50
@@ -50,10 +44,6 @@ function resolveSeedLocalization(item: InboxNotification): InboxNotification {
         }
       : {}),
   }
-}
-
-function isNotificationStatus(val: unknown): val is NotificationStatus {
-  return typeof val === 'string' && val in NOTIFICATION_STATUS_META
 }
 
 function sanitizeStoredNotification(raw: unknown): InboxNotification | null {
@@ -137,11 +127,7 @@ function serializeActions(actions?: readonly NotificationAction[]): Notification
 }
 
 function loadInitialNotifications(): InboxNotification[] {
-  const storage = getSafeStorage()
-  if (!storage) {
-    return createSeedNotifications()
-  }
-  const raw = storage.getItem(STORAGE_KEY)
+  const raw = safeStorageGet(STORAGE_KEY)
   if (raw === null) {
     return createSeedNotifications()
   }
@@ -157,49 +143,20 @@ function loadInitialNotifications(): InboxNotification[] {
 }
 
 function persistNotifications(list: readonly InboxNotification[]) {
-  const storage = getSafeStorage()
-  if (!storage) return
   try {
     const serializable = list.map((item) => ({
       ...item,
       actions: serializeActions(item.actions),
     }))
-    storage.setItem(STORAGE_KEY, JSON.stringify(serializable))
+    safeStorageSet(STORAGE_KEY, JSON.stringify(serializable))
   } catch {
-    // 忽略配额或隐私模式写入异常
+    // 忽略序列化异常
   }
 }
 
 const inboxItems = shallowRef<InboxNotification[]>(loadInitialNotifications())
-let activeProvider: NotificationProvider | null = null
-let pollingTimer: ReturnType<typeof setTimeout> | null = null
-let providerEpoch = 0
-let stateRevision = 0
-let activeSyncSeq = 0
-
-function reportProviderError(operation: string, error: unknown) {
-  activeProvider?.onError?.(error, operation)
-}
-
-function runProviderBatchMutation(operation: string, ids: readonly string[], singleFn: (id: string) => Promise<void>) {
-  void (async () => {
-    const results = await Promise.allSettled(ids.map((id) => singleFn(id)))
-    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-    if (failed) {
-      reportProviderError(operation, failed.reason)
-    }
-  })()
-}
-
-function runProviderMutation(operation: string, task: Promise<void> | undefined) {
-  if (!task) return
-  void task.catch((error) => {
-    reportProviderError(operation, error)
-  })
-}
 
 function updateInbox(next: InboxNotification[]) {
-  stateRevision += 1
   inboxItems.value = next.slice(0, MAX_INBOX_ITEMS)
   persistNotifications(inboxItems.value)
 }
@@ -233,7 +190,6 @@ export function markNotificationAsRead(id: string): void {
   })
   if (changed) {
     updateInbox(next)
-    runProviderMutation('markAsRead', activeProvider?.markAsRead?.(id))
   }
 }
 
@@ -241,21 +197,16 @@ export function markManyNotificationsAsRead(ids: readonly string[]): void {
   if (ids.length === 0) return
   const idSet = new Set(ids)
   const now = new Date().toISOString()
-  const updatedIds: string[] = []
+  let changed = false
   const next = inboxItems.value.map((item) => {
     if (idSet.has(item.id) && item.readAt === null) {
-      updatedIds.push(item.id)
+      changed = true
       return { ...item, readAt: now }
     }
     return item
   })
-  if (updatedIds.length > 0) {
+  if (changed) {
     updateInbox(next)
-    if (activeProvider?.markManyAsRead) {
-      runProviderMutation('markManyAsRead', activeProvider.markManyAsRead(updatedIds))
-    } else if (activeProvider?.markAsRead) {
-      runProviderBatchMutation('markAsRead', updatedIds, activeProvider.markAsRead)
-    }
   }
 }
 
@@ -270,7 +221,6 @@ export function markNotificationAsUnread(id: string): void {
   })
   if (changed) {
     updateInbox(next)
-    runProviderMutation('markAsUnread', activeProvider?.markAsUnread?.(id))
   }
 }
 
@@ -286,7 +236,6 @@ export function markAllNotificationsAsRead(): void {
   })
   if (changed) {
     updateInbox(next)
-    runProviderMutation('markAllAsRead', activeProvider?.markAllAsRead?.())
   }
 }
 
@@ -294,111 +243,30 @@ export function removeInboxNotification(id: string): void {
   const next = inboxItems.value.filter((item) => item.id !== id)
   if (next.length !== inboxItems.value.length) {
     updateInbox(next)
-    runProviderMutation('remove', activeProvider?.remove?.(id))
   }
 }
 
 export function removeManyInboxNotifications(ids: readonly string[]): void {
   if (ids.length === 0) return
   const idSet = new Set(ids)
-  const removedIds: string[] = []
-  const next = inboxItems.value.filter((item) => {
-    if (idSet.has(item.id)) {
-      removedIds.push(item.id)
-      return false
-    }
-    return true
-  })
-  if (removedIds.length > 0) {
+  const next = inboxItems.value.filter((item) => !idSet.has(item.id))
+  if (next.length !== inboxItems.value.length) {
     updateInbox(next)
-    if (activeProvider?.removeMany) {
-      runProviderMutation('removeMany', activeProvider.removeMany(removedIds))
-    } else if (activeProvider?.remove) {
-      runProviderBatchMutation('remove', removedIds, activeProvider.remove)
-    }
   }
 }
 
 export function clearInboxNotifications(): void {
   if (inboxItems.value.length === 0) return
   updateInbox([])
-  runProviderMutation('clear', activeProvider?.clear?.())
 }
 
 export function resetInboxNotifications(useSeeds = true): void {
-  stateRevision += 1
-  const storage = getSafeStorage()
   if (useSeeds) {
-    storage?.removeItem(STORAGE_KEY)
+    safeStorageRemove(STORAGE_KEY)
     inboxItems.value = createSeedNotifications()
   } else {
     updateInbox([])
   }
-}
-
-export async function syncNotificationsFromProvider(): Promise<void> {
-  if (!activeProvider) return
-  const token = providerEpoch
-  const revision = stateRevision
-  const syncSeq = ++activeSyncSeq
-  const remote = await activeProvider.fetchList()
-  if (token === providerEpoch && revision === stateRevision && syncSeq === activeSyncSeq) {
-    updateInbox(remote)
-  }
-}
-
-function clearPollingTimer() {
-  if (pollingTimer !== null) {
-    clearTimeout(pollingTimer)
-    pollingTimer = null
-  }
-}
-
-function scheduleNextPoll(epoch: number, delayMs: number) {
-  clearPollingTimer()
-  pollingTimer = setTimeout(() => {
-    pollingTimer = null
-    if (epoch !== providerEpoch || !activeProvider) return
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-      scheduleNextPoll(epoch, delayMs)
-      return
-    }
-    void syncNotificationsFromProvider()
-      .catch((error) => {
-        reportProviderError('fetchList', error)
-      })
-      .finally(() => {
-        if (epoch === providerEpoch && activeProvider) {
-          scheduleNextPoll(epoch, delayMs)
-        }
-      })
-  }, delayMs)
-}
-
-/** 可选挂载远端 NotificationProvider 并启用轮询（默认 null 仅使用本地存储） */
-export function registerNotificationProvider(provider: NotificationProvider | null): void {
-  providerEpoch += 1
-  const currentEpoch = providerEpoch
-  clearPollingTimer()
-  activeProvider = provider
-  if (provider) {
-    const pollingMs = provider.pollingMs && provider.pollingMs > 0 ? provider.pollingMs : null
-    void syncNotificationsFromProvider()
-      .catch((error) => {
-        reportProviderError('fetchList', error)
-      })
-      .finally(() => {
-        if (pollingMs && currentEpoch === providerEpoch && activeProvider === provider) {
-          scheduleNextPoll(currentEpoch, pollingMs)
-        }
-      })
-  }
-}
-
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    clearPollingTimer()
-  })
 }
 
 /** 响应式通知中心组合式：返回只读列表、未读计数及全部状态变更操作 */
@@ -422,6 +290,5 @@ export function useNotificationCenter() {
     remove: removeInboxNotification,
     removeMany: removeManyInboxNotifications,
     clear: clearInboxNotifications,
-    sync: syncNotificationsFromProvider,
   }
 }

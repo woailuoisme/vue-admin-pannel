@@ -1,9 +1,12 @@
+import { createResourceKeys } from '@/lib/query'
 import type { ShowcasePreset } from './types'
 
+const showcaseBaseKeys = createResourceKeys('showcase')
+
 export const showcaseKeys = {
-  all: ['showcase'] as const,
-  order: (preset: ShowcasePreset) => ['showcase', 'order', preset] as const,
-  map: () => ['showcase', 'map'] as const,
-  metrics: () => ['showcase', 'metrics'] as const,
-  topProgressDemo: () => ['showcase', 'top-progress-demo'] as const,
+  ...showcaseBaseKeys,
+  order: (preset: ShowcasePreset) => [...showcaseBaseKeys.all, 'order', preset] as const,
+  map: () => [...showcaseBaseKeys.all, 'map'] as const,
+  metrics: () => [...showcaseBaseKeys.all, 'metrics'] as const,
+  topProgressDemo: () => [...showcaseBaseKeys.all, 'top-progress-demo'] as const,
 } as const

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useDebouncer, useThrottler } from '@tanstack/vue-pacer'
 import { useEventListener } from '@vueuse/core'
 import { Download, Layers, LayoutGrid, RefreshCw, Rows3, Search, Table2, Upload, X } from '@lucide/vue'
@@ -47,11 +47,6 @@ const refreshThrottler = useThrottler(
   },
   { wait: 400 },
 )
-
-onScopeDispose(() => {
-  searchDebouncer.cancel()
-  refreshThrottler.cancel()
-})
 
 watch(
   () => ctx.list.search.value,

@@ -2,7 +2,7 @@
 import { computed, shallowRef, useId } from 'vue'
 import { Search } from '@lucide/vue'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { FilterValue } from '@/lib/api-types'
@@ -10,14 +10,11 @@ import { resolveLabel } from '@/lib/reactive'
 import type { SelectFilterConfig } from '../types'
 import { m } from '@/paraglide/messages'
 
-const { filter, modelValue } = defineProps<{
+const { filter } = defineProps<{
   filter: SelectFilterConfig
-  modelValue: FilterValue
 }>()
 
-const emit = defineEmits<{
-  'update:modelValue': [value: FilterValue]
-}>()
+const modelValue = defineModel<FilterValue>()
 
 const baseId = useId()
 const query = shallowRef('')
@@ -41,50 +38,53 @@ const visibleOptions = computed(() => {
 const isMulti = computed(() => filter.multiple !== false)
 
 const singleValue = computed(() => {
-  if (Array.isArray(modelValue) || modelValue === undefined || modelValue === null) return ''
-  return String(modelValue)
+  if (Array.isArray(modelValue.value) || modelValue.value === undefined || modelValue.value === null) return ''
+  return String(modelValue.value)
 })
 
 function isOptionSelected(optValue: string): boolean {
-  if (Array.isArray(modelValue)) {
-    return modelValue.map(String).includes(optValue)
+  if (Array.isArray(modelValue.value)) {
+    return modelValue.value.map(String).includes(optValue)
   }
-  return modelValue !== undefined && modelValue !== null && String(modelValue) === optValue
+  return modelValue.value !== undefined && modelValue.value !== null && String(modelValue.value) === optValue
 }
 
 function toggleOption(optValue: string) {
-  const arr = Array.isArray(modelValue)
-    ? modelValue.map(String)
-    : modelValue !== undefined && modelValue !== null && modelValue !== ''
-      ? [String(modelValue)]
+  const current = modelValue.value
+  const arr = Array.isArray(current)
+    ? current.map(String)
+    : current !== undefined && current !== null && current !== ''
+      ? [String(current)]
       : []
 
   const next = arr.includes(optValue) ? arr.filter((item) => item !== optValue) : [...arr, optValue]
 
-  emit('update:modelValue', next.length > 0 ? next : undefined)
+  modelValue.value = next.length > 0 ? next : undefined
 }
 
 function handleSingleUpdate(nextVal: unknown) {
   if (typeof nextVal !== 'string' || !nextVal) {
-    emit('update:modelValue', undefined)
+    modelValue.value = undefined
     return
   }
-  emit('update:modelValue', nextVal)
+  modelValue.value = nextVal
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
-    <span class="text-xs font-medium text-muted-foreground">{{ filterLabel }}</span>
+  <FieldSet class="gap-2">
+    <FieldLegend variant="label" class="mb-0 text-xs font-medium text-muted-foreground">
+      {{ filterLabel }}
+    </FieldLegend>
 
     <InputGroup v-if="filter.searchable" class="h-8">
       <InputGroupAddon>
         <Search />
       </InputGroupAddon>
-      <InputGroupInput v-model="query" :placeholder="m.table_search_filter_options()" class="h-8 text-xs" />
+      <InputGroupInput v-model="query" :placeholder="m.table_search_filter_options()" class="text-xs" />
     </InputGroup>
 
-    <div v-if="isMulti" class="flex flex-col gap-1">
+    <FieldGroup v-if="isMulti" class="gap-1">
       <Field
         v-for="opt in visibleOptions"
         :key="opt.value"
@@ -104,7 +104,7 @@ function handleSingleUpdate(nextVal: unknown) {
       <span v-if="visibleOptions.length === 0" class="px-1.5 py-1 text-xs text-muted-foreground">
         {{ m.table_no_filter_options() }}
       </span>
-    </div>
+    </FieldGroup>
 
     <RadioGroup
       v-else
@@ -118,7 +118,7 @@ function handleSingleUpdate(nextVal: unknown) {
         :key="opt.value"
         orientation="horizontal"
         class="gap-2 rounded-md px-1.5 py-1 hover:bg-muted"
-        @click="singleValue === opt.value && (emit('update:modelValue', undefined), $event.preventDefault())"
+        @click="singleValue === opt.value && ((modelValue = undefined), $event.preventDefault())"
       >
         <RadioGroupItem :id="`${baseId}-rad-${opt.value}`" :value="opt.value" />
         <FieldLabel :for="`${baseId}-rad-${opt.value}`" class="flex-1 cursor-pointer truncate text-sm font-normal">
@@ -130,5 +130,5 @@ function handleSingleUpdate(nextVal: unknown) {
         {{ m.table_no_filter_options() }}
       </span>
     </RadioGroup>
-  </div>
+  </FieldSet>
 </template>

@@ -1,59 +1,66 @@
-<script setup lang="ts" generic="TValues extends FormValues = FormValues">
-import { computed, useTemplateRef } from 'vue'
-import type { ComponentExposed } from 'vue-component-type-helpers'
-import { AdaptiveOverlay, type OverlayOptions, type ResolvedOverlayOptions } from '@/components/overlay'
+<script setup lang="ts">
+import { computed, shallowRef } from 'vue'
+import { AdaptiveOverlay, type OverlayOptions } from '@/components/overlay'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import type { z } from 'zod'
-import { hasWizardNode } from './schema-utils'
-import SchemaForm from './SchemaForm.vue'
-import type { FormOperation, FormSchemaInput, FormValues } from './types'
+import { provideFormOverlayHost, type FormOverlayController } from './overlay-context'
+import type { FormOperation } from './types'
 import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
 
 const {
-  formKey,
   title,
-  description,
-  badge,
-  options,
+  description = undefined,
+  badge = undefined,
+  options = undefined,
+  submitLabel = undefined,
+  cancelLabel = undefined,
   operation = 'create',
-  schema,
-  validationSchema,
-  defaultValues,
-  submitLabel,
-  busy = false,
-  onSubmit,
+  formKey = 'default',
+  hideFooter = false,
 } = defineProps<{
-  formKey?: string | number
   title: string
   description?: string
   badge?: string
-  options?: OverlayOptions | ResolvedOverlayOptions
-  operation?: FormOperation
-  schema: readonly FormSchemaInput<TValues>[]
-  validationSchema?: z.ZodType<unknown>
-  defaultValues?: TValues
+  options?: OverlayOptions | null
   submitLabel?: string
-  busy?: boolean
-  onSubmit: (values: TValues) => Promise<void> | void
+  cancelLabel?: string
+  operation?: FormOperation
+  formKey?: string | number
+  hideFooter?: boolean
 }>()
 
-type SchemaFormExposed = ComponentExposed<typeof SchemaForm<TValues>>
-const formRef = useTemplateRef<SchemaFormExposed>('schemaFormRef')
+const emit = defineEmits<{
+  close: []
+}>()
 
-defineExpose({
-  submit: () => formRef.value?.submit(),
-  reset: (next?: TValues) => formRef.value?.reset(next),
-  setFieldValue: (name: string, val: unknown) => formRef.value?.setFieldValue(name, val),
-  values: computed(() => formRef.value?.values),
+const controller = shallowRef<FormOverlayController | null>(null)
+
+provideFormOverlayHost((next) => {
+  controller.value = next
 })
 
-const hasWizard = computed(() => hasWizardNode(schema))
-const isSubmitting = computed(() => Boolean(formRef.value?.isSubmitting))
-const hasActiveUploads = computed(() => Boolean(formRef.value?.hasActiveUploads))
-const isBusy = computed(() => Boolean(formRef.value?.isSubmitting || hasActiveUploads.value || busy))
+const isSubmitting = computed(() => controller.value?.isSubmitting.value ?? false)
+const isDirty = computed(() => controller.value?.isDirty.value ?? false)
+const hasActiveUploads = computed(() => controller.value?.hasActiveUploads.value ?? false)
+const hasWizard = computed(() => controller.value?.hasWizard.value ?? false)
+const isViewOnly = computed(() => operation === 'view')
+
+const resolvedSubmitLabel = computed(() => submitLabel || m.actions_save())
+const resolvedCancelLabel = computed(
+  () => cancelLabel || (isViewOnly.value ? m.nav_command_hint_close() : m.actions_cancel()),
+)
+
+async function handleSubmit() {
+  if (!controller.value) return
+  await controller.value.submit()
+}
+
+function handleOverlayClose() {
+  controller.value?.reset()
+  emit('close')
+}
 </script>
 
 <template>
@@ -63,29 +70,39 @@ const isBusy = computed(() => Boolean(formRef.value?.isSubmitting || hasActiveUp
     :description="description"
     :badge="badge"
     :options="options"
-    :dirty="Boolean(formRef?.isDirty)"
-    :busy="isBusy"
+    :dirty="isDirty"
+    :busy="isSubmitting"
+    @close="handleOverlayClose"
   >
-    <SchemaForm
-      v-if="open"
-      :key="formKey"
-      ref="schemaFormRef"
-      :operation="operation"
-      :schema="schema"
-      :default-values="defaultValues"
-      :validation-schema="validationSchema"
-      :on-submit="onSubmit"
-      hide-submit-footer
-    />
+    <template #default="{ requestClose, isFullscreen, isDrawer }">
+      <div v-if="open" :key="formKey">
+        <slot
+          :request-close="requestClose"
+          :is-fullscreen="isFullscreen"
+          :is-drawer="isDrawer"
+          :is-submitting="isSubmitting"
+          :is-dirty="isDirty"
+          :submit="handleSubmit"
+        />
+      </div>
+    </template>
 
-    <template v-if="!hasWizard" #footer="{ requestClose }">
-      <Button type="button" variant="outline" :disabled="isSubmitting" @click="requestClose">
-        {{ m.actions_cancel() }}
-      </Button>
-      <Button type="button" :disabled="isBusy" @click="formRef?.submit()">
-        <Spinner v-if="isSubmitting" data-icon="inline-start" />
-        {{ submitLabel || m.actions_save() }}
-      </Button>
+    <template v-if="!hideFooter && !hasWizard" #footer="{ requestClose }">
+      <slot
+        name="footer"
+        :request-close="requestClose"
+        :is-submitting="isSubmitting"
+        :has-active-uploads="hasActiveUploads"
+        :submit="handleSubmit"
+      >
+        <Button type="button" variant="outline" :disabled="isSubmitting" @click="requestClose">
+          {{ resolvedCancelLabel }}
+        </Button>
+        <Button v-if="!isViewOnly" type="button" :disabled="isSubmitting || hasActiveUploads" @click="handleSubmit">
+          <Spinner v-if="isSubmitting" data-icon="inline-start" />
+          {{ resolvedSubmitLabel }}
+        </Button>
+      </slot>
     </template>
   </AdaptiveOverlay>
 </template>

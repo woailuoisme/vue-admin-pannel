@@ -12,7 +12,7 @@ export function onMockDatabaseReset(hook: () => void): void {
 export const userRecordSchema = z.object({
   id: z.string(),
   name: z.string(),
-  email: z.string().email(),
+  email: z.email(),
   password: z.string(),
   role: z.enum(['admin', 'viewer']),
   status: z.enum(['active', 'banned']),

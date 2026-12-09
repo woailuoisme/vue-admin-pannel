@@ -16,7 +16,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { StepTimeline, type StepTimelineItem, type StepTimelineStatus } from '@/components/stepper'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { extractErrorMessage } from '@/lib/api-error'
+import { extractErrorMessage, isAbortError } from '@/lib/api-error'
 import { cn } from 'cn'
 import { useDataTableContext } from '../context'
 import { downloadServerImportFailures, downloadServerImportTemplate } from './api'
@@ -61,17 +61,13 @@ const wizard = useTableImportWizard({
   onTableRefresh: () => ctx.list.refetch(),
 })
 
-watch(
-  open,
-  (isOpen) => {
-    if (!isOpen) {
-      abortInFlightDownload()
-    }
-    wizard.reset()
-    dragActive.value = false
-  },
-  { immediate: true },
-)
+watch(open, (isOpen) => {
+  if (!isOpen) {
+    abortInFlightDownload()
+  }
+  wizard.reset()
+  dragActive.value = false
+})
 
 const currentStepNumber = computed(() => Math.max(1, STEP_ORDER.indexOf(wizard.step.value) + 1))
 const wizardSteps = computed<StepTimelineItem[]>(() =>
@@ -170,7 +166,7 @@ async function runDownloadTask(
   try {
     await task(signal)
   } catch (error) {
-    if (signal.aborted || (error as { name?: unknown })?.name === 'AbortError') return
+    if (signal.aborted || isAbortError(error)) return
     notify.error(extractErrorMessage(error, fallbackError()))
   } finally {
     if (downloadAbortController === controller) {
@@ -247,8 +243,12 @@ function getSampleValue(fieldKey: string): string {
 
       <div v-if="wizard.step.value === 'upload'" class="flex flex-col gap-4">
         <div
-          class="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed bg-muted/30 px-6 py-8 text-center transition-colors"
-          :class="cn(dragActive && 'border-primary bg-primary/5')"
+          :class="
+            cn(
+              'flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed bg-muted/30 px-6 py-8 text-center transition-colors',
+              dragActive && 'border-primary bg-primary/5',
+            )
+          "
           @dragover.prevent="dragActive = true"
           @dragleave.prevent="dragActive = false"
           @drop.prevent="handleDrop"
@@ -508,10 +508,7 @@ function getSampleValue(fieldKey: string): string {
           <Card>
             <CardContent class="flex flex-col gap-1 py-3">
               <span class="text-xs text-muted-foreground">{{ m.table_import_result_failed() }}</span>
-              <span
-                class="text-xl font-semibold tabular-nums"
-                :class="cn(progressData.failed > 0 && 'text-destructive')"
-              >
+              <span :class="cn('text-xl font-semibold tabular-nums', progressData.failed > 0 && 'text-destructive')">
                 {{ progressData.failed }}
               </span>
             </CardContent>

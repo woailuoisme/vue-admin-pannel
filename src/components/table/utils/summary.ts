@@ -76,8 +76,6 @@ export function computeSummaryValue<TData extends object>(
 }
 
 export function resolveColumnLabel(col: { id: string; columnDef: { header?: unknown; meta?: unknown } }): string {
-  const metaLabel = (col.columnDef.meta as { label?: string } | undefined)?.label
-  if (metaLabel) return metaLabel
   const header = col.columnDef.header
   if (typeof header === 'function') {
     const resolved = (header as () => unknown)()

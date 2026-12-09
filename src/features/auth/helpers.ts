@@ -1,5 +1,6 @@
 import type { LocationQueryRaw, RouteLocationNormalizedLoaded } from 'vue-router'
 import { isApiError } from '@/lib/api-error'
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from '@/lib/storage'
 
 const REMEMBERED_EMAIL_KEY = 'vue-admin:remembered-email'
 
@@ -9,36 +10,33 @@ export const DEMO_ACCOUNTS = {
 } as const
 
 export function readRememberedEmail(): string | null {
-  if (typeof localStorage === 'undefined') return null
-  const value = localStorage.getItem(REMEMBERED_EMAIL_KEY)?.trim()
+  const value = safeStorageGet(REMEMBERED_EMAIL_KEY)?.trim()
   return value || null
 }
 
 export function saveRememberedEmail(email: string): void {
-  if (typeof localStorage === 'undefined') return
   const normalized = email.trim()
   if (normalized) {
-    localStorage.setItem(REMEMBERED_EMAIL_KEY, normalized)
+    safeStorageSet(REMEMBERED_EMAIL_KEY, normalized)
   }
 }
 
 export function clearRememberedEmail(): void {
-  if (typeof localStorage === 'undefined') return
-  localStorage.removeItem(REMEMBERED_EMAIL_KEY)
+  safeStorageRemove(REMEMBERED_EMAIL_KEY)
 }
 
-export function resolveQueryEmail(route: Pick<RouteLocationNormalizedLoaded, 'query'>): string | null {
-  if (typeof route.query.email !== 'string') return null
+export function resolveQueryEmail(route: Pick<RouteLocationNormalizedLoaded, 'query'> | null): string | null {
+  if (!route || typeof route.query.email !== 'string') return null
   const trimmed = route.query.email.trim()
   return trimmed || null
 }
 
 export function buildRedirectQuery(
-  route: Pick<RouteLocationNormalizedLoaded, 'query'>,
+  route: Pick<RouteLocationNormalizedLoaded, 'query'> | null,
   extra?: Record<string, string | undefined>,
 ): LocationQueryRaw | undefined {
   const query: LocationQueryRaw = {}
-  if (typeof route.query.redirect === 'string' && route.query.redirect) {
+  if (route && typeof route.query.redirect === 'string' && route.query.redirect) {
     query.redirect = route.query.redirect
   }
   if (extra) {

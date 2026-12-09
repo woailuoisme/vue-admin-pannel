@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
+import { navigateSafely, tryUseRoute, tryUseRouter } from '@/router/navigation'
 import { notify } from '@/components/notification'
 import { Button } from '@/components/ui/button'
+import { resolveSafeRedirect } from '@/lib/url'
 import { m } from '@/paraglide/messages'
-import { resolveSafeRedirect } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
 import AuthCardShell from './components/AuthCardShell.vue'
 import DemoAccountButtons from './components/DemoAccountButtons.vue'
@@ -22,8 +23,8 @@ import {
 import { useEmailOtpFlow } from './useEmailOtpFlow'
 
 const authStore = useAuthStore()
-const router = useRouter()
-const route = useRoute()
+const router = tryUseRouter()
+const route = tryUseRoute()
 
 const rememberedEmail = readRememberedEmail()
 
@@ -70,7 +71,11 @@ async function handleVerifyAndSignIn(otp: string) {
     clearRememberedEmail()
   }
   notify.success(m.auth_welcome_back({ name: user.name }))
-  await router.replace(resolveSafeRedirect(route.query.redirect, '/'))
+  if (router) {
+    await navigateSafely(router, resolveSafeRedirect(route?.query.redirect, '/'), notify.error, m.auth_login_failed(), {
+      replace: true,
+    })
+  }
 }
 
 function handleChangeEmail() {

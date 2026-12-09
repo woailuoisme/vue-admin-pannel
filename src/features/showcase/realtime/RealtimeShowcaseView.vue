@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import { z } from 'zod'
 import { BellRing, Plug, Power, Radio, RefreshCw, Send, Trash2, Unplug } from '@lucide/vue'
-import { PageHeader } from '@/components/layout'
+import { AppForm, FormField, useAppForm } from '@/components/form'
+import { PageHeader, REALTIME_CONNECTION_STATE_META } from '@/components/layout'
 import { StatusDot, type StatusDotTone } from '@/components/display'
 import { EmptyState, ErrorAlert } from '@/components/feedback'
 import { notify } from '@/components/notification'
@@ -12,27 +14,15 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { useCentrifuge, useChannelSubscription } from '@/composables/useCentrifuge'
+import { useChannelSubscription, useRealtime } from '@/composables/useRealtime'
 import { extractErrorMessage } from '@/lib/api-error'
 import { formatUtcDateTime } from '@/lib/date'
+import { zMsg } from '@/lib/validation'
 import { useAuthStore } from '@/stores/auth'
 import { m } from '@/paraglide/messages'
-import type { RealtimeConnectionState, RealtimeSubscriptionState } from '@/types/realtime'
+import type { RealtimeSubscriptionState } from '@/types/realtime'
 import { currentLocale } from '@/locales'
-
-const REALTIME_STATE_LABELS: Record<RealtimeConnectionState, () => string> = {
-  connected: () => m.realtime_status_connected(),
-  connecting: () => m.realtime_status_connecting(),
-  disconnected: () => m.realtime_status_disconnected(),
-  idle: () => m.realtime_status_idle(),
-}
-
-const CONNECTION_TONES: Record<RealtimeConnectionState, StatusDotTone> = {
-  connected: 'success',
-  connecting: 'warning',
-  disconnected: 'danger',
-  idle: 'neutral',
-}
+import { publishViaDevProxy } from './dev-publish'
 
 const SUBSCRIPTION_TONES: Record<RealtimeSubscriptionState, StatusDotTone> = {
   subscribed: 'success',
@@ -57,13 +47,12 @@ const {
   reconnect,
   setEndpointOverride,
   clearMessages,
-  publishDevMessage,
-} = useCentrifuge()
+} = useRealtime()
 
 const endpointInput = shallowRef(endpoint.value ?? '/connection/websocket')
 const activeChannel = shallowRef('playground:lobby')
 const customChannelInput = shallowRef('playground:lobby')
-const publishChannel = shallowRef('playground:lobby')
+
 function buildDefaultPayloadText() {
   return JSON.stringify(
     {
@@ -78,14 +67,49 @@ function buildDefaultPayloadText() {
   )
 }
 
-const payloadText = shallowRef(buildDefaultPayloadText())
-const payloadDirty = shallowRef(false)
 const isPublishing = shallowRef(false)
-const publishDisabled = computed(() => isPublishing.value || !isDevMode)
+const publishDisabled = computed(() => publishForm.isSubmitting.value || !isDevMode)
+const presetDisabled = computed(() => isPublishing.value || !isDevMode)
+
+const publishSchema = z.object({
+  channel: z
+    .string()
+    .trim()
+    .min(
+      1,
+      zMsg(() => m.realtime_target_channel()),
+    ),
+  payloadText: z.string().refine(
+    (val) => {
+      try {
+        JSON.parse(val)
+        return true
+      } catch {
+        return false
+      }
+    },
+    zMsg(() => m.realtime_invalid_json()),
+  ),
+})
+
+type PublishFormValues = z.infer<typeof publishSchema>
+
+const publishForm = useAppForm<PublishFormValues>({
+  defaultValues: {
+    channel: 'playground:lobby',
+    payloadText: buildDefaultPayloadText(),
+  },
+  schema: publishSchema,
+  validateOn: 'submit',
+  onSubmit: async (values) => {
+    const parsed = JSON.parse(values.payloadText) as unknown
+    await sendBroadcast(values.channel, parsed, false)
+  },
+})
 
 watch(currentLocale, () => {
-  if (!payloadDirty.value) {
-    payloadText.value = buildDefaultPayloadText()
+  if (!publishForm.isDirty.value) {
+    publishForm.setFieldValue('payloadText', buildDefaultPayloadText())
   }
 })
 
@@ -106,7 +130,7 @@ const quickChannels = computed(() => [
 const lastConnectedLabel = computed(() =>
   lastConnectedAt.value ? formatUtcDateTime(lastConnectedAt.value, currentLocale.value) : '-',
 )
-const connectionTone = computed(() => CONNECTION_TONES[state.value])
+const connectionMeta = computed(() => REALTIME_CONNECTION_STATE_META[state.value])
 const subscriptionTone = computed(() => SUBSCRIPTION_TONES[subscriptionState.value])
 
 function applyEndpointAndConnect() {
@@ -119,7 +143,7 @@ function applySubscriptionChannel(nextChannel?: string) {
   if (!target) return
   customChannelInput.value = target
   activeChannel.value = target
-  publishChannel.value = target
+  publishForm.setFieldValue('channel', target)
 }
 
 function handleQuickChannelChange(value: unknown) {
@@ -128,38 +152,26 @@ function handleQuickChannelChange(value: unknown) {
   }
 }
 
-async function sendBroadcast(targetChannel: string, rawPayload: unknown) {
-  isPublishing.value = true
+async function sendBroadcast(targetChannel: string, rawPayload: unknown, trackPresetBusy = true) {
+  if (trackPresetBusy) isPublishing.value = true
   try {
-    await publishDevMessage(targetChannel, rawPayload)
+    await publishViaDevProxy(targetChannel, rawPayload)
     notify.success(m.realtime_publish_success({ channel: targetChannel }))
   } catch (err) {
     const message = extractErrorMessage(err, String(err))
     notify.error(m.realtime_publish_failed({ message }))
   } finally {
-    isPublishing.value = false
+    if (trackPresetBusy) isPublishing.value = false
   }
 }
 
 async function handlePublishSubmit() {
-  const channel = publishChannel.value.trim()
-  if (!channel) {
-    notify.warning(m.realtime_target_channel())
-    return
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(payloadText.value)
-  } catch {
-    notify.error(m.realtime_invalid_json())
-    return
-  }
-  await sendBroadcast(channel, parsed)
+  await publishForm.handleSubmit()
 }
 
 function triggerNotificationPreset() {
   const target = `notifications#${authStore.user?.id ?? 'usr_01'}`
-  publishChannel.value = target
+  publishForm.setFieldValue('channel', target)
   void sendBroadcast(target, {
     type: 'notification.created',
     title: m.realtime_preset_notify_title(),
@@ -171,7 +183,7 @@ function triggerNotificationPreset() {
 }
 
 function triggerOrderInvalidatePreset() {
-  publishChannel.value = 'admin:events'
+  publishForm.setFieldValue('channel', 'admin:events')
   void sendBroadcast('admin:events', {
     type: 'resource.invalidated',
     resource: 'orders',
@@ -187,8 +199,8 @@ function triggerOrderInvalidatePreset() {
       <template #actions>
         <div class="flex flex-wrap items-center gap-2">
           <Badge variant="outline" class="gap-1.5">
-            <StatusDot :tone="connectionTone" />
-            <span>{{ REALTIME_STATE_LABELS[state]() }}</span>
+            <StatusDot :tone="connectionMeta.tone" />
+            <span>{{ connectionMeta.label() }}</span>
           </Badge>
           <Button v-if="!isConnected" type="button" size="sm" :disabled="isConnecting" @click="applyEndpointAndConnect">
             <Plug data-icon="inline-start" />
@@ -287,34 +299,36 @@ function triggerOrderInvalidatePreset() {
           <CardDescription>{{ m.realtime_publish_card_desc() }}</CardDescription>
         </CardHeader>
         <CardContent class="flex flex-col gap-4">
-          <FieldGroup>
-            <Field>
-              <FieldLabel for="publish-channel">{{ m.realtime_target_channel() }}</FieldLabel>
-              <Input id="publish-channel" v-model="publishChannel" />
-            </Field>
+          <AppForm :context="publishForm" hide-submit-footer>
+            <FormField id="publish-channel" name="channel" :label="m.realtime_target_channel()">
+              <template #default="{ ariaBind, value, setValue }">
+                <Input v-bind="ariaBind" :model-value="String(value ?? '')" @update:model-value="setValue" />
+              </template>
+            </FormField>
 
-            <Field>
-              <FieldLabel for="publish-payload">{{ m.realtime_json_payload() }}</FieldLabel>
-              <Textarea
-                id="publish-payload"
-                v-model="payloadText"
-                rows="6"
-                class="font-mono text-xs"
-                @update:model-value="payloadDirty = true"
-              />
-            </Field>
-          </FieldGroup>
+            <FormField id="publish-payload" name="payloadText" :label="m.realtime_json_payload()">
+              <template #default="{ ariaBind, value, setValue }">
+                <Textarea
+                  v-bind="ariaBind"
+                  rows="6"
+                  class="font-mono text-xs"
+                  :model-value="String(value ?? '')"
+                  @update:model-value="setValue"
+                />
+              </template>
+            </FormField>
+          </AppForm>
 
           <div class="flex flex-wrap items-center gap-2">
             <Button type="button" :disabled="publishDisabled" @click="handlePublishSubmit">
               <Send data-icon="inline-start" />
               {{ m.realtime_publish_btn() }}
             </Button>
-            <Button type="button" variant="outline" :disabled="publishDisabled" @click="triggerNotificationPreset">
+            <Button type="button" variant="outline" :disabled="presetDisabled" @click="triggerNotificationPreset">
               <BellRing data-icon="inline-start" />
               {{ m.realtime_preset_notify_btn() }}
             </Button>
-            <Button type="button" variant="outline" :disabled="publishDisabled" @click="triggerOrderInvalidatePreset">
+            <Button type="button" variant="outline" :disabled="presetDisabled" @click="triggerOrderInvalidatePreset">
               <RefreshCw data-icon="inline-start" />
               {{ m.realtime_preset_invalidate_btn() }}
             </Button>

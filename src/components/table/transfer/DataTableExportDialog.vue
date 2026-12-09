@@ -19,7 +19,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { extractErrorMessage } from '@/lib/api-error'
+import { extractErrorMessage, isAbortError } from '@/lib/api-error'
 import { useDataTableContext } from '../context'
 import { exportServerTable } from './api'
 import { deriveServerExportColumns } from './columns'
@@ -162,7 +162,7 @@ async function handleExport(requestClose: () => void) {
     notify.success(m.table_export_success())
     requestClose()
   } catch (error) {
-    if (signal.aborted || (error as { name?: unknown })?.name === 'AbortError') return
+    if (signal.aborted || isAbortError(error)) return
     errorMessage.value = extractErrorMessage(error, m.table_export_failed())
   } finally {
     abortController = null

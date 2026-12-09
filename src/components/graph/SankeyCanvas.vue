@@ -38,12 +38,10 @@ const { chartData, nodeIndex, labelOf, nodeColor, linkColor, linkValue, createTo
   getLinkValueKey: () => linkValueKey,
 })
 
-const events = computed(() =>
-  createNodeClickEvents(
-    Sankey.selectors.node,
-    () => nodeIndex.value,
-    (node) => emit('nodeClick', node),
-  ),
+const events = createNodeClickEvents(
+  Sankey.selectors.node,
+  () => nodeIndex.value,
+  (node) => emit('nodeClick', node),
 )
 
 const tooltipTriggers = createTooltip(Sankey.selectors.node)

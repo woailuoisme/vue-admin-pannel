@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { Grid, TextInput, type FormSchemaInput } from '@/components/form'
 import {
   createEmailSchema,
   createPasswordPairShape,
@@ -9,39 +8,10 @@ import {
 } from '@/lib/validation'
 import { m } from '@/paraglide/messages'
 
-export type ProfileFormValues = {
-  name: string
-  email: string
-}
-
-export type PasswordFormValues = {
-  currentPassword: string
-  newPassword: string
-  confirmPassword: string
-}
-
 export const profileValidationSchema = z.object({
   name: createUserNameSchema(2, () => m.profile_name_min_error()),
   email: createEmailSchema(() => m.profile_email_invalid_error()),
 })
-
-export function createProfileFormNodes(): FormSchemaInput<ProfileFormValues>[] {
-  return [
-    Grid.make<ProfileFormValues>({ default: 1, md: 2 }).schema([
-      TextInput.make<ProfileFormValues>('name')
-        .label(() => m.profile_name_label())
-        .placeholder(() => m.profile_name_placeholder())
-        .required()
-        .autocomplete('name'),
-      TextInput.make<ProfileFormValues>('email')
-        .email()
-        .label(() => m.profile_email_label())
-        .placeholder(() => m.profile_email_placeholder())
-        .required()
-        .autocomplete('email'),
-    ]),
-  ]
-}
 
 export const passwordValidationSchema = withPasswordMatchRefine(
   z.object({
@@ -53,28 +23,5 @@ export const passwordValidationSchema = withPasswordMatchRefine(
   }),
 )
 
-export function createPasswordFormNodes(): FormSchemaInput<PasswordFormValues>[] {
-  return [
-    Grid.make<PasswordFormValues>({ default: 1, md: 2 }).schema([
-      TextInput.make<PasswordFormValues>('currentPassword')
-        .password()
-        .label(() => m.profile_current_password_label())
-        .placeholder(() => m.profile_current_password_placeholder())
-        .required()
-        .autocomplete('current-password')
-        .columnSpan('full'),
-      TextInput.make<PasswordFormValues>('newPassword')
-        .password()
-        .label(() => m.profile_new_password_label())
-        .placeholder(() => m.profile_new_password_placeholder())
-        .required()
-        .autocomplete('new-password'),
-      TextInput.make<PasswordFormValues>('confirmPassword')
-        .password()
-        .label(() => m.profile_confirm_password_label())
-        .placeholder(() => m.profile_confirm_password_placeholder())
-        .required()
-        .autocomplete('new-password'),
-    ]),
-  ]
-}
+export type ProfileFormValues = z.infer<typeof profileValidationSchema>
+export type PasswordFormValues = z.infer<typeof passwordValidationSchema>

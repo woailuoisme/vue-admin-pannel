@@ -1,6 +1,6 @@
-import { computed, inject } from 'vue'
-import { routerKey } from 'vue-router'
+import { computed } from 'vue'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
+import { tryUseRouter } from '@/router/navigation'
 import { useDataTableContext } from '../context'
 import { handleTableRowActivation } from '../utils/row-click'
 
@@ -9,7 +9,7 @@ import { handleTableRowActivation } from '../utils/row-click'
  */
 export function useTableViewState() {
   const ctx = useDataTableContext()
-  const router = inject(routerKey, null)
+  const router = tryUseRouter()
 
   const loading = computed(() => ctx.list.query.isPending.value)
   const showLoadingSkeleton = useDelayedLoading(loading, { delayMs: 150, minDurationMs: 250 })

@@ -20,7 +20,6 @@ export interface BulkProgressState {
 }
 
 export interface UseBulkActionsOptions {
-  resource?: string
   invalidate?: () => Promise<void>
   concurrency?: number
   onCompleted?: (summary: BulkExecutionSummary) => void

@@ -1,6 +1,6 @@
-import { computed, onScopeDispose, readonly, shallowReadonly, shallowRef, unref, type MaybeRef } from 'vue'
+import { computed, shallowReadonly, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   type ColumnOrderState,
   type ColumnPinningState,
@@ -14,21 +14,20 @@ import {
 } from '@tanstack/vue-table'
 import { isFilterAndGroup, type FilterValue, type ListQueryParams, type PaginatedResponse } from '@/lib/api-types'
 import type { DeepKeyOf } from '@/lib/path'
-import { resolveColumns } from '../columns/base-column'
 import { useAppTable } from '../features'
 import { areFilterMapsEqual, cloneFilterMap, hasNonEmptyFilterValue, normalizeFilterMap } from '../filters/filter-state'
-import type { TableColumnInput, TableColumnMeta, TableDensity, TableSavedView, TableViewMode } from '../types'
+import type { TableColumnDef, TableColumnMeta, TableDensity, TableSavedView, TableViewMode } from '../types'
 import { executeClientQuery } from '../utils/client-engine'
 import { useTablePreferences } from './useTablePreferences'
 import { useUrlQuerySync } from './useUrlQuerySync'
 
 export interface UseResourceTableOptions<TData extends object> {
   resource: string
-  columns: MaybeRef<readonly TableColumnInput<TData>[]>
+  columns: MaybeRefOrGetter<readonly TableColumnDef<TData>[]>
   /** Server-side data fetcher (API mode). Omit when supplying local `data`. */
   fetcher?: (params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<TData>>
   /** Client-side static/reactive dataset (Filament "Custom data" mode). */
-  data?: MaybeRef<readonly TData[]>
+  data?: MaybeRefOrGetter<readonly TData[]>
   /** Searchable object keys used in local `data` mode. */
   searchFields?: readonly DeepKeyOf<TData>[]
   buildListQueryKey?: (params: ListQueryParams) => readonly unknown[]
@@ -77,7 +76,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     filters,
   })
 
-  const resolvedColumns = computed(() => resolveColumns(unref(options.columns)))
+  const resolvedColumns = computed(() => [...toValue(options.columns)])
 
   const defaultColumnVisibility = computed<ColumnVisibilityState>(() => {
     const vis: ColumnVisibilityState = {}
@@ -123,6 +122,15 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
   const buildListQueryKey =
     options.buildListQueryKey ?? ((params: ListQueryParams) => [options.resource, 'list', params] as const)
 
+  function createListQueryOptions(params: ListQueryParams, staleTime?: number) {
+    return queryOptions({
+      queryKey: buildListQueryKey(params),
+      queryFn: ({ signal }) => options.fetcher!(params, signal),
+      placeholderData: keepPreviousData,
+      ...(staleTime !== undefined ? { staleTime } : {}),
+    })
+  }
+
   const serverQuery = isServerMode
     ? useQuery({
         queryKey: computed(() => buildListQueryKey(queryParams.value)),
@@ -132,7 +140,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     : null
 
   const clientResult = computed<PaginatedResponse<TData>>(() => {
-    const source = unref(options.data) ?? []
+    const source = toValue(options.data) ?? []
     return executeClientQuery(source, {
       page: page.value,
       pageSize: pageSize.value,
@@ -173,9 +181,6 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     },
     { wait: 180 },
   )
-  onScopeDispose(() => {
-    commitColumnSizingDebouncer.cancel()
-  })
 
   const effectiveColumnSizing = computed(() => liveColumnSizing.value ?? prefs.columnSizing.value)
 
@@ -373,11 +378,7 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
       ...queryParams.value,
       page: targetPage,
     }
-    void queryClient.prefetchQuery({
-      queryKey: buildListQueryKey(targetParams),
-      queryFn: ({ signal }) => options.fetcher!(targetParams, signal),
-      staleTime: 15_000,
-    })
+    void queryClient.query(createListQueryOptions(targetParams, 15_000)).catch(() => {})
   }
 
   return {
@@ -388,14 +389,14 @@ export function useResourceTable<TData extends object>(options: UseResourceTable
     items,
     total,
     totalPages,
-    page: readonly(page),
-    pageSize: readonly(pageSize),
-    search: readonly(search),
-    sorting: readonly(sorting),
+    page: shallowReadonly(page),
+    pageSize: shallowReadonly(pageSize),
+    search: shallowReadonly(search),
+    sorting: shallowReadonly(sorting),
     filters: shallowReadonly(filters),
     hasUserFilters,
-    rowSelection: readonly(rowSelection),
-    expanded: readonly(expanded),
+    rowSelection: shallowReadonly(rowSelection),
+    expanded: shallowReadonly(expanded),
     selectedIds,
     columnVisibility: prefs.columnVisibility,
     columnOrder: prefs.columnOrder,

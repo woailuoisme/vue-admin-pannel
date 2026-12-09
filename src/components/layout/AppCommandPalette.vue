@@ -2,11 +2,11 @@
 import { computed, watch, type Component } from 'vue'
 import { useMagicKeys } from '@vueuse/core'
 import { Languages, Moon, Palette, Search, Sun } from '@lucide/vue'
-import { ListboxFilter } from 'reka-ui'
-import { useRouter } from 'vue-router'
-import { navigateSafely } from '@/router/navigation'
+import { ListboxFilter, ListboxGroupLabel } from 'reka-ui'
+import { navigateSafely, tryUseRouter } from '@/router/navigation'
 import { notify } from '@/components/notification'
 import { useGlobalSearch } from '@/composables/useGlobalSearch'
+import { useThemeToggle } from '@/composables/useThemeToggle'
 import { Badge } from '@/components/ui/badge'
 import { Command, CommandGroup, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -19,7 +19,6 @@ import type { ResourceMetaEntry } from '@/lib/resource-meta'
 import { toggleAppLocale } from '@/locales'
 import { appResources } from '@/resources'
 import type { NavFlatLeafItem } from './navigation'
-import { useThemeToggle } from './useThemeToggle'
 import { m } from '@/paraglide/messages'
 
 interface PaletteEntry {
@@ -46,7 +45,7 @@ const { navItems, searchResources } = defineProps<{
   searchResources?: readonly ResourceMetaEntry[]
 }>()
 
-const router = useRouter()
+const router = tryUseRouter()
 const {
   isDark: isDarkMode,
   toggleTheme,
@@ -200,7 +199,9 @@ const isSearching = computed(() => commandSearch.state.value.isPending || comman
 
 async function navigateTo(to: string) {
   open.value = false
-  await navigateSafely(router, to, notify.error, m.actions_operation_failed())
+  if (router) {
+    await navigateSafely(router, to, notify.error, m.actions_operation_failed())
+  }
 }
 
 function handleToggleTheme() {
@@ -258,13 +259,13 @@ function handleToggleLocale() {
           <template v-for="(group, index) in orderedGroups" :key="group.key">
             <CommandSeparator v-if="index > 0" />
             <CommandGroup>
-              <div
+              <ListboxGroupLabel
                 data-slot="command-group-heading"
                 class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs font-medium text-muted-foreground"
               >
                 <span>{{ group.label }}</span>
                 <span class="tabular-nums text-muted-foreground/80">{{ group.items.length }}</span>
-              </div>
+              </ListboxGroupLabel>
 
               <CommandItem
                 v-for="entry in group.items"

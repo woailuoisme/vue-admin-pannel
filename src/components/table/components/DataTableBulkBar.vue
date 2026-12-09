@@ -2,7 +2,7 @@
 import { computed, type Component } from 'vue'
 import { createReusableTemplate, useEventListener } from '@vueuse/core'
 import { Download, X } from '@lucide/vue'
-import { ActionModalHost, resolveActionValue, useScopedActionRunner, type ActionConfig } from '@/components/action'
+import { ActionModalHost, resolveActionValue, useScopedActionRunner, type ActionDef } from '@/components/action'
 import { Button, type ButtonVariants } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Separator } from '@/components/ui/separator'
@@ -12,7 +12,7 @@ import { useDataTableContext } from '../context'
 import { m } from '@/paraglide/messages'
 
 interface ResolvedBulkAction {
-  config: ActionConfig<readonly string[]>
+  config: ActionDef<readonly string[]>
   key: string
   label: string
   icon?: Component
@@ -24,7 +24,6 @@ const ctx = useDataTableContext()
 const { runner: bulkRunner, ownsHost: ownsActionHost } = useScopedActionRunner<readonly string[]>()
 const [DefineBulkActionButton, ReuseBulkActionButton] = createReusableTemplate<{
   action: ResolvedBulkAction
-  variantOverride?: ButtonVariants['variant']
 }>()
 
 const selectedIds = computed(() => ctx.list.selectedIds.value)
@@ -35,22 +34,21 @@ const progress = computed(() => ctx.bulkProgress?.())
 const resolvedActions = computed<ResolvedBulkAction[]>(() => {
   const ids = selectedIds.value
   return (ctx.bulkActions?.() ?? [])
-    .filter((act) => resolveActionValue(act.toConfig().visible, ids) ?? true)
+    .filter((act) => resolveActionValue(act.visible, ids) ?? true)
     .map((act) => {
-      const cfg = act.toConfig()
-      const variant = cfg.variant ?? 'outline'
-      const label = resolveActionValue(cfg.label, ids) ?? cfg.key
+      const variant = act.variant ?? 'outline'
+      const label = resolveActionValue(act.label, ids) ?? act.key
       const needsConfirm =
-        cfg.requiresConfirmation !== undefined
-          ? resolveActionValue(cfg.requiresConfirmation, ids)
-          : variant === 'destructive' && !cfg.modal
+        act.requiresConfirmation !== undefined
+          ? resolveActionValue(act.requiresConfirmation, ids)
+          : variant === 'destructive' && !act.modal
       return {
         config: {
-          ...cfg,
+          ...act,
           requiresConfirmation: needsConfirm,
-          confirmTitle: cfg.confirmTitle ?? (() => m.table_bulk_confirm_title()),
+          confirmTitle: act.confirmTitle ?? (() => m.table_bulk_confirm_title()),
           confirmDescription:
-            cfg.confirmDescription ??
+            act.confirmDescription ??
             (() =>
               variant === 'destructive'
                 ? m.table_bulk_confirm_destructive({ count: ids.length })
@@ -58,13 +56,13 @@ const resolvedActions = computed<ResolvedBulkAction[]>(() => {
                     count: ids.length,
                     action: label,
                   })),
-          confirmLabel: cfg.confirmLabel ?? label,
+          confirmLabel: act.confirmLabel ?? label,
         },
-        key: cfg.key,
+        key: act.key,
         label,
-        icon: resolveActionValue(cfg.resolveIcon, ids) ?? cfg.icon,
+        icon: resolveActionValue(act.resolveIcon, ids) ?? act.icon,
         variant,
-        disabled: Boolean(resolveActionValue(cfg.disabled, ids)),
+        disabled: Boolean(resolveActionValue(act.disabled, ids)),
       }
     })
 })
@@ -90,6 +88,14 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
 </script>
 
 <template>
+  <DefineBulkActionButton v-slot="{ action }">
+    <Button :variant="action.variant" size="sm" :disabled="isBusy || action.disabled" @click="triggerAction(action)">
+      <Spinner v-if="activeKey === action.key" data-icon="inline-start" />
+      <component :is="action.icon" v-else-if="action.icon" data-icon="inline-start" />
+      {{ action.label }}
+    </Button>
+  </DefineBulkActionButton>
+
   <Transition
     enter-active-class="transition duration-200 ease-out"
     enter-from-class="translate-y-3 opacity-0"
@@ -122,19 +128,6 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
           </Button>
         </div>
 
-        <DefineBulkActionButton v-slot="{ action, variantOverride }">
-          <Button
-            :variant="variantOverride ?? action.variant"
-            size="sm"
-            :disabled="isBusy || action.disabled"
-            @click="triggerAction(action)"
-          >
-            <Spinner v-if="activeKey === action.key" data-icon="inline-start" />
-            <component :is="action.icon" v-else-if="action.icon" data-icon="inline-start" />
-            {{ action.label }}
-          </Button>
-        </DefineBulkActionButton>
-
         <div class="flex flex-wrap items-center gap-2">
           <Button
             v-if="canBulkExport"
@@ -156,12 +149,7 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
             class="h-5"
           />
 
-          <ReuseBulkActionButton
-            v-for="action in destructiveActions"
-            :key="action.key"
-            :action="action"
-            variant-override="destructive"
-          />
+          <ReuseBulkActionButton v-for="action in destructiveActions" :key="action.key" :action="action" />
         </div>
       </div>
     </div>

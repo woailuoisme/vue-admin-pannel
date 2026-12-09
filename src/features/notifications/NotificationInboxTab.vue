@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, useId, watch } from 'vue'
+import { computed, shallowRef, useId, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { BellOff, Check, CheckCheck, Search, Trash2, X } from '@lucide/vue'
 import { ConfirmDialog, EmptyState } from '@/components/feedback'
@@ -44,8 +44,6 @@ const searchDebouncer = useDebouncer(
   { wait: 200 },
 )
 
-onScopeDispose(() => searchDebouncer.cancel())
-
 const statusOptions = computed<readonly { value: StatusFilter; label: string }[]>(() => [
   { value: 'all', label: m.notifications_page_status_all() },
   { value: 'info', label: m.notifications_page_status_info() },
@@ -70,6 +68,16 @@ const filteredItems = computed(() => {
 const hasActiveFilters = computed(
   () => debouncedSearch.value.length > 0 || readFilter.value !== 'all' || statusFilter.value !== 'all',
 )
+
+const emptyTitle = computed(() => {
+  if (hasActiveFilters.value) return m.notifications_page_filtered_empty_title()
+  return readFilter.value === 'unread' ? m.notification_empty_unread_title() : m.notification_empty_all_title()
+})
+
+const emptyDescription = computed(() => {
+  if (hasActiveFilters.value) return m.notifications_page_filtered_empty_desc()
+  return readFilter.value === 'unread' ? m.notification_empty_unread_desc() : m.notification_empty_all_desc()
+})
 
 const selectedVisibleCount = computed(() => {
   if (selectedIds.value.size === 0) return 0
@@ -288,25 +296,7 @@ function confirmClearAll() {
         </NotificationItem>
       </div>
 
-      <EmptyState
-        v-else
-        :icon="BellOff"
-        :title="
-          hasActiveFilters
-            ? m.notifications_page_filtered_empty_title()
-            : readFilter === 'unread'
-              ? m.notification_empty_unread_title()
-              : m.notification_empty_all_title()
-        "
-        :description="
-          hasActiveFilters
-            ? m.notifications_page_filtered_empty_desc()
-            : readFilter === 'unread'
-              ? m.notification_empty_unread_desc()
-              : m.notification_empty_all_desc()
-        "
-        class="border-0 py-16"
-      >
+      <EmptyState v-else :icon="BellOff" :title="emptyTitle" :description="emptyDescription" class="border-0 py-16">
         <template v-if="hasActiveFilters" #actions>
           <Button type="button" variant="outline" size="sm" @click="resetFilters">
             {{ m.notifications_page_reset_filters() }}

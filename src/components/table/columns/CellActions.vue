@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="TData extends object = Record<string, unknown>">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { MoreHorizontal } from '@lucide/vue'
@@ -7,7 +7,7 @@ import {
   ActionModalHost,
   resolveActionValue,
   useScopedActionRunner,
-  type Action,
+  type ActionDef,
   type ResolvedDropdownActionItem,
 } from '@/components/action'
 import { SafeTooltip } from '@/components/feedback'
@@ -17,16 +17,14 @@ import { Spinner } from '@/components/ui/spinner'
 import { cn } from 'cn'
 import { m } from '@/paraglide/messages'
 
-type ActionRow = Record<string, unknown>
-
 const { row, actions } = defineProps<{
-  row: ActionRow
-  actions: readonly Action<ActionRow>[]
+  row: TData
+  actions: readonly ActionDef<TData>[]
 }>()
 
-const { runner: actionRunner, ownsHost: ownsActionHost } = useScopedActionRunner<ActionRow>()
+const { runner: actionRunner, ownsHost: ownsActionHost } = useScopedActionRunner<TData>()
 
-interface ResolvedCellAction extends ResolvedDropdownActionItem<ActionRow> {
+interface ResolvedCellAction extends ResolvedDropdownActionItem<TData> {
   pending: boolean
   variant: 'default' | 'destructive'
 }
@@ -37,20 +35,19 @@ const partitionedActions = computed(() => {
   const destructiveGrouped: ResolvedCellAction[] = []
 
   for (const act of actions) {
-    const cfg = act.toConfig()
-    if (!(resolveActionValue(cfg.visible, row) ?? true)) continue
-    const isPending = actionRunner.pendingKey.value === cfg.key
+    if (!(resolveActionValue(act.visible, row) ?? true)) continue
+    const isPending = actionRunner.pendingKey.value === act.key
     const item: ResolvedCellAction = {
       action: act,
-      key: cfg.key,
-      label: resolveActionValue(cfg.label, row) ?? '',
-      icon: resolveActionValue(cfg.resolveIcon, row) ?? cfg.icon,
-      to: resolveActionValue(cfg.to, row),
-      disabled: Boolean(resolveActionValue(cfg.disabled, row)) || isPending,
+      key: act.key,
+      label: resolveActionValue(act.label, row) ?? '',
+      icon: resolveActionValue(act.resolveIcon, row) ?? act.icon,
+      to: resolveActionValue(act.to, row),
+      disabled: Boolean(resolveActionValue(act.disabled, row)) || isPending,
       pending: isPending,
-      variant: cfg.variant === 'destructive' ? 'destructive' : 'default',
+      variant: act.variant === 'destructive' ? 'destructive' : 'default',
     }
-    if (!cfg.grouped) {
+    if (!act.grouped) {
       inline.push(item)
     } else if (item.variant === 'destructive') {
       destructiveGrouped.push(item)
@@ -62,15 +59,14 @@ const partitionedActions = computed(() => {
   return { inline, regularGrouped, destructiveGrouped }
 })
 
-const inlineActions = computed(() => partitionedActions.value.inline)
-const regularGrouped = computed(() => partitionedActions.value.regularGrouped)
-const destructiveGrouped = computed(() => partitionedActions.value.destructiveGrouped)
-const hasGroupedActions = computed(() => regularGrouped.value.length > 0 || destructiveGrouped.value.length > 0)
+const hasGroupedActions = computed(
+  () => partitionedActions.value.regularGrouped.length > 0 || partitionedActions.value.destructiveGrouped.length > 0,
+)
 </script>
 
 <template>
   <div class="flex items-center justify-end gap-1">
-    <SafeTooltip v-for="act in inlineActions" :key="act.key" :content="act.label">
+    <SafeTooltip v-for="act in partitionedActions.inline" :key="act.key" :content="act.label">
       <Button v-if="act.to && !act.disabled" variant="ghost" size="icon-sm" as-child>
         <RouterLink :to="act.to" :aria-label="act.label" @click.stop>
           <component :is="act.icon" v-if="act.icon" />
@@ -107,8 +103,8 @@ const hasGroupedActions = computed(() => regularGrouped.value.length > 0 || dest
 
         <DropdownMenuContent align="end">
           <ActionDropdownItems
-            :regular-items="regularGrouped"
-            :destructive-items="destructiveGrouped"
+            :regular-items="partitionedActions.regularGrouped"
+            :destructive-items="partitionedActions.destructiveGrouped"
             @trigger="(act) => void actionRunner.triggerSafe(act, row)"
           />
         </DropdownMenuContent>

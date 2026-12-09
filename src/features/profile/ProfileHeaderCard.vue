@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Calendar, Clock, ShieldCheck, ShieldAlert } from '@lucide/vue'
-import { Infolist, TextEntry } from '@/components/infolist'
+import { DetailItem, DetailList } from '@/components/infolist'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { USER_ROLE_CATALOG, USER_STATUS_CATALOG } from '@/features/users/status'
-import type { AuthUser } from '@/lib/api-types'
+import { formatUtcDateTime } from '@/lib/date'
+import type { AuthUser } from '@/types/auth'
+import { currentLocale } from '@/locales'
 import { m } from '@/paraglide/messages'
 
 const { user } = defineProps<{
@@ -18,17 +20,6 @@ const initials = computed(() => {
   const normalized = user.name.trim()
   return (normalized || 'U').slice(0, 2).toUpperCase()
 })
-
-const metaSchema = [
-  TextEntry.make<AuthUser>('lastLoginAt')
-    .label(() => m.profile_last_login_at())
-    .icon(Clock)
-    .dateTime(),
-  TextEntry.make<AuthUser>('createdAt')
-    .label(() => m.profile_created_at())
-    .icon(Calendar)
-    .dateTime(),
-]
 </script>
 
 <template>
@@ -63,7 +54,18 @@ const metaSchema = [
 
       <Separator class="lg:hidden" />
 
-      <Infolist :record="user" :schema="metaSchema" :columns="2" class="lg:min-w-80" />
+      <DetailList :columns="2" class="lg:min-w-80">
+        <DetailItem
+          :label="m.profile_last_login_at()"
+          :value="formatUtcDateTime(user.lastLoginAt, currentLocale)"
+          :icon="Clock"
+        />
+        <DetailItem
+          :label="m.profile_created_at()"
+          :value="formatUtcDateTime(user.createdAt, currentLocale)"
+          :icon="Calendar"
+        />
+      </DetailList>
     </CardContent>
   </Card>
 </template>

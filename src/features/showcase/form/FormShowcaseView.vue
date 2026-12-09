@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { RotateCcw } from '@lucide/vue'
+import { AppForm, useAppForm, type FormOperation } from '@/components/form'
 import { PageHeader } from '@/components/layout'
-import { SchemaForm, useFormSchema, type FormOperation } from '@/components/form'
 import { notify } from '@/components/notification'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,15 +12,11 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { createEnumSetter } from '@/lib/reactive'
 import { submitShowcaseProduct } from '../api'
-import {
-  buildAdvancedFormSchema,
-  buildBasicFormSchema,
-  buildLayoutFormSchema,
-  buildReactiveFormSchema,
-  createDefaultFormShowcaseValues,
-  formShowcaseValidationSchema,
-  type FormShowcaseValues,
-} from './schemas'
+import FormAdvancedTab from './FormAdvancedTab.vue'
+import FormBasicTab from './FormBasicTab.vue'
+import FormLayoutsTab from './FormLayoutsTab.vue'
+import FormReactiveTab from './FormReactiveTab.vue'
+import { createDefaultFormShowcaseValues, formShowcaseValidationSchema, type FormShowcaseValues } from './schemas'
 
 type FormTabKey = 'basic' | 'advanced' | 'layouts' | 'reactive'
 
@@ -29,13 +25,6 @@ const readOnlyMode = shallowRef(false)
 const inlineLabels = shallowRef(false)
 
 const operation = computed<FormOperation>(() => (readOnlyMode.value ? 'view' : 'create'))
-
-const tabSchemas: Record<FormTabKey, ReturnType<typeof buildBasicFormSchema>> = {
-  basic: buildBasicFormSchema(),
-  advanced: buildAdvancedFormSchema(),
-  layouts: buildLayoutFormSchema(),
-  reactive: buildReactiveFormSchema(),
-}
 
 const formTabs: ReadonlyArray<{ key: FormTabKey; label: string }> = [
   { key: 'basic', label: '基础与选择输入' },
@@ -46,10 +35,9 @@ const formTabs: ReadonlyArray<{ key: FormTabKey; label: string }> = [
 
 const defaultValues = createDefaultFormShowcaseValues()
 
-const formContext = useFormSchema<FormShowcaseValues>({
+const formContext = useAppForm<FormShowcaseValues>({
   defaultValues,
   schema: formShowcaseValidationSchema,
-  nodes: () => tabSchemas[activeTab.value],
   operation,
   inlineLabels,
   onSubmit: async (values) => {
@@ -75,7 +63,7 @@ function handleReset() {
   <div class="flex flex-col gap-6">
     <PageHeader
       title="表单引擎 Showcase"
-      description="完整呈现 20+ 声明式表单字段、7 种响应式布局容器、动态联动规则与 Zod 实时校验（提交动作写入 MSW mock 服务端）"
+      description="完整呈现 20+ 独立表单控件、响应式布局容器、动态联动规则与 Zod 实时校验（提交动作写入 MSW mock 服务端）"
     >
       <template #actions>
         <div class="flex flex-wrap items-center gap-4">
@@ -111,16 +99,20 @@ function handleReset() {
       <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         <Card class="xl:col-span-8">
           <CardContent>
-            <TabsContent v-for="tab in formTabs" :key="tab.key" :value="tab.key">
-              <SchemaForm
-                v-if="activeTab === tab.key"
-                :schema="tabSchemas[tab.key]"
-                :context="formContext"
-                hide-submit-footer
-                floating-unsaved-bar
-                warn-on-unsaved-changes
-              />
-            </TabsContent>
+            <AppForm :context="formContext" hide-submit-footer floating-unsaved-bar warn-on-unsaved-changes>
+              <TabsContent value="basic">
+                <FormBasicTab v-if="activeTab === 'basic'" />
+              </TabsContent>
+              <TabsContent value="advanced">
+                <FormAdvancedTab v-if="activeTab === 'advanced'" />
+              </TabsContent>
+              <TabsContent value="layouts">
+                <FormLayoutsTab v-if="activeTab === 'layouts'" />
+              </TabsContent>
+              <TabsContent value="reactive">
+                <FormReactiveTab v-if="activeTab === 'reactive'" />
+              </TabsContent>
+            </AppForm>
           </CardContent>
         </Card>
 

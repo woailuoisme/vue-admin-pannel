@@ -1,14 +1,13 @@
-import { nextTick, shallowRef } from 'vue'
+import { nextTick } from 'vue'
 import { Editor } from '@tiptap/core'
 import Uppy from '@uppy/core'
 import { flushPromises, mount } from '@vue/test-utils'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { FileUploadField, MarkdownField, RichEditorField, type UploadedFileItem } from '@/components/form'
-import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
-import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
-import FormRichEditorField from '@/components/form/fields/FormRichEditorField.vue'
+import type { UploadedFileItem } from '@/components/form'
+import FileUploadControl from '@/components/form/controls/FileUploadControl.vue'
+import { TiptapEditor } from '@/components/editor'
 import { setAppLocale } from '@/locales'
 import { registerHttpAuthHandlers } from '@/lib/http'
 import { uploadFileWithUppy } from '@/lib/upload'
@@ -53,7 +52,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
   it('uploads concurrent multi-file batch without dropping items, enforces batch maxFiles, type-before-size, reorder & delete', async () => {
     const spy = vi.fn<(val: unknown) => void>()
-    const wrapper = mount(FormFileUploadField, {
+    const wrapper = mount(FileUploadControl, {
       attachTo: document.body,
       props: {
         id: 'uppy-batch-field',
@@ -66,15 +65,12 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
             url: '/mock-uploads/existing-1/contract.pdf',
           },
         ] satisfies UploadedFileItem[],
-        config: FileUploadField.make('attachments')
-          .label('Attachments')
-          .endpoint('/uploads')
-          .accept('image/*,.pdf')
-          .maxSizeKb(1)
-          .maxFiles(3)
-          .multiple()
-          .reorderable()
-          .toConfig(),
+        endpoint: '/uploads',
+        accept: 'image/*,.pdf',
+        maxSizeKb: 1,
+        maxFiles: 3,
+        multiple: true,
+        reorderable: true,
         'onUpdate:modelValue': spy,
       },
       global: { plugins: [] },
@@ -176,11 +172,11 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
       const spy = vi.fn<(val: unknown) => void>()
       // Omit multiple -> single-file consistently
-      const wrapper = mount(FormFileUploadField, {
+      const wrapper = mount(FileUploadControl, {
         props: {
           id: 'single-replace-field',
           modelValue: null,
-          config: FileUploadField.make('doc').label('Doc').valueMode('url').toConfig(),
+          valueMode: 'url',
           'onUpdate:modelValue': spy,
         },
         global: { plugins: [] },
@@ -233,17 +229,14 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       'X-File-Name': file.name,
     }))
 
-    const wrapper = mount(FormFileUploadField, {
+    const wrapper = mount(FileUploadControl, {
       props: {
         id: 'manual-upload',
         modelValue: null,
         disabled: false,
-        config: FileUploadField.make('manual')
-          .label('Manual')
-          .autoProceed(false)
-          .multiple(false)
-          .headers(headerFn)
-          .toConfig(),
+        autoProceed: false,
+        multiple: false,
+        headers: headerFn,
         'onUpdate:modelValue': spy,
       },
       global: { plugins: [] },
@@ -330,11 +323,12 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
     const onUpload = vi.fn<(file: File) => Promise<string>>(async () => '/cdn/uploaded-logo.png')
     const spy = vi.fn<(val: unknown) => void>()
 
-    const wrapper = mount(FormFileUploadField, {
+    const wrapper = mount(FileUploadControl, {
       props: {
         id: 'custom-upload-field',
         modelValue: null,
-        config: FileUploadField.make('logo').label('Logo').valueMode('url').onUpload(onUpload).toConfig(),
+        valueMode: 'url',
+        onUpload,
         'onUpdate:modelValue': spy,
       },
       global: { plugins: [] },
@@ -356,23 +350,16 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
 
   it('renders Tiptap v3 RichEditor with id/aria-invalid/minHeightClass on .tiptap, LinkPopover, TableKit, image upload, and disabled guard', async () => {
     const htmlSpy = vi.fn<(val: unknown) => void>()
-    const configRef = shallowRef(
-      RichEditorField.make('content')
-        .label('Content')
-        .maxLength(500)
-        .minHeightClass('min-h-64')
-        .enableTables()
-        .toConfig(),
-    )
-
     const destroySpy = vi.spyOn(Editor.prototype, 'destroy')
-    const wrapper = mount(FormRichEditorField, {
+    const wrapper = mount(TiptapEditor, {
       attachTo: document.body,
       props: {
         id: 'rich-tiptap',
         modelValue: '<p>Initial body</p><img src="data:image/png;base64,iVBORw0KGgo=" />',
         invalid: true,
-        config: configRef.value,
+        maxLength: 500,
+        minHeightClass: 'min-h-64',
+        enableTables: true,
         'onUpdate:modelValue': htmlSpy,
       },
       global: { plugins: [] },
@@ -505,12 +492,12 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
   })
 
   it('disables TableKit extension cleanly when enableTables is false', async () => {
-    const wrapper = mount(FormRichEditorField, {
+    const wrapper = mount(TiptapEditor, {
       attachTo: document.body,
       props: {
         id: 'rich-no-tables',
         modelValue: '<table><tr><th>H</th></tr><tr><td>C</td></tr></table>',
-        config: RichEditorField.make('plainRich').label('Plain Rich').enableTables(false).toConfig(),
+        enableTables: false,
       },
       global: { plugins: [] },
     })
@@ -523,7 +510,7 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
   })
 
   it('supports Tiptap v3 Markdown GFM tables, XSS stripping, bidirectional sync, and over-limit external sync', async () => {
-    const mdSpy = vi.fn<(val: string) => void>()
+    const mdSpy = vi.fn<(val: unknown) => void>()
     const initialMd = [
       '# Release Notes',
       '',
@@ -537,12 +524,15 @@ describe('Uppy v6 FileUpload & Tiptap v3 RichEditor / Markdown', () => {
       '[xss](javascript:alert(1)) ![bad](javascript:alert(1))',
     ].join('\n')
 
-    const wrapper = mount(FormMarkdownField, {
+    const wrapper = mount(TiptapEditor, {
       attachTo: document.body,
       props: {
         id: 'md-tiptap',
         modelValue: initialMd,
-        config: MarkdownField.make('notes').label('Notes').maxLength(30).toConfig(),
+        outputFormat: 'markdown',
+        showViewModeToggle: true,
+        defaultViewMode: 'wysiwyg',
+        maxLength: 30,
         'onUpdate:modelValue': mdSpy,
       },
       global: { plugins: [] },

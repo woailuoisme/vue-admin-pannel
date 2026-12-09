@@ -1,4 +1,13 @@
-import { computed, onScopeDispose, shallowReadonly, shallowRef, watch, type MaybeRefOrGetter, toValue } from 'vue'
+import {
+  computed,
+  onScopeDispose,
+  onWatcherCleanup,
+  shallowReadonly,
+  shallowRef,
+  watch,
+  type MaybeRefOrGetter,
+  toValue,
+} from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { Check, X } from '@lucide/vue'
 import { resolveLabel, resolveReactiveOpt } from '@/lib/reactive'
@@ -12,9 +21,9 @@ export interface UseSelectOptionsInput {
   boolean?: MaybeRefOrGetter<boolean | undefined>
   trueLabel?: MaybeRefOrGetter<string | (() => string) | undefined>
   falseLabel?: MaybeRefOrGetter<string | (() => string) | undefined>
-  booleanIcons?: boolean
+  booleanIcons?: MaybeRefOrGetter<boolean | undefined>
   searchQuery?: MaybeRefOrGetter<string>
-  debounceMs?: number
+  debounceMs?: MaybeRefOrGetter<number | undefined>
 }
 
 /**
@@ -63,19 +72,19 @@ export function useSelectOptions(input: UseSelectOptionsInput) {
     (query: string) => {
       void runFetch(query)
     },
-    () => ({ wait: Math.max(0, input.debounceMs ?? 200) }),
+    () => ({ wait: Math.max(0, toValue(input.debounceMs) ?? 200) }),
   )
 
   watch(
     [() => toValue(input.asyncOptions), () => toValue(input.searchQuery) ?? ''],
     ([fetcher, q], [prevFetcher]) => {
+      onWatcherCleanup(abortInFlight)
       if (!fetcher) {
         fetchDebouncer.cancel()
-        abortInFlight()
         return
       }
       const isInitialOrFetcherChange = fetcher !== prevFetcher
-      const delay = input.debounceMs ?? 200
+      const delay = toValue(input.debounceMs) ?? 200
       if (delay <= 0 || (isInitialOrFetcherChange && q.length === 0)) {
         fetchDebouncer.cancel()
         void runFetch(q)
@@ -90,9 +99,10 @@ export function useSelectOptions(input: UseSelectOptionsInput) {
     if (toValue(input.boolean)) {
       const yesLabel = resolveLabel(toValue(input.trueLabel)) || m.table_ternary_yes()
       const noLabel = resolveLabel(toValue(input.falseLabel)) || m.table_ternary_no()
+      const showIcons = Boolean(toValue(input.booleanIcons))
       return [
-        { label: yesLabel, value: 'true', ...(input.booleanIcons ? { icon: Check } : {}) },
-        { label: noLabel, value: 'false', ...(input.booleanIcons ? { icon: X } : {}) },
+        { label: yesLabel, value: 'true', ...(showIcons ? { icon: Check } : {}) },
+        { label: noLabel, value: 'false', ...(showIcons ? { icon: X } : {}) },
       ]
     }
     if (toValue(input.asyncOptions)) {
@@ -100,7 +110,7 @@ export function useSelectOptions(input: UseSelectOptionsInput) {
     }
     const syncSource = toValue(input.options)
     if (!syncSource) return []
-    const vals = toValue(input.values) ?? {}
+    const vals = typeof syncSource === 'function' ? (toValue(input.values) ?? {}) : {}
     return resolveReactiveOpt(syncSource, vals)
   })
 

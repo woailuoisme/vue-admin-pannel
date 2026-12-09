@@ -1,8 +1,9 @@
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { http } from '@/lib/http'
 import { createResourceKeys, createSelectQueryOptions, type SelectQueryInput } from '@/lib/query'
+import type { ProductStatus } from './status'
 
-export type ProductStatus = 'draft' | 'active' | 'archived'
+export type { ProductStatus }
 
 export interface ProductItem {
   id: string

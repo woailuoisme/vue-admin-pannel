@@ -10,8 +10,8 @@ import {
   type ShallowRef,
 } from 'vue'
 import { useAsyncDebouncer } from '@tanstack/vue-pacer'
+import { usePermissions } from '@/composables/usePermissions'
 import type { GlobalSearchNormalizedItem, ResourceMetaEntry } from '@/lib/resource-meta'
-import { checkAbilityCan, useCurrentAbility } from '@/plugins/casl'
 import { appResources } from '@/resources'
 import type { PermissionSubjectName } from '@/types/permission'
 
@@ -41,9 +41,12 @@ export interface UseGlobalSearchOptions {
  */
 export function useGlobalSearch(options: UseGlobalSearchOptions = {}) {
   const resolvedResources = computed(() => toValue(options.resources) ?? appResources)
-  const ability = useCurrentAbility()
   const canList =
-    options.canList ?? ((subject: string) => checkAbilityCan(ability, 'list', subject as PermissionSubjectName))
+    options.canList ??
+    (() => {
+      const { can } = usePermissions()
+      return (subject: string) => can('list', subject as PermissionSubjectName)
+    })()
 
   const keyword = shallowRef('')
   const groups = shallowRef<GlobalSearchGroupResult[]>([])
@@ -142,10 +145,7 @@ export function useGlobalSearch(options: UseGlobalSearchOptions = {}) {
     groups.value = []
   }
 
-  onScopeDispose(() => {
-    searchDebouncer.cancel()
-    abortInFlight()
-  })
+  onScopeDispose(abortInFlight)
 
   return {
     keyword,

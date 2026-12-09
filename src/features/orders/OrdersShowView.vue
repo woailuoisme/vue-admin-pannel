@@ -2,7 +2,9 @@
 import { computed, watch } from 'vue'
 import { ArrowLeft, Trash2 } from '@lucide/vue'
 import { useQuery } from '@tanstack/vue-query'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
+import { navigateSafely, tryUseRouter } from '@/router/navigation'
+import { notify } from '@/components/notification'
 import { ActionModalHost, createDeleteAction, provideActionRunner, useActionRunner } from '@/components/action'
 import { DetailSkeleton, ErrorAlert } from '@/components/feedback'
 import { PageHeader } from '@/components/layout'
@@ -11,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useCrudMutations } from '@/composables/useCrudMutations'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { usePermissions } from '@/composables/usePermissions'
-import { overviewKeys } from '@/features/overview/keys'
+import { overviewKeys } from '@/features/overview/api'
 import { deleteOrder, ordersKeys, ordersQueries, patchOrder, type OrderDetail, type PatchOrderPayload } from './api'
 import OrderDetailBody from './OrderDetailBody.vue'
 import { useOrderTransition } from './useOrderTransition'
@@ -21,7 +23,7 @@ const { id } = defineProps<{
   id: string
 }>()
 
-const router = useRouter()
+const router = tryUseRouter()
 const { can } = usePermissions()
 
 const detailQuery = useQuery(ordersQueries.detail(() => id))
@@ -55,7 +57,9 @@ const deleteAction = createDeleteAction<OrderDetail>({
   confirmDescription: (item) => m.orders_delete_desc({ orderNo: item.orderNo }),
   onDelete: async (item) => {
     await mutations.deleteMutation.mutateAsync(item.id)
-    await router.push('/orders')
+    if (router) {
+      await navigateSafely(router, '/orders', notify.error, m.actions_operation_failed())
+    }
   },
 })
 

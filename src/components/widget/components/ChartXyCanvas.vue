@@ -18,7 +18,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
-import { createChartTooltipTemplate, getStableFnId, hashTooltipParts, resolveChartConfigColor } from '@/lib/chart'
+import { createChartTooltipTemplate, getStableFnId, hashTooltipParts, resolveChartConfigColor } from '../chart-tooltip'
 import { currentLocale } from '@/locales'
 import { cn } from 'cn'
 import type { ChartCurveMode, ChartReferenceLineConfig, ChartWidgetSelectPayload, ChartWidgetType } from '../types'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef, watch, type CSSProperties } from 'vue'
+import { computed, onWatcherCleanup, shallowRef, useTemplateRef, watch, type CSSProperties } from 'vue'
 import { FlexRender, type Column, type Row } from '@tanstack/vue-table'
 import { ChevronDown, ChevronRight } from '@lucide/vue'
 import { ErrorAlert, IndeterminateBar } from '@/components/feedback'
@@ -72,7 +72,7 @@ function updateScrollShadows(container: HTMLElement | null = scrollContainerRef.
 
 watch(
   tableWrapperRef,
-  (wrapper, _, onCleanup) => {
+  (wrapper) => {
     const container = wrapper?.querySelector<HTMLElement>('[data-slot="table-container"]') ?? null
     scrollContainerRef.value = container
     if (!container) {
@@ -93,7 +93,7 @@ watch(
 
     syncShadows()
 
-    onCleanup(() => {
+    onWatcherCleanup(() => {
       container.removeEventListener('scroll', syncShadows)
       resizeObserver?.disconnect()
       if (scrollContainerRef.value === container) {
@@ -184,14 +184,6 @@ const columnStylesById = computed<Record<string, CSSProperties>>(() => {
   return styles
 })
 
-const orderedCellsByRowId = computed(() => {
-  const map = new Map<string, ReturnType<typeof getOrderedCells>>()
-  for (const row of rows.value) {
-    map.set(row.id, getOrderedCells(row))
-  }
-  return map
-})
-
 function getGroupLabel(row: Row<AdminTableFeatures, Record<string, unknown>>): string {
   const colId = row.groupingColumnId ?? ctx.list.grouping.value[0] ?? ''
   const opt = ctx.groupingOptions?.().find((item) => item.columnId === colId)
@@ -249,6 +241,16 @@ const renderedRows = computed(() => {
       Boolean(entry.row),
     )
 })
+
+const orderedCellsByRowId = computed(() => {
+  const map = new Map<string, ReturnType<typeof getOrderedCells>>()
+  for (const entry of renderedRows.value) {
+    if (!entry.row.getIsGrouped()) {
+      map.set(entry.row.id, getOrderedCells(entry.row))
+    }
+  }
+  return map
+})
 </script>
 
 <template>
@@ -301,7 +303,7 @@ const renderedRows = computed(() => {
             </TableRow>
           </template>
 
-          <template v-else-if="renderedRows.length > 0">
+          <template v-else-if="rows.length > 0">
             <tr
               v-if="virtualConfig.active && virtualWindow.paddingTop.value > 0"
               aria-hidden="true"

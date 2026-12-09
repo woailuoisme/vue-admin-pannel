@@ -6,14 +6,15 @@ Vue 3 + TypeScript admin architecture (`Vite`, `Tailwind v4`, `shadcn-vue`, `Tan
 
 - `src/components/ui/` — **READ-ONLY** `shadcn-vue`-generated primitives (`components.json`; never modify).
 - `src/style.css` — **READ-ONLY** Tailwind v4 theme tokens & base layer (zero edits).
-- `src/components/resource/` — Generic Refine + Filament + TanStack CRUD engine (`DataProvider`, `AccessControlProvider`, `resourceKeys`, list/form/show shells).
+- `src/composables/` — Shared Vue 3 Composition primitives (`useCrudResource`, `useCrudMutations`, `usePermissions`, `useRealtime`, `useThemeToggle`, `useDocumentTitle`, etc.).
 - `src/components/layout/` — App shell modules (sidebar, topbar, command palette, navigation composable).
 - `src/components/notification/` — Dual-channel toast & inbox engine (`notify`, `useNotificationCenter`).
-- `src/components/` — Domain-agnostic building blocks (`table`, `form`, `infolist`, `action`, `widget`, `feedback`, etc.).
-- `src/features/<domain>/` — Declarative `resource.ts` and domain-specific views.
-- `src/pages/` — Thin file-based route shells (~10 lines each) delegating to resource or feature views.
+- `src/components/` — Domain-agnostic building blocks (`table`, `form`, `infolist`, `action`, `overlay` + `useRecordPreview`, `widget`, `feedback`, etc.).
+- `src/features/<domain>/` — Domain `api.ts`, `schemas.ts`, optional `status.ts` & `meta.ts` (`defineResourceMeta`), and feature views.
+- `src/plugins/` & `src/lib/` — CASL ability & `wireAuthRuntime`, domain-agnostic HTTP/storage/url/validation/catalog utilities.
+- `src/pages/` — Thin file-based route shells (~10 lines each) delegating to feature views.
 - `src/layouts/` — Route layouts only (`vite-plugin-vue-layouts-next` auto-registers every `.vue` file here).
-- `src/resources.ts` — Central resource registry installed in `src/main.ts`.
+- `src/resources.ts` — Central `appResources` metadata registry consumed by navigation & global search.
 - `messages/` & `src/locales/` — Paraglide JSON catalogs (`messages/{locale}.json`) & reactive runtime (`src/paraglide/` generated); `src/mocks/` — MSW handlers & seed DB matching `api.md`.
 
 <important if="running build, format, lint, type-check, or test commands">
@@ -51,14 +52,14 @@ Read `.agents/skills/shadcn-vue/SKILL.md` first.
 - Compose existing `src/components/ui/` primitives; keep `src/components/ui/` and `src/style.css` untouched.
 - Style with semantic Tailwind v4 tokens (`bg-background`, `bg-card`, `bg-accent`, `text-foreground`, `text-muted-foreground`, `border`, `bg-primary`, `bg-destructive`, `gap-*`, `size-*`, `data-icon="inline-start"`) and `cn()`; avoid raw palette colors and `space-x-*`/`space-y-*`.
 - Bind Reka UI v2 `Switch` and `Checkbox` with `:model-value` and `@update:model-value`.
-- Use `SchemaForm` + `useFormSchema` with static Zod schemas and lazy `zMsg(() => m.xxx())` so locale switching updates errors.
+- Use `useAppForm` + `<AppForm>` + `<FormField>` with static Zod schemas and lazy `zMsg(() => m.xxx())` so locale switching updates errors; build tables with `defineColumns` / filter factories, actions with `defineAction`, and detail views with `<SectionCard>` / `<DetailList>` / `<DetailItem>`.
 
 </important>
 
 <important if="adding or modifying features, resources, routes, layouts, or notifications">
 
-- Keep schemas, table/form/show configs, and domain UI in `src/features/<domain>/`; register resources in `src/resources.ts` with no duplicate CRUD wrappers or modal shells.
-- Keep `src/pages/` thin; reuse `resourceKeys` for query keys; register non-sidebar pages via `extraRoutes` in `src/navigation.ts`.
+- Keep `api.ts`, `schemas.ts`, optional `status.ts` & `meta.ts`, and domain UI in `src/features/<domain>/`; use `useCrudResource` for standard CRUD list views and register resource metadata in `src/resources.ts` without duplicating CRUD wiring or modal shells.
+- Keep `src/pages/` thin; create query keys via `createResourceKeys` from `@/lib/query`; register non-sidebar pages via `extraRoutes` in `src/navigation.ts`.
 - Place layout sub-components in `src/components/layout/`, never in `src/layouts/`.
 - Dispatch all toasts and inbox alerts via `@/components/notification`; never import `vue-sonner` directly outside it.
 

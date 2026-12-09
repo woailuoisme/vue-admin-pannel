@@ -4,11 +4,11 @@ import { useQuery } from '@tanstack/vue-query'
 import { Activity, CheckCircle2, DollarSign, Package, ShoppingBag, Users } from '@lucide/vue'
 import { PageHeader } from '@/components/layout'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { Stat, StatsOverviewWidget } from '@/components/widget'
+import { StatsOverviewWidget, type StatCardItem } from '@/components/widget'
 import { formatCurrencyCents } from '@/lib/format'
 import { createEnumSetter } from '@/lib/reactive'
-import { fetchOverview, type OverviewCategoryItem, type OverviewRange, type OverviewTrendPoint } from './api'
-import { overviewKeys } from './keys'
+import { type OverviewCategoryItem, type OverviewRange, type OverviewTrendPoint } from './api'
+import { overviewQueries } from './queries'
 import OverviewChartsSection from './OverviewChartsSection.vue'
 import OverviewFulfillmentMapCard from './OverviewFulfillmentMapCard.vue'
 import OverviewRecentOrdersCard from './OverviewRecentOrdersCard.vue'
@@ -17,62 +17,73 @@ import { m } from '@/paraglide/messages'
 
 const range = shallowRef<OverviewRange>('30d')
 
-const { data, isPending, error, refetch } = useQuery({
-  queryKey: computed(() => overviewKeys.range(range.value)),
-  queryFn: ({ signal }) => fetchOverview(range.value, signal),
-})
+const { data, isPending, error, refetch } = useQuery(overviewQueries.detail(range))
 
 const trendData = computed<OverviewTrendPoint[]>(() => data.value?.trend ?? [])
 const categoryData = computed<OverviewCategoryItem[]>(() => data.value?.categoryDistribution ?? [])
 const recentOrders = computed(() => data.value?.recentOrders ?? [])
 
-const stats = computed<Stat[]>(() => {
+const stats = computed<StatCardItem[]>(() => {
   const kpis = data.value?.kpis
   if (!kpis) return []
   return [
-    Stat.make(m.overview_revenue(), formatCurrencyCents(kpis.revenueCents, currentLocale.value))
-      .key('revenue')
-      .delta(kpis.revenueDeltaPct, m.overview_vs_previous())
-      .tooltip(m.overview_revenue_tooltip())
-      .icon(DollarSign)
-      .color('primary')
-      .chart(
-        trendData.value.map((p) => ({ value: p.revenueCents, label: p.date })),
-        'area',
-      )
-      .progress(kpis.revenueCents, 25_000_000, m.overview_monthly_goal())
-      .to('/orders'),
-    Stat.make(m.overview_orders(), kpis.orderCount)
-      .key('orders')
-      .badge(m.overview_orders_badge(), 'outline')
-      .delta(kpis.ordersDeltaPct, m.overview_vs_previous())
-      .tooltip(m.overview_orders_tooltip())
-      .icon(ShoppingBag)
-      .color('success')
-      .chart(
-        trendData.value.map((p) => ({ value: p.orders, label: p.date })),
-        'bar',
-      )
-      .to('/orders'),
-    Stat.make(m.overview_products(), kpis.activeProducts)
-      .key('products')
-      .icon(Package, 'start')
-      .color('warning')
-      .descriptionIcon(Activity)
-      .description(
-        m.overview_spark_products({
-          count: Math.max(0, kpis.totalProducts - kpis.activeProducts),
-        }),
-      )
-      .to('/products'),
-    Stat.make(m.overview_users(), kpis.activeUsers)
-      .key('users')
-      .icon(Users, 'start')
-      .color('primary')
-      .descriptionIcon(CheckCircle2)
-      .descriptionTone('success')
-      .description(m.overview_spark_users({ total: kpis.totalUsers }))
-      .to('/users'),
+    {
+      key: 'revenue',
+      label: m.overview_revenue(),
+      value: formatCurrencyCents(kpis.revenueCents, currentLocale.value),
+      deltaPct: kpis.revenueDeltaPct,
+      deltaLabel: m.overview_vs_previous(),
+      tooltip: m.overview_revenue_tooltip(),
+      icon: DollarSign,
+      color: 'primary',
+      chart: trendData.value.map((p) => ({ value: p.revenueCents, label: p.date })),
+      chartType: 'area',
+      progress: {
+        value: kpis.revenueCents,
+        max: 25_000_000,
+        label: m.overview_monthly_goal(),
+      },
+      to: '/orders',
+    },
+    {
+      key: 'orders',
+      label: m.overview_orders(),
+      value: kpis.orderCount,
+      badge: { label: m.overview_orders_badge(), variant: 'outline' },
+      deltaPct: kpis.ordersDeltaPct,
+      deltaLabel: m.overview_vs_previous(),
+      tooltip: m.overview_orders_tooltip(),
+      icon: ShoppingBag,
+      color: 'success',
+      chart: trendData.value.map((p) => ({ value: p.orders, label: p.date })),
+      chartType: 'bar',
+      to: '/orders',
+    },
+    {
+      key: 'products',
+      label: m.overview_products(),
+      value: kpis.activeProducts,
+      icon: Package,
+      iconPosition: 'start',
+      color: 'warning',
+      descriptionIcon: Activity,
+      description: m.overview_spark_products({
+        count: Math.max(0, kpis.totalProducts - kpis.activeProducts),
+      }),
+      to: '/products',
+    },
+    {
+      key: 'users',
+      label: m.overview_users(),
+      value: kpis.activeUsers,
+      icon: Users,
+      iconPosition: 'start',
+      color: 'primary',
+      descriptionIcon: CheckCircle2,
+      descriptionTone: 'success',
+      description: m.overview_spark_users({ total: kpis.totalUsers }),
+      to: '/users',
+    },
   ]
 })
 

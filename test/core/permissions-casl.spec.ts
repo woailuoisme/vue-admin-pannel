@@ -11,19 +11,24 @@ import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
 import ForbiddenPage from '@/pages/403.vue'
+import { wireAuthRuntime } from '@/plugins/auth-runtime'
 import { appAbility, caslPlugin, resetAbilityRules, updateAbilityRules } from '@/plugins/casl'
 import { registerPermissionGuard } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
 
 const server = setupServer(...handlers)
+let teardownAuthRuntime: (() => void) | null = null
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
+  teardownAuthRuntime?.()
+  teardownAuthRuntime = null
   server.resetHandlers()
   resetAbilityRules()
 })
 beforeEach(async () => {
   setActivePinia(createPinia())
+  teardownAuthRuntime = wireAuthRuntime({ authStore: useAuthStore() })
   resetAuthAndIdempotencyState()
   resetAbilityRules()
   await resetMockDatabase()

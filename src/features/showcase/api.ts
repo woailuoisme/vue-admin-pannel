@@ -1,5 +1,8 @@
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { queryOptions } from '@tanstack/vue-query'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { http } from '@/lib/http'
+import { showcaseKeys } from './keys'
 import type {
   ShowcaseMapBundle,
   ShowcaseMetricsBundle,
@@ -44,4 +47,22 @@ export function fetchShowcaseMetrics(jitter: number, signal?: AbortSignal) {
 
 export function submitShowcaseProduct(values: Record<string, unknown>) {
   return http.post<ShowcaseProductSubmission>('/showcase/products', values)
+}
+
+export const showcaseQueries = {
+  order: (preset: MaybeRefOrGetter<ShowcasePreset>) =>
+    queryOptions({
+      queryKey: computed(() => showcaseKeys.order(toValue(preset))),
+      queryFn: ({ signal }) => fetchShowcaseOrder(toValue(preset), signal),
+    }),
+  map: () =>
+    queryOptions({
+      queryKey: showcaseKeys.map(),
+      queryFn: ({ signal }) => fetchShowcaseMap(signal),
+    }),
+  metrics: (getJitter: () => number) =>
+    queryOptions({
+      queryKey: showcaseKeys.metrics(),
+      queryFn: ({ signal }) => fetchShowcaseMetrics(getJitter(), signal),
+    }),
 }

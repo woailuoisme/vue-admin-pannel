@@ -3,8 +3,8 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ComboboxField, FormComboboxField } from '@/components/form'
-import { DataTableRoot, TextColumn, useResourceTable, type TableColumnInput } from '@/components/table'
+import { ComboboxControl } from '@/components/form'
+import { DataTableRoot, textColumn, useResourceTable, type TableColumnDef } from '@/components/table'
 import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 
 interface LargeRow {
@@ -20,6 +20,27 @@ function createLargeRows(count: number): LargeRow[] {
 }
 
 async function mountLargeTable(virtualScroll?: boolean) {
+  const origClientHeightDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+  const origClientWidthDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+  const origOffsetHeightDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+  const origOffsetWidthDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    if (this.getAttribute('data-slot') === 'table-container') return 560
+    return origClientHeightDesc?.get?.call(this) ?? 0
+  })
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    if (this.getAttribute('data-slot') === 'table-container') return 800
+    return origClientWidthDesc?.get?.call(this) ?? 0
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    if (this.getAttribute('data-slot') === 'table-row') return 44
+    return origOffsetHeightDesc?.get?.call(this) ?? 0
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    if (this.getAttribute('data-slot') === 'table-row') return 800
+    return origOffsetWidthDesc?.get?.call(this) ?? 0
+  })
+
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/virtual', component: { template: '<div />' } }],
@@ -35,7 +56,7 @@ async function mountLargeTable(virtualScroll?: boolean) {
 
   const Host = defineComponent({
     setup() {
-      const columns: TableColumnInput<LargeRow>[] = [TextColumn.make<LargeRow>('name').label('Name')]
+      const columns: TableColumnDef<LargeRow>[] = [textColumn<LargeRow>('name', { label: 'Name' })]
       const list = useResourceTable<LargeRow>({
         resource: 'virtual-items',
         fetcher,
@@ -68,7 +89,7 @@ async function mountLargeTable(virtualScroll?: boolean) {
   return wrapper
 }
 
-describe('Virtual Scrolling (DataTable & FormComboboxField)', () => {
+describe('Virtual Scrolling (DataTable & ComboboxControl)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -95,7 +116,7 @@ describe('Virtual Scrolling (DataTable & FormComboboxField)', () => {
     fullWrapper.unmount()
   })
 
-  it('virtualizes FormComboboxField long option lists via ListboxVirtualizer and keeps input focus while filtering', async () => {
+  it('virtualizes ComboboxControl long option lists via useVirtualizer and keeps input focus while filtering', async () => {
     const origClientHeightDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
     const origClientWidthDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
@@ -113,13 +134,12 @@ describe('Virtual Scrolling (DataTable & FormComboboxField)', () => {
       description: `Description ${idx}`,
     }))
 
-    const wrapper = mount(FormComboboxField, {
+    const wrapper = mount(ComboboxControl, {
       attachTo: document.body,
       props: {
         id: 'virtual-combobox',
         modelValue: '',
-        values: {},
-        config: ComboboxField.make('target').label('Target').options(longOptions).toConfig(),
+        options: longOptions,
       },
     })
 

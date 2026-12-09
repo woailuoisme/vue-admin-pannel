@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   clearInboxNotifications,
+  isNotificationCategory,
+  isNotificationStatus,
   NotificationBell,
   notify,
   pushInboxNotification,
-  registerNotificationProvider,
   resetInboxNotifications,
   resetNotificationPreferences,
   setNotificationPreference,
@@ -204,27 +205,15 @@ describe('Filament 5 Notification Engine (src/components/notification)', () => {
     wrapper.unmount()
   })
 
-  it('drops stale provider sync results if a local inbox mutation occurred while fetching', async () => {
-    let resolveFetch!: (items: []) => void
-    const fetchList = vi.fn<() => Promise<[]>>(
-      () =>
-        new Promise((resolve) => {
-          resolveFetch = resolve
-        }),
-    )
-    try {
-      registerNotificationProvider({ fetchList })
+  it('validates notification status and category type guards strictly', () => {
+    expect(isNotificationStatus('info')).toBe(true)
+    expect(isNotificationStatus('danger')).toBe(true)
+    expect(isNotificationStatus('unknown')).toBe(false)
+    expect(isNotificationStatus(null)).toBe(false)
 
-      await flushPromises()
-      pushInboxNotification({ id: 'local-new', title: '并发本地通知' })
-
-      resolveFetch([])
-      await flushPromises()
-
-      const { notifications } = useNotificationCenter()
-      expect(notifications.value.some((n) => n.id === 'local-new')).toBe(true)
-    } finally {
-      registerNotificationProvider(null)
-    }
+    expect(isNotificationCategory('orders')).toBe(true)
+    expect(isNotificationCategory('bulkTasks')).toBe(true)
+    expect(isNotificationCategory('marketing')).toBe(false)
+    expect(isNotificationCategory(123)).toBe(false)
   })
 })

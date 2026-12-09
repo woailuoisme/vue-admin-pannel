@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { VNodeChild } from 'vue'
 import { SafeTooltip } from '@/components/feedback'
-import { RenderVNode } from '@/components/schema'
+import { RenderVNode } from '@/components/display'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 
 const { tooltip = undefined, hoverContent = undefined } = defineProps<{

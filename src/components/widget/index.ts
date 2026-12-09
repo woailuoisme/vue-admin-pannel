@@ -1,5 +1,4 @@
 export { default as ChartWidget } from './ChartWidget.vue'
-export { Stat } from './builders'
 export { default as StatCard } from './StatCard.vue'
 export { default as StatsOverviewWidget } from './StatsOverviewWidget.vue'
 export { default as WidgetCard } from './WidgetCard.vue'
@@ -14,16 +13,15 @@ export type {
   ChartReferenceLineConfig,
   ChartWidgetFilterOption,
   ChartWidgetSelectPayload,
-  ChartWidgetSeriesConfig,
   ChartWidgetType,
   StatBadgeConfig,
+  StatCardItem,
   StatItemConfig,
   StatProgressConfig,
   StatsOverviewBreakpoints,
   StatsOverviewColumns,
   StatSparklinePoint,
   StatSparklineType,
-  WidgetChartConfig,
   WidgetColorTone,
   WidgetFilterField,
   WidgetFilterFieldKind,
@@ -42,4 +40,4 @@ export {
   TONE_ICON_BG_CLASS_MAP,
   WIDGET_PALETTE,
 } from './utils'
-export { clearChartTooltipCache, createChartTooltipTemplate, type ChartTooltipTemplateOptions } from '@/lib/chart'
+export { clearChartTooltipCache, createChartTooltipTemplate, type ChartTooltipTemplateOptions } from './chart-tooltip'

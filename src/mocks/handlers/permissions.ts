@@ -1,5 +1,5 @@
 import { http } from 'msw'
-import type { UserRole } from '@/lib/api-types'
+import type { UserRole } from '@/types/auth'
 import type { PermissionSubjectName, PermissionsResponse } from '@/types/permission'
 import { jsonResponse, requireAuth } from '../middleware'
 

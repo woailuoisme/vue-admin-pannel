@@ -1,126 +1,187 @@
-import { nextTick, shallowRef } from 'vue'
+import { defineComponent, nextTick, shallowRef } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Sparkles, Type } from '@lucide/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TiptapEditor } from '@/components/editor'
 import {
   readSortableReorder,
   reorderArrayItem,
   type SortableDragEndEvent,
 } from '@/components/form/sortable/sortable-utils'
 import {
-  BuilderBlock,
-  BuilderField,
-  Callout,
-  CheckboxListField,
-  CodeField,
-  ColorPickerField,
-  ComboboxField,
-  DatePickerField,
-  Fieldset,
-  FileUploadField,
-  Flex,
-  FormBuilderField,
-  FormComboboxField,
-  FormKeyValueField,
-  FormRepeaterField,
-  FormSelectField,
-  HiddenField,
-  KeyValueField,
-  MarkdownField,
-  RadioField,
-  RepeaterField,
-  RichEditorField,
-  SchemaForm,
-  SelectField,
-  SliderField,
-  TextInput,
-  ToggleButtonsField,
-  ToggleField,
-  type FormSchemaInput,
+  AppForm,
+  CheckboxListControl,
+  ColorPickerControl,
+  ComboboxControl,
+  DatePickerControl,
+  FormBlocks,
+  FormField,
+  FormRepeater,
+  KeyValueControl,
+  RadioGroupControl,
+  SelectControl,
+  SliderControl,
+  TextControl,
+  ToggleButtonsControl,
+  useAppForm,
+  type FormBlockDef,
   type FormValues,
 } from '@/components/form'
+import CodeControl from '@/components/form/controls/CodeControl.vue'
+import FileUploadControl from '@/components/form/controls/FileUploadControl.vue'
 import SortableItemRow from '@/components/form/sortable/SortableItemRow.vue'
 import SortableListContainer from '@/components/form/sortable/SortableListContainer.vue'
-import FormCodeField from '@/components/form/fields/FormCodeField.vue'
-import FormFileUploadField from '@/components/form/fields/FormFileUploadField.vue'
-import FormMarkdownField from '@/components/form/fields/FormMarkdownField.vue'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
+import { Switch } from '@/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { setAppLocale } from '@/locales'
 import { m } from '@/paraglide/messages'
 
-describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
+describe('Scheme 2 Form Controls, Sortable Repeater/Blocks & Reactive Context', () => {
   afterEach(() => {
     setAppLocale('zh-CN')
     document.body.innerHTML = ''
     vi.restoreAllMocks()
   })
 
-  it('renders Fieldset/Flex/Callout layouts, respects operation visibleOn/hiddenOn, triggers suffixAction and reactive onValueChange', async () => {
+  it('renders FieldSet/Alert layouts, respects operation, triggers suffixAction & @change propagation', async () => {
     const onSubmit = vi.fn<(vals: FormValues) => void>()
 
-    const schema: FormSchemaInput<FormValues>[] = [
-      Callout.make('配置说明').description('编辑模式下自动锁定编号，新建模式显示生成按钮。'),
-      Fieldset.make('基础控制区')
-        .columns(2)
-        .schema([
-          TextInput.make('secret')
-            .label('密钥')
-            .password()
-            .suffixAction({
-              icon: Sparkles,
-              tooltip: '生成默认密钥',
-              onClick: ({ setValue }) => setValue('SEC-999'),
-            }),
-          TextInput.make('sourceName')
-            .label('名称')
-            .onValueChange(({ value, setFieldValue }) => {
-              setFieldValue('slugPreview', String(value ?? '').toLowerCase())
-            }),
-          TextInput.make('slugPreview').label('自动派生 Slug'),
-          TextInput.make('createOnlyNote').label('仅新建可见说明').visibleOn('create'),
-          TextInput.make('editOnlyAudit').label('仅编辑可见审计').hiddenOn('create'),
-          HiddenField.make('tenantId'),
-        ]),
-      Flex.make({ from: 'sm' }).schema([
-        SliderField.make('discountRange').label('折扣区间').range().min(0).max(100).unit('%'),
-        ColorPickerField.make('brandColor').label('主题色').swatches(['#3b82f6', '#10b981']),
-      ]),
-    ]
-
-    const wrapper = mount(SchemaForm, {
-      props: {
-        schema,
-        operation: 'create',
-        inlineLabels: true,
-        defaultValues: {
-          secret: '',
-          sourceName: '',
-          slugPreview: '',
-          createOnlyNote: '',
-          editOnlyAudit: '',
-          tenantId: 't_42',
-          discountRange: [15, 75],
-          brandColor: '#3b82f6',
-        },
-        onSubmit,
+    const Host = defineComponent({
+      components: {
+        Alert,
+        AlertDescription,
+        AlertTitle,
+        AppForm,
+        Button,
+        ColorPickerControl,
+        FieldLegend,
+        FieldSet,
+        FormField,
+        SliderControl,
+        Sparkles,
+        TextControl,
+        Tooltip,
+        TooltipContent,
+        TooltipProvider,
+        TooltipTrigger,
       },
-      global: { plugins: [] },
+      setup() {
+        const ctx = useAppForm({
+          operation: 'create',
+          inlineLabels: true,
+          defaultValues: {
+            secret: '',
+            sourceName: '',
+            slugPreview: '',
+            createOnlyNote: '',
+            editOnlyAudit: '',
+            tenantId: 't_42',
+            discountRange: [15, 75],
+            brandColor: '#3b82f6',
+          },
+          onSubmit,
+        })
+        return { ctx }
+      },
+      template: `
+        <AppForm :context="ctx">
+          <Alert>
+            <AlertTitle>配置说明</AlertTitle>
+            <AlertDescription>编辑模式下自动锁定编号，新建模式显示生成按钮。</AlertDescription>
+          </Alert>
+
+          <FieldSet>
+            <FieldLegend>基础控制区</FieldLegend>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField name="secret" label="密钥">
+                <template #default="{ controlBind, setValue }">
+                  <TextControl v-bind="controlBind" type="password" revealable data-test="secret-input">
+                    <template #suffix-action>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger as-child>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label="生成默认密钥"
+                              @click="setValue('SEC-999')"
+                            >
+                              <Sparkles />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>生成默认密钥</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </template>
+                  </TextControl>
+                </template>
+              </FormField>
+
+              <FormField
+                name="sourceName"
+                label="名称"
+                @change="(v) => ctx.setFieldValue('slugPreview', String(v ?? '').toLowerCase())"
+              >
+                <template #default="{ controlBind }">
+                  <TextControl v-bind="controlBind" data-test="source-input" />
+                </template>
+              </FormField>
+
+              <FormField name="slugPreview" label="自动派生 Slug">
+                <template #default="{ controlBind }">
+                  <TextControl v-bind="controlBind" data-test="slug-input" />
+                </template>
+              </FormField>
+
+              <FormField v-if="ctx.operation.value === 'create'" name="createOnlyNote" label="仅新建可见说明">
+                <template #default="{ controlBind }">
+                  <TextControl v-bind="controlBind" />
+                </template>
+              </FormField>
+
+              <FormField v-if="ctx.operation.value !== 'create'" name="editOnlyAudit" label="仅编辑可见审计">
+                <template #default="{ controlBind }">
+                  <TextControl v-bind="controlBind" />
+                </template>
+              </FormField>
+            </div>
+          </FieldSet>
+
+          <div class="flex flex-col gap-4 sm:flex-row">
+            <FormField name="discountRange" label="折扣区间" class="flex-1">
+              <template #default="{ controlBind }">
+                <SliderControl v-bind="controlBind" range :min="0" :max="100" unit="%" />
+              </template>
+            </FormField>
+            <FormField name="brandColor" label="主题色" class="flex-1">
+              <template #default="{ controlBind }">
+                <ColorPickerControl v-bind="controlBind" :swatches="['#3b82f6', '#10b981']" />
+              </template>
+            </FormField>
+          </div>
+        </AppForm>
+      `,
     })
 
+    const wrapper = mount(Host)
     await flushPromises()
 
     expect(wrapper.text()).toContain('配置说明')
     expect(wrapper.text()).toContain('基础控制区')
-    expect(wrapper.text()).toContain('15% – 75%')
+    expect(wrapper.text()).toContain('15 - 75 %')
     expect(wrapper.text()).toContain('仅新建可见说明')
     expect(wrapper.text()).not.toContain('仅编辑可见审计')
 
-    // Click suffixAction to generate secret and test password revealable toggle
     const genBtn = wrapper.find('button[aria-label="生成默认密钥"]')
     expect(genBtn.exists()).toBe(true)
     await genBtn.trigger('click')
     await flushPromises()
 
-    const secretInput = wrapper.find('input[id$="secret"]')
+    const secretInput = wrapper.get('[data-test="secret-input"]')
     expect((secretInput.element as HTMLInputElement).type).toBe('password')
     expect((secretInput.element as HTMLInputElement).value).toBe('SEC-999')
 
@@ -128,11 +189,9 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     await revealBtn.trigger('click')
     expect((secretInput.element as HTMLInputElement).type).toBe('text')
 
-    // Trigger onValueChange reactive propagation
-    const sourceInput = wrapper.find('input[id$="sourceName"]')
-    await sourceInput.setValue('PRO-PLAN')
+    await wrapper.get('[data-test="source-input"]').setValue('PRO-PLAN')
     await flushPromises()
-    expect((wrapper.find('input[id$="slugPreview"]').element as HTMLInputElement).value).toBe('pro-plan')
+    expect((wrapper.get('[data-test="slug-input"]').element as HTMLInputElement).value).toBe('pro-plan')
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -146,52 +205,85 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     wrapper.unmount()
   })
 
-  it('supports CheckboxList search/bulk toggle, Radio cards, ToggleButtons, and Date range picker', async () => {
+  it('supports CheckboxListControl bulk toggle, RadioGroupControl cards, ToggleButtonsControl, and DatePickerControl range', async () => {
     const onSubmit = vi.fn<(vals: FormValues) => void>()
-    const schema: FormSchemaInput<FormValues>[] = [
-      CheckboxListField.make('features')
-        .label('启用特性')
-        .searchable()
-        .bulkToggleable()
-        .options([
-          { label: 'Vue 3', value: 'vue', description: '响应式核心' },
-          { label: 'TypeScript', value: 'ts', description: '类型检查' },
-        ]),
-      RadioField.make('plan')
-        .label('部署模式')
-        .cards()
-        .options([
-          { label: '云托管', value: 'cloud' },
-          { label: '私有化', value: 'onprem' },
-        ]),
-      ToggleButtonsField.make('channels')
-        .label('分发渠道')
-        .multiple()
-        .options([
-          { label: 'Web', value: 'web' },
-          { label: 'Mobile', value: 'mobile' },
-        ]),
-      DatePickerField.make('period').label('活动周期').mode('range').clearable(),
-    ]
 
-    const wrapper = mount(SchemaForm, {
-      props: {
-        schema,
-        defaultValues: {
-          features: ['vue'],
-          plan: 'cloud',
-          channels: ['web'],
-          period: { start: '2026-05-01', end: '2026-05-07' },
-        },
-        onSubmit,
+    const Host = defineComponent({
+      components: {
+        AppForm,
+        CheckboxListControl,
+        DatePickerControl,
+        FormField,
+        RadioGroupControl,
+        ToggleButtonsControl,
       },
-      global: { plugins: [] },
+      setup() {
+        const ctx = useAppForm({
+          defaultValues: {
+            features: ['vue'],
+            plan: 'cloud',
+            channels: ['web'],
+            period: { start: '2026-05-01', end: '2026-05-07' },
+          },
+          onSubmit,
+        })
+        return { ctx }
+      },
+      template: `
+        <AppForm :context="ctx">
+          <FormField name="features" label="启用特性" omit-label-for>
+            <template #default="{ controlBind, labelId }">
+              <CheckboxListControl
+                v-bind="controlBind"
+                :label-id="labelId"
+                searchable
+                bulk-toggleable
+                :options="[
+                  { label: 'Vue 3', value: 'vue', description: '响应式核心' },
+                  { label: 'TypeScript', value: 'ts', description: '类型检查' },
+                ]"
+              />
+            </template>
+          </FormField>
+          <FormField name="plan" label="部署模式" omit-label-for>
+            <template #default="{ controlBind, labelId }">
+              <RadioGroupControl
+                v-bind="controlBind"
+                :label-id="labelId"
+                cards
+                :options="[
+                  { label: '云托管', value: 'cloud' },
+                  { label: '私有化', value: 'onprem' },
+                ]"
+              />
+            </template>
+          </FormField>
+          <FormField name="channels" label="分发渠道" omit-label-for>
+            <template #default="{ controlBind, labelId }">
+              <ToggleButtonsControl
+                v-bind="controlBind"
+                :label-id="labelId"
+                multiple
+                :options="[
+                  { label: 'Web', value: 'web' },
+                  { label: 'Mobile', value: 'mobile' },
+                ]"
+              />
+            </template>
+          </FormField>
+          <FormField name="period" label="活动周期">
+            <template #default="{ controlBind }">
+              <DatePickerControl v-bind="controlBind" mode="range" clearable />
+            </template>
+          </FormField>
+        </AppForm>
+      `,
     })
 
+    const wrapper = mount(Host)
     await flushPromises()
     expect(wrapper.text()).toContain('2026-05-01 ~ 2026-05-07')
 
-    // Click bulk toggle "全选" -> selects all features
     const selectAllBtn = wrapper.findAll('button').find((b) => b.text() === m.form_select_all())
     expect(selectAllBtn).toBeTruthy()
     await selectAllBtn!.trigger('click')
@@ -205,28 +297,27 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     wrapper.unmount()
   })
 
-  it('validates KeyValue duplicate keys, FileUpload size limits, Markdown safe preview, and CodeEditor tab indent', async () => {
-    const kvSpy = vi.fn<(v: Record<string, string>) => void>()
-    const kvWrapper = mount(FormKeyValueField, {
+  it('validates KeyValueControl duplicate keys, FileUploadControl size limits, TiptapEditor safe markdown, and CodeControl tab indent', async () => {
+    const kvSpy = vi.fn<(v: unknown) => void>()
+    const kvWrapper = mount(KeyValueControl, {
       props: {
         id: 'kv-test',
         modelValue: { env: 'prod' },
-        config: KeyValueField.make('meta').label('Meta').reorderable().toConfig(),
+        reorderable: true,
         'onUpdate:modelValue': kvSpy,
       },
-      global: { plugins: [] },
     })
 
     const addRowBtn = kvWrapper.findAll('button').find((b) => b.text().includes(m.form_add_row()))
     await addRowBtn!.trigger('click')
     const keyInputs = kvWrapper.findAll('input')
-    // Existing row + new row = 4 inputs (2 keys, 2 values)
     expect(keyInputs).toHaveLength(4)
     expect(kvWrapper.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)).toHaveLength(2)
+
     await keyInputs[2]!.setValue('env')
+    await nextTick()
     expect(kvWrapper.text()).toContain(m.form_duplicate_key_error())
 
-    // Fix duplicate key -> reorder & delete row cleanly
     await keyInputs[2]!.setValue('region')
     await keyInputs[3]!.setValue('cn-east')
     const kvMoveUp = kvWrapper.findAll(`button[aria-label="${m.table_move_up()}"]`)
@@ -238,13 +329,12 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(kvSpy.mock.calls.at(-1)?.[0]).toEqual({ env: 'prod' })
     kvWrapper.unmount()
 
-    const fileWrapper = mount(FormFileUploadField, {
+    const fileWrapper = mount(FileUploadControl, {
       props: {
         id: 'upload-test',
         modelValue: null,
-        config: FileUploadField.make('avatar').label('Avatar').maxSizeKb(1).toConfig(),
+        maxSizeKb: 1,
       },
-      global: { plugins: [] },
     })
     const bigFile = new File(['x'.repeat(2048)], 'big.png', { type: 'image/png' })
     const fileInput = fileWrapper.find('input[type="file"]')
@@ -254,20 +344,19 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(fileWrapper.text()).toContain(m.form_file_too_large({ size: 1 }))
     fileWrapper.unmount()
 
-    const mdSpy = vi.fn<(val: string) => void>()
-    const mdWrapper = mount(FormMarkdownField, {
+    const mdSpy = vi.fn<(val: unknown) => void>()
+    const mdWrapper = mount(TiptapEditor, {
       props: {
         id: 'md-test',
+        outputFormat: 'markdown',
+        showViewModeToggle: true,
         modelValue: '**hello** [xss](javascript:alert(1))',
-        config: { kind: 'markdown', name: 'body', label: 'Body' },
         'onUpdate:modelValue': mdSpy,
       },
-      global: { plugins: [] },
     })
     await flushPromises()
     await nextTick()
     expect(mdWrapper.find('strong').text()).toBe('hello')
-    // Unsafe javascript: links are stripped completely at Markdown parse & render layers
     expect(mdWrapper.find('a').exists()).toBe(false)
     const sourceBtn = mdWrapper.find(`button[aria-label="${m.form_editor_source()}"]`)
     await sourceBtn.trigger('click')
@@ -276,14 +365,13 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     mdWrapper.unmount()
 
     const codeSpy = vi.fn<(val: unknown) => void>()
-    const codeWrapper = mount(FormCodeField, {
+    const codeWrapper = mount(CodeControl, {
       props: {
         id: 'code-test',
         modelValue: 'const a = 1',
-        config: { kind: 'code', name: 'snippet', label: 'Code', language: 'typescript' },
+        language: 'typescript',
         'onUpdate:modelValue': codeSpy,
       },
-      global: { plugins: [] },
     })
     const codeTextarea = codeWrapper.find('textarea')
     ;(codeTextarea.element as HTMLTextAreaElement).setSelectionRange(0, 0)
@@ -293,53 +381,78 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     codeWrapper.unmount()
   })
 
-  it('supports Builder polymorphic blocks and Repeater reorder/clone/collapse workflows', async () => {
-    const blocks = [
-      BuilderBlock.make('heading')
-        .label('标题区块')
-        .icon(Type)
-        .defaultData(() => ({ text: '默认标题' }))
-        .schema([TextInput.make('text').label('标题内容')]),
+  it('supports FormBlocks polymorphic blocks and FormRepeater reorder/clone/collapse workflows', async () => {
+    const blocks: FormBlockDef[] = [
+      {
+        type: 'heading',
+        label: '标题区块',
+        icon: Type,
+        defaultData: () => ({ text: '默认标题' }),
+      },
     ]
 
     const onSubmit = vi.fn<(vals: FormValues) => void>()
-    const wrapper = mount(SchemaForm, {
-      attachTo: document.body,
-      props: {
-        schema: [
-          BuilderField.make('sections').label('内容区块').cloneable().collapsible().blocks(blocks),
-          RepeaterField.make('tags')
-            .label('配置项')
-            .reorderable()
-            .cloneable()
-            .collapsible()
-            .defaultItem(() => ({ code: 'NEW' }))
-            .schema([TextInput.make('code').label('代码')]),
-          RichEditorField.make('summary').label('富文本摘要'),
-          MarkdownField.make('docs').label('文档说明'),
-          CodeField.make('script').label('脚本配置'),
-        ],
-        defaultValues: {
-          sections: [{ type: 'heading', data: { text: '首屏标题' } }],
-          tags: [{ code: 'A1' }],
-          summary: '',
-          docs: '',
-          script: '',
-        },
-        onSubmit,
+    const Host = defineComponent({
+      components: { AppForm, FormBlocks, FormField, FormRepeater, TextControl, TiptapEditor },
+      setup() {
+        const ctx = useAppForm({
+          defaultValues: {
+            sections: [{ type: 'heading', data: { text: '首屏标题' } }],
+            tags: [{ code: 'A1' }],
+            summary: '',
+          },
+          onSubmit,
+        })
+        return { ctx, blocks }
       },
-      global: { plugins: [] },
+      template: `
+        <AppForm :context="ctx">
+          <FormBlocks name="sections" label="内容区块" :blocks="blocks" cloneable collapsible>
+            <template #block-heading="{ fieldName }">
+              <FormField :name="fieldName('text')" label="标题内容">
+                <template #default="{ controlBind }">
+                  <TextControl v-bind="controlBind" />
+                </template>
+              </FormField>
+            </template>
+          </FormBlocks>
+
+          <FormRepeater
+            name="tags"
+            label="配置项"
+            reorderable
+            cloneable
+            collapsible
+            :default-item="() => ({ code: 'NEW' })"
+          >
+            <template #item="{ fieldName }">
+              <FormField :name="fieldName('code')" label="代码">
+                <template #default="{ controlBind }">
+                  <TextControl v-bind="controlBind" />
+                </template>
+              </FormField>
+            </template>
+          </FormRepeater>
+
+          <FormField name="summary" label="富文本摘要">
+            <template #default="{ controlBind }">
+              <TiptapEditor v-bind="controlBind" />
+            </template>
+          </FormField>
+        </AppForm>
+      `,
     })
 
+    const wrapper = mount(Host, { attachTo: document.body })
     await flushPromises()
 
-    const builderComp = wrapper.findComponent(FormBuilderField)
+    const builderComp = wrapper.findComponent(FormBlocks)
     const cloneBlockBtn = builderComp.find(`button[aria-label="${m.form_clone_item()}"]`)
     await cloneBlockBtn.trigger('click')
     await flushPromises()
     expect(builderComp.text()).toContain('#2')
 
-    const repeaterComp = wrapper.findComponent(FormRepeaterField)
+    const repeaterComp = wrapper.findComponent(FormRepeater)
     const cloneRowBtn = repeaterComp.find(`button[aria-label="${m.form_clone_item()}"]`)
     await cloneRowBtn.trigger('click')
     await flushPromises()
@@ -347,7 +460,6 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(repeaterComp.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)).toHaveLength(2)
     expect(builderComp.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)).toHaveLength(2)
 
-    // Repeater collapse toggles subfields visibility cleanly
     const collapseBtn = repeaterComp.findAll('button').find((b) => b.text().includes('#1'))
     expect(collapseBtn).toBeDefined()
     expect(repeaterComp.findAll('input')).toHaveLength(2)
@@ -362,14 +474,13 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(onSubmit.mock.calls[0]?.[0]?.sections).toHaveLength(2)
     expect(onSubmit.mock.calls[0]?.[0]?.tags).toHaveLength(2)
 
-    // Delete second repeater item
     const repeaterDeleteBtns = repeaterComp.findAll(`button[aria-label="${m.actions_delete()}"]`)
     await repeaterDeleteBtns[1]!.trigger('click')
     expect(repeaterComp.findAll('input')).toHaveLength(1)
     wrapper.unmount()
   })
 
-  it('supports compact Repeater rail layout, explicit reorder buttons, drag handles, and reorderArrayItem boundaries', async () => {
+  it('supports compact FormRepeater rail layout, reorder buttons, and reorderArrayItem boundaries', async () => {
     expect(reorderArrayItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
     expect(reorderArrayItem(['a', 'b'], 0, 0)).toBeNull()
     expect(reorderArrayItem(['a', 'b'], -1, 1)).toBeNull()
@@ -389,30 +500,43 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     ).toBeNull()
 
     const onSubmit = vi.fn<(vals: FormValues) => void>()
-    const compactWrapper = mount(SchemaForm, {
-      attachTo: document.body,
-      props: {
-        schema: [
-          RepeaterField.make('ingredients')
-            .label('Ingredients')
-            .compact()
-            .reorderable()
-            .columns(1)
-            .defaultItem(() => ({ name: 'Gamma' }))
-            .schema([TextInput.make('name').label('Name')]),
-        ],
-        defaultValues: {
-          ingredients: [{ name: 'Alpha' }, { name: 'Beta' }],
-        },
-        onSubmit,
+    const CompactHost = defineComponent({
+      components: { AppForm, FormField, FormRepeater, TextControl },
+      setup() {
+        const ctx = useAppForm({
+          defaultValues: {
+            ingredients: [{ name: 'Alpha' }, { name: 'Beta' }],
+          },
+          onSubmit,
+        })
+        return { ctx }
       },
-      global: { plugins: [] },
+      template: `
+        <AppForm :context="ctx">
+          <FormRepeater
+            name="ingredients"
+            label="Ingredients"
+            compact
+            reorderable
+            :columns="1"
+            :default-item="() => ({ name: 'Gamma' })"
+          >
+            <template #item="{ fieldName }">
+              <FormField :name="fieldName('name')" label="Name">
+                <template #default="{ controlBind }">
+                  <TextControl v-bind="controlBind" />
+                </template>
+              </FormField>
+            </template>
+          </FormRepeater>
+        </AppForm>
+      `,
     })
 
+    const compactWrapper = mount(CompactHost, { attachTo: document.body })
     await flushPromises()
-    const repeaterComp = compactWrapper.findComponent(FormRepeaterField)
+    const repeaterComp = compactWrapper.findComponent(FormRepeater)
 
-    // Compact mode renders left drag handles without top card titles (#1 / #2)
     expect(repeaterComp.text()).not.toContain('#1')
     const dragHandles = repeaterComp.findAll(`button[aria-label="${m.form_drag_to_reorder()}"]`)
     expect(dragHandles).toHaveLength(2)
@@ -426,27 +550,38 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     compactWrapper.unmount()
   })
 
-  it('keeps KeyValue blank/duplicate rows and structure errors inside SchemaForm without nested Field', async () => {
+  it('keeps KeyValueControl blank/duplicate rows and blocks submit without nested Field', async () => {
     const onSubmit = vi.fn<(vals: FormValues) => void>()
-    const wrapper = mount(SchemaForm, {
-      props: {
-        schema: [KeyValueField.make('meta').label('Meta')],
-        defaultValues: { meta: { env: 'prod' } },
-        onSubmit,
+    const Host = defineComponent({
+      components: { AppForm, FormField, KeyValueControl },
+      setup() {
+        const ctx = useAppForm({
+          defaultValues: { meta: { env: 'prod' } },
+          onSubmit,
+        })
+        return { ctx }
       },
-      global: { plugins: [] },
+      template: `
+        <AppForm :context="ctx">
+          <FormField name="meta" label="Meta" omit-label-for>
+            <template #default="{ controlBind }">
+              <KeyValueControl v-bind="controlBind" />
+            </template>
+          </FormField>
+        </AppForm>
+      `,
     })
+
+    const wrapper = mount(Host)
     await flushPromises()
 
-    const kvComp = wrapper.findComponent(FormKeyValueField)
-    // Only FormFieldShell owns <div data-slot="field"> — FormKeyValueField must not nest another <Field>
+    const kvComp = wrapper.findComponent(KeyValueControl)
     expect(wrapper.findAll('[data-slot="field"]')).toHaveLength(1)
 
     const addRowBtn = kvComp.findAll('button').find((b) => b.text().includes(m.form_add_row()))
     await addRowBtn!.trigger('click')
     await flushPromises()
 
-    // Blank row survives & typing duplicate key surfaces a single error from FormFieldShell
     const inputs = kvComp.findAll('input')
     expect(inputs).toHaveLength(4)
     await inputs[2]!.setValue('env')
@@ -456,68 +591,89 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(wrapper.findAll('[data-slot="field-error"]')).toHaveLength(1)
     expect(wrapper.text()).toContain(m.form_duplicate_key_error())
 
-    // Submitting while duplicate key exists must be blocked
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(onSubmit).not.toHaveBeenCalled()
 
-    // Resolving duplicate key clears error
     await inputs[2]!.setValue('region')
     await flushPromises()
     expect(wrapper.findAll('[data-slot="field-error"]')).toHaveLength(0)
     wrapper.unmount()
   })
 
-  it('supports FormSubFieldGrid debounced onValueChange with latest rowValues, subfield clearOnHide, dynamic SortableItemRow reorderable, empty Select nullableLabel, and Combobox async option cache', async () => {
+  it('supports FormRepeater debounced @change, subfield clearOnHide, dynamic SortableItemRow, empty SelectControl, and ComboboxControl async cache', async () => {
     vi.useFakeTimers()
     try {
       const capturedRowSnapshots: FormValues[] = []
       const onSubmit = vi.fn<(vals: FormValues) => void>()
 
-      const wrapper = mount(SchemaForm, {
-        props: {
-          schema: [
-            RepeaterField.make('lines')
-              .label('Lines')
-              .defaultItem(() => ({ qty: 1, note: '', showNote: true, summary: '' }))
-              .schema([
-                TextInput.make('qty')
-                  .label('Qty')
-                  .debounce(150)
-                  .onValueChange(({ values, setFieldValue }) => {
-                    capturedRowSnapshots.push({ ...values })
-                    setFieldValue('summary', `${values.qty}x${values.tag}`)
-                  }),
-                TextInput.make('tag').label('Tag'),
-                ToggleField.make('showNote').label('Show Note'),
-                TextInput.make('note')
-                  .label('Note')
-                  .hidden((vals) => !vals.showNote)
-                  .clearOnHide(),
-                TextInput.make('summary').label('Summary'),
-              ]),
-          ],
-          defaultValues: {
-            lines: [{ qty: '2', tag: 'init', showNote: true, note: 'keep-until-hidden', summary: '' }],
-          },
-          onSubmit,
+      const Host = defineComponent({
+        components: { AppForm, FormField, FormRepeater, Switch, TextControl },
+        setup() {
+          const ctx = useAppForm({
+            defaultValues: {
+              lines: [{ qty: '2', tag: 'init', showNote: true, note: 'keep-until-hidden', summary: '' }],
+            },
+            onSubmit,
+          })
+          return { ctx, capturedRowSnapshots }
         },
-        global: { plugins: [] },
+        template: `
+          <AppForm :context="ctx">
+            <FormRepeater name="lines" label="Lines" :default-item="() => ({ qty: '1', note: '', showNote: true, summary: '' })">
+              <template #item="{ fieldName, item, index }">
+                <FormField
+                  :name="fieldName('qty')"
+                  label="Qty"
+                  :debounce-ms="150"
+                  @change="() => {
+                    const row = ctx.values.value.lines[index]
+                    capturedRowSnapshots.push({ ...row })
+                    ctx.setFieldValue(fieldName('summary'), row.qty + 'x' + row.tag)
+                  }"
+                >
+                  <template #default="{ controlBind }">
+                    <TextControl v-bind="controlBind" data-test="line-qty" />
+                  </template>
+                </FormField>
+                <FormField :name="fieldName('tag')" label="Tag">
+                  <template #default="{ controlBind }">
+                    <TextControl v-bind="controlBind" data-test="line-tag" />
+                  </template>
+                </FormField>
+                <FormField :name="fieldName('showNote')" label="Show Note">
+                  <template #default="{ id, value, setValue }">
+                    <Switch :id="id" :model-value="Boolean(value)" @update:model-value="setValue" />
+                  </template>
+                </FormField>
+                <FormField v-if="item.showNote" :name="fieldName('note')" label="Note" clear-on-hide>
+                  <template #default="{ controlBind }">
+                    <TextControl v-bind="controlBind" />
+                  </template>
+                </FormField>
+                <FormField :name="fieldName('summary')" label="Summary">
+                  <template #default="{ controlBind }">
+                    <TextControl v-bind="controlBind" data-test="line-summary" />
+                  </template>
+                </FormField>
+              </template>
+            </FormRepeater>
+          </AppForm>
+        `,
       })
+
+      const wrapper = mount(Host)
       await flushPromises()
 
-      const qtyInput = wrapper.find('input[id$="-lines-0-qty"]')
-      const tagInput = wrapper.find('input[id$="-lines-0-tag"]')
-      await qtyInput.setValue('5')
-      await tagInput.setValue('updated')
+      await wrapper.get('[data-test="line-qty"]').setValue('5')
+      await wrapper.get('[data-test="line-tag"]').setValue('updated')
       vi.advanceTimersByTime(160)
       await flushPromises()
 
       expect(capturedRowSnapshots).toHaveLength(1)
       expect(capturedRowSnapshots[0]?.tag).toBe('updated')
-      expect((wrapper.find('input[id$="-lines-0-summary"]').element as HTMLInputElement).value).toBe('5xupdated')
+      expect((wrapper.get('[data-test="line-summary"]').element as HTMLInputElement).value).toBe('5xupdated')
 
-      // Toggle showNote off -> note clears via clearOnHide
       const toggleBtn = wrapper.find('button[role="switch"]')
       await toggleBtn.trigger('click')
       await flushPromises()
@@ -531,22 +687,18 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       vi.useRealTimers()
     }
 
-    // Dynamic reorderable toggle on SortableListContainer + SortableItemRow
     const reorderableRef = shallowRef(false)
-    const sortableWrapper = mount(
-      {
-        components: { SortableListContainer, SortableItemRow },
-        setup: () => ({ reorderableRef }),
-        template: `
-          <SortableListContainer :reorderable="reorderableRef">
-            <SortableItemRow item-id="row-1" :index="0" :can-drag="reorderableRef">
-              <div>Row 1</div>
-            </SortableItemRow>
-          </SortableListContainer>
-        `,
-      },
-      { global: { plugins: [] } },
-    )
+    const sortableWrapper = mount({
+      components: { SortableListContainer, SortableItemRow },
+      setup: () => ({ reorderableRef }),
+      template: `
+        <SortableListContainer :reorderable="reorderableRef">
+          <SortableItemRow item-id="row-1" :index="0" :can-drag="reorderableRef">
+            <div>Row 1</div>
+          </SortableItemRow>
+        </SortableListContainer>
+      `,
+    })
     expect(sortableWrapper.find(`button[aria-label="${m.form_drag_to_reorder()}"]`).exists()).toBe(false)
     reorderableRef.value = true
     await nextTick()
@@ -556,23 +708,20 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     expect(sortableWrapper.find(`button[aria-label="${m.form_drag_to_reorder()}"]`).exists()).toBe(false)
     sortableWrapper.unmount()
 
-    // SelectField renders nullableLabel even when options array is empty
-    const emptySelectWrapper = mount(FormSelectField, {
+    const emptySelectWrapper = mount(SelectControl, {
       attachTo: document.body,
       props: {
         id: 'empty-sel',
         modelValue: null,
-        values: {},
-        config: SelectField.make('empty').label('Empty').nullableLabel('Clear Choice').options([]).toConfig(),
+        nullableLabel: 'Clear Choice',
+        options: [],
       },
-      global: { plugins: [] },
     })
     await emptySelectWrapper.find('button[role="combobox"]').trigger('click')
     await flushPromises()
     expect(document.body.textContent).toContain('Clear Choice')
     emptySelectWrapper.unmount()
 
-    // ComboboxField caches selected option label when async query changes
     const allUsers = [
       { value: 'u1', label: 'Alice Chen' },
       { value: 'u2', label: 'Bob Wang' },
@@ -581,25 +730,17 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
       const q = query.trim().toLowerCase()
       return q ? allUsers.filter((u) => u.label.toLowerCase().includes(q)) : allUsers
     })
-    const comboWrapper = mount(FormComboboxField, {
+    const comboWrapper = mount(ComboboxControl, {
       attachTo: document.body,
       props: {
         id: 'async-combo',
         modelValue: 'u1',
-        values: { otherField: 'initial' },
-        config: ComboboxField.make('assignee').label('Assignee').asyncOptions(fetchSpy).toConfig(),
+        asyncOptions: fetchSpy,
       },
-      global: { plugins: [] },
     })
     await vi.waitFor(() => {
       expect(comboWrapper.find('button[role="combobox"]').text()).toContain('Alice Chen')
     })
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-
-    // Mutating unrelated fields in form values must NOT cancel or re-trigger asyncOptions
-    await comboWrapper.setProps({ values: { otherField: 'changed' } })
-    await flushPromises()
-    await new Promise((r) => setTimeout(r, 250))
     expect(fetchSpy).toHaveBeenCalledTimes(1)
 
     await comboWrapper.find('button[role="combobox"]').trigger('click')
@@ -612,7 +753,6 @@ describe('Filament 5 Complete Form Fields & Reactive Layouts', () => {
     await new Promise((r) => setTimeout(r, 250))
     await flushPromises()
 
-    // Even though current asyncOptions result only contains Bob Wang, trigger keeps cached "Alice Chen"
     expect(comboWrapper.find('button[role="combobox"]').text()).toContain('Alice Chen')
     comboWrapper.unmount()
   })

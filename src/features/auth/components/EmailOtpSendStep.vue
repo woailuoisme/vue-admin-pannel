@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, useId, watch } from 'vue'
+import { watch } from 'vue'
 import { Mail } from '@lucide/vue'
-import { SchemaForm, useFormSchema } from '@/components/form'
+import { AppForm, FormField, useAppForm } from '@/components/form'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { m } from '@/paraglide/messages'
 import AuthSubmitButton from './AuthSubmitButton.vue'
 import { rethrowAuthError } from '../helpers'
-import { buildSendOtpFormSchema, sendOtpSchema, type SendOtpFormValues } from '../schemas'
+import { sendOtpSchema, type SendOtpFormValues } from '../schemas'
 
 const { showRememberMe = false, onSend } = defineProps<{
   showRememberMe?: boolean
@@ -21,13 +22,11 @@ const emit = defineEmits<{
   errorChange: [error: unknown]
 }>()
 
-const rememberMeId = useId()
-
-const formContext = useFormSchema<SendOtpFormValues>({
-  defaultValues: {
+const formContext = useAppForm<SendOtpFormValues>({
+  defaultValues: () => ({
     email: emailModel.value,
     rememberMe: rememberMeModel.value,
-  },
+  }),
   schema: sendOtpSchema,
   onSubmit: async (values) => {
     try {
@@ -38,32 +37,32 @@ const formContext = useFormSchema<SendOtpFormValues>({
   },
 })
 
-watch(emailModel, (next) => {
-  if (next !== formContext.values.value.email) {
-    formContext.setFieldValue('email', next)
+watch(emailModel, (external) => {
+  if (external !== formContext.values.value.email) {
+    formContext.setFieldValue('email', external)
   }
 })
 
 watch(
   () => formContext.values.value.email,
-  (next) => {
-    if (next !== emailModel.value) {
-      emailModel.value = next
+  (internal) => {
+    if (internal !== emailModel.value) {
+      emailModel.value = internal
     }
   },
 )
 
-watch(rememberMeModel, (next) => {
-  if (next !== formContext.values.value.rememberMe) {
-    formContext.setFieldValue('rememberMe', next)
+watch(rememberMeModel, (external) => {
+  if (external !== formContext.values.value.rememberMe) {
+    formContext.setFieldValue('rememberMe', external)
   }
 })
 
 watch(
   () => formContext.values.value.rememberMe,
-  (next) => {
-    if (next !== rememberMeModel.value) {
-      rememberMeModel.value = next
+  (internal) => {
+    if (internal !== rememberMeModel.value) {
+      rememberMeModel.value = internal
     }
   },
 )
@@ -74,24 +73,39 @@ watch(
     emit('errorChange', error)
   },
 )
-
-const schema = computed(() => buildSendOtpFormSchema())
 </script>
 
 <template>
-  <SchemaForm :schema="schema" :context="formContext">
+  <AppForm :context="formContext">
+    <FormField name="email" :label="m.auth_email()">
+      <template #default="{ ariaBind, value, setValue }">
+        <Input
+          v-bind="ariaBind"
+          type="email"
+          autocomplete="email"
+          :placeholder="m.auth_email_placeholder()"
+          :model-value="String(value ?? '')"
+          @update:model-value="setValue"
+        />
+      </template>
+    </FormField>
+
     <template #footer="{ isSubmitting }">
       <div class="flex flex-col gap-3">
-        <Field v-if="showRememberMe" orientation="horizontal">
-          <Checkbox
-            :id="rememberMeId"
-            :model-value="formContext.values.value.rememberMe"
-            @update:model-value="(next) => formContext.setFieldValue('rememberMe', Boolean(next))"
-          />
-          <FieldLabel :for="rememberMeId" class="font-normal">
-            {{ m.auth_remember_me() }}
-          </FieldLabel>
-        </Field>
+        <FormField v-if="showRememberMe" name="rememberMe" class="w-auto">
+          <template #default="{ id, ariaBind, value, setValue }">
+            <div class="flex items-center gap-2">
+              <Checkbox
+                v-bind="ariaBind"
+                :model-value="Boolean(value)"
+                @update:model-value="(next) => setValue(Boolean(next))"
+              />
+              <FieldLabel :for="id" class="font-normal">
+                {{ m.auth_remember_me() }}
+              </FieldLabel>
+            </div>
+          </template>
+        </FormField>
 
         <AuthSubmitButton :label="m.auth_send_otp_submit()" :submitting="isSubmitting">
           <template #icon>
@@ -100,5 +114,5 @@ const schema = computed(() => buildSendOtpFormSchema())
         </AuthSubmitButton>
       </div>
     </template>
-  </SchemaForm>
+  </AppForm>
 </template>

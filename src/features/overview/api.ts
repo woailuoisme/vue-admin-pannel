@@ -1,5 +1,6 @@
 import type { OrderStatus } from '@/features/orders/status'
 import { http } from '@/lib/http'
+import { createResourceKeys } from '@/lib/query'
 
 export type OverviewRange = '7d' | '30d' | '90d'
 
@@ -38,6 +39,13 @@ export interface OverviewResponse {
   trend: OverviewTrendPoint[]
   categoryDistribution: OverviewCategoryItem[]
   recentOrders: OverviewRecentOrder[]
+}
+
+const overviewBaseKeys = createResourceKeys('overview')
+
+export const overviewKeys = {
+  ...overviewBaseKeys,
+  range: (range: OverviewRange) => [...overviewBaseKeys.all, range] as const,
 }
 
 export function fetchOverview(range: OverviewRange, signal?: AbortSignal) {

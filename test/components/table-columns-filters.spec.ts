@@ -4,40 +4,40 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { Pencil, Star, Trash2 } from '@lucide/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { notify } from '@/components/notification'
-import { Action } from '@/components/action'
+import { defineAction } from '@/components/action'
 import {
-  ActionsColumn,
-  BooleanColumn,
-  CheckboxColumn,
-  ColorColumn,
-  CustomColumn,
-  CustomFilter,
+  actionsColumn,
+  booleanColumn,
+  checkboxColumn,
+  colorColumn,
+  customColumn,
+  customFilter,
   DataTableRoot,
-  DateTimeColumn,
+  dateTimeColumn,
   deriveServerExportColumns,
-  IconColumn,
-  ImageColumn,
-  IndexColumn,
-  LinkColumn,
-  MoneyColumn,
-  NumberColumn,
-  NumberConstraint,
-  ProgressColumn,
-  QueryBuilder,
-  RatingColumn,
-  SelectColumn,
-  SelectionColumn,
-  SparklineColumn,
-  StatusColumn,
-  TernaryFilter,
-  TextColumn,
-  TextConstraint,
-  TextInputColumn,
-  ToggleColumn,
+  iconColumn,
+  imageColumn,
+  indexColumn,
+  linkColumn,
+  moneyColumn,
+  numberColumn,
+  numberConstraint,
+  progressColumn,
+  queryBuilderFilter,
+  ratingColumn,
+  selectColumn,
+  selectionColumn,
+  sparklineColumn,
+  statusColumn,
+  ternaryFilter,
+  textColumn,
+  textConstraint,
+  textInputColumn,
+  toggleColumn,
   useResourceTable,
   type FiltersLayout,
-  type TableColumnInput,
-  type TableFilterInput,
+  type TableColumnDef,
+  type TableFilterConfig,
 } from '@/components/table'
 import { Input } from '@/components/ui/input'
 import { m } from '@/paraglide/messages'
@@ -125,60 +125,84 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
-          SelectionColumn.make<ShowcaseRow>()
-            .selectAllLabel(() => 'Select all')
-            .selectRowLabel(() => 'Select row'),
-          IndexColumn.make<ShowcaseRow>(),
-          TextColumn.make<ShowcaseRow, string>('name')
-            .label('Name')
-            .limit(12)
-            .leading({ fallback: 'KB', circular: false })
-            .copyable({ format: (r) => r.sku, mode: 'hover' })
-            .description((r) => r.sku),
-          TextColumn.make<ShowcaseRow, string[]>('tags').label('Tags').limitList(2),
-          MoneyColumn.make<ShowcaseRow>('priceCents').label('Price').headerTooltip('Unit price info').summary(['sum']),
-          ProgressColumn.make<ShowcaseRow>('stock').label('StockLevel').max(100).lowThreshold(10),
-          DateTimeColumn.make<ShowcaseRow>('updatedAt').label('Updated').since(),
-          IconColumn.make<ShowcaseRow, boolean>('featured')
-            .label('Featured')
-            .boolean()
-            .resolveIcon((v) => (v ? Star : undefined)),
-          ImageColumn.make<ShowcaseRow, string>('coverUrl')
-            .label('Cover')
-            .circular()
-            .alt((r) => r.name)
-            .fallback('KB'),
-          ImageColumn.make<ShowcaseRow, string[]>('galleryUrls').id('gallery').label('Gallery').limit(2),
-          ColorColumn.make<ShowcaseRow, string>('hexColor').label('Color').copyable(),
-          SelectColumn.make<ShowcaseRow, ShowcaseRow['status']>('status')
-            .label('Status')
-            .statusDot('success')
-            .badgeVariant(() => 'default')
-            .options([
+        const columns = computed<TableColumnDef<ShowcaseRow>[]>(() => [
+          selectionColumn<ShowcaseRow>({
+            selectAllLabel: () => 'Select all',
+            selectRowLabel: () => 'Select row',
+          }),
+          indexColumn<ShowcaseRow>(),
+          textColumn<ShowcaseRow, string>('name', {
+            label: 'Name',
+            limit: 12,
+            leading: { fallback: 'KB', circular: false },
+            copyable: { format: (r) => r.sku, mode: 'hover' },
+            description: (r) => r.sku,
+          }),
+          textColumn<ShowcaseRow, string[]>('tags', { label: 'Tags', limitList: 2 }),
+          moneyColumn<ShowcaseRow>('priceCents', {
+            label: 'Price',
+            headerTooltip: 'Unit price info',
+            summary: ['sum'],
+          }),
+          progressColumn<ShowcaseRow>('stock', { label: 'StockLevel', max: 100, lowThreshold: 10 }),
+          dateTimeColumn<ShowcaseRow>('updatedAt', { label: 'Updated', since: true }),
+          iconColumn<ShowcaseRow, boolean>('featured', {
+            label: 'Featured',
+            boolean: true,
+            resolveIcon: (v) => (v ? Star : undefined),
+          }),
+          imageColumn<ShowcaseRow, string>('coverUrl', {
+            label: 'Cover',
+            circular: true,
+            alt: (r) => r.name,
+            fallback: 'KB',
+          }),
+          imageColumn<ShowcaseRow, string[]>('galleryUrls', {
+            id: 'gallery',
+            label: 'Gallery',
+            limit: 2,
+          }),
+          colorColumn<ShowcaseRow, string>('hexColor', { label: 'Color', copyable: true }),
+          selectColumn<ShowcaseRow, ShowcaseRow['status']>('status', {
+            label: 'Status',
+            statusDot: 'success',
+            badgeVariant: () => 'default',
+            options: [
               { label: 'Active', value: 'active' },
               { label: 'Draft', value: 'draft' },
-            ])
-            .onUpdate(selectSpy),
-          ToggleColumn.make<ShowcaseRow>('active').label('Active').onUpdate(toggleSpy),
-          TextInputColumn.make<ShowcaseRow, number>('sortOrder')
-            .label('Order')
-            .inputType('number')
-            .validate((v) => (/^\d+$/.test(v) ? null : 'Must be integer'))
-            .onUpdate(textInputSpy),
-          CheckboxColumn.make<ShowcaseRow>('featured').id('featuredCheck').label('Check').onUpdate(checkboxSpy),
-          CustomColumn.make<ShowcaseRow, string | null>('note')
-            .label('CustomNote')
-            .cell(({ getValue }) => h('span', { class: 'italic' }, getValue() ?? 'EmptyNote')),
-          ActionsColumn.make<ShowcaseRow>('Actions').actions([
-            Action.make<ShowcaseRow>('edit').label('Edit').icon(Pencil).handler(editSpy),
-            Action.make<ShowcaseRow>('delete')
-              .label('Delete')
-              .icon(Trash2)
-              .grouped()
-              .variant('destructive')
-              .handler(deleteSpy),
-          ]),
+            ],
+            onUpdate: selectSpy,
+          }),
+          toggleColumn<ShowcaseRow>('active', { label: 'Active', onUpdate: toggleSpy }),
+          textInputColumn<ShowcaseRow, number>('sortOrder', {
+            label: 'Order',
+            inputType: 'number',
+            validate: (v) => (/^\d+$/.test(v) ? null : 'Must be integer'),
+            onUpdate: textInputSpy,
+          }),
+          checkboxColumn<ShowcaseRow>('featured', {
+            id: 'featuredCheck',
+            label: 'Check',
+            onUpdate: checkboxSpy,
+          }),
+          customColumn<ShowcaseRow, string | null>('note', {
+            label: 'CustomNote',
+            cell: ({ getValue }) => h('span', { class: 'italic' }, getValue() ?? 'EmptyNote'),
+          }),
+          actionsColumn<ShowcaseRow>({
+            label: 'Actions',
+            actions: [
+              defineAction<ShowcaseRow>({ key: 'edit', label: 'Edit', icon: Pencil, handler: editSpy }),
+              defineAction<ShowcaseRow>({
+                key: 'delete',
+                label: 'Delete',
+                icon: Trash2,
+                grouped: true,
+                variant: 'destructive',
+                handler: deleteSpy,
+              }),
+            ],
+          }),
         ])
 
         const list = useResourceTable({
@@ -277,8 +301,8 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
-          TextColumn.make<ShowcaseRow, string>('name').label('Name'),
+        const columns = computed<TableColumnDef<ShowcaseRow>[]>(() => [
+          textColumn<ShowcaseRow, string>('name', { label: 'Name' }),
         ])
 
         const list = useResourceTable({
@@ -288,25 +312,23 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
           defaultDeferFilters: false,
         })
 
-        const filters: TableFilterInput[] = [
-          TernaryFilter.make('active').label('ActiveFlag'),
-          TernaryFilter.make('parentId').label('Hierarchy').nullable(),
-          CustomFilter.make('sku')
-            .label('CustomSKU')
-            .formatChipValue((v) => `SKU~${String(v)}`)
-            .render(({ value, setValue }) =>
+        const filters: TableFilterConfig[] = [
+          ternaryFilter('active', { label: 'ActiveFlag' }),
+          ternaryFilter('parentId', { label: 'Hierarchy', mode: 'nullable' }),
+          customFilter('sku', {
+            label: 'CustomSKU',
+            formatChipValue: (v) => `SKU~${String(v)}`,
+            render: ({ value, setValue }) =>
               h(Input, {
                 modelValue: typeof value === 'string' ? value : '',
                 placeholder: 'Custom SKU filter',
                 'onUpdate:modelValue': (val: string | number) => setValue(String(val) || undefined),
               }),
-            ),
-          QueryBuilder.make('qb')
-            .label('Builder')
-            .constraints([
-              NumberConstraint.make('sortOrder').label('Order'),
-              TextConstraint.make('name').label('Name'),
-            ]),
+          }),
+          queryBuilderFilter('qb', {
+            label: 'Builder',
+            constraints: [numberConstraint('sortOrder', 'Order'), textConstraint('name', 'Name')],
+          }),
         ]
 
         return { list, filters, layoutMode }
@@ -384,8 +406,8 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     // Verify filtersDefaultOpen: true and initialFilters auto-expand on mount
     const DefaultOpenHost = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
-          TextColumn.make<ShowcaseRow, string>('name').label('Name'),
+        const columns = computed<TableColumnDef<ShowcaseRow>[]>(() => [
+          textColumn<ShowcaseRow, string>('name', { label: 'Name' }),
         ])
         const list = useResourceTable({
           resource: 'showcase-filters-default-open',
@@ -394,7 +416,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
           defaultDeferFilters: false,
           initialFilters: { active: 'true' },
         })
-        const filters: TableFilterInput[] = [TernaryFilter.make('active').label('ActiveFlag')]
+        const filters: TableFilterConfig[] = [ternaryFilter('active', { label: 'ActiveFlag' })]
         return { list, filters }
       },
       components: { DataTableRoot },
@@ -463,39 +485,44 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<ExtendedRow>[]>(() => [
-          StatusColumn.make<ExtendedRow, ExtendedRow['state']>('state')
-            .label('State')
-            .options({
+        const columns = computed<TableColumnDef<ExtendedRow>[]>(() => [
+          statusColumn<ExtendedRow, ExtendedRow['state']>('state', {
+            label: 'State',
+            options: {
               online: { label: 'OnlineNow', variant: 'outline', dot: 'success' },
               offline: { label: 'OfflineNow', variant: 'destructive', dot: 'danger' },
-            }),
-          BooleanColumn.make<ExtendedRow>('verified')
-            .id('verifiedBadge')
-            .label('VerifiedBadge')
-            .trueLabel('VerifiedYes')
-            .falseLabel('VerifiedNo'),
-          BooleanColumn.make<ExtendedRow>('verified')
-            .id('verifiedIcon')
-            .label('VerifiedIcon')
-            .variant('icon')
-            .trueLabel('IconYes')
-            .falseLabel('IconNo'),
-          BooleanColumn.make<ExtendedRow>('verified')
-            .id('verifiedText')
-            .label('VerifiedText')
-            .variant('text')
-            .trueLabel('TextYes')
-            .falseLabel('TextNo'),
-          LinkColumn.make<ExtendedRow, string>('website').label('Website').stripProtocol(),
-          LinkColumn.make<ExtendedRow, string>('email').label('Email').kind('email'),
-          LinkColumn.make<ExtendedRow, string>('phone').label('Phone').kind('phone'),
-          NumberColumn.make<ExtendedRow>('growthRate').label('Growth').decimals(1).suffix('%').delta(),
-          NumberColumn.make<ExtendedRow>('quantity').label('Qty').summary(['sum']),
-          RatingColumn.make<ExtendedRow>('score')
-            .label('Score')
-            .reviewCount((r) => r.reviews),
-          SparklineColumn.make<ExtendedRow>('trend').label('Trend'),
+            },
+          }),
+          booleanColumn<ExtendedRow>('verified', {
+            id: 'verifiedBadge',
+            label: 'VerifiedBadge',
+            trueLabel: 'VerifiedYes',
+            falseLabel: 'VerifiedNo',
+          }),
+          booleanColumn<ExtendedRow>('verified', {
+            id: 'verifiedIcon',
+            label: 'VerifiedIcon',
+            variant: 'icon',
+            trueLabel: 'IconYes',
+            falseLabel: 'IconNo',
+          }),
+          booleanColumn<ExtendedRow>('verified', {
+            id: 'verifiedText',
+            label: 'VerifiedText',
+            variant: 'text',
+            trueLabel: 'TextYes',
+            falseLabel: 'TextNo',
+          }),
+          linkColumn<ExtendedRow, string>('website', { label: 'Website', stripProtocol: true }),
+          linkColumn<ExtendedRow, string>('email', { label: 'Email', kind: 'email' }),
+          linkColumn<ExtendedRow, string>('phone', { label: 'Phone', kind: 'phone' }),
+          numberColumn<ExtendedRow>('growthRate', { label: 'Growth', decimals: 1, suffix: '%', delta: true }),
+          numberColumn<ExtendedRow>('quantity', { label: 'Qty', summary: ['sum'] }),
+          ratingColumn<ExtendedRow>('score', {
+            label: 'Score',
+            reviewCount: (r) => r.reviews,
+          }),
+          sparklineColumn<ExtendedRow>('trend', { label: 'Trend' }),
         ])
 
         const list = useResourceTable({
@@ -579,10 +606,10 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<ShowcaseRow>[]>(() => [
-          TextColumn.make<ShowcaseRow, string>('sku').label('SKU').copyable(),
-          ToggleColumn.make<ShowcaseRow>('active').label('Active').onUpdate(failingUpdate),
-          TextInputColumn.make<ShowcaseRow, number>('sortOrder').label('Order').onUpdate(failingTextUpdate),
+        const columns = computed<TableColumnDef<ShowcaseRow>[]>(() => [
+          textColumn<ShowcaseRow, string>('sku', { label: 'SKU', copyable: true }),
+          toggleColumn<ShowcaseRow>('active', { label: 'Active', onUpdate: failingUpdate }),
+          textInputColumn<ShowcaseRow, number>('sortOrder', { label: 'Order', onUpdate: failingTextUpdate }),
         ])
 
         const list = useResourceTable({
@@ -665,20 +692,29 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<MediaRow>[]>(() => [
-          ImageColumn.make<MediaRow, string>('banner')
-            .label('Banner')
-            .shape('rounded')
-            .aspect('video')
-            .thumbSize('lg')
-            .alt('Main Banner'),
-          ImageColumn.make<MediaRow, MediaRow['gallery']>('gallery')
-            .label('ProductGallery')
-            .layout('strip')
-            .shape('rounded')
-            .limit(1),
-          ImageColumn.make<MediaRow, string>('staticThumb').label('StaticThumb').preview(false).circular(),
-          ImageColumn.make<MediaRow, string>('brokenThumb').label('BrokenThumb').fallback('NF'),
+        const columns = computed<TableColumnDef<MediaRow>[]>(() => [
+          imageColumn<MediaRow, string>('banner', {
+            label: 'Banner',
+            shape: 'rounded',
+            aspect: 'video',
+            thumbSize: 'lg',
+            alt: 'Main Banner',
+          }),
+          imageColumn<MediaRow, MediaRow['gallery']>('gallery', {
+            label: 'ProductGallery',
+            layout: 'strip',
+            shape: 'rounded',
+            limit: 1,
+          }),
+          imageColumn<MediaRow, string>('staticThumb', {
+            label: 'StaticThumb',
+            preview: false,
+            circular: true,
+          }),
+          imageColumn<MediaRow, string>('brokenThumb', {
+            label: 'BrokenThumb',
+            fallback: 'NF',
+          }),
         ])
 
         const list = useResourceTable({
@@ -790,20 +826,31 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
 
     const Host = defineComponent({
       setup() {
-        const columns = computed<TableColumnInput<NestedOrderRow>[]>(() => [
-          TextColumn.make<NestedOrderRow>('customer.name').label('Customer').placeholder('GuestUser').prefix('@'),
-          StatusColumn.make<NestedOrderRow, string>('customer.tier')
-            .label('Tier')
-            .default('standard')
-            .options({
+        const columns = computed<TableColumnDef<NestedOrderRow>[]>(() => [
+          textColumn<NestedOrderRow>('customer.name', {
+            label: 'Customer',
+            placeholder: 'GuestUser',
+            prefix: '@',
+          }),
+          statusColumn<NestedOrderRow, string>('customer.tier', {
+            label: 'Tier',
+            defaultValue: 'standard',
+            options: {
               vip: { label: 'VIP', variant: 'default', dot: 'success' },
               standard: { label: 'Standard', variant: 'outline' },
-            }),
-          NumberColumn.make<NestedOrderRow>('lineTotal', (row) => row.unitPrice * row.qty)
-            .label('LineTotal')
-            .prefix('¥')
-            .summary(['sum']),
-          TextColumn.make<NestedOrderRow>('secretNote').label('SecretNote').hiddenByDefault().exportable(false),
+            },
+          }),
+          numberColumn<NestedOrderRow>('lineTotal', {
+            accessor: (row) => row.unitPrice * row.qty,
+            label: 'LineTotal',
+            prefix: '¥',
+            summary: ['sum'],
+          }),
+          textColumn<NestedOrderRow>('secretNote', {
+            label: 'SecretNote',
+            hiddenByDefault: true,
+            exportable: false,
+          }),
         ])
 
         const list = useResourceTable({
@@ -871,13 +918,14 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
         const list = useResourceTable<ExportRow>({
           resource: 'export-defaults',
           columns: [
-            MoneyColumn.make<ExportRow>('amountCents').label('金额'),
-            StatusColumn.make<ExportRow, ExportRow['status']>('status')
-              .label('状态')
-              .options({
+            moneyColumn<ExportRow>('amountCents', { label: '金额' }),
+            statusColumn<ExportRow, ExportRow['status']>('status', {
+              label: '状态',
+              options: {
                 paid: { label: '已支付', variant: 'default' },
                 pending: { label: '待处理', variant: 'secondary' },
-              }),
+              },
+            }),
           ],
           data: exportRows,
         })
@@ -933,17 +981,18 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
         const list = useResourceTable<InlineRow>({
           resource: 'inline-double-submit',
           columns: [
-            TextInputColumn.make<InlineRow, string>('title').label('Title').onUpdate(commitSpy),
-            NumberColumn.make<InlineRow>('amount').label('Amount').summary(['sum', 'average', 'range']),
+            textInputColumn<InlineRow, string>('title', { label: 'Title', onUpdate: commitSpy }),
+            numberColumn<InlineRow>('amount', { label: 'Amount', summary: ['sum', 'average', 'range'] }),
           ],
           data: rows,
           initialGrouping: ['category'],
         })
 
-        const filters: TableFilterInput[] = [
-          QueryBuilder.make('qb')
-            .label('Builder')
-            .constraints([TextConstraint.make('title').label('Title')]),
+        const filters: TableFilterConfig[] = [
+          queryBuilderFilter('qb', {
+            label: 'Builder',
+            constraints: [textConstraint('title', 'Title')],
+          }),
         ]
 
         return { list, filters }
@@ -1016,7 +1065,12 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
       { id: '2', name: 'Beta', createdAt: '2026-01-10T00:00:00Z' },
     ]
 
-    const filters = [QueryBuilder.make('qb').constraints([TextConstraint.make('name').label('Name')])]
+    const filters = [
+      queryBuilderFilter('qb', {
+        label: 'Builder',
+        constraints: [textConstraint('name', 'Name')],
+      }),
+    ]
 
     const Host = defineComponent({
       components: { DataTableRoot },
@@ -1024,8 +1078,11 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
         const list = useResourceTable({
           resource: 'qb-defer-test',
           columns: [
-            TextColumn.make<QbRow, string>('name').label('Name'),
-            DateTimeColumn.make<QbRow, string>('createdAt').label('Created').placeholder('INVALID_FALLBACK'),
+            textColumn<QbRow, string>('name', { label: 'Name' }),
+            dateTimeColumn<QbRow, string>('createdAt', {
+              label: 'Created',
+              placeholder: 'INVALID_FALLBACK',
+            }),
           ],
           data: rows,
           defaultDeferFilters: true,

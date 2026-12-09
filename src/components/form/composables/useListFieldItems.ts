@@ -27,42 +27,50 @@ export function useListFieldItems<T>(options: UseListFieldItemsOptions<T>) {
     return !isDisabled() && (maxItems === undefined || snapshot().length < maxItems)
   })
 
-  function insertItem(item: T, atIndex?: number): void {
-    if (!canAddItem.value) return
+  function insertItem(item: T, atIndex?: number): boolean {
+    if (!canAddItem.value) return false
     const next = snapshot()
     next.splice(atIndex ?? next.length, 0, item)
     options.commit(next)
+    return true
   }
 
-  function removeItem(index: number): void {
-    if (isDisabled() || snapshot().length <= minItems.value) return
+  function removeItem(index: number): boolean {
+    if (isDisabled() || snapshot().length <= minItems.value) return false
     const current = snapshot()
     const target = current[index]
-    if (target !== undefined) options.onRemove?.(target)
+    if (target === undefined) return false
+    options.onRemove?.(target)
     options.commit(current.filter((_, idx) => idx !== index))
+    return true
   }
 
-  function cloneItem(index: number, create: (item: T) => T | null): void {
-    if (!canAddItem.value) return
+  function cloneItem(index: number, create: (item: T) => T | null): boolean {
+    if (!canAddItem.value) return false
     const current = snapshot()
     const target = current[index]
-    if (target === undefined) return
+    if (target === undefined) return false
     const clone = create(target)
-    if (!clone) return
+    if (!clone) return false
     current.splice(index + 1, 0, clone)
     options.commit(current)
+    return true
   }
 
-  function moveItem(index: number, delta: -1 | 1): void {
-    if (isDisabled()) return
+  function moveItem(index: number, delta: -1 | 1): boolean {
+    if (isDisabled()) return false
     const next = moveArrayItem(snapshot(), index, delta)
-    if (next) options.commit(next)
+    if (!next) return false
+    options.commit(next)
+    return true
   }
 
-  function reorderItems(fromIndex: number, toIndex: number): void {
-    if (isDisabled() || !toValue(options.reorderable)) return
+  function reorderItems(fromIndex: number, toIndex: number): boolean {
+    if (isDisabled() || !toValue(options.reorderable)) return false
     const next = reorderArrayItem(snapshot(), fromIndex, toIndex)
-    if (next) options.commit(next)
+    if (!next) return false
+    options.commit(next)
+    return true
   }
 
   return { minItems, canAddItem, insertItem, removeItem, cloneItem, moveItem, reorderItems }

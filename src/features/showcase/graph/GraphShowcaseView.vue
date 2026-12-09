@@ -2,7 +2,7 @@
 import { computed, shallowRef } from 'vue'
 import { PageHeader } from '@/components/layout'
 import { EmptyState } from '@/components/feedback'
-import { Infolist, TextEntry } from '@/components/infolist'
+import { DetailItem, DetailList } from '@/components/infolist'
 import {
   ChordCanvas,
   GraphCanvas,
@@ -40,13 +40,6 @@ const graphLegend = computed(() =>
     color: item.color ?? 'var(--chart-1)',
   })),
 )
-
-const selectedNodeSchema = [
-  TextEntry.make<RelationNode>('id').label('ID').mono(),
-  TextEntry.make<RelationNode>('label').label('名称'),
-  TextEntry.make<RelationNode>('group').label('分组'),
-  TextEntry.make<RelationNode>('value').label('指标值').numeric(),
-]
 
 const handleLayoutChange = createEnumSetter<RelationLayoutKind>(
   GRAPH_LAYOUT_OPTIONS.map((item) => item.value),
@@ -124,7 +117,12 @@ function handleNodeClick(node: RelationNode) {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Infolist v-if="selectedNode" :record="selectedNode" :schema="selectedNodeSchema" :columns="4" />
+              <DetailList v-if="selectedNode" :columns="4">
+                <DetailItem label="ID" :value="selectedNode.id" mono />
+                <DetailItem label="名称" :value="selectedNode.label" />
+                <DetailItem label="分组" :value="selectedNode.group" />
+                <DetailItem label="指标值" :value="selectedNode.value" numeric />
+              </DetailList>
               <EmptyState v-else description="暂无选中节点" class="border-0 py-4" />
             </CardContent>
           </Card>

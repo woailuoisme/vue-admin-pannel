@@ -36,3 +36,36 @@ export function extractFormFieldErrors(
 
   return [...client, ...serverMessages.map((message) => ({ message }))]
 }
+
+export interface ResolveFormFieldErrorsOptions {
+  fieldName: string
+  metaErrors: readonly unknown[]
+  isTouched: boolean
+  isSubmitted: boolean
+  isFieldDirty?: boolean
+  validateOn?: 'blur' | 'change' | 'submit'
+  validatedFieldPaths: ReadonlySet<string>
+  serverErrors: Record<string, string[]>
+  structureErrors: Record<string, string[]>
+  matchesPath: (paths: ReadonlySet<string>, fieldName: string) => boolean
+}
+
+export function resolveFormFieldErrors(options: ResolveFormFieldErrorsOptions): Array<{ message: string }> {
+  const mergedServer: Record<string, string[]> = {
+    ...options.serverErrors,
+    ...options.structureErrors,
+  }
+  const showClient =
+    options.isTouched ||
+    options.isSubmitted ||
+    (options.validateOn === 'change' && Boolean(options.isFieldDirty)) ||
+    options.matchesPath(options.validatedFieldPaths, options.fieldName)
+  const effectiveMeta = showClient ? options.metaErrors : []
+  const items = extractFormFieldErrors(options.fieldName, effectiveMeta, mergedServer)
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    if (!item.message || seen.has(item.message)) return false
+    seen.add(item.message)
+    return true
+  })
+}

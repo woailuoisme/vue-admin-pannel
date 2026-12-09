@@ -1,4 +1,5 @@
-import type { AuthUser, ListQueryParams, PaginatedResponse, UserRole, UserStatus } from '@/lib/api-types'
+import type { AuthUser, UserRole, UserStatus } from '@/types/auth'
+import type { ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import { http } from '@/lib/http'
 import { createResourceKeys, createSelectQueryOptions, type SelectQueryInput } from '@/lib/query'
 

@@ -1,23 +1,19 @@
 <script setup lang="ts">
-import { onUnmounted, shallowRef, watchEffect } from 'vue'
+import { shallowRef } from 'vue'
 import { RouterView } from 'vue-router'
-import { BackToTop, ErrorAlert, NetworkStatusBanner } from '@/components/feedback'
-import TopProgressBar from '@/components/feedback/TopProgressBar.vue'
+import { BackToTop, ErrorAlert, NetworkStatusBanner, TopProgressBar } from '@/components/feedback'
 import { AppCommandPalette, AppSidebar, AppTopbar, provideSidebarNav, useAppNavigation } from '@/components/layout'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useAuthStore } from '@/stores/auth'
 import { m } from '@/paraglide/messages'
 
 const isMockEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK === 'true'
 
 async function handleResetMock() {
-  const [{ resetMockDatabase }, { clearIdempotencyCache }] = await Promise.all([
-    import('@/mocks/db'),
-    import('@/mocks/middleware'),
-  ])
-  clearIdempotencyCache()
-  await resetMockDatabase()
+  const { resetMockWorkspace } = await import('@/mocks/reset')
+  await resetMockWorkspace()
 }
 
 const authStore = useAuthStore()
@@ -40,16 +36,7 @@ provideSidebarNav({
   setNodeOpen,
 })
 
-const appTitle = import.meta.env.VITE_APP_TITLE?.trim() || ''
-
-watchEffect(() => {
-  const appName = appTitle || m.app_name()
-  document.title = activeSectionTitle.value ? `${activeSectionTitle.value} - ${appName}` : appName
-})
-
-onUnmounted(() => {
-  document.title = appTitle || m.app_name()
-})
+useDocumentTitle(activeSectionTitle)
 </script>
 
 <template>

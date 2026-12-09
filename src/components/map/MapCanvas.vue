@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
-  onBeforeUnmount,
+  onScopeDispose,
   readonly,
   shallowReadonly,
   shallowRef,
@@ -14,6 +14,7 @@ import { useThrottler } from '@tanstack/vue-pacer'
 import { useColorMode, useResizeObserver } from '@vueuse/core'
 import { AlertTriangle, RefreshCw, Ruler, X } from '@lucide/vue'
 import type { Map as MaplibreMap, MapMouseEvent, MapOptions } from 'maplibre-gl'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, MapMarker } from '@/components/ui/map'
@@ -232,8 +233,7 @@ function handleRetry() {
   mapRenderKey.value += 1
 }
 
-onBeforeUnmount(() => {
-  resizeThrottler.cancel()
+onScopeDispose(() => {
   detachErrorListener(mapInstance.value)
   mapInstance.value = null
 })
@@ -372,18 +372,20 @@ defineExpose<MapCanvasExpose>({
     </div>
 
     <!-- 瓦片加载失败优雅降级提示 -->
-    <div
+    <Alert
       v-if="hasError"
-      class="absolute inset-x-4 top-1/2 z-20 mx-auto flex max-w-sm -translate-y-1/2 flex-col items-center gap-2 rounded-lg border bg-popover/95 p-4 text-center shadow-lg backdrop-blur-md"
+      class="absolute inset-x-4 top-1/2 z-20 mx-auto max-w-sm -translate-y-1/2 bg-popover/95 p-4 shadow-lg backdrop-blur-md"
     >
-      <AlertTriangle class="size-5 text-chart-1" />
-      <p class="text-sm font-medium">{{ m.map_tile_load_failed_title() }}</p>
-      <p class="text-xs text-muted-foreground">{{ m.map_tile_load_failed_desc() }}</p>
-      <Button type="button" size="sm" variant="outline" @click="handleRetry">
-        <RefreshCw data-icon="inline-start" />
-        {{ m.map_retry() }}
-      </Button>
-    </div>
+      <AlertTriangle class="text-chart-1" />
+      <AlertTitle>{{ m.map_tile_load_failed_title() }}</AlertTitle>
+      <AlertDescription class="gap-2">
+        <p>{{ m.map_tile_load_failed_desc() }}</p>
+        <Button type="button" size="sm" variant="outline" class="w-fit" @click="handleRetry">
+          <RefreshCw data-icon="inline-start" />
+          {{ m.map_retry() }}
+        </Button>
+      </AlertDescription>
+    </Alert>
   </div>
 </template>
 

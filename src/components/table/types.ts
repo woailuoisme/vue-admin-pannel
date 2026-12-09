@@ -1,6 +1,6 @@
 import type { Component, VNodeChild } from 'vue'
 import type { ColumnDef, GroupingState, SortingState } from '@tanstack/vue-table'
-import type { Action } from '@/components/action'
+import type { ActionDef } from '@/components/action'
 import type { EmptyStateAction } from '@/components/feedback'
 import type { FilterValue, ListQueryParams, PaginatedResponse } from '@/lib/api-types'
 import type { AdminTableFeatures } from './features'
@@ -30,13 +30,11 @@ export interface TableColumnMeta<TData extends object = Record<string, unknown>>
   exportable?: boolean
 }
 
-export interface ColumnBuilderLike<TData extends object = Record<string, unknown>> {
-  toColumnDef: () => ColumnDef<AdminTableFeatures, TData, unknown>
-}
-
-export type TableColumnInput<TData extends object = Record<string, unknown>> =
-  | ColumnBuilderLike<TData>
-  | ColumnDef<AdminTableFeatures, TData>
+export type TableColumnDef<TData extends object = Record<string, unknown>> = ColumnDef<
+  AdminTableFeatures,
+  TData,
+  unknown
+>
 
 export type TableTextOrFn = string | (() => string)
 
@@ -48,12 +46,6 @@ export interface TableTabConfig {
   filterKey?: string
   value?: FilterValue
 }
-
-export interface TableTabBuilderLike {
-  toConfig: () => TableTabConfig
-}
-
-export type TableTabInput = TableTabConfig | TableTabBuilderLike
 
 export interface FilterOption {
   label: TableTextOrFn
@@ -89,12 +81,6 @@ export interface QueryBuilderConstraint {
   options?: readonly FilterOption[]
 }
 
-export interface QueryConstraintBuilderLike {
-  toConfig: () => QueryBuilderConstraint
-}
-
-export type QueryConstraintInput = QueryBuilderConstraint | QueryConstraintBuilderLike
-
 export interface QueryBuilderRule {
   id: string
   field: string
@@ -123,12 +109,6 @@ export interface CustomFilterConfig {
 }
 
 export type TableFilterConfig = SelectFilterConfig | TernaryFilterConfig | QueryBuilderFilterConfig | CustomFilterConfig
-
-export interface FilterBuilderLike {
-  toConfig: () => TableFilterConfig
-}
-
-export type TableFilterInput = TableFilterConfig | FilterBuilderLike
 
 export interface TableGroupingOption {
   columnId: string
@@ -176,7 +156,7 @@ export interface TableEmptyStateConfig {
   actions?: readonly EmptyStateAction[]
 }
 
-export type BulkAction = Action<readonly string[]>
+export type BulkAction = ActionDef<readonly string[]>
 
 export type ServerFetcher<TData> = (params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<TData>>
 

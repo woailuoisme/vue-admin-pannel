@@ -19,18 +19,19 @@ export {
   markNotificationAsRead,
   markNotificationAsUnread,
   pushInboxNotification,
-  registerNotificationProvider,
   removeInboxNotification,
   removeManyInboxNotifications,
   resetInboxNotifications,
-  syncNotificationsFromProvider,
   useNotificationCenter,
 } from './store'
-export type {
-  InboxNotification,
-  NotificationAction,
-  NotificationCategory,
-  NotificationPayload,
-  NotificationProvider,
-  NotificationStatus,
+export {
+  isNotificationCategory,
+  isNotificationStatus,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_STATUSES,
+  type InboxNotification,
+  type NotificationAction,
+  type NotificationCategory,
+  type NotificationPayload,
+  type NotificationStatus,
 } from './types'

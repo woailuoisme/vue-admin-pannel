@@ -26,22 +26,25 @@ export function createEmailSchema(error: () => string = () => m.validation_email
   return z.email(zMsg(error))
 }
 
+export interface PasswordValidationMessages {
+  minLength?: () => string
+  confirmRequired?: () => string
+  mismatch?: () => string
+}
+
 /** 构造新密码与确认密码字段组 */
-export function createPasswordPairShape() {
+export function createPasswordPairShape(messages: PasswordValidationMessages = {}) {
   return {
-    newPassword: z.string().min(
-      6,
-      zMsg(() => m.profile_new_password_min_error()),
-    ),
-    confirmPassword: z.string().min(
-      1,
-      zMsg(() => m.profile_confirm_password_required()),
-    ),
+    newPassword: z.string().min(6, zMsg(messages.minLength ?? (() => m.profile_new_password_min_error()))),
+    confirmPassword: z.string().min(1, zMsg(messages.confirmRequired ?? (() => m.profile_confirm_password_required()))),
   }
 }
 
 /** 为包含 newPassword 与 confirmPassword 的 Schema 附加一致性校验 */
-export function withPasswordMatchRefine<T extends z.ZodRawShape>(schema: z.ZodObject<T>) {
+export function withPasswordMatchRefine<T extends z.ZodRawShape>(
+  schema: z.ZodObject<T>,
+  mismatchMessage: () => string = () => m.profile_password_mismatch(),
+) {
   return schema.refine(
     (values) => {
       const pair = values as { newPassword?: string; confirmPassword?: string }
@@ -49,14 +52,14 @@ export function withPasswordMatchRefine<T extends z.ZodRawShape>(schema: z.ZodOb
     },
     {
       path: ['confirmPassword'],
-      ...zMsg(() => m.profile_password_mismatch()),
+      ...zMsg(mismatchMessage),
     },
   )
 }
 
 /** 构造带一致性校验的新密码与确认密码 Schema */
-export function createConfirmedPasswordSchema() {
-  return withPasswordMatchRefine(z.object(createPasswordPairShape()))
+export function createConfirmedPasswordSchema(messages: PasswordValidationMessages = {}) {
+  return withPasswordMatchRefine(z.object(createPasswordPairShape(messages)), messages.mismatch)
 }
 
 /** 构造可复用的日期字符串校验规则（支持 YYYY-MM-DD 与 ISO 8601） */

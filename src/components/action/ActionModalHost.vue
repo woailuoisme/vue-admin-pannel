@@ -1,10 +1,8 @@
 <script setup lang="ts" generic="TContext = void">
 import { computed, shallowRef, watch } from 'vue'
 import { ConfirmDialog } from '@/components/feedback'
-import FormOverlay from '@/components/form/FormOverlay.vue'
-import type { FormValues } from '@/components/form/types'
-import { resolveOverlayOptions, type ResolvedOverlayOptions } from '@/components/overlay'
-import { resolveActionValue } from './builders'
+import { AdaptiveOverlay, resolveOverlayOptions, type ResolvedOverlayOptions } from '@/components/overlay'
+import { resolveActionValue } from './factories'
 import type { ActionRunner, MountedActionState } from './useActionRunner'
 import { m } from '@/paraglide/messages'
 
@@ -60,10 +58,6 @@ const confirmButtonLabel = computed(() => {
 const activeModal = useLastNonNull<MountedActionState<TContext>>(() => runner.modalState.value)
 const modalConfig = computed(() => activeModal.value?.action.modal ?? null)
 const modalCtx = computed(() => activeModal.value?.context as TContext)
-const modalDefaultValues = computed<FormValues>(() => {
-  if (!modalConfig.value?.defaultValues || !runner.modalState.value) return {}
-  return modalConfig.value.defaultValues(modalCtx.value)
-})
 
 const modalOverlayOptions = computed<ResolvedOverlayOptions | undefined>(() =>
   modalConfig.value ? resolveOverlayOptions(modalConfig.value) : undefined,
@@ -77,9 +71,7 @@ const modalDescription = computed(() =>
 const modalBadgeText = computed(() =>
   activeModal.value ? resolveActionValue(activeModal.value.action.badge, modalCtx.value) : undefined,
 )
-const modalSubmitLabel = computed(() =>
-  modalConfig.value ? resolveActionValue(modalConfig.value.submitLabel, modalCtx.value) : undefined,
-)
+const modalComponentProps = computed(() => modalConfig.value?.props?.(modalCtx.value) ?? {})
 
 async function handleConfirmClick() {
   try {
@@ -102,21 +94,37 @@ async function handleConfirmClick() {
     @confirm="handleConfirmClick"
   />
 
-  <FormOverlay
+  <AdaptiveOverlay
+    v-if="modalConfig || $slots.modal"
     :open="runner.modalOpen.value"
-    :form-key="
-      runner.modalState.value ? `${runner.modalState.value.action.key}-${runner.modalInstanceKey.value}` : undefined
-    "
     :title="modalTitle"
     :description="modalDescription"
     :badge="modalBadgeText"
     :options="modalOverlayOptions"
-    :schema="modalConfig?.schema ?? []"
-    :validation-schema="modalConfig?.validationSchema"
-    :default-values="modalDefaultValues"
-    :submit-label="modalSubmitLabel"
     :busy="runner.isModalPending.value"
-    :on-submit="(values) => runner.submitModal(values)"
     @update:open="(val) => (runner.modalOpen.value = val)"
-  />
+  >
+    <slot
+      v-if="activeModal"
+      name="modal"
+      :action="activeModal?.action"
+      :context="modalCtx"
+      :busy="runner.isModalPending.value"
+      :submit="(payload?: unknown) => runner.submitModal(payload)"
+      :close="() => (runner.modalOpen.value = false)"
+    >
+      <component
+        :is="modalConfig.component"
+        v-if="modalConfig?.component"
+        :key="
+          runner.modalState.value ? `${runner.modalState.value.action.key}-${runner.modalInstanceKey.value}` : undefined
+        "
+        v-bind="modalComponentProps"
+        :context="modalCtx"
+        :busy="runner.isModalPending.value"
+        :on-submit="(payload?: unknown) => runner.submitModal(payload)"
+        :on-cancel="() => (runner.modalOpen.value = false)"
+      />
+    </slot>
+  </AdaptiveOverlay>
 </template>

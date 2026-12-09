@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import LoginCard from '@/features/auth/LoginCard.vue'
+import type * as OverviewApiModule from '@/features/overview/api'
 import type { OverviewResponse } from '@/features/overview/api'
 import OverviewDashboard from '@/features/overview/OverviewDashboard.vue'
 import OverviewRecentOrdersCard from '@/features/overview/OverviewRecentOrdersCard.vue'
@@ -15,9 +16,13 @@ const { mockFetchOverview, mockToastSuccess } = vi.hoisted(() => ({
   mockToastSuccess: vi.fn<(...args: unknown[]) => unknown>(),
 }))
 
-vi.mock('@/features/overview/api', () => ({
-  fetchOverview: mockFetchOverview,
-}))
+vi.mock('@/features/overview/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof OverviewApiModule>()
+  return {
+    ...actual,
+    fetchOverview: mockFetchOverview,
+  }
+})
 
 vi.mock('vue-sonner', () => ({
   toast: {

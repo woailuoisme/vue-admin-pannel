@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, onWatcherCleanup, shallowRef, watch } from 'vue'
 import { RotateCcw, X } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
+import type { FilterValue } from '@/lib/api-types'
 import { resolveLabel } from '@/lib/reactive'
 import { useDataTableContext } from '../context'
 import {
@@ -12,6 +12,8 @@ import {
   isTernaryFilter,
   parseFilterCondition,
   parseTernaryChoice,
+  resolveTernaryLabels,
+  unwrapFilterValues,
 } from '../filters/filter-state'
 import type { QueryBuilderConstraint, TableFilterConfig } from '../types'
 import { m } from '@/paraglide/messages'
@@ -28,12 +30,9 @@ const ctx = useDataTableContext()
 function formatTernaryValue(filter: Extract<TableFilterConfig, { kind: 'ternary' }>, val: FilterValue): string {
   const mode = filter.mode ?? 'boolean'
   const choice = parseTernaryChoice(val, mode)
-  if (choice === 'true') {
-    return resolveLabel(filter.trueLabel) || (mode === 'nullable' ? m.table_ternary_present() : m.table_ternary_yes())
-  }
-  if (choice === 'false') {
-    return resolveLabel(filter.falseLabel) || (mode === 'nullable' ? m.table_ternary_blank() : m.table_ternary_no())
-  }
+  const { trueLabel, falseLabel } = resolveTernaryLabels(filter)
+  if (choice === 'true') return trueLabel
+  if (choice === 'false') return falseLabel
   return String(val)
 }
 
@@ -126,9 +125,7 @@ const chips = computed<ActiveChip[]>(() => {
       continue
     }
 
-    const values = (
-      isFilterAndGroup(rawValue) ? rawValue.and : Array.isArray(rawValue) ? rawValue.map(String) : [String(rawValue)]
-    ).filter((v) => v !== '')
+    const values = unwrapFilterValues(rawValue)
 
     for (const val of values) {
       let valueLabel = val
@@ -158,24 +155,21 @@ const chips = computed<ActiveChip[]>(() => {
 
 /** 最后一个 chip 移除时保留容器，等 leave 过渡结束再卸载，避免整条筛选栏瞬间消失 */
 const barVisible = shallowRef(false)
-let hideTimer: ReturnType<typeof setTimeout> | undefined
 
 watch(
   () => chips.value.length,
   (count) => {
-    clearTimeout(hideTimer)
     if (count > 0) {
       barVisible.value = true
       return
     }
-    hideTimer = setTimeout(() => {
+    const hideTimer = setTimeout(() => {
       barVisible.value = false
     }, 150)
+    onWatcherCleanup(() => clearTimeout(hideTimer))
   },
   { immediate: true },
 )
-
-onScopeDispose(() => clearTimeout(hideTimer))
 </script>
 
 <template>

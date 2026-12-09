@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router'
+import { navigateSafely } from '@/router/navigation'
 import type { DataTableContext } from '../context'
 
 const INTERACTIVE_SELECTOR = 'a,button,input,select,[role=checkbox],[role=switch],[role=menuitem]'
@@ -22,6 +23,6 @@ export function handleTableRowActivation(
   }
   const url = ctx.recordUrl?.(original)
   if (url && router) {
-    void router.push(url)
+    void navigateSafely(router, url)
   }
 }

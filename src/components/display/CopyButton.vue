@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, Copy } from '@lucide/vue'
 import { SafeTooltip } from '@/components/feedback'
+import { Button } from '@/components/ui/button'
 import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { cn } from 'cn'
 import type { CopyableMode } from './status-tone'
@@ -26,12 +27,14 @@ async function handleCopy(event: MouseEvent) {
 
 <template>
   <SafeTooltip :content="copied ? m.table_copyable_copied() : m.table_copyable_copy_tooltip()">
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon-xs"
       :aria-label="m.table_copyable_copy_aria({ value: text })"
       :class="
         cn(
-          'inline-flex shrink-0 items-center rounded p-0.5 transition-all hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'size-5 shrink-0',
           copied
             ? 'text-primary opacity-100'
             : mode === 'hover'
@@ -41,8 +44,8 @@ async function handleCopy(event: MouseEvent) {
       "
       @click="handleCopy"
     >
-      <Check v-if="copied" class="size-3" />
-      <Copy v-else class="size-3" />
-    </button>
+      <Check v-if="copied" />
+      <Copy v-else />
+    </Button>
   </SafeTooltip>
 </template>

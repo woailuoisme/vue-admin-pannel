@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { Plus, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,12 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import type { FilterValue } from '@/lib/api-types'
 import { resolveLabel } from '@/lib/reactive'
 import type { QueryBuilderConstraint, QueryBuilderFilterConfig, QueryBuilderRule, QueryConstraintType } from '../types'
-import { applyQueryBuilderRules, extractQueryBuilderRules, getOperatorsForConstraint } from './filter-state'
+import {
+  applyQueryBuilderRules,
+  extractQueryBuilderRules,
+  getOperatorsForConstraint,
+  isUnaryQueryOperator,
+} from './filter-state'
 import { m } from '@/paraglide/messages'
 
 const {
@@ -30,7 +35,7 @@ const constraintMap = computed(() => new Map(filter.constraints.map((c) => [c.fi
 
 function buildSignature(rules: readonly QueryBuilderRule[]): string {
   return rules
-    .filter((r) => r.operator === 'isNull:true' || r.operator === 'isNull:false' || r.value.trim() !== '')
+    .filter((r) => isUnaryQueryOperator(r.operator) || r.value.trim() !== '')
     .map((r) => `${r.field}|${r.operator}|${r.value.trim()}`)
     .join(';')
 }
@@ -47,7 +52,6 @@ function emitRules(nextRules: QueryBuilderRule[]) {
 }
 
 const commitDebouncer = useDebouncer(emitRules, { wait: 200 })
-onScopeDispose(() => commitDebouncer.cancel())
 
 watch(
   () => workingFilters,
@@ -75,11 +79,6 @@ const INPUT_TYPE_BY_CONSTRAINT: Partial<Record<QueryConstraintType, 'number' | '
 
 function getConstraint(field: string): QueryBuilderConstraint | undefined {
   return constraintMap.value.get(field)
-}
-
-function getRuleFieldLabel(field: string): string {
-  const constraint = getConstraint(field)
-  return constraint ? resolveLabel(constraint.label) : filterLabel.value
 }
 
 function resolveInputType(field: string): 'number' | 'date' | 'text' {
@@ -128,7 +127,7 @@ function updateRuleOperator(index: number, nextOp: string) {
   const existing = localRules.value[index]
   if (!existing) return
   const nextRules = [...localRules.value]
-  const isUnary = nextOp === 'isNull:true' || nextOp === 'isNull:false'
+  const isUnary = isUnaryQueryOperator(nextOp)
   nextRules[index] = {
     id: existing.id,
     field: existing.field,
@@ -165,7 +164,7 @@ const resolvedRuleRows = computed(() =>
       rule,
       fieldLabel: constraint ? resolveLabel(constraint.label) : filterLabel.value,
       operators: getOperatorsForConstraint(type),
-      isUnary: isUnaryOperator(rule.operator),
+      isUnary: isUnaryQueryOperator(rule.operator),
       constraintType: type,
       selectOptions: constraint?.options ?? [],
       inputType: resolveInputType(rule.field),
@@ -176,10 +175,6 @@ const resolvedRuleRows = computed(() =>
 function removeRule(index: number) {
   const nextRules = localRules.value.filter((_, idx) => idx !== index)
   commitRules(nextRules)
-}
-
-function isUnaryOperator(op: string): boolean {
-  return op === 'isNull:true' || op === 'isNull:false'
 }
 </script>
 

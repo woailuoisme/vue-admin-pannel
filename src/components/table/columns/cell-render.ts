@@ -16,7 +16,6 @@ import { toSummaryNumber } from '../utils/summary'
 import CellOverlay from './CellOverlay.vue'
 
 export type TextOrFn = string | (() => string)
-export { resolveLabel as resolveText }
 
 export interface CopyableOption<TData> {
   format?: (row: TData) => string
@@ -136,11 +135,12 @@ function resolveCopyNode<TData extends object, TValue>(
   rawValue: TValue,
   copyable: CellShellOptions<TData, TValue>['copyable'],
   isEmpty: boolean,
+  copyValueOverride?: string,
 ): VNodeChild {
   if (!copyable || isEmpty) return null
   const copyConfig = typeof copyable === 'object' ? copyable : undefined
   const mode: CopyableMode = copyable === 'hover' ? 'hover' : (copyConfig?.mode ?? 'always')
-  const copyText = copyConfig?.format ? copyConfig.format(row) : String(rawValue)
+  const copyText = copyConfig?.format ? copyConfig.format(row) : (copyValueOverride ?? String(rawValue))
   if (!copyText) return null
   return h(CopyButton, { text: copyText, mode, customMessage: copyConfig?.message })
 }
@@ -200,12 +200,13 @@ export function renderCellShell<TData extends object, TValue = unknown>(
   options: CellShellOptions<TData, TValue>,
   autoTooltip?: string,
   isEmptyOverride?: boolean,
+  copyValueOverride?: string,
 ): VNodeChild {
   const isEmpty = isEmptyOverride ?? isEmptyDisplayValue(rawValue)
   const mainNode = resolveAffixedNode(row, rawValue, coreNode, options, isEmpty)
   const tone = resolveRowOption(options.statusDot, rawValue, row)
   const statusDotNode = renderStatusDot(tone)
-  const copyNode = resolveCopyNode(row, rawValue, options.copyable, isEmpty)
+  const copyNode = resolveCopyNode(row, rawValue, options.copyable, isEmpty, copyValueOverride)
 
   const tooltipText = (typeof options.tooltip === 'function' ? options.tooltip(row) : options.tooltip) || autoTooltip
   const hoverContent = options.hoverCard?.(row)

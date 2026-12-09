@@ -5,6 +5,7 @@ export { default as AppSidebarNavItem } from './AppSidebarNavItem.vue'
 export { default as AppSidebarUserMenu } from './AppSidebarUserMenu.vue'
 export { default as AppTopbar } from './AppTopbar.vue'
 export { default as PageHeader } from './PageHeader.vue'
+export { REALTIME_CONNECTION_STATE_META } from './realtime-meta'
 export { default as ThemePresetSwatch } from './ThemePresetSwatch.vue'
 export {
   collectActiveAncestorIds,
@@ -24,13 +25,3 @@ export {
 } from './navigation'
 export { provideSidebarNav, useSidebarNav, type SidebarNavContext } from './nav-context'
 export { useAppNavigation } from './useAppNavigation'
-export {
-  isThemePreset,
-  THEME_PRESETS,
-  THEME_PRESET_STORAGE_KEY,
-  THEME_PRESET_VALUES,
-  useThemeToggle,
-  type ThemeMode,
-  type ThemePreset,
-  type ThemePresetMeta,
-} from './useThemeToggle'

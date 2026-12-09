@@ -1,10 +1,18 @@
-import { defineComponent } from 'vue'
+import { defineComponent, ref, type PropType } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import { Action, ActionButton, ActionGroup, ActionModalHost, useActionRunner } from '@/components/action'
-import { TextInput } from '@/components/form'
+import {
+  ActionButton,
+  ActionGroup,
+  ActionModalHost,
+  defineAction,
+  provideActionRunner,
+  useActionRunner,
+  type ActionDef,
+} from '@/components/action'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { setAppLocale } from '@/locales'
 import { m } from '@/paraglide/messages'
 
@@ -24,6 +32,28 @@ function createTestRouter() {
   })
 }
 
+const RenameModalContent = defineComponent({
+  props: {
+    context: { type: Object as PropType<DemoRecord>, required: true },
+    onSubmit: { type: Function as PropType<(payload?: unknown) => void>, required: true },
+    onCancel: { type: Function as PropType<() => void>, required: true },
+  },
+  setup(props) {
+    const name = ref(props.context.name)
+    return { name }
+  },
+  components: { Button, Input },
+  template: `
+    <form class="flex flex-col gap-3" @submit.prevent="onSubmit({ name })">
+      <Input v-model="name" />
+      <div class="flex justify-end gap-2">
+        <Button type="button" variant="outline" @click="onCancel">取消</Button>
+        <Button type="submit">保存新名称</Button>
+      </div>
+    </form>
+  `,
+})
+
 describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', () => {
   afterEach(() => {
     setAppLocale('zh-CN')
@@ -32,15 +62,17 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
   it('runs requiresConfirmation AlertDialog before calling handler', async () => {
     const router = createTestRouter()
-    const handler = vi.fn<(ctx: DemoRecord, formValues?: Record<string, unknown>) => Promise<void>>(async () => {})
+    const handler = vi.fn<(ctx: DemoRecord, formValues?: unknown) => Promise<void>>(async () => {})
 
-    const deleteAction = Action.make<DemoRecord>('delete')
-      .label('删除')
-      .variant('destructive')
-      .requiresConfirmation()
-      .confirmTitle('确认删除记录')
-      .confirmDescription((ctx) => `确定删除 ${ctx.name}？`)
-      .handler(handler)
+    const deleteAction = defineAction<DemoRecord>({
+      key: 'delete',
+      label: '删除',
+      variant: 'destructive',
+      requiresConfirmation: true,
+      confirmTitle: '确认删除记录',
+      confirmDescription: (ctx) => `确定删除 ${ctx.name}？`,
+      handler,
+    })
 
     const Host = defineComponent({
       components: { ActionButton },
@@ -73,23 +105,20 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     wrapper.unmount()
   })
 
-  it('opens Dialog / SlideOver modal with SchemaForm and forwards validated values', async () => {
+  it('opens Dialog / SlideOver modal with modal.component and forwards submitted payload', async () => {
     const router = createTestRouter()
-    const onSubmit = vi.fn<(ctx: DemoRecord, formValues?: Record<string, unknown>) => Promise<void>>(async () => {})
+    const onSubmit = vi.fn<(ctx: DemoRecord, payload?: unknown) => Promise<void>>(async () => {})
 
-    const editAction = Action.make<DemoRecord>('rename')
-      .label('重命名')
-      .modal({
+    const editAction = defineAction<DemoRecord>({
+      key: 'rename',
+      label: '重命名',
+      modal: {
         title: (ctx) => `重命名 · ${ctx.name}`,
         presentation: 'sheet',
-        submitLabel: '保存新名称',
-        schema: [TextInput.make('name').label('名称').required()],
-        validationSchema: z.object({
-          name: z.string().trim().min(2, '至少 2 个字'),
-        }),
-        defaultValues: (ctx) => ({ name: ctx.name }),
-      })
-      .handler(onSubmit)
+        component: RenameModalContent,
+      },
+      handler: onSubmit,
+    })
 
     const Host = defineComponent({
       components: { ActionButton, ActionModalHost },
@@ -132,15 +161,24 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await router.push('/')
     await router.isReady()
 
-    const actions: Action<DemoRecord>[] = [
-      Action.make<DemoRecord>('view')
-        .label('查看详情')
-        .to((ctx) => `/items/${ctx.id}`),
-      Action.make<DemoRecord>('secret')
-        .label('隐藏按钮')
-        .visible((ctx) => !ctx.locked)
-        .handler(vi.fn<() => void>()),
-      Action.make<DemoRecord>('archive').label('归档').grouped().handler(vi.fn<() => void>()),
+    const actions: ActionDef<DemoRecord>[] = [
+      defineAction<DemoRecord>({
+        key: 'view',
+        label: '查看详情',
+        to: (ctx) => `/items/${ctx.id}`,
+      }),
+      defineAction<DemoRecord>({
+        key: 'secret',
+        label: '隐藏按钮',
+        visible: (ctx) => !ctx.locked,
+        handler: vi.fn<() => void>(),
+      }),
+      defineAction<DemoRecord>({
+        key: 'archive',
+        label: '归档',
+        grouped: true,
+        handler: vi.fn<() => void>(),
+      }),
     ]
 
     const Host = defineComponent({
@@ -159,7 +197,6 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
 
     expect(wrapper.text()).toContain('查看详情')
     expect(wrapper.text()).not.toContain('隐藏按钮')
-    // Single grouped action falls back into visible triggers + dropdown button
     expect(wrapper.find('a[href="/items/42"]').exists()).toBe(true)
     wrapper.unmount()
   })
@@ -169,18 +206,22 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await router.push('/')
     await router.isReady()
 
-    const disabledRoute = Action.make<DemoRecord>('go')
-      .label('跳转详情')
-      .to((ctx) => `/items/${ctx.id}`)
-      .disabled()
+    const disabledRoute = defineAction<DemoRecord>({
+      key: 'go',
+      label: '跳转详情',
+      to: (ctx) => `/items/${ctx.id}`,
+      disabled: true,
+    })
 
-    const modalNoBadge = Action.make<DemoRecord>('inspect')
-      .label('打开表单')
-      .badge(() => undefined)
-      .modal({
+    const modalNoBadge = defineAction<DemoRecord>({
+      key: 'inspect',
+      label: '打开表单',
+      badge: () => undefined,
+      modal: {
         title: '编辑',
-        schema: [TextInput.make('name').label('名称')],
-      })
+        component: RenameModalContent,
+      },
+    })
 
     const Host = defineComponent({
       components: { ActionButton },
@@ -207,30 +248,41 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     wrapper.unmount()
   })
 
-  it('supports size, side, fullscreen toggle, and dirty unsaved guard in ActionModalHost', async () => {
+  it('supports size, side, fullscreen toggle, and #modal slot cancellation in ActionModalHost', async () => {
     const router = createTestRouter()
-    const drawerAction = Action.make<DemoRecord>('rich-edit')
-      .label('高级编辑')
-      .modal({
+    const drawerAction = defineAction<DemoRecord>({
+      key: 'rich-edit',
+      label: '高级编辑',
+      modal: {
         title: '高级编辑抽屉',
         presentation: 'sheet',
         side: 'left',
         size: '3xl',
         fullscreen: 'toggle',
-        schema: [TextInput.make('name').label('名称')],
-        defaultValues: (ctx) => ({ name: ctx.name }),
-      })
-      .handler(vi.fn<() => Promise<void>>(async () => {}))
+      },
+      handler: vi.fn<() => Promise<void>>(async () => {}),
+    })
 
     const Host = defineComponent({
-      components: { ActionButton, ActionModalHost },
+      components: { ActionButton, ActionModalHost, Button },
       setup() {
         const runner = useActionRunner<DemoRecord>()
         const record: DemoRecord = { id: '12', name: '初始值', locked: false }
         return { runner, drawerAction, record }
       },
-      template:
-        '<div><ActionButton :action="drawerAction" :context="record" :runner="runner" /><ActionModalHost :runner="runner" /></div>',
+      template: `
+        <div>
+          <ActionButton :action="drawerAction" :context="record" :runner="runner" />
+          <ActionModalHost :runner="runner">
+            <template #modal="{ close, context }">
+              <div class="flex flex-col gap-3">
+                <span>{{ context.name }}</span>
+                <Button type="button" variant="outline" @click="close">关闭</Button>
+              </div>
+            </template>
+          </ActionModalHost>
+        </div>
+      `,
     })
 
     const wrapper = mount(Host, {
@@ -252,43 +304,33 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await flushPromises()
     expect(sheetContent.className).toContain('w-screen')
 
-    // Dirty input -> Cancel triggers unsaved-changes confirmation inside ActionModalHost
-    const input = document.body.querySelector('form input') as HTMLInputElement
-    input.value = '已修改值'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+    const closeBtn = Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent?.includes('关闭'))
+    closeBtn!.click()
     await flushPromises()
-
-    const cancelBtn = Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent?.includes('取消'))
-    cancelBtn!.click()
-    await flushPromises()
-    expect(document.body.textContent).toContain('放弃未保存的更改')
-
-    const discardBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('放弃并关闭'),
-    )
-    discardBtn!.click()
-    await flushPromises()
-    expect(document.body.querySelector('form')).toBeNull()
+    expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeNull()
     wrapper.unmount()
   })
 
   it('mounts only one ActionModalHost across multiple buttons inside provideActionRunner', async () => {
-    const { provideActionRunner } = await import('@/components/action')
     const router = createTestRouter()
     const clicked: string[] = []
 
-    const a1 = Action.make<DemoRecord>('a1')
-      .label('动作一')
-      .requiresConfirmation()
-      .handler((r) => {
+    const a1 = defineAction<DemoRecord>({
+      key: 'a1',
+      label: '动作一',
+      requiresConfirmation: true,
+      handler: (r) => {
         clicked.push(`a1:${r.id}`)
-      })
-    const a2 = Action.make<DemoRecord>('a2')
-      .label('动作二')
-      .requiresConfirmation()
-      .handler((r) => {
+      },
+    })
+    const a2 = defineAction<DemoRecord>({
+      key: 'a2',
+      label: '动作二',
+      requiresConfirmation: true,
+      handler: (r) => {
         clicked.push(`a2:${r.id}`)
-      })
+      },
+    })
 
     const Host = defineComponent({
       components: { ActionButton, ActionModalHost },
@@ -327,13 +369,14 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
         }),
     )
 
-    const editAction = Action.make<DemoRecord>('edit-note')
-      .label('编辑备注')
-      .modal({
+    const editAction = defineAction<DemoRecord>({
+      key: 'edit-note',
+      label: '编辑备注',
+      modal: {
         title: '编辑备注',
-        schema: [TextInput.make('note').label('备注')],
-      })
-      .handler(submitHandler)
+      },
+      handler: submitHandler,
+    })
 
     let runner!: ReturnType<typeof useActionRunner<DemoRecord>>
     const Host = defineComponent({
@@ -352,7 +395,6 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     const firstSubmit = runner.submitModal({ note: 'first' })
     expect(runner.isModalPending.value).toBe(true)
 
-    // Re-entrant submit while pending must keep modal open and not re-invoke handler
     await runner.submitModal({ note: 'second' })
     expect(submitHandler).toHaveBeenCalledTimes(1)
     expect(runner.modalOpen.value).toBe(true)
@@ -368,20 +410,23 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await router.push('/')
     await router.isReady()
 
-    const confirmAction = Action.make<DemoRecord>('archive')
-      .label(() => m.actions_confirm())
-      .requiresConfirmation()
-      .confirmTitle((ctx) => `${m.actions_confirm_action()}: ${ctx.name}`)
-      .handler(vi.fn<() => void>())
+    const confirmAction = defineAction<DemoRecord>({
+      key: 'archive',
+      label: () => m.actions_confirm(),
+      requiresConfirmation: true,
+      confirmTitle: (ctx) => `${m.actions_confirm_action()}: ${ctx.name}`,
+      handler: vi.fn<() => void>(),
+    })
 
-    const modalAction = Action.make<DemoRecord>('edit')
-      .label('Edit')
-      .modal({
+    const modalAction = defineAction<DemoRecord>({
+      key: 'edit',
+      label: 'Edit',
+      modal: {
         title: () => m.actions_edit(),
-        submitLabel: () => m.actions_save(),
-        schema: [TextInput.make('name').label('Name')],
-      })
-      .handler(vi.fn<() => void>())
+        component: RenameModalContent,
+      },
+      handler: vi.fn<() => void>(),
+    })
 
     let runner!: ReturnType<typeof useActionRunner<DemoRecord>>
     const Host = defineComponent({
@@ -407,7 +452,6 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await flushPromises()
     expect(document.body.textContent).toContain('Confirm Action: Alpha')
 
-    // Closing confirm retains last snapshot title on ConfirmDialog prop (no empty flash)
     runner.confirmOpen.value = false
     await flushPromises()
     const confirmDialog = wrapper.findComponent({ name: 'ConfirmDialog' })
@@ -417,17 +461,15 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await runner.trigger(modalAction, record)
     await flushPromises()
     expect(document.body.textContent).toContain('编辑')
-    expect(document.body.textContent).toContain('保存')
 
     setAppLocale('en-US')
     await flushPromises()
     expect(document.body.textContent).toContain('Edit')
-    expect(document.body.textContent).toContain('Save')
 
     runner.modalOpen.value = false
     await flushPromises()
-    const formOverlay = wrapper.findComponent({ name: 'FormOverlay' })
-    expect(formOverlay.props('title')).toBe('Edit')
+    const adaptiveOverlay = wrapper.findComponent({ name: 'AdaptiveOverlay' })
+    expect(adaptiveOverlay.props('title')).toBe('Edit')
     wrapper.unmount()
   })
 
@@ -436,12 +478,20 @@ describe('Unified Action System (ActionButton, ActionGroup, ActionModalHost)', (
     await router.push('/')
     await router.isReady()
 
-    const actions: Action<DemoRecord>[] = [
-      Action.make<DemoRecord>('detail')
-        .label('详情页')
-        .grouped()
-        .to((ctx) => `/items/${ctx.id}`),
-      Action.make<DemoRecord>('remove').label('移除').grouped().variant('destructive').handler(vi.fn<() => void>()),
+    const actions: ActionDef<DemoRecord>[] = [
+      defineAction<DemoRecord>({
+        key: 'detail',
+        label: '详情页',
+        grouped: true,
+        to: (ctx) => `/items/${ctx.id}`,
+      }),
+      defineAction<DemoRecord>({
+        key: 'remove',
+        label: '移除',
+        grouped: true,
+        variant: 'destructive',
+        handler: vi.fn<() => void>(),
+      }),
     ]
 
     const record: DemoRecord = { id: '88', name: 'Row 88', locked: false }

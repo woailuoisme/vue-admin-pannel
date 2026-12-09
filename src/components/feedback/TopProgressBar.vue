@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, inject, onScopeDispose, shallowRef } from 'vue'
+import { computed, onScopeDispose, shallowRef } from 'vue'
 import { useIsFetching } from '@tanstack/vue-query'
-import { routerKey } from 'vue-router'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
+import { tryUseRouter } from '@/router/navigation'
 import IndeterminateBar from './IndeterminateBar.vue'
 
-const router = inject(routerKey, null)
+const router = tryUseRouter()
 const activeFetchingCount = useIsFetching()
 const isNavigating = shallowRef(false)
 

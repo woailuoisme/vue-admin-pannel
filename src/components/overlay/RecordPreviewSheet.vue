@@ -7,10 +7,10 @@ import { AdaptiveOverlay, resolveOverlayOptions, type OverlayOptions } from '@/c
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { m } from '@/paraglide/messages'
-
-const open = defineModel<boolean>('open', { default: false })
+import type { RecordPreviewHandle } from './useRecordPreview'
 
 const {
+  preview,
   title,
   description,
   overlayOptions,
@@ -21,17 +21,13 @@ const {
   skeletonWithMap = false,
   skeletonRows = 3,
   hasRecord = false,
-  currentIndex = -1,
-  totalCount = 0,
-  canNavigate = false,
-  hasPrev = false,
-  hasNext = false,
   showUrl,
   openDetailLabel,
   canEdit = false,
   canDelete = false,
   busy = false,
 } = defineProps<{
+  preview: RecordPreviewHandle
   title: string
   description?: string
   overlayOptions?: OverlayOptions
@@ -42,11 +38,6 @@ const {
   skeletonWithMap?: boolean
   skeletonRows?: number
   hasRecord?: boolean
-  currentIndex?: number
-  totalCount?: number
-  canNavigate?: boolean
-  hasPrev?: boolean
-  hasNext?: boolean
   showUrl?: string
   openDetailLabel?: string
   canEdit?: boolean
@@ -56,13 +47,16 @@ const {
 
 const emit = defineEmits<{
   retry: []
-  prev: []
-  next: []
   edit: []
   delete: []
 }>()
 
-const hasValidPosition = computed(() => totalCount > 0 && currentIndex >= 0 && currentIndex < totalCount)
+const hasValidPosition = computed(
+  () =>
+    preview.totalCount.value > 0 &&
+    preview.currentIndex.value >= 0 &&
+    preview.currentIndex.value < preview.totalCount.value,
+)
 
 const resolvedOverlayOptions = computed(() =>
   resolveOverlayOptions(overlayOptions, undefined, {
@@ -77,7 +71,7 @@ const resolvedOverlayOptions = computed(() =>
 
 <template>
   <AdaptiveOverlay
-    v-model:open="open"
+    v-model:open="preview.open.value"
     :title="title"
     :description="description"
     :options="resolvedOverlayOptions"
@@ -92,17 +86,25 @@ const resolvedOverlayOptions = computed(() =>
     />
     <slot v-else-if="hasRecord" />
 
-    <template v-if="canNavigate || showUrl || (hasRecord && (canEdit || canDelete))" #footer="{ requestClose }">
+    <template
+      v-if="
+        preview.canNavigate.value ||
+        showUrl ||
+        (hasRecord && (canEdit || canDelete)) ||
+        Boolean($slots['footer-actions'])
+      "
+      #footer="{ requestClose }"
+    >
       <div class="flex w-full flex-wrap items-center justify-between gap-2">
-        <div v-if="canNavigate" class="flex items-center gap-1.5">
+        <div v-if="preview.canNavigate.value" class="flex items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
             data-slot="preview-prev-record"
-            :disabled="!hasPrev"
+            :disabled="!preview.hasPrev.value"
             :aria-label="m.actions_prev_record()"
-            @click="emit('prev')"
+            @click="preview.goPrev()"
           >
             <ChevronUp data-icon="inline-start" />
             <span>{{ m.actions_prev_record() }}</span>
@@ -113,16 +115,16 @@ const resolvedOverlayOptions = computed(() =>
             class="px-1 text-xs text-muted-foreground tabular-nums"
             data-slot="preview-record-position"
           >
-            {{ currentIndex + 1 }} / {{ totalCount }}
+            {{ preview.currentIndex.value + 1 }} / {{ preview.totalCount.value }}
           </span>
           <Button
             type="button"
             variant="outline"
             size="sm"
             data-slot="preview-next-record"
-            :disabled="!hasNext"
+            :disabled="!preview.hasNext.value"
             :aria-label="m.actions_next_record()"
-            @click="emit('next')"
+            @click="preview.goNext()"
           >
             <span>{{ m.actions_next_record() }}</span>
             <Kbd class="hidden sm:inline-flex">J</Kbd>

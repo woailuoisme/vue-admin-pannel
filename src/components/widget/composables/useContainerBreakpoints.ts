@@ -1,28 +1,18 @@
-import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
+import { computed, onWatcherCleanup, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
-export function useContainerBreakpoints(targetRef: Ref<HTMLElement | null>) {
+export function useContainerBreakpoints(targetRef: MaybeRefOrGetter<HTMLElement | null>) {
   const containerWidth = shallowRef(640)
 
-  let observer: ResizeObserver | null = null
-
-  function cleanup() {
-    if (observer) {
-      observer.disconnect()
-      observer = null
-    }
-  }
-
   watch(
-    targetRef,
+    () => toValue(targetRef),
     (el) => {
-      cleanup()
       if (!el) return
       const rectWidth = el.getBoundingClientRect?.().width
       if (typeof rectWidth === 'number' && rectWidth > 0) {
         containerWidth.value = rectWidth
       }
       if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver((entries) => {
+        const observer = new ResizeObserver((entries) => {
           const entry = entries[0]
           const nextW = entry?.contentRect?.width
           if (typeof nextW === 'number' && nextW > 0) {
@@ -30,12 +20,11 @@ export function useContainerBreakpoints(targetRef: Ref<HTMLElement | null>) {
           }
         })
         observer.observe(el)
+        onWatcherCleanup(() => observer.disconnect())
       }
     },
     { immediate: true },
   )
-
-  onScopeDispose(cleanup)
 
   const isCompact = computed(() => containerWidth.value < 420)
 

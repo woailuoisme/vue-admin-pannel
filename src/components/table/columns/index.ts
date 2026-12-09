@@ -1,4 +1,3 @@
-export { BaseColumn, resolveColumns } from './base-column'
 export {
   buildFormattedSummarizers,
   renderCellShell,
@@ -9,19 +8,65 @@ export {
   type TextOrFn,
 } from './cell-render'
 export {
-  BooleanColumn,
-  ColorColumn,
-  IconColumn,
-  ImageColumn,
-  LinkColumn,
-  StatusColumn,
-  TextColumn,
+  buildCellShellOptions,
+  createColumnDef,
+  resolveColumnRawValue,
+  type BaseColumnOptions,
+  type CreateColumnDefConfig,
+} from './column-factory'
+export { defineColumns, type ColumnHelperKit } from './define-columns'
+export {
+  booleanColumn,
+  colorColumn,
+  iconColumn,
+  imageColumn,
+  linkColumn,
+  statusColumn,
+  textColumn,
+  type BooleanColumnOptions,
+  type ColorColumnOptions,
+  type IconColumnOptions,
+  type ImageColumnOptions,
+  type LinkColumnOptions,
   type StatusColumnEntry,
+  type StatusColumnOptions,
   type TextColumnBadgeOptions,
-} from './display'
-export { DateTimeColumn, MoneyColumn, NumberColumn, ProgressColumn, RatingColumn, SparklineColumn } from './domain'
-export { CheckboxColumn, SelectColumn, TextInputColumn, ToggleColumn } from './editable'
-export { ActionsColumn, CustomColumn, IndexColumn, SelectionColumn } from './structural'
+  type TextColumnOptions,
+} from './display-columns'
+export {
+  dateTimeColumn,
+  moneyColumn,
+  numberColumn,
+  progressColumn,
+  ratingColumn,
+  sparklineColumn,
+  type DateTimeColumnOptions,
+  type MoneyColumnOptions,
+  type NumberColumnOptions,
+  type ProgressColumnOptions,
+  type RatingColumnOptions,
+  type SparklineColumnOptions,
+} from './domain-columns'
+export {
+  checkboxColumn,
+  selectColumn,
+  textInputColumn,
+  toggleColumn,
+  type EditableBooleanColumnOptions,
+  type EditableColumnOptions,
+  type SelectColumnOptions,
+  type TextInputColumnOptions,
+} from './editable-columns'
+export {
+  actionsColumn,
+  customColumn,
+  indexColumn,
+  selectionColumn,
+  type ActionsColumnOptions,
+  type CustomColumnOptions,
+  type IndexColumnOptions,
+  type SelectionColumnOptions,
+} from './structural-columns'
 export type {
   CopyableMode,
   DisplayImageInput,

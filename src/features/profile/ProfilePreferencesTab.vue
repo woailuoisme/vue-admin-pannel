@@ -1,13 +1,8 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { Check, Languages, Monitor, Moon, Sun } from '@lucide/vue'
-import {
-  THEME_PRESET_VALUES,
-  ThemePresetSwatch,
-  useThemeToggle,
-  type ThemeMode,
-  type ThemePreset,
-} from '@/components/layout'
+import { ThemePresetSwatch } from '@/components/layout'
+import { THEME_PRESET_VALUES, useThemeToggle, type ThemeMode, type ThemePreset } from '@/composables/useThemeToggle'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'

@@ -2,8 +2,7 @@ import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { RecordPreviewSheet } from '@/components/overlay'
-import { useRecordPreview } from '@/composables/useRecordPreview'
+import { RecordPreviewSheet, useRecordPreview } from '@/components/overlay'
 import { m } from '@/paraglide/messages'
 
 describe('useRecordPreview & RecordPreviewSheet', () => {
@@ -58,11 +57,13 @@ describe('useRecordPreview & RecordPreviewSheet', () => {
     const onRetry = vi.fn<() => void>()
     const onEdit = vi.fn<() => void>()
     const onDelete = vi.fn<() => void>()
-    const onNext = vi.fn<() => void>()
+
+    const errorPreview = useRecordPreview()
+    errorPreview.openPreview('o1')
 
     const errorWrapper = mount(RecordPreviewSheet, {
       props: {
-        open: true,
+        preview: errorPreview,
         title: 'Order Preview',
         isError: true,
         loadFailedTitle: 'Load failed',
@@ -82,22 +83,19 @@ describe('useRecordPreview & RecordPreviewSheet', () => {
     expect(onRetry).toHaveBeenCalledTimes(1)
     errorWrapper.unmount()
 
+    const navPreview = useRecordPreview({ recordIds: ['o1', 'o2'] })
+    navPreview.openPreview('o1')
+
     const wrapper = mount(RecordPreviewSheet, {
       props: {
-        open: true,
+        preview: navPreview,
         title: 'Order Preview',
         hasRecord: true,
-        canNavigate: true,
-        currentIndex: 0,
-        totalCount: 2,
-        hasPrev: false,
-        hasNext: true,
         showUrl: '/orders/o1',
         canEdit: true,
         canDelete: true,
         onEdit,
         onDelete,
-        onNext,
       },
       slots: {
         default: '<div data-testid="preview-body">Body Content</div>',
@@ -112,7 +110,9 @@ describe('useRecordPreview & RecordPreviewSheet', () => {
 
     const nextBtn = document.body.querySelector('[data-slot="preview-next-record"]') as HTMLButtonElement | null
     nextBtn!.click()
-    expect(onNext).toHaveBeenCalledTimes(1)
+    await flushPromises()
+    expect(navPreview.recordId.value).toBe('o2')
+    expect(navPreview.currentIndex.value).toBe(1)
 
     const editBtn = Array.from(document.body.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === m.actions_edit(),

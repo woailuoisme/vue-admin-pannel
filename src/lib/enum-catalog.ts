@@ -1,17 +1,22 @@
 import type { Component } from 'vue'
-import type { StatusDotTone } from '@/components/display'
-import type { ToggleButtonColor } from '@/components/form'
-import { TableTab, type StatusColumnEntry } from '@/components/table'
 
 export type EnumBadgeVariant = 'default' | 'secondary' | 'outline' | 'destructive'
+export type EnumStatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+export type EnumButtonColor = 'primary' | 'success' | 'warning' | 'danger' | 'neutral'
+
+export interface EnumColumnOption {
+  label: () => string
+  variant?: EnumBadgeVariant
+  dot?: EnumStatusTone
+}
 
 export interface EnumCatalogEntry<TValue extends string> {
   value: TValue
   label: () => string
   tabLabel?: () => string
   variant?: EnumBadgeVariant
-  dot?: StatusDotTone
-  color?: ToggleButtonColor
+  dot?: EnumStatusTone
+  color?: EnumButtonColor
   icon?: Component
 }
 
@@ -34,12 +39,12 @@ export function defineEnumCatalog<TValue extends string>(entries: readonly EnumC
     return byValue.get(value as TValue)?.variant ?? fallback
   }
 
-  function getDot(value: TValue): StatusDotTone | undefined {
+  function getDot(value: TValue): EnumStatusTone | undefined {
     return byValue.get(value)?.dot
   }
 
-  function toColumnOptions(): Record<TValue, StatusColumnEntry> {
-    const map = {} as Record<TValue, StatusColumnEntry>
+  function toColumnOptions(): Record<TValue, EnumColumnOption> {
+    const map = {} as Record<TValue, EnumColumnOption>
     for (const entry of entries) {
       map[entry.value] = {
         label: entry.label,
@@ -65,25 +70,14 @@ export function defineEnumCatalog<TValue extends string>(entries: readonly EnumC
     }))
   }
 
-  function toColors(): Partial<Record<TValue, ToggleButtonColor>> {
-    const map: Partial<Record<TValue, ToggleButtonColor>> = {}
+  function toColors(): Partial<Record<TValue, EnumButtonColor>> {
+    const map: Partial<Record<TValue, EnumButtonColor>> = {}
     for (const entry of entries) {
       if (entry.color) {
         map[entry.value] = entry.color
       }
     }
     return map
-  }
-
-  function toTabs(filterKey: string, allLabel: () => string): TableTab[] {
-    return [
-      TableTab.make('all').label(allLabel),
-      ...entries.map((entry) =>
-        TableTab.make(entry.value)
-          .label(entry.tabLabel ?? entry.label)
-          .filter(filterKey, entry.value),
-      ),
-    ]
   }
 
   return {
@@ -96,6 +90,5 @@ export function defineEnumCatalog<TValue extends string>(entries: readonly EnumC
     toLazyFilterOptions,
     toOptions,
     toColors,
-    toTabs,
   }
 }

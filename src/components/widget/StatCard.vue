@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onWatcherCleanup, shallowRef, watch } from 'vue'
 import { animate, useReducedMotion } from 'motion-v'
 import { clamp } from 'es-toolkit/math'
 import { Info, TrendingDown, TrendingUp } from '@lucide/vue'
@@ -11,27 +11,22 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { cn } from 'cn'
-import type { Stat } from './builders'
-import type { WidgetColorTone } from './types'
+import type { StatItemConfig, WidgetColorTone } from './types'
 import { normalizeSparklinePoints, TONE_ACCENT_CLASS_MAP, TONE_ICON_BG_CLASS_MAP } from './utils'
 
 const { stat } = defineProps<{
-  stat: Stat
+  stat: StatItemConfig
 }>()
 
-const cfg = computed(() => stat.toConfig())
-
-const hasValue = computed(
-  () => cfg.value.value !== null && cfg.value.value !== undefined && String(cfg.value.value) !== '',
-)
-const numericValue = computed(() => (typeof cfg.value.value === 'number' ? cfg.value.value : null))
+const hasValue = computed(() => stat.value !== null && stat.value !== undefined && String(stat.value) !== '')
+const numericValue = computed(() => (typeof stat.value === 'number' ? stat.value : null))
 const reduceMotion = useReducedMotion()
 const animatedValue = shallowRef(0)
 let hasAnimatedOnce = false
 
 watch(
   numericValue,
-  (target, _, onCleanup) => {
+  (target) => {
     if (target === null) return
     if (reduceMotion.value) {
       animatedValue.value = target
@@ -45,7 +40,7 @@ watch(
       },
     })
     hasAnimatedOnce = true
-    onCleanup(() => controls.stop())
+    onWatcherCleanup(() => controls.stop())
   },
   { immediate: true },
 )
@@ -73,23 +68,23 @@ function formatNumeric(value: number, target: number, maximumFractionDigits?: nu
 }
 
 const displayValue = computed(() => {
-  if (!hasValue.value) return cfg.value.placeholder ?? '-'
+  if (!hasValue.value) return stat.placeholder ?? '-'
   if (numericValue.value !== null) {
-    return formatNumeric(animatedValue.value, numericValue.value, cfg.value.maximumFractionDigits)
+    return formatNumeric(animatedValue.value, numericValue.value, stat.maximumFractionDigits)
   }
-  return String(cfg.value.value)
+  return String(stat.value)
 })
 
-const isPositive = computed(() => (cfg.value.deltaPct ?? 0) >= 0)
+const isPositive = computed(() => (stat.deltaPct ?? 0) >= 0)
 const deltaText = computed(() => {
-  if (cfg.value.deltaPct == null) return ''
-  const sign = cfg.value.deltaPct > 0 ? '+' : ''
-  return `${sign}${cfg.value.deltaPct}%`
+  if (stat.deltaPct == null) return ''
+  const sign = stat.deltaPct > 0 ? '+' : ''
+  return `${sign}${stat.deltaPct}%`
 })
 
 const resolvedTone = computed<WidgetColorTone>(() => {
-  if (cfg.value.color) return cfg.value.color
-  if (cfg.value.deltaPct != null) {
+  if (stat.color) return stat.color
+  if (stat.deltaPct != null) {
     return isPositive.value ? 'success' : 'danger'
   }
   return 'primary'
@@ -112,24 +107,24 @@ const resolvedSparklineTone = computed<SparklineTone>(() => {
 
 const iconBgClass = computed(() => TONE_ICON_BG_CLASS_MAP[resolvedTone.value])
 const descriptionToneClass = computed(() =>
-  cfg.value.descriptionTone ? TONE_ACCENT_CLASS_MAP[cfg.value.descriptionTone] : 'text-muted-foreground',
+  stat.descriptionTone ? TONE_ACCENT_CLASS_MAP[stat.descriptionTone] : 'text-muted-foreground',
 )
 
-const sparklinePoints = computed(() => normalizeSparklinePoints(cfg.value.chart))
+const sparklinePoints = computed(() => normalizeSparklinePoints(stat.chart))
 
 const progressPercentage = computed(() => {
-  if (!cfg.value.progress) return null
-  const max = cfg.value.progress.max && cfg.value.progress.max > 0 ? cfg.value.progress.max : 100
-  const pct = (cfg.value.progress.value / max) * 100
+  if (!stat.progress) return null
+  const max = stat.progress.max && stat.progress.max > 0 ? stat.progress.max : 100
+  const pct = (stat.progress.value / max) * 100
   return clamp(Math.round(pct), 0, 100)
 })
 
-const isLinkTrigger = computed(() => Boolean(cfg.value.to && !cfg.value.onClick))
-const isClickable = computed(() => Boolean(cfg.value.to || cfg.value.onClick))
-const iconAtStart = computed(() => Boolean(cfg.value.icon && cfg.value.iconPosition === 'start'))
+const isLinkTrigger = computed(() => Boolean(stat.to && !stat.onClick))
+const isClickable = computed(() => Boolean(stat.to || stat.onClick))
+const iconAtStart = computed(() => Boolean(stat.icon && stat.iconPosition === 'start'))
 
 function handleCardActivate() {
-  cfg.value.onClick?.()
+  stat.onClick?.()
 }
 </script>
 
@@ -146,42 +141,45 @@ function handleCardActivate() {
     <CardHeader class="pb-2">
       <div class="flex min-w-0 items-center gap-1.5">
         <RouterLink
-          v-if="isLinkTrigger && cfg.to"
-          :to="cfg.to"
+          v-if="isLinkTrigger && stat.to"
+          :to="stat.to"
           data-slot="stat-card-trigger"
           class="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground focus-visible:outline-none after:absolute after:inset-0"
         >
-          {{ cfg.label }}
+          {{ stat.label }}
         </RouterLink>
         <button
-          v-else-if="cfg.onClick"
+          v-else-if="stat.onClick"
           type="button"
           data-slot="stat-card-trigger"
           class="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground focus-visible:outline-none after:absolute after:inset-0"
           @click="handleCardActivate()"
         >
-          {{ cfg.label }}
+          {{ stat.label }}
         </button>
-        <CardDescription v-else class="truncate">{{ cfg.label }}</CardDescription>
-        <SafeTooltip v-if="cfg.tooltip" :content="cfg.tooltip">
+        <CardDescription v-else class="truncate">{{ stat.label }}</CardDescription>
+        <SafeTooltip v-if="stat.tooltip" :content="stat.tooltip">
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            :aria-label="cfg.tooltip"
+            :aria-label="stat.tooltip"
             class="relative z-10 size-5 shrink-0 text-muted-foreground hover:text-foreground"
             @click.stop
           >
-            <Info class="size-3.5" />
+            <Info />
           </Button>
         </SafeTooltip>
       </div>
 
-      <CardAction v-if="cfg.badge || (cfg.icon && !iconAtStart)" class="flex shrink-0 items-center gap-1.5 self-center">
-        <Badge v-if="cfg.badge" :variant="cfg.badge.variant ?? 'secondary'">
-          {{ cfg.badge.label }}
+      <CardAction
+        v-if="stat.badge || (stat.icon && !iconAtStart)"
+        class="flex shrink-0 items-center gap-1.5 self-center"
+      >
+        <Badge v-if="stat.badge" :variant="stat.badge.variant ?? 'secondary'">
+          {{ stat.badge.label }}
         </Badge>
-        <component :is="cfg.icon" v-if="cfg.icon && !iconAtStart" class="size-4 text-muted-foreground" />
+        <component :is="stat.icon" v-if="stat.icon && !iconAtStart" class="size-4 text-muted-foreground" />
       </CardAction>
     </CardHeader>
 
@@ -192,7 +190,7 @@ function handleCardActivate() {
             v-if="iconAtStart"
             :class="cn('flex size-10 shrink-0 items-center justify-center rounded-lg', iconBgClass)"
           >
-            <component :is="cfg.icon" class="size-5" />
+            <component :is="stat.icon" class="size-5" />
           </div>
           <div
             :class="
@@ -209,42 +207,42 @@ function handleCardActivate() {
         <SparklineChart
           v-if="sparklinePoints.length > 0"
           :points="sparklinePoints"
-          :type="cfg.chartType ?? 'area'"
+          :type="stat.chartType ?? 'area'"
           :tone="resolvedSparklineTone"
           interactive
           svg-class="h-9 w-full @[240px]:w-28"
         />
       </div>
 
-      <div v-if="progressPercentage !== null && cfg.progress" class="flex flex-col gap-1.5">
+      <div v-if="progressPercentage !== null && stat.progress" class="flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span v-if="cfg.progress.label" class="truncate">{{ cfg.progress.label }}</span>
-          <span v-if="cfg.progress.showValue !== false" class="ml-auto font-medium tabular-nums">
+          <span v-if="stat.progress.label" class="truncate">{{ stat.progress.label }}</span>
+          <span v-if="stat.progress.showValue !== false" class="ml-auto font-medium tabular-nums">
             {{ progressPercentage }}%
           </span>
         </div>
         <Progress :model-value="progressPercentage" />
       </div>
 
-      <div v-if="cfg.deltaPct != null || cfg.description" class="flex flex-wrap items-center gap-2 text-xs">
-        <Badge v-if="cfg.deltaPct != null" :variant="isPositive ? 'secondary' : 'destructive'">
+      <div v-if="stat.deltaPct != null || stat.description" class="flex flex-wrap items-center gap-2 text-xs">
+        <Badge v-if="stat.deltaPct != null" :variant="isPositive ? 'secondary' : 'destructive'">
           <TrendingUp v-if="isPositive" data-icon="inline-start" />
           <TrendingDown v-else data-icon="inline-start" />
           <span class="tabular-nums">{{ deltaText }}</span>
         </Badge>
 
-        <span v-if="cfg.deltaLabel" class="text-muted-foreground">{{ cfg.deltaLabel }}</span>
+        <span v-if="stat.deltaLabel" class="text-muted-foreground">{{ stat.deltaLabel }}</span>
 
-        <span v-if="cfg.description" :class="cn('inline-flex items-center gap-1', descriptionToneClass)">
+        <span v-if="stat.description" :class="cn('inline-flex items-center gap-1', descriptionToneClass)">
           <component
-            :is="cfg.descriptionIcon"
-            v-if="cfg.descriptionIcon && cfg.descriptionIconPosition !== 'after'"
+            :is="stat.descriptionIcon"
+            v-if="stat.descriptionIcon && stat.descriptionIconPosition !== 'after'"
             class="size-3.5 shrink-0"
           />
-          <span>{{ cfg.description }}</span>
+          <span>{{ stat.description }}</span>
           <component
-            :is="cfg.descriptionIcon"
-            v-if="cfg.descriptionIcon && cfg.descriptionIconPosition === 'after'"
+            :is="stat.descriptionIcon"
+            v-if="stat.descriptionIcon && stat.descriptionIconPosition === 'after'"
             class="size-3.5 shrink-0"
           />
         </span>

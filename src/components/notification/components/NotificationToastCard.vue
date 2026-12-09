@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, type Component } from 'vue'
+import { computed, type Component } from 'vue'
 import { X } from '@lucide/vue'
-import { routerKey } from 'vue-router'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { tryUseRouter } from '@/router/navigation'
 import { executeNotificationAction } from '../actions'
 import { NOTIFICATION_STATUS_META } from '../status'
 import type { NotificationAction, NotificationStatus } from '../types'
@@ -27,7 +27,7 @@ const {
   onDismiss: () => void
 }>()
 
-const router = inject(routerKey, null)
+const router = tryUseRouter()
 
 const resolvedIcon = computed(() => icon ?? NOTIFICATION_STATUS_META[status].icon)
 const iconClass = computed(() => NOTIFICATION_STATUS_META[status].iconClass)

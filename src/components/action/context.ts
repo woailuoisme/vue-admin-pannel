@@ -13,7 +13,7 @@ export function tryUseActionRunner<TContext = unknown>(): ActionRunner<TContext>
 }
 
 /**
- * 在交互容器（DataTableRoot / Infolist / SchemaForm / Resource 页面）建立 ActionRunner 作用域。
+ * 在交互容器（DataTableRoot / DetailList / Form / Resource 页面）建立 ActionRunner 作用域。
  * 若外层已提供 ActionRunner，则复用外层宿主；否则在当前作用域创建并挂载唯一 ActionModalHost。
  */
 export function useActionScope<TContext = unknown>(
@@ -33,7 +33,7 @@ export function useActionScope<TContext = unknown>(
 }
 
 /**
- * 叶子动作触发器（ActionButton / ActionGroup / CellActions / InfolistEntryShell / BulkBar）
+ * 叶子动作触发器（ActionButton / ActionGroup / CellActions / BulkBar）
  * 优先复用祖先提供的 scoped ActionRunner，避免每行/每条挂载重复的 ActionModalHost；
  * 仅在独立渲染且未注入任何祖先 runner 时自行兜底挂载。
  */

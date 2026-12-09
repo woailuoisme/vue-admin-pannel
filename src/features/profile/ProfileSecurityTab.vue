@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
-import type { ComponentExposed } from 'vue-component-type-helpers'
-import { SchemaForm } from '@/components/form'
+import { watch } from 'vue'
+import { AppForm, FormField, useAppForm } from '@/components/form'
 import { notify } from '@/components/notification'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FieldGroup } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/stores/auth'
-import { createPasswordFormNodes, passwordValidationSchema, type PasswordFormValues } from './schemas'
+import { passwordValidationSchema, type PasswordFormValues } from './schemas'
 import { m } from '@/paraglide/messages'
 
 const emit = defineEmits<{
@@ -13,9 +14,6 @@ const emit = defineEmits<{
 }>()
 
 const authStore = useAuthStore()
-const formRef = useTemplateRef<ComponentExposed<typeof SchemaForm>>('schemaFormRef')
-
-const schema = createPasswordFormNodes()
 
 const emptyValues: PasswordFormValues = {
   currentPassword: '',
@@ -23,23 +21,26 @@ const emptyValues: PasswordFormValues = {
   confirmPassword: '',
 }
 
-async function handleUpdatePassword(values: PasswordFormValues) {
-  await authStore.changePassword({
-    currentPassword: values.currentPassword,
-    newPassword: values.newPassword,
-  })
-  formRef.value?.reset(emptyValues)
-  notify()
-    .title(m.profile_password_updated_title())
-    .body(m.profile_password_updated_body())
-    .success()
-    .send({ inbox: true })
-}
-
-const isDirty = computed(() => Boolean(formRef.value?.isDirty))
+const formContext = useAppForm<PasswordFormValues>({
+  defaultValues: emptyValues,
+  schema: passwordValidationSchema,
+  operation: 'edit',
+  onSubmit: async (values) => {
+    await authStore.changePassword({
+      currentPassword: values.currentPassword,
+      newPassword: values.newPassword,
+    })
+    formContext.reset(emptyValues)
+    notify()
+      .title(m.profile_password_updated_title())
+      .body(m.profile_password_updated_body())
+      .success()
+      .send({ inbox: true })
+  },
+})
 
 watch(
-  isDirty,
+  formContext.isDirty,
   (dirty) => {
     emit('dirty-change', dirty)
   },
@@ -47,7 +48,7 @@ watch(
 )
 
 defineExpose({
-  reset: () => formRef.value?.reset(),
+  reset: () => formContext.reset(),
 })
 </script>
 
@@ -59,18 +60,54 @@ defineExpose({
     </CardHeader>
 
     <CardContent>
-      <SchemaForm
-        ref="schemaFormRef"
-        :schema="schema"
-        :default-values="emptyValues"
-        :validation-schema="passwordValidationSchema"
-        operation="edit"
+      <AppForm
+        :context="formContext"
+        :submit-label="m.profile_update_password()"
         hide-submit-footer
         floating-unsaved-bar
         warn-on-unsaved-changes
-        :submit-label="m.profile_update_password()"
-        :on-submit="handleUpdatePassword"
-      />
+      >
+        <FieldGroup class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField name="currentPassword" :label="m.profile_current_password_label()" span="full">
+            <template #default="{ ariaBind, value, setValue }">
+              <Input
+                v-bind="ariaBind"
+                type="password"
+                autocomplete="current-password"
+                :placeholder="m.profile_current_password_placeholder()"
+                :model-value="String(value ?? '')"
+                @update:model-value="setValue"
+              />
+            </template>
+          </FormField>
+
+          <FormField name="newPassword" :label="m.profile_new_password_label()">
+            <template #default="{ ariaBind, value, setValue }">
+              <Input
+                v-bind="ariaBind"
+                type="password"
+                autocomplete="new-password"
+                :placeholder="m.profile_new_password_placeholder()"
+                :model-value="String(value ?? '')"
+                @update:model-value="setValue"
+              />
+            </template>
+          </FormField>
+
+          <FormField name="confirmPassword" :label="m.profile_confirm_password_label()">
+            <template #default="{ ariaBind, value, setValue }">
+              <Input
+                v-bind="ariaBind"
+                type="password"
+                autocomplete="new-password"
+                :placeholder="m.profile_confirm_password_placeholder()"
+                :model-value="String(value ?? '')"
+                @update:model-value="setValue"
+              />
+            </template>
+          </FormField>
+        </FieldGroup>
+      </AppForm>
     </CardContent>
   </Card>
 </template>

@@ -1,19 +1,17 @@
 import type { Component } from 'vue'
-import type { z } from 'zod'
 import type { ButtonVariants } from '@/components/ui/button'
-import type { FormSchemaInput, FormValues } from '@/components/form'
 import type { OverlayOptions } from '@/components/overlay'
+
+export type ActionTextOrFn<TContext, TResult = string> = TResult | ((ctx: TContext) => TResult)
 
 export interface ActionModalConfig<TContext = void> extends OverlayOptions {
   title: string | ((ctx: TContext) => string)
   description?: string | ((ctx: TContext) => string)
-  submitLabel?: string | ((ctx: TContext) => string)
-  schema: readonly FormSchemaInput[]
-  validationSchema?: z.ZodType<unknown>
-  defaultValues?: (ctx: TContext) => FormValues
+  component?: Component
+  props?: (ctx: TContext) => Record<string, unknown>
 }
 
-export interface ActionConfig<TContext = void> {
+export interface ActionDef<TContext = void> {
   key: string
   label: string | ((ctx: TContext) => string)
   icon?: Component
@@ -31,5 +29,5 @@ export interface ActionConfig<TContext = void> {
   confirmDescription?: string | ((ctx: TContext) => string)
   confirmLabel?: string | ((ctx: TContext) => string)
   modal?: ActionModalConfig<TContext>
-  handler?: (ctx: TContext, formValues?: FormValues) => Promise<void> | void
+  handler?: (ctx: TContext, payload?: unknown) => Promise<void> | void
 }

@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, onWatcherCleanup, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { parsePollingIntervalMs } from '../utils'
 
 export interface UseWidgetPollingOptions {
@@ -73,21 +73,18 @@ export function useWidgetPolling(options: UseWidgetPollingOptions) {
 
   watch(
     [intervalMs, isPaused, () => Boolean(refreshFn.value)],
-    ([ms, paused, hasRefresh], _prev, onCleanup) => {
+    ([ms, paused, hasRefresh]) => {
       startTimer()
+      onWatcherCleanup(clearTimer)
       if (typeof document !== 'undefined' && ms && !paused && hasRefresh) {
         document.addEventListener('visibilitychange', onVisibilityChange)
-        onCleanup(() => {
+        onWatcherCleanup(() => {
           document.removeEventListener('visibilitychange', onVisibilityChange)
         })
       }
     },
     { immediate: true },
   )
-
-  onScopeDispose(() => {
-    clearTimer()
-  })
 
   return {
     isEnabled,

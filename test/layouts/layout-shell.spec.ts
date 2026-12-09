@@ -16,10 +16,10 @@ import {
   isNavRouteActive,
   provideSidebarNav,
   resolveNavigationTree,
-  THEME_PRESET_STORAGE_KEY,
   useAppNavigation,
   type AppNavigationSchema,
 } from '@/components/layout'
+import { THEME_PRESET_STORAGE_KEY } from '@/composables/useThemeToggle'
 import ProfilePreferencesTab from '@/features/profile/ProfilePreferencesTab.vue'
 import { notify } from '@/components/notification'
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar'

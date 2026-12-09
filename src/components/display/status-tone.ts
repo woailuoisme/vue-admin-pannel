@@ -1,6 +1,7 @@
+import type { EnumStatusTone } from '@/lib/enum-catalog'
 import { sanitizeUploadedUrl } from '@/lib/url'
 
-export type StatusDotTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+export type StatusDotTone = EnumStatusTone
 
 export type CopyableMode = 'always' | 'hover'
 export type ImageDisplayShape = 'rounded' | 'circle' | 'square'

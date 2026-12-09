@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
+import { computed, onWatcherCleanup, shallowRef, watch } from 'vue'
 import { useOnline } from '@vueuse/core'
 import { RefreshCw, Wifi, WifiOff } from '@lucide/vue'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -37,11 +37,8 @@ watch(isOnline, (nextOnline, prevOnline) => {
       showRestored.value = false
       restoreTimer = null
     }, 3000)
+    onWatcherCleanup(clearRestoreTimer)
   }
-})
-
-onBeforeUnmount(() => {
-  clearRestoreTimer()
 })
 
 const visible = computed(() => !isOnline.value || showRestored.value)

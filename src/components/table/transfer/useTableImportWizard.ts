@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, shallowRef } from 'vue'
-import { extractErrorMessage } from '@/lib/api-error'
+import { extractErrorMessage, isAbortError } from '@/lib/api-error'
 import { dryRunServerImport, fetchServerImportJob, inspectServerImportFile, startServerImportJob } from './api'
 import type {
   TableImportDryRunResult,
@@ -18,10 +18,6 @@ export interface UseTableImportWizardOptions {
   getResource: () => string
   getConfig: () => TableServerImportConfig | undefined
   onTableRefresh: () => Promise<unknown>
-}
-
-function isAbort(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
 }
 
 /**
@@ -146,7 +142,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
       step.value = 'mapping'
       return true
     } catch (error) {
-      if (gen !== operationGen || isAbort(error)) return false
+      if (gen !== operationGen || isAbortError(error)) return false
       errorMessage.value = extractErrorMessage(error, m.table_import_errors_inspect_failed())
       return false
     } finally {
@@ -184,7 +180,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
       step.value = 'preview'
       return true
     } catch (error) {
-      if (gen !== operationGen || isAbort(error)) return false
+      if (gen !== operationGen || isAbortError(error)) return false
       errorMessage.value = extractErrorMessage(error, m.table_import_errors_dry_run_failed())
       return false
     } finally {
@@ -235,7 +231,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
       await pollJobOnce(jobId, gen)
       return true
     } catch (error) {
-      if (gen !== operationGen || isAbort(error)) return false
+      if (gen !== operationGen || isAbortError(error)) return false
       starting.value = false
       polling.value = false
       errorMessage.value = extractErrorMessage(error, m.table_import_errors_start_failed())
@@ -264,11 +260,11 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
 
   async function pollJobOnce(jobId: string, gen: number): Promise<void> {
     if (!polling.value || gen !== operationGen) return
-    const controller = new AbortController()
-    activeAbortController = controller
+    const { signal } = createAbortSignal()
+    const currentController = activeAbortController
     try {
-      const progress = await fetchServerImportJob(jobId, controller.signal)
-      if (activeAbortController === controller) {
+      const progress = await fetchServerImportJob(jobId, signal)
+      if (activeAbortController === currentController) {
         activeAbortController = null
       }
       if (gen !== operationGen) return
@@ -288,10 +284,10 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
         void pollJobOnce(jobId, gen)
       }, POLL_INTERVAL_MS)
     } catch (error) {
-      if (activeAbortController === controller) {
+      if (activeAbortController === currentController) {
         activeAbortController = null
       }
-      if (gen !== operationGen || isAbort(error)) {
+      if (gen !== operationGen || isAbortError(error)) {
         return
       }
       polling.value = false

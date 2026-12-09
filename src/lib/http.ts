@@ -16,7 +16,7 @@ export interface HttpAuthHandlers {
 let authHandlers: HttpAuthHandlers | null = null
 let activeRefreshPromise: Promise<string | null> | null = null
 
-export function registerHttpAuthHandlers(handlers: HttpAuthHandlers): void {
+export function registerHttpAuthHandlers(handlers: HttpAuthHandlers | null): void {
   authHandlers = handlers
 }
 
@@ -48,6 +48,10 @@ export function refreshAuthToken(): Promise<string | null> {
   return runSingleFlightRefresh()
 }
 
+export function notifyHttpAuthFailure(): void {
+  authHandlers?.onAuthFailure()
+}
+
 export interface RequestOptions<R extends 'json' | 'blob' = 'json'> extends Omit<
   FetchOptions<R>,
   'body' | 'method' | 'query' | 'responseType'
@@ -73,7 +77,7 @@ export function getApiBaseUrl(): string {
   return API_BASE_URL.replace(/\/+$/, '')
 }
 
-export function generateRequestId(): string {
+function generateRequestId(): string {
   return `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
 }
 
@@ -148,22 +152,12 @@ async function runSingleFlightRefresh(): Promise<string | null> {
 const apiFetch = ofetch.create({
   baseURL: API_BASE_URL,
   retryStatusCodes: [408, 425, 429, 500, 502, 503, 504],
-  onRequest({ options }) {
-    const headers = new Headers(options.headers)
-    if (!headers.has('Accept')) {
-      headers.set('Accept', 'application/json')
-    }
-    if (!headers.has('x-request-id')) {
-      headers.set('x-request-id', generateRequestId())
-    }
-    options.headers = headers
-  },
 })
 
 function computeRetryDelay(attempt: number, retryAfterHeader: string | null): number {
   if (retryAfterHeader) {
     const seconds = Number(retryAfterHeader)
-    if (Number.isFinite(seconds) && seconds > 0) {
+    if (Number.isFinite(seconds) && seconds >= 0) {
       return seconds * 1000
     }
     const diff = diffMilliseconds(retryAfterHeader, new Date())
@@ -298,7 +292,7 @@ function prepareRequest<R extends 'json' | 'blob'>(path: string, options: Reques
   }
 }
 
-export async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { url, method, body, restOptions, authOptions } = prepareRequest(path, options)
   const callerOnResponse = restOptions.onResponse
 

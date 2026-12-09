@@ -21,10 +21,12 @@ import { currentLocale } from '@/locales'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
+import { wireAuthRuntime } from '@/plugins/auth-runtime'
 import { useAuthStore } from '@/stores/auth'
 import { m } from '@/paraglide/messages'
 
 const server = setupServer(...handlers)
+let teardownAuthRuntime: (() => void) | null = null
 
 function createTestRouter() {
   return createRouter({
@@ -46,6 +48,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   setActivePinia(createPinia())
+  teardownAuthRuntime = wireAuthRuntime({ authStore: useAuthStore() })
   resetAuthAndIdempotencyState()
   resetInboxNotifications(true)
   useNotificationPreferences().resetPreferences()
@@ -53,6 +56,8 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  teardownAuthRuntime?.()
+  teardownAuthRuntime = null
   server.resetHandlers()
 })
 

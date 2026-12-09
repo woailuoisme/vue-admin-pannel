@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import {
-  DataTableRoot,
-  DateTimeColumn,
-  MoneyColumn,
-  StatusColumn,
-  TextColumn,
-  useResourceTable,
-} from '@/components/table'
+import { DataTableRoot, defineColumns, useResourceTable } from '@/components/table'
 import { Button } from '@/components/ui/button'
 import { WidgetCard } from '@/components/widget'
 import { ORDER_STATUS_CATALOG } from '@/features/orders/status'
@@ -29,20 +22,23 @@ const emit = defineEmits<{
   retry: []
 }>()
 
-const orderColumns = [
-  TextColumn.make<OverviewRecentOrder>('orderNo')
-    .label(() => m.orders_columns_order_no())
-    .mono()
-    .to((row) => `/orders/${row.id}`),
-  TextColumn.make<OverviewRecentOrder>('customerName').label(() => m.orders_columns_customer_name()),
-  StatusColumn.make<OverviewRecentOrder>('status')
-    .label(() => m.orders_columns_status())
-    .options(ORDER_STATUS_CATALOG.toColumnOptions()),
-  MoneyColumn.make<OverviewRecentOrder>('totalCents').label(() => m.orders_columns_total_cents()),
-  DateTimeColumn.make<OverviewRecentOrder>('createdAt')
-    .label(() => m.orders_columns_created_at())
-    .align('end'),
-]
+const orderColumns = defineColumns<OverviewRecentOrder>((col) => [
+  col.text('orderNo', {
+    label: () => m.orders_columns_order_no(),
+    mono: true,
+    to: (row) => `/orders/${row.id}`,
+  }),
+  col.text('customerName', { label: () => m.orders_columns_customer_name() }),
+  col.status('status', {
+    label: () => m.orders_columns_status(),
+    options: ORDER_STATUS_CATALOG.toColumnOptions(),
+  }),
+  col.money('totalCents', { label: () => m.orders_columns_total_cents() }),
+  col.dateTime('createdAt', {
+    label: () => m.orders_columns_created_at(),
+    align: 'end',
+  }),
+])
 
 const recentOrdersList = useResourceTable<OverviewRecentOrder>({
   resource: 'overview-recent-orders',

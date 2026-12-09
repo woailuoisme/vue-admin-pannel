@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { watch } from 'vue'
-import { SchemaForm, useFormSchema } from '@/components/form'
+import { AppForm, FormField, useAppForm } from '@/components/form'
 import { notify } from '@/components/notification'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { overviewKeys } from '@/features/overview/keys'
+import { FieldGroup } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { overviewKeys } from '@/features/overview/api'
 import { usersKeys } from '@/features/users/api'
 import { tryUseQueryClient } from '@/lib/query'
 import { useAuthStore } from '@/stores/auth'
-import { createProfileFormNodes, profileValidationSchema, type ProfileFormValues } from './schemas'
+import { profileValidationSchema, type ProfileFormValues } from './schemas'
 import { m } from '@/paraglide/messages'
 
 const emit = defineEmits<{
@@ -17,9 +19,7 @@ const emit = defineEmits<{
 const authStore = useAuthStore()
 const queryClient = tryUseQueryClient()
 
-const schema = createProfileFormNodes()
-
-const formContext = useFormSchema<ProfileFormValues>({
+const formContext = useAppForm<ProfileFormValues>({
   defaultValues: () => ({
     name: authStore.user?.name ?? '',
     email: authStore.user?.email ?? '',
@@ -66,14 +66,40 @@ defineExpose({
     </CardHeader>
 
     <CardContent>
-      <SchemaForm
-        :schema="schema"
+      <AppForm
         :context="formContext"
         :submit-label="m.profile_save_profile()"
         hide-submit-footer
         floating-unsaved-bar
         warn-on-unsaved-changes
-      />
+      >
+        <FieldGroup class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField name="name" :label="m.profile_name_label()">
+            <template #default="{ ariaBind, value, setValue }">
+              <Input
+                v-bind="ariaBind"
+                autocomplete="name"
+                :placeholder="m.profile_name_placeholder()"
+                :model-value="String(value ?? '')"
+                @update:model-value="setValue"
+              />
+            </template>
+          </FormField>
+
+          <FormField name="email" :label="m.profile_email_label()">
+            <template #default="{ ariaBind, value, setValue }">
+              <Input
+                v-bind="ariaBind"
+                type="email"
+                autocomplete="email"
+                :placeholder="m.profile_email_placeholder()"
+                :model-value="String(value ?? '')"
+                @update:model-value="setValue"
+              />
+            </template>
+          </FormField>
+        </FieldGroup>
+      </AppForm>
     </CardContent>
   </Card>
 </template>

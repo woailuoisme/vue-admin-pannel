@@ -8,21 +8,23 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createMemoryHistory, createRouter } from 'vue-router'
 import RealtimeStatusBadge from '@/components/layout/RealtimeStatusBadge.vue'
 import { resetInboxNotifications, useNotificationCenter } from '@/components/notification'
-import { useCentrifuge, useChannelSubscription } from '@/composables/useCentrifuge'
-import { useRealtimeBridge } from '@/composables/useRealtimeBridge'
-import RealtimeShowcaseView from '@/features/showcase/realtime/RealtimeShowcaseView.vue'
-import { resetMockDatabase } from '@/mocks/db'
-import { handlers } from '@/mocks/handlers'
-import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
 import {
   acquireChannelSubscription,
   clearRecentRealtimeMessages,
   connectRealtime,
-  publishViaDevProxy,
   resetRealtimeClient,
   resolveCentrifugeEndpoint,
   setRealtimeEndpointOverride,
-} from '@/plugins/centrifuge'
+  useChannelSubscription,
+  useRealtime,
+} from '@/composables/useRealtime'
+import { useRealtimeBridge } from '@/composables/useRealtimeBridge'
+import { publishViaDevProxy } from '@/features/showcase/realtime/dev-publish'
+import RealtimeShowcaseView from '@/features/showcase/realtime/RealtimeShowcaseView.vue'
+import { resetMockDatabase } from '@/mocks/db'
+import { handlers } from '@/mocks/handlers'
+import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
+import { wireAuthRuntime } from '@/plugins/auth-runtime'
 import { useAuthStore } from '@/stores/auth'
 
 const fakeEnv = vi.hoisted(() => {
@@ -154,6 +156,7 @@ vi.mock('centrifuge', () => ({
 }))
 
 const server = setupServer(...handlers)
+let teardownAuthRuntime: (() => void) | null = null
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
   const segment = token.split('.')[1] ?? ''
@@ -166,6 +169,8 @@ function decodeJwtPayload(token: string): Record<string, unknown> {
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
+  teardownAuthRuntime?.()
+  teardownAuthRuntime = null
   server.resetHandlers()
   resetRealtimeClient()
   resetInboxNotifications(true)
@@ -173,6 +178,7 @@ afterEach(() => {
 })
 beforeEach(async () => {
   setActivePinia(createPinia())
+  teardownAuthRuntime = wireAuthRuntime({ authStore: useAuthStore() })
   resetAuthAndIdempotencyState()
   resetRealtimeClient()
   resetInboxNotifications(true)
@@ -312,7 +318,7 @@ describe('Centrifuge WSS realtime integration', () => {
     const client = fakeEnv.instances[0]!
     expect(client.connectCount).toBe(1)
 
-    const { state } = useCentrifuge()
+    const { state } = useRealtime()
     expect(state.value).toBe('connected')
 
     const personalSub = fakeEnv.createdSubs.find((item) => item.channel === `notifications#${authStore.user?.id}`)
@@ -451,7 +457,7 @@ describe('Centrifuge WSS realtime integration', () => {
     expect(decodeJwtPayload(subToken).channel).toBe('playground:lobby')
 
     // Emits client error and clears on reconnect
-    const { error, recentMessages } = useCentrifuge()
+    const { error, recentMessages } = useRealtime()
     client.emit('error', { error: new Error('ws handshake failed') })
     expect(error.value).toBe('ws handshake failed')
     client.emit('connected', { client: 'client_mock_02', transport: 'websocket' })

@@ -1,16 +1,15 @@
-import { computed, inject, shallowReadonly, shallowRef, type ShallowRef } from 'vue'
-import { routerKey } from 'vue-router'
-import type { FormValues } from '@/components/form'
-import { resolveActionValue, type Action } from './builders'
-import type { ActionConfig } from './types'
+import { computed, shallowReadonly, shallowRef, type ShallowRef } from 'vue'
+import { navigateSafely, tryUseRouter } from '@/router/navigation'
+import { resolveActionValue } from './factories'
+import type { ActionDef } from './types'
 
 export interface MountedActionState<TContext = unknown> {
-  action: ActionConfig<TContext>
+  action: ActionDef<TContext>
   context: TContext
 }
 
 export function useActionRunner<TContext = void>() {
-  const router = inject(routerKey, null)
+  const router = tryUseRouter()
 
   const confirmState = shallowRef<MountedActionState<TContext> | null>(null)
   const modalState = shallowRef<MountedActionState<TContext> | null>(null)
@@ -41,30 +40,25 @@ export function useActionRunner<TContext = void>() {
     },
   })
 
-  async function executeDirectly(action: ActionConfig<TContext>, ctx: TContext, formValues?: FormValues) {
+  async function executeDirectly(action: ActionDef<TContext>, ctx: TContext, payload?: unknown) {
     if (pendingKey.value) return
+    const url = resolveActionValue(action.to, ctx)
+    if (url) {
+      if (router) {
+        await navigateSafely(router, url)
+      }
+      return
+    }
     pendingKey.value = action.key
     try {
-      await (formValues !== undefined ? action.handler?.(ctx, formValues) : action.handler?.(ctx))
+      await (payload !== undefined ? action.handler?.(ctx, payload) : action.handler?.(ctx))
     } finally {
       pendingKey.value = null
     }
   }
 
-  async function trigger(actionOrConfig: Action<TContext> | ActionConfig<TContext>, ctx: TContext) {
-    const action =
-      typeof (actionOrConfig as Action<TContext>).toConfig === 'function'
-        ? (actionOrConfig as Action<TContext>).toConfig()
-        : (actionOrConfig as ActionConfig<TContext>)
+  async function trigger(action: ActionDef<TContext>, ctx: TContext) {
     if (resolveActionValue(action.disabled, ctx)) return
-
-    const url = resolveActionValue(action.to, ctx)
-    if (url) {
-      if (router) {
-        await router.push(url)
-      }
-      return
-    }
 
     if (action.modal) {
       modalInstanceKey.value += 1
@@ -80,9 +74,9 @@ export function useActionRunner<TContext = void>() {
     await executeDirectly(action, ctx)
   }
 
-  async function triggerSafe(actionOrConfig: Action<TContext> | ActionConfig<TContext>, ctx: TContext) {
+  async function triggerSafe(action: ActionDef<TContext>, ctx: TContext) {
     try {
-      await trigger(actionOrConfig, ctx)
+      await trigger(action, ctx)
     } catch {
       // Error presentation belongs to the action handler / mutation pipeline
     }
@@ -98,10 +92,10 @@ export function useActionRunner<TContext = void>() {
     }
   }
 
-  async function submitModal(values: FormValues) {
+  async function submitModal(payload?: unknown) {
     const mounted = modalState.value
     if (!mounted || pendingKey.value) return
-    await executeDirectly(mounted.action, mounted.context, values)
+    await executeDirectly(mounted.action, mounted.context, payload)
     modalState.value = null
   }
 

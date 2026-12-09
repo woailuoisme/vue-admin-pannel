@@ -1,161 +1,54 @@
-export { FormCodeField, FormFileUploadField, FormMarkdownField, FormRichEditorField } from './fields/async-fields'
-
-export { default as FormFieldShell } from './FormFieldShell.vue'
+export { default as AppForm } from './AppForm.vue'
+export { default as FormBlocks } from './FormBlocks.vue'
+export { default as FormField } from './FormField.vue'
 export { default as FormOverlay } from './FormOverlay.vue'
-export { default as SchemaFieldHost } from './SchemaFieldHost.vue'
-export { default as SchemaForm } from './SchemaForm.vue'
-export { default as SchemaNodeRenderer } from './SchemaNodeRenderer.vue'
+export { default as FormRepeater } from './FormRepeater.vue'
+export { default as FormWizard } from './FormWizard.vue'
 export { default as UnsavedChangesBar } from './UnsavedChangesBar.vue'
 
-export { default as FieldControlSwitch } from './fields/FieldControlSwitch.vue'
-export { default as FormBuilderField } from './fields/FormBuilderField.vue'
-export { default as FormCheckboxListField } from './fields/FormCheckboxListField.vue'
-export { default as FormColorPickerField } from './fields/FormColorPickerField.vue'
-export { default as FormComboboxField } from './fields/FormComboboxField.vue'
-export { default as FormDatePickerField } from './fields/FormDatePickerField.vue'
-export { default as FormKeyValueField } from './fields/FormKeyValueField.vue'
-export { default as FormNumberField } from './fields/FormNumberField.vue'
-export { default as FormOtpInputField } from './fields/FormOtpInputField.vue'
-export { default as FormRadioField } from './fields/FormRadioField.vue'
-export { default as FormRepeaterField } from './fields/FormRepeaterField.vue'
-export { default as FormSelectField } from './fields/FormSelectField.vue'
-export { default as FormSliderField } from './fields/FormSliderField.vue'
-export { default as FormSwitchField } from './fields/FormSwitchField.vue'
-export { default as FormTagsField } from './fields/FormTagsField.vue'
-export { default as FormTextareaField } from './fields/FormTextareaField.vue'
-export { default as FormToggleButtonsField } from './fields/FormToggleButtonsField.vue'
+export { default as CheckboxListControl } from './controls/CheckboxListControl.vue'
+export { default as ColorPickerControl } from './controls/ColorPickerControl.vue'
+export { default as ComboboxControl } from './controls/ComboboxControl.vue'
+export { default as DatePickerControl } from './controls/DatePickerControl.vue'
+export { default as KeyValueControl } from './controls/KeyValueControl.vue'
+export { default as NumberControl } from './controls/NumberControl.vue'
+export { default as OtpControl } from './controls/OtpControl.vue'
+export { default as RadioGroupControl } from './controls/RadioGroupControl.vue'
+export { default as SelectControl } from './controls/SelectControl.vue'
+export { default as SliderControl } from './controls/SliderControl.vue'
+export { default as TagsControl } from './controls/TagsControl.vue'
+export { default as TextControl } from './controls/TextControl.vue'
+export { default as TextareaAutosize } from './controls/TextareaAutosize.vue'
+export { default as ToggleButtonsControl } from './controls/ToggleButtonsControl.vue'
+export { CodeControl, FileUploadControl, RichEditorControl } from './controls/async-controls'
 
+export { extractRequiredFieldsFromZod, matchesFieldPath } from './zod-meta'
+export { provideFormOverlayHost, useFormOverlayRegistration, type FormOverlayController } from './overlay-context'
 export {
-  SchemaFieldset as FormFieldset,
-  SchemaFlex as FormFlex,
-  SchemaGrid as FormGrid,
-  SchemaSection as FormSection,
-} from '@/components/schema'
-export { default as FormWizard } from './layouts/FormWizard.vue'
-
-export {
-  BuilderBlock,
-  BuilderField,
-  Callout,
-  CheckboxField,
-  CheckboxListField,
-  CodeField,
-  ColorPickerField,
-  ComboboxField,
-  CustomField,
-  DatePickerField,
-  Fieldset,
-  FileUploadField,
-  Flex,
-  Grid,
-  HiddenField,
-  KeyValueField,
-  MarkdownField,
-  NumberInput,
-  OtpInputField,
-  RadioField,
-  RepeaterField,
-  RichEditorField,
-  Section,
-  SelectField,
-  SliderField,
-  Tab,
-  Tabs,
-  TagsField,
-  TextareaInput,
-  TextInput,
-  ToggleButtonsField,
-  ToggleField,
-  Wizard,
-  WizardStep,
-} from './builders'
-
-export {
-  applyDehydration,
-  collectExcludedFieldPaths,
-  collectFieldNames,
-  extractRequiredFieldsFromZod,
-  hasWizardNode,
-  isFormFieldNode,
-  isFormInfolistEntry,
-  isFormNodeVisible,
-  resolveFormNodes,
-} from './schema-utils'
-
-export { resolveGridColumnsClass, resolveSpanClass } from '@/lib/layout-grid'
-export { resolveLabel, resolveReactiveOpt } from '@/lib/reactive'
+  provideAppFormContext,
+  tryUseAppFormContext,
+  useAppForm,
+  useAppFormContext,
+  type AppFormContext,
+  type UseAppFormOptions,
+} from './useAppForm'
 
 export type {
   AsyncOptionsFetcher,
-  BaseFormField,
-  BaseFormNode,
-  BuilderBlockConfig,
-  BuilderFieldConfig,
-  BuilderFieldValueItem,
-  CheckboxListFieldConfig,
-  CodeEditorFieldConfig,
-  ColorPickerFieldConfig,
-  ComboboxFieldConfig,
-  CustomFieldConfig,
-  CustomFieldRenderContext,
-  DatePickerFieldConfig,
   DatePickerPreset,
   DateRangeValue,
-  FieldInlineAction,
-  FieldInlineActionContext,
-  FieldValueChangeContext,
-  FileUploadFieldConfig,
-  FormCalloutConfig,
-  FormColumnCount,
-  FormColumnSpan,
-  FormFieldBuilderLike,
-  FormFieldConfig,
-  FormFieldInput,
-  FormFieldsetConfig,
-  FormFlexConfig,
-  FormGridColumns,
-  FormGridConfig,
-  FormGridInput,
-  FormNodeBuilderLike,
+  FileUploadControlConfig,
+  FormBlockDef,
+  FormBlockItem,
   FormOperation,
-  FormSchemaInput,
-  FormSchemaNode,
-  FormSectionConfig,
-  FormTabItemConfig,
-  FormTabsConfig,
   FormValidateMode,
   FormValues,
-  FormWizardConfig,
-  FormWizardStepConfig,
-  HiddenFieldConfig,
-  KeyValueFieldConfig,
-  MarkdownEditorFieldConfig,
-  NumberFieldConfig,
-  OtpFieldConfig,
-  RadioFieldConfig,
+  FormWizardStep,
   ReactiveOpt,
-  RepeaterFieldConfig,
-  RichEditorFieldConfig,
   RichEditorOutputFormat,
-  SelectFieldConfig,
   SelectOption,
   SelectOptionGroup,
-  SliderFieldConfig,
-  SwitchFieldConfig,
-  TagsFieldConfig,
-  TextareaFieldConfig,
-  TextInputFieldConfig,
-  TextInputInlineAction,
+  SharedFileUploadOptions,
   ToggleButtonColor,
-  ToggleButtonsFieldConfig,
   UploadedFileItem,
 } from './types'
-
-export {
-  provideFormSchemaContext,
-  tryUseFormSchemaContext,
-  useFormSchema,
-  useFormSchemaContext,
-  type FormSchemaContext,
-  type UseFormSchemaOptions,
-} from './useFormSchema'

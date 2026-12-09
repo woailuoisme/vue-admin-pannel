@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { Check, RotateCcw } from '@lucide/vue'
-import { RenderVNode } from '@/components/schema'
+import { RenderVNode } from '@/components/display'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
@@ -66,8 +66,8 @@ const deferFiltersId = useId()
           @update:filters="(next) => emit('replace:filters', next)"
         />
 
-        <div v-else-if="filter.kind === 'custom'" class="flex flex-col gap-2">
-          <span class="text-xs font-medium text-muted-foreground">{{ resolveLabel(filter.label) }}</span>
+        <Field v-else-if="filter.kind === 'custom'" class="gap-2">
+          <FieldLabel class="text-xs font-medium text-muted-foreground">{{ resolveLabel(filter.label) }}</FieldLabel>
           <RenderVNode
             :vnode="
               filter.render({
@@ -76,7 +76,7 @@ const deferFiltersId = useId()
               })
             "
           />
-        </div>
+        </Field>
       </template>
     </div>
 

@@ -53,7 +53,7 @@ export interface UseCrudMutationsOptions<
   deleteFn?: (id: string) => Promise<void>
   extraInvalidateKeys?: MaybeRefOrGetter<readonly (readonly unknown[])[] | undefined>
   messages?: MaybeRefOrGetter<CrudMutationMessages>
-  /** 当变更仅在 SchemaForm 内部执行时，422 校验错误将映射至字段内联，避免重复弹出 Toast */
+  /** 当变更仅在表单组件内部执行时，422 校验错误将映射至字段内联，避免重复弹出 Toast */
   suppressValidationToast?: boolean
   onSuccessMessage?: (message: string) => void
   onError?: (error: unknown, suppressValidationToast: boolean) => void

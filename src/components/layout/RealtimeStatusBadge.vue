@@ -2,23 +2,15 @@
 import { computed } from 'vue'
 import { Radio } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
-import { StatusDot, type StatusDotTone } from '@/components/display'
+import { StatusDot } from '@/components/display'
 import { SafeTooltip } from '@/components/feedback'
 import { Button } from '@/components/ui/button'
-import { useCentrifuge } from '@/composables/useCentrifuge'
-import { m } from '@/paraglide/messages'
-import type { RealtimeConnectionState } from '@/types/realtime'
+import { useRealtime } from '@/composables/useRealtime'
+import { REALTIME_CONNECTION_STATE_META } from './realtime-meta'
 
-const STATE_META: Record<RealtimeConnectionState, { tone: StatusDotTone; label: () => string }> = {
-  connected: { tone: 'success', label: () => m.realtime_status_connected() },
-  connecting: { tone: 'warning', label: () => m.realtime_status_connecting() },
-  disconnected: { tone: 'danger', label: () => m.realtime_status_disconnected() },
-  idle: { tone: 'neutral', label: () => m.realtime_status_idle() },
-}
+const { state, endpoint, clientId } = useRealtime()
 
-const { state, endpoint, clientId } = useCentrifuge()
-
-const meta = computed(() => STATE_META[state.value])
+const meta = computed(() => REALTIME_CONNECTION_STATE_META[state.value])
 const statusLabel = computed(() => meta.value.label())
 const tooltipText = computed(() => {
   const detail = endpoint.value ? `${statusLabel.value} (${endpoint.value})` : statusLabel.value

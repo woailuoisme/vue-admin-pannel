@@ -11,7 +11,7 @@ import {
   type UploadedFileItem,
 } from '@/lib/upload'
 import { sanitizeUploadedUrl } from '@/lib/url'
-import type { FileUploadFieldConfig } from '../types'
+import type { FileUploadControlConfig } from '../types'
 import { moveArrayItem, reorderArrayItem } from '../sortable/sortable-utils'
 
 export interface QueueFileItem {
@@ -33,7 +33,7 @@ export interface PersistedFileView extends UploadedFileItem {
 export interface UseFileUploadFieldOptions {
   id: MaybeRefOrGetter<string>
   modelValue: MaybeRefOrGetter<unknown>
-  config: MaybeRefOrGetter<FileUploadFieldConfig>
+  config: MaybeRefOrGetter<FileUploadControlConfig>
   disabled: MaybeRefOrGetter<boolean>
   onCommit: (nextValue: UploadedFileItem | UploadedFileItem[] | string | string[] | null) => void
 }
@@ -60,7 +60,7 @@ function normalizePersistedItem(raw: unknown, idx: number): UploadedFileItem | n
     if (!safeUrl) return null
     const cleanPath = safeUrl.split('?')[0] ?? safeUrl
     return {
-      id: `url-${idx}-${safeUrl}`,
+      id: `url-${safeUrl}`,
       name: extractUrlFileName(safeUrl),
       size: 0,
       type: /\.(png|jpe?g|gif|webp)$/i.test(cleanPath) ? 'image/unknown' : 'application/octet-stream',
@@ -185,9 +185,9 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
   }
 
   /**
-   * 按配置结构化推断限制原因，避免依赖 Uppy 的英文错误文案
+   * 统一文件限制校验（类型 -> 体积 -> 数量上限），供 onBeforeFileAdded 与 restriction-failed 复用
    */
-  function describeRestriction(file: AppUppyFile | undefined): string {
+  function validateIncomingFile(file: AppUppyFile | undefined, queuedCount: number): string | null {
     const cfg = toValue(options.config)
     if (file && !isAcceptedFile({ name: file.name, type: file.type }, cfg.accept)) {
       return m.form_file_type_not_allowed({ accept: cfg.accept ?? '' })
@@ -195,11 +195,10 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
     if (cfg.maxSizeKb && (file?.size ?? 0) > cfg.maxSizeKb * 1024) {
       return m.form_file_too_large({ size: cfg.maxSizeKb })
     }
-    const total = persistedList.value.length + queueFiles.value.length
-    if (isMultiple.value && cfg.maxFiles && total >= cfg.maxFiles) {
+    if (isMultiple.value && cfg.maxFiles && persistedList.value.length + queuedCount >= cfg.maxFiles) {
       return m.form_max_files_exceeded({ count: cfg.maxFiles })
     }
-    return m.form_upload_failed()
+    return null
   }
 
   function resolveUppyOptions(): CreateUppyOptions {
@@ -229,21 +228,11 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
     instance.setOptions({
       onBeforeFileAdded: (currentFile, files) => {
         if (toValue(options.disabled)) return false
-        const cfg = toValue(options.config)
-        if (!isAcceptedFile(currentFile, cfg.accept)) {
-          localError.value = m.form_file_type_not_allowed({ accept: cfg.accept ?? '' })
+        const queuedCount = Object.values(files).filter((f) => !f.progress?.uploadComplete).length
+        const err = validateIncomingFile(currentFile, queuedCount)
+        if (err) {
+          localError.value = err
           return false
-        }
-        if (cfg.maxSizeKb && (currentFile.size ?? 0) > cfg.maxSizeKb * 1024) {
-          localError.value = m.form_file_too_large({ size: cfg.maxSizeKb })
-          return false
-        }
-        if (isMultiple.value && cfg.maxFiles) {
-          const queuedCount = Object.values(files).filter((f) => !f.progress?.uploadComplete).length
-          if (persistedList.value.length + queuedCount >= cfg.maxFiles) {
-            localError.value = m.form_max_files_exceeded({ count: cfg.maxFiles })
-            return false
-          }
         }
         localError.value = null
         return true
@@ -266,7 +255,7 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
 
     instance.on('restriction-failed', (file) => {
       if (toValue(options.disabled) || localError.value) return
-      localError.value = describeRestriction(file)
+      localError.value = validateIncomingFile(file, queueFiles.value.length) ?? m.form_upload_failed()
     })
 
     instance.on('file-removed', (file) => {

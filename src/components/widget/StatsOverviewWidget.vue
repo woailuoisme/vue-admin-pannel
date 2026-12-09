@@ -3,16 +3,15 @@ import { computed } from 'vue'
 import { EmptyState, ErrorAlert } from '@/components/feedback'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from 'cn'
-import type { Stat } from './builders'
 import StatCard from './StatCard.vue'
 import WidgetPollingControls from './components/WidgetPollingControls.vue'
 import { useWidgetState } from './composables/useWidgetState'
-import type { StatsOverviewColumns } from './types'
+import type { StatItemConfig, StatsOverviewColumns } from './types'
 import { resolveStatsGridClass } from './utils'
 import { m } from '@/paraglide/messages'
 
 const {
-  stats,
+  stats = undefined,
   heading = undefined,
   description = undefined,
   columns = 4,
@@ -23,7 +22,7 @@ const {
   onRefresh = undefined,
   pausable = true,
 } = defineProps<{
-  stats: readonly Stat[]
+  stats?: readonly StatItemConfig[]
   heading?: string
   description?: string
   columns?: StatsOverviewColumns
@@ -73,14 +72,16 @@ const { polling, showSkeleton, activeError, errorMessage, handleRetry } = useWid
     <ErrorAlert v-else-if="activeError" :description="errorMessage || undefined" @retry="handleRetry" />
 
     <EmptyState
-      v-else-if="stats.length === 0"
+      v-else-if="!$slots.default && (!stats || stats.length === 0)"
       :title="m.table_empty_title()"
       :description="m.widget_no_chart_data()"
       class="border py-8"
     />
 
     <div v-else :class="cn('grid gap-4', gridClass)">
-      <StatCard v-for="(item, idx) in stats" :key="item.toConfig().key ?? idx" :stat="item" />
+      <slot>
+        <StatCard v-for="(item, idx) in stats" :key="item.key ?? idx" :stat="item" />
+      </slot>
     </div>
   </section>
 </template>

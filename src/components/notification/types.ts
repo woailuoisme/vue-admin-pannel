@@ -1,9 +1,19 @@
 import type { Component } from 'vue'
 import type { ButtonVariants } from '@/components/ui/button'
 
-export type NotificationStatus = 'info' | 'success' | 'warning' | 'danger'
+export const NOTIFICATION_STATUSES = ['info', 'success', 'warning', 'danger'] as const
+export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number]
 
-export type NotificationCategory = 'orders' | 'inventory' | 'bulkTasks' | 'system'
+export const NOTIFICATION_CATEGORIES = ['orders', 'inventory', 'bulkTasks', 'system'] as const
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]
+
+export function isNotificationStatus(value: unknown): value is NotificationStatus {
+  return typeof value === 'string' && (NOTIFICATION_STATUSES as readonly string[]).includes(value)
+}
+
+export function isNotificationCategory(value: unknown): value is NotificationCategory {
+  return typeof value === 'string' && (NOTIFICATION_CATEGORIES as readonly string[]).includes(value)
+}
 
 export interface NotificationAction {
   key?: string
@@ -38,17 +48,4 @@ export interface InboxNotification {
   createdAt: string
   readAt: string | null
   actions?: readonly NotificationAction[]
-}
-
-export interface NotificationProvider {
-  fetchList: () => Promise<InboxNotification[]>
-  markAsRead?: (id: string) => Promise<void>
-  markManyAsRead?: (ids: readonly string[]) => Promise<void>
-  markAsUnread?: (id: string) => Promise<void>
-  markAllAsRead?: () => Promise<void>
-  remove?: (id: string) => Promise<void>
-  removeMany?: (ids: readonly string[]) => Promise<void>
-  clear?: () => Promise<void>
-  pollingMs?: number | null
-  onError?: (error: unknown, operation: string) => void
 }

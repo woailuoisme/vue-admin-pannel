@@ -5,10 +5,10 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { THEME_PRESET_VALUES, useThemeToggle, type ThemePreset } from '@/composables/useThemeToggle'
 import { createEnumSetter } from '@/lib/reactive'
 import { currentLocale, toggleAppLocale } from '@/locales'
 import ThemePresetSwatch from './ThemePresetSwatch.vue'
-import { THEME_PRESET_VALUES, useThemeToggle, type ThemePreset } from './useThemeToggle'
 import { m } from '@/paraglide/messages'
 
 const { isDark, toggleTheme, preset, presets, setThemePreset } = useThemeToggle()

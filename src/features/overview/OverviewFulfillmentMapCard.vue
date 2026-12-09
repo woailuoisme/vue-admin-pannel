@@ -90,7 +90,7 @@ function handleToggleMapLayer(id: string, visible: boolean) {
 
 <template>
   <Card>
-    <CardHeader class="flex flex-col gap-1">
+    <CardHeader>
       <CardTitle>{{ m.overview_fulfillment_map_title() }}</CardTitle>
       <CardDescription>{{ m.overview_fulfillment_map_desc() }}</CardDescription>
     </CardHeader>

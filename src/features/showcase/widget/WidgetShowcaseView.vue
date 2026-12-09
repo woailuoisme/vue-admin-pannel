@@ -11,16 +11,16 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import {
   ChartWidget,
-  Stat,
   StatsOverviewWidget,
   type ChartCurveMode,
+  type StatCardItem,
   type WidgetFilterField,
   type WidgetFilterValues,
 } from '@/components/widget'
 import { extractErrorMessage } from '@/lib/api-error'
 import { formatNumber } from '@/lib/format'
 import { createEnumSetter } from '@/lib/reactive'
-import { fetchShowcaseMetrics } from '../api'
+import { showcaseQueries } from '../api'
 import { showcaseKeys } from '../keys'
 import { currentLocale } from '@/locales'
 
@@ -33,23 +33,25 @@ const trafficFilters = shallowRef<WidgetFilterValues>({
 })
 const channelChartType = shallowRef<'donut' | 'pie' | 'horizontal-bar' | 'bar'>('donut')
 
-let refreshSeq = 0
-let isMounted = true
+const jitter = shallowRef(0)
+const slowQueryAbort = new AbortController()
 onScopeDispose(() => {
-  isMounted = false
+  slowQueryAbort.abort()
 })
 
-const { data, isPending, error, refetch } = useQuery({
-  queryKey: showcaseKeys.metrics(),
-  queryFn: ({ signal }) => fetchShowcaseMetrics(refreshSeq, signal),
-})
+const { data, isPending, error, refetch } = useQuery(showcaseQueries.metrics(() => jitter.value))
 
 const { isFetching: isSimulatingSlowQuery, refetch: triggerSlowQuery } = useQuery({
   queryKey: showcaseKeys.topProgressDemo(),
   queryFn: ({ signal }) =>
     new Promise<boolean>((resolve, reject) => {
+      const abortSignal = AbortSignal.any([signal, slowQueryAbort.signal])
+      if (abortSignal.aborted) {
+        reject(new DOMException('Aborted', 'AbortError'))
+        return
+      }
       const timer = setTimeout(() => resolve(true), 1500)
-      signal.addEventListener(
+      abortSignal.addEventListener(
         'abort',
         () => {
           clearTimeout(timer)
@@ -63,7 +65,7 @@ const { isFetching: isSimulatingSlowQuery, refetch: triggerSlowQuery } = useQuer
 
 async function handleSimulateTopProgress() {
   const result = await triggerSlowQuery()
-  if (isMounted && result.isSuccess) {
+  if (!slowQueryAbort.signal.aborted && result.isSuccess) {
     notify.success('顶部 TopProgressBar 慢请求演示完成')
   }
 }
@@ -85,42 +87,58 @@ const avgLatency = computed(() => {
   return Math.round(trafficData.value.reduce((acc, p) => acc + p.latencyMs, 0) / trafficData.value.length)
 })
 
-const statItems = computed<Stat[]>(() => [
-  Stat.make('周累计 API 请求量', formatNumber(totalRequests.value, currentLocale.value))
-    .key('requests')
-    .delta(16.4, '较上周')
-    .icon(Activity)
-    .color('primary')
-    .chart(
-      trafficData.value.map((p) => ({ value: p.requests, label: p.label })),
-      'area',
-    )
-    .progress(totalRequests.value, 20_000, '配额水位')
-    .tooltip('含 Area Sparkline 与配额进度条')
-    .to('/showcase/table'),
-  Stat.make('平均响应延迟', `${avgLatency.value} ms`)
-    .key('latency')
-    .badge('P95 < 50ms', 'secondary')
-    .delta(-8.2, '延迟下降')
-    .icon(Cpu)
-    .color('success')
-    .chart(
-      trafficData.value.map((p) => ({ value: p.latencyMs, label: p.label })),
-      'bar',
-    ),
-  Stat.make('在线订阅收入', '¥128,400')
-    .key('revenue')
-    .icon(DollarSign, 'start')
-    .color('warning')
-    .descriptionIcon(Users)
-    .descriptionTone('success')
-    .description('活跃付费租户 342 家'),
-  Stat.make('待同步外部指标 (Placeholder)', null)
-    .key('fallback')
-    .placeholder('等待遥测接入')
-    .icon(AlertCircle, 'start')
-    .color('neutral')
-    .description('演示 value 为 null 时的优雅占位展示'),
+const statItems = computed<StatCardItem[]>(() => [
+  {
+    key: 'requests',
+    label: '周累计 API 请求量',
+    value: formatNumber(totalRequests.value, currentLocale.value),
+    deltaPct: 16.4,
+    deltaLabel: '较上周',
+    icon: Activity,
+    color: 'primary',
+    chart: trafficData.value.map((p) => ({ value: p.requests, label: p.label })),
+    chartType: 'area',
+    progress: {
+      value: totalRequests.value,
+      max: 20_000,
+      label: '配额水位',
+    },
+    tooltip: '含 Area Sparkline 与配额进度条',
+    to: '/showcase/table',
+  },
+  {
+    key: 'latency',
+    label: '平均响应延迟',
+    value: `${avgLatency.value} ms`,
+    badge: { label: 'P95 < 50ms', variant: 'secondary' },
+    deltaPct: -8.2,
+    deltaLabel: '延迟下降',
+    icon: Cpu,
+    color: 'success',
+    chart: trafficData.value.map((p) => ({ value: p.latencyMs, label: p.label })),
+    chartType: 'bar',
+  },
+  {
+    key: 'revenue',
+    label: '在线订阅收入',
+    value: '¥128,400',
+    icon: DollarSign,
+    iconPosition: 'start',
+    color: 'warning',
+    descriptionIcon: Users,
+    descriptionTone: 'success',
+    description: '活跃付费租户 342 家',
+  },
+  {
+    key: 'fallback',
+    label: '待同步外部指标 (Placeholder)',
+    value: null,
+    placeholder: '等待遥测接入',
+    icon: AlertCircle,
+    iconPosition: 'start',
+    color: 'neutral',
+    description: '演示 value 为 null 时的优雅占位展示',
+  },
 ])
 
 const trafficConfig: ChartConfig = {
@@ -186,7 +204,7 @@ const curveMode = computed<ChartCurveMode>(() => {
 })
 
 async function refreshMetrics(silent = false) {
-  refreshSeq += 1
+  jitter.value += 1
   const result = await refetch()
   if (result.error) {
     if (!silent) {

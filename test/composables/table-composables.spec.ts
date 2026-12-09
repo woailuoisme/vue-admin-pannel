@@ -14,7 +14,7 @@ import {
   useBulkActions,
   useResourceTable,
   useTablePreferences,
-  TextColumn,
+  textColumn,
 } from '@/components/table'
 import { toSummaryNumber } from '@/components/table/utils/summary'
 import { ApiError } from '@/lib/api-error'
@@ -215,7 +215,7 @@ describe('DataTable composables, client engine, summaries & export utilities', (
 
     const Host = defineComponent({
       setup() {
-        batchRunner = useBulkActions({ resource: 'orders', concurrency: 2 })
+        batchRunner = useBulkActions({ concurrency: 2 })
         return {}
       },
       template: '<div />',
@@ -264,7 +264,6 @@ describe('DataTable composables, client engine, summaries & export utilities', (
     const Host = defineComponent({
       setup() {
         batchRunner = useBulkActions({
-          resource: 'orders',
           concurrency: 1,
           invalidate: invalidateSpy,
           onCompleted: onCompletedSpy,
@@ -314,7 +313,7 @@ describe('DataTable composables, client engine, summaries & export utilities', (
       setup() {
         tableApi = useResourceTable({
           resource: 'orders-url-sync',
-          columns: [TextColumn.make<{ id: string; name: string }, string>('name').label('Name')],
+          columns: [textColumn<{ id: string; name: string }, string>('name', { label: 'Name' })],
           data: [{ id: '1', name: 'Keyboard' }],
           syncUrl: true,
           initialSort: [{ id: 'name', desc: false }],

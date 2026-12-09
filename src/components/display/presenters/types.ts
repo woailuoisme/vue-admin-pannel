@@ -40,7 +40,6 @@ export interface TextPresentOptions {
   mono?: boolean
   numeric?: boolean
   extraClass?: string
-  isNegativeTrend?: boolean
 }
 
 export interface StatusPresentOptions {
@@ -73,7 +72,6 @@ export interface IconPresentOptions {
   colorClass?: string
   valueLabel?: string
   placeholder?: string
-  colorScheme?: 'table' | 'entry'
 }
 
 export interface ImagePresentOptions {
@@ -100,7 +98,6 @@ export interface DateTimePresentOptions {
   locale?: string
   pattern?: string
   customText?: string
-  variant?: 'table' | 'entry'
 }
 
 export interface NumberPresentOptions {

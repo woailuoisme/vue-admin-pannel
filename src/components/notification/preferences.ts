@@ -1,5 +1,5 @@
 import { computed, shallowRef } from 'vue'
-import { getSafeStorage } from './storage'
+import { safeStorageGet, safeStorageSet } from '@/lib/storage'
 import type { NotificationCategory } from './types'
 
 export type NotificationPreferences = Record<NotificationCategory, boolean> & {
@@ -17,11 +17,7 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
 }
 
 function loadPreferences(): NotificationPreferences {
-  const storage = getSafeStorage()
-  if (!storage) {
-    return { ...DEFAULT_PREFERENCES }
-  }
-  const raw = storage.getItem(STORAGE_KEY)
+  const raw = safeStorageGet(STORAGE_KEY)
   if (!raw) {
     return { ...DEFAULT_PREFERENCES }
   }
@@ -40,13 +36,7 @@ function loadPreferences(): NotificationPreferences {
 }
 
 function persistPreferences(next: NotificationPreferences) {
-  const storage = getSafeStorage()
-  if (!storage) return
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(next))
-  } catch {
-    // 忽略隐私模式或配额异常
-  }
+  safeStorageSet(STORAGE_KEY, JSON.stringify(next))
 }
 
 const prefsState = shallowRef<NotificationPreferences>(loadPreferences())

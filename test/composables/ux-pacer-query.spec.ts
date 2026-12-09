@@ -3,7 +3,7 @@ import { Package, ShoppingCart, Users } from '@lucide/vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TextColumn, useBulkActions, useResourceTable } from '@/components/table'
+import { textColumn, useBulkActions, useResourceTable } from '@/components/table'
 import { useCrudMutations } from '@/composables/useCrudMutations'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { useGlobalSearch } from '@/composables/useGlobalSearch'
@@ -246,7 +246,7 @@ describe('UX Pacer & Query composables', () => {
 
     const Host = defineComponent({
       setup() {
-        runner = useBulkActions({ resource: 'orders', concurrency: 2 })
+        runner = useBulkActions({ concurrency: 2 })
         return {}
       },
       template: '<div />',
@@ -306,7 +306,7 @@ describe('UX Pacer & Query composables', () => {
       setup() {
         tableState = useResourceTable<DemoRow>({
           resource: 'demo',
-          columns: [TextColumn.make<DemoRow>('name').label('Name')],
+          columns: [textColumn<DemoRow>('name', { label: 'Name' })],
           fetcher,
           syncUrl: false,
         })

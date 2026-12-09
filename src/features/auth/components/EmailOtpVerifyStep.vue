@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { watch } from 'vue'
 import { KeyRound, RefreshCw } from '@lucide/vue'
-import { SchemaForm, useFormSchema } from '@/components/form'
+import { AppForm, FormField, OtpControl, useAppForm } from '@/components/form'
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { m } from '@/paraglide/messages'
 import AuthSubmitButton from './AuthSubmitButton.vue'
 import { rethrowAuthError } from '../helpers'
-import { buildVerifyOtpFormSchema, verifyOtpSchema, type VerifyOtpFormValues } from '../schemas'
+import { verifyOtpSchema, type VerifyOtpFormValues } from '../schemas'
 
 const {
   email,
@@ -32,7 +32,7 @@ const emit = defineEmits<{
   errorChange: [error: unknown]
 }>()
 
-const formContext = useFormSchema<VerifyOtpFormValues>({
+const formContext = useAppForm<VerifyOtpFormValues>({
   defaultValues: {
     otp: '',
   },
@@ -52,8 +52,6 @@ watch(
     emit('errorChange', error)
   },
 )
-
-const schema = computed(() => buildVerifyOtpFormSchema())
 
 function fillDebugOtp() {
   if (!debugOtp) return
@@ -80,7 +78,13 @@ function fillDebugOtp() {
       </AlertAction>
     </Alert>
 
-    <SchemaForm :schema="schema" :context="formContext">
+    <AppForm :context="formContext">
+      <FormField name="otp" :label="m.auth_otp_code()" omit-label-for>
+        <template #default="{ controlBind }">
+          <OtpControl v-bind="controlBind" :length="6" />
+        </template>
+      </FormField>
+
       <template #footer="{ isSubmitting }">
         <div class="flex flex-col gap-3">
           <div class="flex items-center justify-between gap-2">
@@ -108,6 +112,6 @@ function fillDebugOtp() {
           <AuthSubmitButton :label="submitLabel" :submitting="isSubmitting" />
         </div>
       </template>
-    </SchemaForm>
+    </AppForm>
   </div>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { RotateCcw } from '@lucide/vue'
 import { PageHeader } from '@/components/layout'
 import { notify } from '@/components/notification'
@@ -11,6 +12,7 @@ import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { extractErrorMessage } from '@/lib/api-error'
 import { createEnumSetter } from '@/lib/reactive'
 import { deleteShowcaseService, fetchShowcaseServices, patchShowcaseService, resetShowcaseServices } from '../api'
+import { showcaseKeys } from '../keys'
 import type { ShowcaseServicePatch, ShowcaseServiceRow } from '../types'
 import {
   buildFullShowcaseColumns,
@@ -22,14 +24,15 @@ import {
   createShowcaseBulkActions,
 } from './data'
 
+const queryClient = useQueryClient()
 const activeTab = shallowRef<'full' | 'variants'>('full')
 const filtersLayout = shallowRef<FiltersLayout>('above-content')
 const { copyText } = useCopyWithToast()
 
 const fullColumns = computed(() =>
   buildFullShowcaseColumns({
-    onPatchRow: patchRow,
-    onDeleteRow: deleteRow,
+    onPatchRow: (id, patch) => patchMutation.mutateAsync({ id, patch }).then(() => undefined),
+    onDeleteRow: (id) => deleteMutation.mutateAsync(id),
     onCopyRow: (row) => void copyText(row.code, `已复制 ${row.code}`),
   }),
 )
@@ -47,6 +50,7 @@ const fullTable = useResourceTable<ShowcaseServiceRow>({
   resource: 'showcase-table-full',
   columns: fullColumns,
   fetcher: fetchShowcaseServices,
+  buildListQueryKey: (params) => showcaseKeys.list(params),
   syncUrl: false,
   defaultDeferFilters: false,
 })
@@ -55,37 +59,49 @@ const variantsTable = useResourceTable<ShowcaseServiceRow>({
   resource: 'showcase-table-variants',
   columns: variantColumns,
   fetcher: fetchShowcaseServices,
+  buildListQueryKey: (params) => showcaseKeys.list(params),
   syncUrl: false,
   enableRowSelection: false,
 })
 
-async function refetchAll() {
-  await Promise.all([fullTable.query.refetch(), variantsTable.query.refetch()])
+async function invalidateShowcaseTables() {
+  await queryClient.invalidateQueries({ queryKey: [...showcaseKeys.all] })
 }
 
-async function patchRow(id: string, patch: ShowcaseServicePatch) {
-  try {
-    await patchShowcaseService(id, patch)
-    await refetchAll()
-  } catch (error) {
+const patchMutation = useMutation({
+  mutationFn: ({ id, patch }: { id: string; patch: ShowcaseServicePatch }) => patchShowcaseService(id, patch),
+  onSuccess: invalidateShowcaseTables,
+  onError: (error) => {
     notify.error(extractErrorMessage(error, '更新失败，请稍后重试'))
-  }
-}
+  },
+})
 
-async function deleteRow(id: string) {
-  try {
-    await deleteShowcaseService(id)
+const deleteMutation = useMutation({
+  mutationFn: (id: string) => deleteShowcaseService(id),
+  onSuccess: async (_res, id) => {
     fullTable.pruneSelection([id])
     notify.info('已从演练数据集中移除该条记录')
-    await refetchAll()
-  } catch (error) {
+    await invalidateShowcaseTables()
+  },
+  onError: (error) => {
     notify.error(extractErrorMessage(error, '删除失败，请稍后重试'))
-  }
-}
+  },
+})
+
+const resetMutation = useMutation({
+  mutationFn: resetShowcaseServices,
+  onSuccess: async () => {
+    fullTable.clearSelection()
+    await invalidateShowcaseTables()
+    notify.info('已恢复初始演示数据')
+  },
+  onError: (error) => {
+    notify.error(extractErrorMessage(error, '恢复演示数据失败，请稍后重试'))
+  },
+})
 
 const bulk = useBulkActions({
-  resource: 'showcase-services',
-  invalidate: refetchAll,
+  invalidate: invalidateShowcaseTables,
   onCompleted: (summary) => {
     if (summary.succeededIds.length > 0) {
       fullTable.pruneSelection(summary.succeededIds)
@@ -110,15 +126,8 @@ const handleLayoutChange = createEnumSetter<FiltersLayout>(['dropdown', 'above-c
   filtersLayout.value = val
 })
 
-async function handleReset() {
-  try {
-    await resetShowcaseServices()
-    fullTable.clearSelection()
-    await refetchAll()
-    notify.info('已恢复初始演示数据')
-  } catch (error) {
-    notify.error(extractErrorMessage(error, '恢复演示数据失败，请稍后重试'))
-  }
+function handleReset() {
+  resetMutation.mutate()
 }
 </script>
 

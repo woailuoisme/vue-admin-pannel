@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed } from 'vue'
 import { Check, RotateCcw, Trash2 } from '@lucide/vue'
-import { routerKey } from 'vue-router'
 import { cn } from 'cn'
 import { StatusDot } from '@/components/display'
 import { Button } from '@/components/ui/button'
 import { formatRelativeTime } from '@/lib/date'
+import { tryUseRouter } from '@/router/navigation'
 import { executeNotificationAction } from '../actions'
 import { NOTIFICATION_STATUS_META } from '../status'
 import type { InboxNotification, NotificationAction } from '../types'
@@ -23,7 +23,7 @@ const emit = defineEmits<{
   navigated: []
 }>()
 
-const router = inject(routerKey, null)
+const router = tryUseRouter()
 
 const isUnread = computed(() => item.readAt === null)
 const statusMeta = computed(() => NOTIFICATION_STATUS_META[item.status])

@@ -1,28 +1,21 @@
 import { computed, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import { notify } from '@/components/notification'
-import type {
-  AuthSessionResponse,
-  AuthUser,
-  ChangePasswordPayload,
-  SignInPayload,
-  SignInWithEmailOtpPayload,
-  UpdateProfilePayload,
-} from '@/lib/api-types'
-import { http, registerHttpAuthHandlers } from '@/lib/http'
+import {
+  changeCurrentUserPassword,
+  fetchCurrentUser,
+  fetchCurrentUserPermissions,
+  refreshAuthSession,
+  signInWithEmail,
+  signInWithEmailOtp,
+  signOutSession,
+  updateCurrentUserProfile,
+  type AuthSessionResponse,
+  type SignInPayload,
+  type SignInWithEmailOtpPayload,
+  type UpdateProfilePayload,
+} from '@/features/auth/api'
 import { resetAbilityRules, updateAbilityRules } from '@/plugins/casl'
-import type { PermissionsResponse } from '@/types/permission'
-import { m } from '@/paraglide/messages'
-
-let onAuthFailureRedirect: (() => void) | null = null
-
-export function registerAuthFailureRedirect(handler: () => void): void {
-  onAuthFailureRedirect = handler
-}
-
-async function submitPasswordChange(payload: ChangePasswordPayload): Promise<void> {
-  await http.post<void>('/auth/change-password', payload)
-}
+import type { AuthUser } from '@/types/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = shallowRef<string | null>(null)
@@ -39,11 +32,10 @@ export const useAuthStore = defineStore('auth', () => {
   let activeSyncSeq = 0
 
   const isAuthenticated = computed(() => Boolean(accessToken.value && user.value))
-  const roleCodes = computed(() => roles.value)
 
   function hasRole(code: string): boolean {
     if (permissionsLoaded.value) {
-      return roleCodes.value.includes(code)
+      return roles.value.includes(code)
     }
     if (permissionsError.value !== null) {
       return false
@@ -88,9 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
     const syncSeq = ++activeSyncSeq
     const promise = (async () => {
       try {
-        const res = await http.get<PermissionsResponse>('/me/permissions', {
-          skipPermissionsSync: true,
-        })
+        const res = await fetchCurrentUserPermissions()
         if (epoch !== authEpoch || !accessToken.value) {
           return false
         }
@@ -120,11 +110,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function refreshSession(): Promise<string | null> {
     const epoch = authEpoch
     try {
-      const session = await http.post<AuthSessionResponse>('/auth/refresh', undefined, {
-        skipAuth: true,
-        skipAuthRefresh: true,
-        retry: 0,
-      })
+      const session = await refreshAuthSession()
       if (epoch !== authEpoch) {
         return null
       }
@@ -171,24 +157,18 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function signIn(payload: SignInPayload): Promise<AuthUser> {
-    const session = await http.post<AuthSessionResponse>('/auth/sign-in/email', payload, {
-      skipAuth: true,
-      skipAuthRefresh: true,
-    })
+    const session = await signInWithEmail(payload)
     return establishSession(session)
   }
 
-  async function signInWithEmailOtp(payload: SignInWithEmailOtpPayload): Promise<AuthUser> {
-    const session = await http.post<AuthSessionResponse>('/auth/sign-in/email-otp', payload, {
-      skipAuth: true,
-      skipAuthRefresh: true,
-    })
+  async function signInWithEmailOtpAction(payload: SignInWithEmailOtpPayload): Promise<AuthUser> {
+    const session = await signInWithEmailOtp(payload)
     return establishSession(session)
   }
 
   async function fetchMe(): Promise<AuthUser> {
     const epoch = authEpoch
-    const me = await http.get<AuthUser>('/users/me')
+    const me = await fetchCurrentUser()
     if (epoch === authEpoch) {
       user.value = me
     }
@@ -197,7 +177,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function updateProfile(payload: UpdateProfilePayload): Promise<AuthUser> {
     const epoch = authEpoch
-    const updated = await http.patch<AuthUser>('/users/me', payload)
+    const updated = await updateCurrentUserProfile(payload)
     if (epoch === authEpoch) {
       user.value = updated
     }
@@ -206,38 +186,17 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function signOut(): Promise<void> {
     try {
-      await http.post('/auth/sign-out', undefined, { skipAuthRefresh: true })
+      await signOutSession()
     } finally {
       clearSession()
     }
   }
-
-  registerHttpAuthHandlers({
-    getAccessToken: () => accessToken.value,
-    refreshToken: refreshSession,
-    onAuthFailure: () => {
-      clearSession()
-      onAuthFailureRedirect?.()
-    },
-    onForbidden: (error, ctx) => {
-      notify.error(error.message || m.auth_forbidden())
-      if (!ctx?.skipPermissionsSync && accessToken.value) {
-        void syncAuthorization()
-      }
-    },
-    onPermissionsVersion: (nextVersion) => {
-      if (accessToken.value && permissionsVersion.value !== nextVersion) {
-        void syncAuthorization()
-      }
-    },
-  })
 
   return {
     accessToken,
     user,
     bootstrapped,
     roles,
-    roleCodes,
     permissionsVersion,
     permissionsLoaded,
     permissionsError,
@@ -246,11 +205,11 @@ export const useAuthStore = defineStore('auth', () => {
     hasRole,
     syncAuthorization,
     signIn,
-    signInWithEmailOtp,
+    signInWithEmailOtp: signInWithEmailOtpAction,
     signOut,
     fetchMe,
     updateProfile,
-    changePassword: submitPasswordChange,
+    changePassword: changeCurrentUserPassword,
     refreshSession,
     bootstrapSession,
     clearSession,

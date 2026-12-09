@@ -73,26 +73,6 @@ export function presentTextValue(value: unknown, opts: TextPresentOptions = {}):
       badgeText,
       IconComp && iconPos === 'after' ? h(IconComp, { 'data-icon': 'inline-end' }) : null,
     ])
-  } else if (opts.isNegativeTrend !== undefined) {
-    const TrendIcon = opts.isNegativeTrend ? TrendingDown : TrendingUp
-    node = h(
-      'span',
-      {
-        class: cn(
-          'inline-flex items-center gap-1.5 tabular-nums',
-          opts.isNegativeTrend && 'text-destructive',
-          opts.extraClass,
-        ),
-      },
-      [
-        IconComp
-          ? h(IconComp, { class: 'size-3.5 shrink-0 text-muted-foreground' })
-          : h(TrendIcon, {
-              class: cn('size-3.5 shrink-0', !opts.isNegativeTrend && 'text-primary'),
-            }),
-        h('span', displayText),
-      ],
-    )
   } else {
     const textSpan = h(
       'span',
@@ -242,17 +222,15 @@ export function presentIconValue(value: unknown, opts: IconPresentOptions = {}):
     }
   }
 
-  const trueColor = opts.colorScheme === 'entry' ? 'text-chart-2' : 'text-primary'
   const colorClass =
-    opts.colorClass ?? (opts.boolean ? (truthy ? trueColor : 'text-muted-foreground') : 'text-foreground')
+    opts.colorClass ?? (opts.boolean ? (truthy ? 'text-primary' : 'text-muted-foreground') : 'text-foreground')
 
-  const textClass = opts.colorScheme === 'entry' ? 'text-sm' : 'text-xs'
   const node = h('span', { class: 'inline-flex items-center gap-1.5' }, [
     h(IconComp, {
       class: cn('size-4 shrink-0', colorClass),
       'aria-hidden': opts.valueLabel ? 'true' : undefined,
     }),
-    opts.valueLabel ? h('span', { class: textClass }, opts.valueLabel) : null,
+    opts.valueLabel ? h('span', { class: 'text-xs' }, opts.valueLabel) : null,
   ])
 
   return {
@@ -328,17 +306,14 @@ export function presentDateTimeValue(value: unknown, opts: DateTimePresentOption
   const displayText =
     opts.customText ?? (opts.since ? (formatRelativeTime(iso, activeLocale) ?? exactFormatted) : exactFormatted)
 
-  const node =
-    opts.variant === 'entry'
-      ? h('span', { class: 'tabular-nums' }, displayText)
-      : h(
-          'time',
-          {
-            datetime: iso,
-            class: 'whitespace-nowrap text-muted-foreground tabular-nums',
-          },
-          displayText,
-        )
+  const node = h(
+    'time',
+    {
+      datetime: iso,
+      class: 'whitespace-nowrap text-muted-foreground tabular-nums',
+    },
+    displayText,
+  )
 
   return {
     node,

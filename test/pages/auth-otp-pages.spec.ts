@@ -8,6 +8,7 @@ import ForgotPasswordCard from '@/features/auth/ForgotPasswordCard.vue'
 import { resetMockDatabase, usersCollection } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
+import { wireAuthRuntime } from '@/plugins/auth-runtime'
 import { m } from '@/paraglide/messages'
 import { useAuthStore } from '@/stores/auth'
 
@@ -24,9 +25,14 @@ vi.mock('vue-sonner', () => ({
 }))
 
 const server = setupServer(...handlers)
+let teardownAuthRuntime: (() => void) | null = null
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  teardownAuthRuntime?.()
+  teardownAuthRuntime = null
+  server.resetHandlers()
+})
 afterAll(() => server.close())
 
 function createAuthRouter() {
@@ -45,6 +51,7 @@ function createAuthRouter() {
 describe('Auth Email OTP pages', () => {
   beforeEach(async () => {
     setActivePinia(createPinia())
+    teardownAuthRuntime = wireAuthRuntime({ authStore: useAuthStore() })
     resetAuthAndIdempotencyState()
     await resetMockDatabase()
     mockToastSuccess.mockReset()

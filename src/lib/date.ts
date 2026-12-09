@@ -17,7 +17,7 @@ export type DateComparisonOperator = '>' | '>=' | '<' | '<=' | '<>' | '==' | '='
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/
 
-export function resolveDateFnsLocale(locale = 'zh-CN'): Locale {
+function resolveDateFnsLocale(locale = 'zh-CN'): Locale {
   return locale.toLowerCase().startsWith('en') ? enUS : zhCN
 }
 

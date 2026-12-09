@@ -21,7 +21,7 @@ export const appScrollBehavior: RouterScrollBehavior = (to, from, savedPosition)
 }
 
 /** 检测系统是否开启减少动态偏好 */
-export function prefersReducedMotion(): boolean {
+function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&

@@ -38,7 +38,6 @@ export type {
   LngLatTuple,
   MapCanvasExpose,
   MapGeoJsonRenderMode,
-  MapGeoJsonSourceSpec,
   MapHudPosition,
   MapInspectorMode,
   MapLayerToggleItem,

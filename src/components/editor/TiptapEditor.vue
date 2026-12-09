@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onWatcherCleanup, shallowRef, useTemplateRef, watch } from 'vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { EditorContent, type Editor } from '@tiptap/vue-3'
 import { AlertCircle, Code2, Columns2, Pencil } from '@lucide/vue'
@@ -101,7 +101,7 @@ function readCharacterCount(instance: Editor): number {
 
 watch(
   editor,
-  (instance, _previous, onCleanup) => {
+  (instance) => {
     docRevision.value += 1
     if (!instance) return
 
@@ -111,7 +111,7 @@ watch(
       }
     }
     instance.on('transaction', sync)
-    onCleanup(() => {
+    onWatcherCleanup(() => {
       instance.off('transaction', sync)
     })
   },
@@ -142,9 +142,6 @@ function handleSourceBlur() {
   sourceSyncDebouncer.cancel()
   if (sourceFocused.value) {
     sourceFocused.value = false
-    if (!isSourceOnly.value) {
-      syncFromModel()
-    }
   }
   emit('blur')
 }

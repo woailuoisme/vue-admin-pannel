@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowLeft, Home, ShieldAlert } from '@lucide/vue'
-import { useRouter } from 'vue-router'
+import { navigateSafely, tryUseRouter } from '@/router/navigation'
 import { EmptyState, type EmptyStateAction } from '@/components/feedback'
+import { notify } from '@/components/notification'
 import { m } from '@/paraglide/messages'
 
-const router = useRouter()
+const router = tryUseRouter()
 
 const actions = computed<EmptyStateAction[]>(() => [
   {
@@ -13,14 +14,18 @@ const actions = computed<EmptyStateAction[]>(() => [
     label: m.auth_back_home(),
     icon: Home,
     variant: 'default',
-    onClick: () => void router.push('/'),
+    onClick: () => {
+      if (router) {
+        void navigateSafely(router, '/', notify.error, m.actions_operation_failed())
+      }
+    },
   },
   {
     key: 'back',
     label: m.auth_back_previous(),
     icon: ArrowLeft,
     variant: 'outline',
-    onClick: () => router.back(),
+    onClick: () => router?.back(),
   },
 ])
 </script>

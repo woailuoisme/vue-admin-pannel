@@ -2,8 +2,9 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { isApiError } from '@/lib/api-error'
-import { initI18n } from '@/locales'
+import { wireAuthRuntime } from '@/plugins/auth-runtime'
 import { caslPlugin } from '@/plugins/casl'
+import { useAuthStore } from '@/stores/auth'
 
 import App from './App.vue'
 import router from './router'
@@ -31,14 +32,19 @@ async function bootstrap() {
     await startMockWorker()
   }
 
-  initI18n()
-
   const app = createApp(App)
 
-  app.use(createPinia())
+  const pinia = createPinia()
+
+  app.use(pinia)
   app.use(VueQueryPlugin, { queryClient })
   app.use(caslPlugin)
   app.use(router)
+
+  wireAuthRuntime({
+    authStore: useAuthStore(pinia),
+    router,
+  })
 
   await router.isReady()
   app.mount('#app')

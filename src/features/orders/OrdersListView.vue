@@ -1,45 +1,25 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { Ban, ExternalLink, Eye, Plus, Trash2 } from '@lucide/vue'
 import { useDebouncer } from '@tanstack/vue-pacer'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import {
-  Action,
-  ActionModalHost,
-  createBulkDeleteAction,
-  createDeleteAction,
-  provideActionRunner,
-  useActionRunner,
-} from '@/components/action'
-import { FormOverlay, type FormValues } from '@/components/form'
-import { RecordPreviewSheet } from '@/components/overlay'
+import { ActionModalHost, createBulkDeleteAction, defineAction } from '@/components/action'
+import { FormOverlay } from '@/components/form'
 import { PageHeader } from '@/components/layout'
+import { RecordPreviewSheet, useRecordPreview } from '@/components/overlay'
 import {
-  ActionsColumn,
   DataTableRoot,
-  DateTimeColumn,
-  MoneyColumn,
-  NumberColumn,
-  NumberConstraint,
-  QueryBuilder,
-  SelectFilter,
-  SelectionColumn,
-  StatusColumn,
-  TextColumn,
-  TextConstraint,
-  useBulkActions,
-  useResourceTable,
-  type BulkAction,
-  type TableColumnInput,
-  type TableEmptyStateConfig,
+  defineColumns,
+  numberConstraint,
+  queryBuilderFilter,
+  selectFilter,
+  tabsFromCatalog,
+  textConstraint,
 } from '@/components/table'
 import { Button } from '@/components/ui/button'
-import { useCrudMutations } from '@/composables/useCrudMutations'
+import { useCrudResource } from '@/composables/useCrudResource'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
-import { useFormOverlayState } from '@/composables/useFormOverlayState'
-import { usePermissions } from '@/composables/usePermissions'
-import { useRecordPreview } from '@/composables/useRecordPreview'
-import { overviewKeys } from '@/features/overview/keys'
+import { overviewKeys } from '@/features/overview/api'
 import { productsQueries } from '@/features/products/api'
 import { usersQueries } from '@/features/users/api'
 import { startOfUtcDaysAgoIso } from '@/lib/date'
@@ -55,215 +35,216 @@ import {
   type OrderListItem,
   type PatchOrderPayload,
 } from './api'
+import OrderCreateForm from './OrderCreateForm.vue'
 import OrderDetailBody from './OrderDetailBody.vue'
-import {
-  buildOrderCreateFormSchema,
-  createOrderSchema,
-  toCreateOrderPayload,
-  toOrderCreateFormValues,
-  type OrderCreateFormValues,
-} from './schemas'
+import { toCreateOrderPayload, toOrderCreateFormValues, type OrderCreateFormValues } from './schemas'
 import { ORDER_STATUS_CATALOG, type OrderStatus } from './status'
 import { useOrderTransition } from './useOrderTransition'
 import { m } from '@/paraglide/messages'
 
-const { can } = usePermissions()
 const queryClient = useQueryClient()
 
-const canCreate = computed(() => can('create', 'orders'))
-const {
-  open: formOpen,
-  openCreate,
-  close: closeForm,
-} = useFormOverlayState<OrderListItem>({
-  canCreate: () => canCreate.value,
-})
+const createModalActive = shallowRef(false)
+const usersOptionsQuery = useQuery(usersQueries.select({ filter: { status: 'active' }, enabled: createModalActive }))
+const productsOptionsQuery = useQuery(
+  productsQueries.select({ filter: { status: 'active' }, enabled: createModalActive }),
+)
+const activeUsers = computed(() => usersOptionsQuery.data.value ?? [])
+const activeProducts = computed(() => productsOptionsQuery.data.value ?? [])
 
-const mutations = useCrudMutations<OrderListItem, CreateOrderPayload, PatchOrderPayload, OrderDetail>({
+const {
+  can,
+  canCreate,
+  formOpen,
+  openCreate,
+  formDefaultValues,
+  handleFormSubmit,
+  formOverlayProps,
+  bulkProps,
+  mutations,
+  actionRunner,
+  triggerDelete,
+  list,
+  emptyState,
+} = useCrudResource<
+  OrderListItem,
+  OrderCreateFormValues,
+  CreateOrderPayload,
+  PatchOrderPayload,
+  OrderDetail,
+  Pick<OrderListItem, 'id' | 'orderNo'>
+>({
+  resource: 'orders',
   keys: ordersKeys,
-  createFn: createOrder,
-  updateFn: patchOrder,
-  deleteFn: deleteOrder,
-  extraInvalidateKeys: [overviewKeys.all],
-  messages: () => ({
-    created: m.orders_messages_created(),
-    updated: m.orders_messages_updated(),
-    deleted: m.orders_messages_deleted(),
-  }),
+  fetcher: fetchOrders,
+  createButtonLabel: () => m.orders_create_btn(),
+  mutations: {
+    createFn: createOrder,
+    updateFn: patchOrder,
+    deleteFn: deleteOrder,
+    extraInvalidateKeys: [overviewKeys.all],
+    messages: () => ({
+      created: m.orders_messages_created(),
+      updated: m.orders_messages_updated(),
+      deleted: m.orders_messages_deleted(),
+    }),
+  },
+  delete: {
+    confirmTitle: () => m.orders_delete_title(),
+    confirmDescription: (item) => m.orders_delete_desc({ orderNo: item.orderNo }),
+    onAfterDelete: (item): void => {
+      if (preview.recordId.value === item.id) {
+        preview.closePreview()
+      }
+    },
+  },
+  bulkActions: ({ runBatch }) => [
+    defineAction<readonly string[]>({
+      key: 'cancel',
+      label: () => m.orders_bulk_cancel(),
+      icon: Ban,
+      requiresConfirmation: true,
+      handler: async (ids) => {
+        await runBatch('cancel', ids, (id) => patchOrder(id, { status: 'cancelled' }))
+      },
+    }),
+    createBulkDeleteAction({
+      label: () => m.orders_bulk_delete(),
+      onDeleteIds: (ids) => runBatch('delete', ids, deleteOrder),
+    }),
+  ],
+  table: {
+    initialSort: [{ id: 'createdAt', desc: true }],
+    defaultColumnOrder: ['orderNo', 'customerName', 'itemCount', 'totalCents', 'status', 'createdAt'],
+    columns: ({ can: canDo, triggerDelete: onDelete, hasBulkActions }) =>
+      defineColumns<OrderListItem>((col) => [
+        ...(hasBulkActions ? [col.selection()] : []),
+        col.text('orderNo', {
+          label: () => m.orders_columns_order_no(),
+          sortable: true,
+          mono: true,
+          copyable: 'hover',
+          to: (row) => `/orders/${row.id}`,
+        }),
+        col.text('customerName', {
+          label: () => m.orders_columns_customer_name(),
+          minSize: 180,
+          leading: {
+            circular: true,
+            fallback: (val) =>
+              String(val ?? '')
+                .slice(0, 1)
+                .toUpperCase(),
+          },
+          description: (row) => row.customerEmail,
+        }),
+        col.number('itemCount', {
+          label: () => m.orders_columns_item_count(),
+          format: (val) => m.orders_item_unit({ count: val }),
+          summary: ['sum'],
+        }),
+        col.money('totalCents', {
+          label: () => m.orders_columns_total_cents(),
+          headerTooltip: () => m.orders_total_tooltip(),
+          sortable: true,
+          summary: ['sum', 'average'],
+        }),
+        col.status('status', {
+          label: () => m.orders_columns_status(),
+          options: ORDER_STATUS_CATALOG.toColumnOptions(),
+        }),
+        col.dateTime('createdAt', {
+          label: () => m.orders_columns_created_at(),
+          sortable: true,
+          since: true,
+        }),
+        col.actions({
+          label: () => m.orders_columns_actions(),
+          actions: [
+            defineAction<OrderListItem>({
+              key: 'preview',
+              label: () => m.orders_preview_action(),
+              icon: Eye,
+              handler: (item) => preview.openPreview(item.id),
+            }),
+            defineAction<OrderListItem>({
+              key: 'detail',
+              label: () => m.actions_view(),
+              icon: ExternalLink,
+              grouped: true,
+              to: (item) => `/orders/${item.id}`,
+            }),
+            defineAction<OrderListItem>({
+              key: 'delete',
+              label: () => m.actions_delete(),
+              icon: Trash2,
+              grouped: true,
+              variant: 'destructive',
+              visible: (row) => canDo('delete', 'orders', row),
+              handler: onDelete,
+            }),
+          ],
+        }),
+      ]),
+  },
+  form: {
+    toValues: (): OrderCreateFormValues => toOrderCreateFormValues(activeUsers.value, activeProducts.value),
+    toPayload: toCreateOrderPayload,
+    createTitle: () => m.orders_form_create_title(),
+    createSubmitLabel: () => m.orders_form_submit_label(),
+  },
 })
 
 const { updating: transitioningStatus, transition: handlePreviewTransition } = useOrderTransition(
   mutations.optimisticPatch,
 )
 
-const actionRunner = provideActionRunner(useActionRunner<Pick<OrderListItem, 'id' | 'orderNo'>>())
-
-const deleteAction = createDeleteAction<Pick<OrderListItem, 'id' | 'orderNo'>>({
-  label: () => m.actions_delete(),
-  confirmTitle: () => m.orders_delete_title(),
-  confirmDescription: (item) => m.orders_delete_desc({ orderNo: item.orderNo }),
-  onDelete: async (item) => {
-    await mutations.deleteMutation.mutateAsync(item.id)
-    list.pruneSelection([item.id])
-    if (preview.recordId.value === item.id) {
-      preview.closePreview()
-    }
+watch(
+  formOpen,
+  (isOpen) => {
+    createModalActive.value = isOpen
   },
-})
-
-const bulkActions = computed<BulkAction[]>(() => {
-  if (!can('bulk', 'orders')) return []
-  return [
-    Action.make<readonly string[]>('cancel')
-      .label(() => m.orders_bulk_cancel())
-      .icon(Ban)
-      .requiresConfirmation()
-      .handler(async (ids) => {
-        await bulk.runBatch('cancel', ids, (id) => patchOrder(id, { status: 'cancelled' }))
-      }),
-    createBulkDeleteAction({
-      label: () => m.orders_bulk_delete(),
-      onDeleteIds: (ids) => bulk.runBatch('delete', ids, deleteOrder),
-    }),
-  ]
-})
-
-const columns = computed<readonly TableColumnInput<OrderListItem>[]>(() => [
-  ...(bulkActions.value.length > 0 ? [SelectionColumn.make<OrderListItem>()] : []),
-  TextColumn.make<OrderListItem, string>('orderNo')
-    .label(() => m.orders_columns_order_no())
-    .sortable()
-    .mono()
-    .copyable('hover')
-    .to((row) => `/orders/${row.id}`),
-  TextColumn.make<OrderListItem, string>('customerName')
-    .label(() => m.orders_columns_customer_name())
-    .minSize(180)
-    .leading({
-      circular: true,
-      fallback: (val) =>
-        String(val ?? '')
-          .slice(0, 1)
-          .toUpperCase(),
-    })
-    .description((row) => row.customerEmail),
-  NumberColumn.make<OrderListItem>('itemCount')
-    .label(() => m.orders_columns_item_count())
-    .format((val) => m.orders_item_unit({ count: val }))
-    .summary(['sum']),
-  MoneyColumn.make<OrderListItem>('totalCents')
-    .label(() => m.orders_columns_total_cents())
-    .headerTooltip(() => m.orders_total_tooltip())
-    .sortable()
-    .summary(['sum', 'average']),
-  StatusColumn.make<OrderListItem, OrderStatus>('status')
-    .label(() => m.orders_columns_status())
-    .options(ORDER_STATUS_CATALOG.toColumnOptions()),
-  DateTimeColumn.make<OrderListItem>('createdAt')
-    .label(() => m.orders_columns_created_at())
-    .sortable()
-    .since(),
-  ActionsColumn.make<OrderListItem>(() => m.orders_columns_actions()).actions([
-    Action.make<OrderListItem>('preview')
-      .label(() => m.orders_preview_action())
-      .icon(Eye)
-      .handler((item) => preview.openPreview(item.id)),
-    Action.make<OrderListItem>('detail')
-      .label(() => m.actions_view())
-      .icon(ExternalLink)
-      .grouped()
-      .to((item) => `/orders/${item.id}`),
-    Action.make<OrderListItem>('delete')
-      .label(() => m.actions_delete())
-      .icon(Trash2)
-      .grouped()
-      .variant('destructive')
-      .visible((row) => can('delete', 'orders', row))
-      .handler((item) => actionRunner.trigger(deleteAction, item)),
-  ]),
-])
-
-const list = useResourceTable<OrderListItem>({
-  resource: 'orders',
-  columns,
-  buildListQueryKey: ordersKeys.list,
-  fetcher: fetchOrders,
-  initialSort: [{ id: 'createdAt', desc: true }],
-  defaultColumnOrder: ['orderNo', 'customerName', 'itemCount', 'totalCents', 'status', 'createdAt'],
-})
-
-const bulk = useBulkActions({
-  resource: 'orders',
-  invalidate: mutations.invalidateAll,
-  onCompleted: (summary) => {
-    if (summary.succeededIds.length > 0) {
-      list.pruneSelection(summary.succeededIds)
-    }
-  },
-})
+  { flush: 'sync', immediate: true },
+)
 
 const hoverPrefetchDebouncer = useDebouncer(
   (id: string) => {
-    void queryClient.prefetchQuery(ordersQueries.detail(id, { staleTime: 10_000 }))
+    void queryClient.query(ordersQueries.detail(id, { staleTime: 10_000 })).catch(() => {})
   },
   { wait: 80 },
 )
 
-const tabs = ORDER_STATUS_CATALOG.toTabs('status', () => m.orders_tabs_all())
+const tabs = tabsFromCatalog(ORDER_STATUS_CATALOG, 'status', () => m.orders_tabs_all())
 
 const filters = computed(() => [
-  SelectFilter.make('status')
-    .label(() => m.orders_facets_status())
-    .options(ORDER_STATUS_CATALOG.toLazyFilterOptions()),
-  SelectFilter.make('createdAt')
-    .label(() => m.orders_facets_created_at())
-    .single()
-    .options([
+  selectFilter('status', {
+    label: () => m.orders_facets_status(),
+    options: ORDER_STATUS_CATALOG.toLazyFilterOptions(),
+  }),
+  selectFilter('createdAt', {
+    label: () => m.orders_facets_created_at(),
+    multiple: false,
+    options: [
       { label: () => m.orders_facets_last7d(), value: `>=${startOfUtcDaysAgoIso(7)}` },
       { label: () => m.orders_facets_last30d(), value: `>=${startOfUtcDaysAgoIso(30)}` },
       { label: () => m.orders_facets_last90d(), value: `>=${startOfUtcDaysAgoIso(90)}` },
-    ]),
-  QueryBuilder.make('advanced')
-    .label(() => m.table_query_builder_label())
-    .constraints([
-      TextConstraint.make('orderNo').label(() => m.orders_columns_order_no()),
-      TextConstraint.make('customerName').label(() => m.orders_columns_customer_name()),
-      NumberConstraint.make('totalCents').label(() => m.orders_columns_total_cents()),
-      NumberConstraint.make('itemCount').label(() => m.orders_columns_item_count()),
-    ]),
+    ],
+  }),
+  queryBuilderFilter('advanced', {
+    label: () => m.table_query_builder_label(),
+    constraints: [
+      textConstraint('orderNo', () => m.orders_columns_order_no()),
+      textConstraint('customerName', () => m.orders_columns_customer_name()),
+      numberConstraint('totalCents', () => m.orders_columns_total_cents()),
+      numberConstraint('itemCount', () => m.orders_columns_item_count()),
+    ],
+  }),
 ])
 
 const groupingOptions = computed(() => [
   { columnId: 'status', label: m.orders_columns_status() },
   { columnId: 'customerName', label: m.orders_columns_customer_name() },
 ])
-
-const emptyState = computed<TableEmptyStateConfig>(() => ({
-  actions: canCreate.value
-    ? [
-        {
-          key: 'create',
-          label: m.orders_create_btn(),
-          icon: Plus,
-          onClick: openCreate,
-        },
-      ]
-    : [],
-}))
-
-const usersOptionsQuery = useQuery(usersQueries.select({ filter: { status: 'active' }, enabled: formOpen }))
-const productsOptionsQuery = useQuery(productsQueries.select({ filter: { status: 'active' }, enabled: formOpen }))
-const activeUsers = computed(() => usersOptionsQuery.data.value ?? [])
-const activeProducts = computed(() => productsOptionsQuery.data.value ?? [])
-
-const formSchema = buildOrderCreateFormSchema(activeUsers, activeProducts)
-const formDefaultValues = computed(() => toOrderCreateFormValues(activeUsers.value, activeProducts.value))
-
-async function handleFormSubmit(values: FormValues) {
-  const payload = toCreateOrderPayload(values as OrderCreateFormValues)
-  await mutations.submitRecord(payload)
-  closeForm()
-}
 
 const preview = useRecordPreview({
   recordIds: () => list.items.value.map((row) => row.id),
@@ -284,7 +265,7 @@ const previewShowUrl = computed(() => (preview.recordId.value ? `/orders/${previ
 function handlePreviewDelete() {
   const target = previewRecord.value
   if (!target) return
-  actionRunner.trigger(deleteAction, { id: target.id, orderNo: target.orderNo })
+  triggerDelete({ id: target.id, orderNo: target.orderNo })
 }
 </script>
 
@@ -305,9 +286,7 @@ function handlePreviewDelete() {
       :filters="filters"
       filters-layout="modal"
       :grouping-options="groupingOptions"
-      :bulk-actions="bulkActions"
-      :bulk-pending="bulk.isRunning.value"
-      :bulk-progress="bulk.progress.value"
+      v-bind="bulkProps"
       :server-export="{ filename: 'orders' }"
       :empty-state="emptyState"
       :record-url="(row) => `/orders/${row.id}`"
@@ -318,20 +297,21 @@ function handlePreviewDelete() {
 
     <FormOverlay
       v-model:open="formOpen"
-      form-key="create"
-      operation="create"
-      :title="m.orders_form_create_title()"
+      v-bind="formOverlayProps"
       :description="m.orders_form_description()"
       :options="{ presentation: 'dialog', size: 'xl', fullscreen: 'toggle', scrollable: 'body', responsive: 'drawer' }"
-      :schema="formSchema"
-      :default-values="formDefaultValues"
-      :validation-schema="createOrderSchema"
-      :submit-label="m.orders_form_submit_label()"
-      :on-submit="handleFormSubmit"
-    />
+    >
+      <OrderCreateForm
+        :default-values="formDefaultValues"
+        :operation="formOverlayProps.operation"
+        :users="activeUsers"
+        :products="activeProducts"
+        :on-submit="handleFormSubmit"
+      />
+    </FormOverlay>
 
     <RecordPreviewSheet
-      v-model:open="preview.open.value"
+      :preview="preview"
       :title="m.orders_preview_title()"
       :description="m.orders_preview_description()"
       :overlay-options="{
@@ -349,17 +329,10 @@ function handlePreviewDelete() {
       skeleton-with-map
       :skeleton-rows="4"
       :has-record="Boolean(previewRecord)"
-      :current-index="preview.currentIndex.value"
-      :total-count="preview.totalCount.value"
-      :can-navigate="preview.canNavigate.value"
-      :has-prev="preview.hasPrev.value"
-      :has-next="preview.hasNext.value"
       :show-url="previewShowUrl"
       :open-detail-label="m.orders_preview_open_detail()"
       :can-delete="previewCanDelete"
       @retry="previewDetailQuery.refetch()"
-      @prev="preview.goPrev()"
-      @next="preview.goNext()"
       @delete="handlePreviewDelete"
     >
       <OrderDetailBody

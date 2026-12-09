@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { watch } from 'vue'
 import { LayoutDashboard } from '@lucide/vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink } from 'vue-router'
+import { tryUseRoute } from '@/router/navigation'
 import { scrollPageTopIfSamePath } from '@/router/scroll'
 import {
   Sidebar,
@@ -26,11 +27,11 @@ const { navGroups, onResetMock = undefined } = defineProps<{
   onResetMock?: () => Promise<void>
 }>()
 
-const route = useRoute()
+const route = tryUseRoute()
 const { isMobile, setOpenMobile } = useSidebar()
 
 watch(
-  () => route.fullPath,
+  () => route?.fullPath,
   () => {
     if (isMobile.value) {
       setOpenMobile(false)
@@ -39,6 +40,7 @@ watch(
 )
 
 function handleBrandClick() {
+  if (!route) return
   scrollPageTopIfSamePath('/', route.fullPath, Boolean(route.hash))
   if (isMobile.value && route.fullPath === '/') {
     setOpenMobile(false)

@@ -9,11 +9,15 @@ const { class: className = undefined } = defineProps<{
 
 <template>
   <div aria-hidden="true" :class="cn('pointer-events-none h-0.5 overflow-hidden bg-primary/15', className)">
-    <div class="h-full w-2/5 animate-[progress-slide_1.1s_ease-in-out_infinite] bg-primary" />
+    <div class="indeterminate-bar-runner h-full w-2/5 bg-primary" />
   </div>
 </template>
 
 <style scoped>
+.indeterminate-bar-runner {
+  animation: progress-slide 1.1s ease-in-out infinite;
+}
+
 @keyframes progress-slide {
   0% {
     transform: translateX(-100%);

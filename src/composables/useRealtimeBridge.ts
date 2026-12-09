@@ -1,7 +1,6 @@
 import { computed, onScopeDispose, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { notify } from '@/components/notification'
-import type { NotificationCategory, NotificationStatus } from '@/components/notification/types'
+import { isNotificationCategory, isNotificationStatus, notify } from '@/components/notification'
 import { createResourceKeys } from '@/lib/query'
 import { useAuthStore } from '@/stores/auth'
 import type {
@@ -10,10 +9,7 @@ import type {
   RealtimeNotificationEvent,
   RealtimeResourceEvent,
 } from '@/types/realtime'
-import { useCentrifuge, useChannelSubscription } from './useCentrifuge'
-
-const VALID_STATUSES = new Set<NotificationStatus>(['info', 'success', 'warning', 'danger'])
-const VALID_CATEGORIES = new Set<NotificationCategory>(['orders', 'inventory', 'bulkTasks', 'system'])
+import { useChannelSubscription, useRealtime } from './useRealtime'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -36,16 +32,6 @@ function resolveRealtimeEvent(raw: unknown): RealtimeDomainEvent | null {
   return null
 }
 
-function resolveNotificationStatus(raw: unknown): NotificationStatus {
-  return typeof raw === 'string' && VALID_STATUSES.has(raw as NotificationStatus) ? (raw as NotificationStatus) : 'info'
-}
-
-function resolveNotificationCategory(raw: unknown): NotificationCategory {
-  return typeof raw === 'string' && VALID_CATEGORIES.has(raw as NotificationCategory)
-    ? (raw as NotificationCategory)
-    : 'system'
-}
-
 /**
  * 根级实时事件桥接：随 Auth 登录态自动连接/断开 Centrifuge，
  * 并把标准化推送路由到 NotificationCenter 与 TanStack Query 缓存失效。
@@ -53,7 +39,7 @@ function resolveNotificationCategory(raw: unknown): NotificationCategory {
 export function useRealtimeBridge() {
   const authStore = useAuthStore()
   const queryClient = useQueryClient()
-  const centrifuge = useCentrifuge()
+  const centrifuge = useRealtime()
 
   watch(
     () => [authStore.isAuthenticated, centrifuge.isConfigured.value, centrifuge.endpoint.value] as const,
@@ -85,8 +71,8 @@ export function useRealtimeBridge() {
         id: typeof event.id === 'string' ? event.id : envelope.id,
         title: event.title,
         body: typeof event.body === 'string' ? event.body : undefined,
-        status: resolveNotificationStatus(event.status),
-        category: resolveNotificationCategory(event.category),
+        status: isNotificationStatus(event.status) ? event.status : 'info',
+        category: isNotificationCategory(event.category) ? event.category : 'system',
         inbox: event.inbox !== false,
       }).send()
       return

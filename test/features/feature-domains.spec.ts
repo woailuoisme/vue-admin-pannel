@@ -22,6 +22,7 @@ import { createEnumSetter } from '@/lib/reactive'
 import { resetMockDatabase } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
+import { wireAuthRuntime } from '@/plugins/auth-runtime'
 import { caslPlugin, resetAbilityRules } from '@/plugins/casl'
 import { useAuthStore } from '@/stores/auth'
 import { m } from '@/paraglide/messages'
@@ -49,6 +50,7 @@ vi.mock('@/components/map', () => ({
 }))
 
 const server = setupServer(...handlers)
+let teardownAuthRuntime: (() => void) | null = null
 
 function createDomainRouter() {
   return createRouter({
@@ -67,12 +69,15 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 
 beforeEach(async () => {
   setActivePinia(createPinia())
+  teardownAuthRuntime = wireAuthRuntime({ authStore: useAuthStore() })
   resetAuthAndIdempotencyState()
   resetAbilityRules()
   await resetMockDatabase()
 })
 
 afterEach(() => {
+  teardownAuthRuntime?.()
+  teardownAuthRuntime = null
   server.resetHandlers()
   resetAbilityRules()
   localStorage.clear()

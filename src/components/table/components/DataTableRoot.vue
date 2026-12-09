@@ -3,9 +3,8 @@ import { computed, readonly, shallowRef, useId, watch } from 'vue'
 import { ActionModalHost, useActionScope } from '@/components/action'
 import type { BulkProgressState } from '../composables/useBulkActions'
 import type { UseResourceTableReturn } from '../composables/useResourceTable'
-import { TooltipProvider } from '@/components/ui/tooltip'
 import { provideDataTableContext } from '../context'
-import { resolveFilters, resolveTabs, TableFilterContainer } from '../filters'
+import { TableFilterContainer } from '../filters'
 import { countFilterActiveItems } from '../filters/filter-state'
 import type { TableExportScope, TableServerExportConfig, TableServerImportConfig } from '../transfer/types'
 import DataTableExportDialog from '../transfer/DataTableExportDialog.vue'
@@ -14,10 +13,10 @@ import type {
   BulkAction,
   FiltersLayout,
   TableEmptyStateConfig,
-  TableFilterInput,
+  TableFilterConfig,
   TableGridConfig,
   TableGroupingOption,
-  TableTabInput,
+  TableTabConfig,
   TableVirtualScrollConfig,
 } from '../types'
 import DataTable from './DataTable.vue'
@@ -53,8 +52,8 @@ const {
 } = defineProps<{
   list: UseResourceTableReturn<TData>
   searchPlaceholder?: string
-  tabs?: readonly TableTabInput[]
-  filters?: readonly TableFilterInput[]
+  tabs?: readonly TableTabConfig[]
+  filters?: readonly TableFilterConfig[]
   filtersLayout?: FiltersLayout
   filtersDefaultOpen?: boolean
   groupingOptions?: readonly TableGroupingOption[]
@@ -75,11 +74,8 @@ const {
   onRowLeave?: () => void
 }>()
 
-const resolvedTabs = computed(() => resolveTabs(tabs ?? []))
-const resolvedFilters = computed(() => resolveFilters(filters ?? []))
-
 const activeFilterCount = computed(() =>
-  resolvedFilters.value.reduce((sum, filter) => sum + countFilterActiveItems(filter, list.filters.value), 0),
+  (filters ?? []).reduce((sum, filter) => sum + countFilterActiveItems(filter, list.filters.value), 0),
 )
 const inlineFilterOpen = shallowRef(filtersDefaultOpen ?? activeFilterCount.value > 0)
 const inlineFilterPanelId = useId()
@@ -115,8 +111,8 @@ function openImportDialog() {
 provideDataTableContext<TData>({
   list,
   searchPlaceholder: () => searchPlaceholder ?? '',
-  tabs: () => resolvedTabs.value,
-  filters: () => resolvedFilters.value,
+  tabs: () => tabs ?? [],
+  filters: () => filters ?? [],
   filtersLayout: () => filtersLayout ?? 'dropdown',
   inlineFilterOpen: readonly(inlineFilterOpen),
   setInlineFilterOpen: (next: boolean) => {
@@ -153,23 +149,21 @@ const { runner: tableActionRunner, ownsHost: ownsActionHost } = useActionScope()
 
 <template>
   <div class="flex min-w-0 flex-col gap-4">
-    <TooltipProvider :delay-duration="200" ignore-non-keyboard-focus>
-      <slot>
-        <template v-if="!embedded">
-          <DataTableTabs />
-          <DataTableToolbar>
-            <template #extra-actions>
-              <slot name="extra-actions" />
-            </template>
-          </DataTableToolbar>
-          <TableFilterContainer placement="above-content" />
-          <DataTableFilterIndicators />
-          <DataTableBulkBar />
-        </template>
-        <DataTableGrid v-if="!embedded && list.viewMode.value === 'grid' && gridConfig" />
-        <DataTable v-else :hide-pagination="embedded" />
-      </slot>
-    </TooltipProvider>
+    <slot>
+      <template v-if="!embedded">
+        <DataTableTabs />
+        <DataTableToolbar>
+          <template #extra-actions>
+            <slot name="extra-actions" />
+          </template>
+        </DataTableToolbar>
+        <TableFilterContainer placement="above-content" />
+        <DataTableFilterIndicators />
+        <DataTableBulkBar />
+      </template>
+      <DataTableGrid v-if="!embedded && list.viewMode.value === 'grid' && gridConfig" />
+      <DataTable v-else :hide-pagination="embedded" />
+    </slot>
 
     <ActionModalHost v-if="ownsActionHost" :runner="tableActionRunner" />
     <DataTableExportDialog v-if="serverExport" v-model:open="exportDialogOpen" :initial-scope="exportInitialScope" />

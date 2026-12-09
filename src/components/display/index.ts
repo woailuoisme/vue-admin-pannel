@@ -2,6 +2,8 @@ export { default as ColorSwatch } from './ColorSwatch.vue'
 export { default as CopyButton } from './CopyButton.vue'
 export { default as ImageGallery } from './ImageGallery.vue'
 export { default as ImageThumb } from './ImageThumb.vue'
+export { RenderVNode } from './render-vnode'
+export { default as SectionCard } from './SectionCard.vue'
 export {
   default as SparklineChart,
   type SparklinePoint,

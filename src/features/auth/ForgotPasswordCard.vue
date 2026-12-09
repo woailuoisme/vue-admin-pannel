@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { ArrowLeft, Check } from '@lucide/vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
+import { navigateSafely, tryUseRoute, tryUseRouter } from '@/router/navigation'
 import { notify } from '@/components/notification'
-import { SchemaForm, useFormSchema } from '@/components/form'
+import { AppForm, FormField, useAppForm } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { isApiError } from '@/lib/api-error'
 import { m } from '@/paraglide/messages'
 import AuthCardShell from './components/AuthCardShell.vue'
@@ -15,11 +17,11 @@ import EmailOtpSendStep from './components/EmailOtpSendStep.vue'
 import EmailOtpVerifyStep from './components/EmailOtpVerifyStep.vue'
 import { resetPasswordWithOtp, verifyEmailOtp } from './api'
 import { buildRedirectQuery, DEMO_ACCOUNTS, readRememberedEmail, resolveQueryEmail, rethrowAuthError } from './helpers'
-import { buildResetPasswordFormSchema, resetPasswordSchema, type ResetPasswordFormValues } from './schemas'
+import { resetPasswordSchema, type ResetPasswordFormValues } from './schemas'
 import { useEmailOtpFlow } from './useEmailOtpFlow'
 
-const router = useRouter()
-const route = useRoute()
+const router = tryUseRouter()
+const route = tryUseRoute()
 
 const initialEmail = resolveQueryEmail(route) ?? readRememberedEmail() ?? ''
 
@@ -35,7 +37,7 @@ const otpFlow = useEmailOtpFlow({
   },
 })
 
-const resetFormContext = useFormSchema<ResetPasswordFormValues>({
+const resetFormContext = useAppForm<ResetPasswordFormValues>({
   defaultValues: {
     newPassword: '',
     confirmPassword: '',
@@ -49,10 +51,18 @@ const resetFormContext = useFormSchema<ResetPasswordFormValues>({
         newPassword: values.newPassword,
       })
       notify.success(m.auth_reset_password_success())
-      await router.replace({
-        path: '/login',
-        query: buildRedirectQuery(route, { email: otpFlow.email.value }),
-      })
+      if (router) {
+        await navigateSafely(
+          router,
+          {
+            path: '/login',
+            query: buildRedirectQuery(route, { email: otpFlow.email.value }),
+          },
+          notify.error,
+          m.auth_reset_password_failed(),
+          { replace: true },
+        )
+      }
     } catch (error) {
       if (isApiError(error) && error.isValidationError && error.errors) {
         const nonFieldMsg = error.errors.resetToken?.[0] ?? error.errors.email?.[0]
@@ -64,8 +74,6 @@ const resetFormContext = useFormSchema<ResetPasswordFormValues>({
     }
   },
 })
-
-const resetSchema = computed(() => buildResetPasswordFormSchema())
 
 const steps = computed(() => [
   { key: 'send' as const, index: 1, label: m.auth_forgot_step_email() },
@@ -151,11 +159,37 @@ function fillDemoEmail(role: 'admin' | 'viewer') {
         @error-change="(err) => (errorSignal = err)"
       />
 
-      <SchemaForm v-else :schema="resetSchema" :context="resetFormContext">
+      <AppForm v-else :context="resetFormContext">
+        <FormField name="newPassword" :label="m.profile_new_password_label()">
+          <template #default="{ ariaBind, value, setValue }">
+            <Input
+              v-bind="ariaBind"
+              type="password"
+              autocomplete="new-password"
+              :placeholder="m.profile_new_password_placeholder()"
+              :model-value="String(value ?? '')"
+              @update:model-value="setValue"
+            />
+          </template>
+        </FormField>
+
+        <FormField name="confirmPassword" :label="m.profile_confirm_password_label()">
+          <template #default="{ ariaBind, value, setValue }">
+            <Input
+              v-bind="ariaBind"
+              type="password"
+              autocomplete="new-password"
+              :placeholder="m.profile_confirm_password_placeholder()"
+              :model-value="String(value ?? '')"
+              @update:model-value="setValue"
+            />
+          </template>
+        </FormField>
+
         <template #footer="{ isSubmitting }">
           <AuthSubmitButton :label="m.auth_reset_password_submit()" :submitting="isSubmitting" />
         </template>
-      </SchemaForm>
+      </AppForm>
     </div>
 
     <template #footer>

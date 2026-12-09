@@ -15,9 +15,16 @@ import { m } from '@/paraglide/messages'
 
 const ctx = useDataTableContext()
 
+const PAGE_SIZE_PRESETS = [10, 20, 50, 100] as const
+
 const total = computed(() => ctx.list.total.value)
 const page = computed(() => ctx.list.page.value)
 const pageSize = computed(() => ctx.list.pageSize.value)
+const pageSizeOptions = computed(() =>
+  PAGE_SIZE_PRESETS.includes(pageSize.value as (typeof PAGE_SIZE_PRESETS)[number])
+    ? [...PAGE_SIZE_PRESETS]
+    : [...PAGE_SIZE_PRESETS, pageSize.value].toSorted((a, b) => a - b),
+)
 
 function handlePageSizeChange(val: unknown) {
   if (val == null) return
@@ -40,10 +47,9 @@ function handlePageSizeChange(val: unknown) {
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="10">10</SelectItem>
-              <SelectItem value="20">20</SelectItem>
-              <SelectItem value="50">50</SelectItem>
-              <SelectItem value="100">100</SelectItem>
+              <SelectItem v-for="size in pageSizeOptions" :key="size" :value="String(size)">
+                {{ size }}
+              </SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>

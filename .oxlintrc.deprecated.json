@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript"],
+  "ignorePatterns": [
+    "dist/**",
+    "coverage/**",
+    "src/components/ui/**",
+    "src/paraglide/**",
+    "src/types/**",
+    ".agents/**"
+  ],
+  "options": {
+    "typeAware": true
+  },
+  "categories": {
+    "correctness": "off",
+    "suspicious": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "restriction": "off",
+    "style": "off",
+    "nursery": "off"
+  },
+  "rules": {
+    "typescript/no-deprecated": [
+      "warn",
+      {
+        "allow": [
+          { "from": "package", "name": "scrollBehavior", "package": "vue-router" }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["test/**/*.spec.ts", "test/**/*.test.ts", "test/setup.ts"],
+      "rules": {
+        "typescript/no-deprecated": [
+          "warn",
+          {
+            "allow": [
+              { "from": "lib", "name": ["addListener", "removeListener"] }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

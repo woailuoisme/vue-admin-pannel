@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { FlexRender } from '@tanstack/vue-table'
-import { RenderVNode } from '@/components/schema'
+import { RenderVNode } from '@/components/display'
 import { ErrorAlert } from '@/components/feedback'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'

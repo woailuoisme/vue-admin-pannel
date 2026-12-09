@@ -1,4 +1,5 @@
 import { isFilterAndGroup, type FilterValue } from '@/lib/api-types'
+import { resolveLabel } from '@/lib/reactive'
 import { m } from '@/paraglide/messages'
 import type {
   QueryBuilderConstraint,
@@ -120,8 +121,33 @@ export function serializeTernaryChoice(choice: TernaryChoice, mode: 'boolean' | 
   return choice === 'true' ? 'true' : 'false'
 }
 
+export function resolveTernaryLabels(filter: {
+  mode?: 'boolean' | 'nullable'
+  trueLabel?: string | (() => string)
+  falseLabel?: string | (() => string)
+}): { trueLabel: string; falseLabel: string } {
+  const mode = filter.mode ?? 'boolean'
+  return {
+    trueLabel:
+      resolveLabel(filter.trueLabel) || (mode === 'nullable' ? m.table_ternary_present() : m.table_ternary_yes()),
+    falseLabel:
+      resolveLabel(filter.falseLabel) || (mode === 'nullable' ? m.table_ternary_blank() : m.table_ternary_no()),
+  }
+}
+
+export function isUnaryQueryOperator(op: string): boolean {
+  return op === 'isNull:true' || op === 'isNull:false'
+}
+
+export function unwrapFilterValues(rawVal: FilterValue): string[] {
+  if (rawVal === undefined || rawVal === null || rawVal === '') return []
+  return (isFilterAndGroup(rawVal) ? rawVal.and : Array.isArray(rawVal) ? rawVal.map(String) : [String(rawVal)]).filter(
+    Boolean,
+  )
+}
+
 export function serializeQueryRule(rule: QueryBuilderRule, type: QueryConstraintType): string | undefined {
-  if (rule.operator === 'isNull:true' || rule.operator === 'isNull:false') {
+  if (isUnaryQueryOperator(rule.operator)) {
     return rule.operator
   }
   const trimmed = rule.value.trim()
@@ -188,10 +214,8 @@ export function extractQueryBuilderRules(
     if (rawVal === undefined || rawVal === null || rawVal === '') {
       continue
     }
-    const items = isFilterAndGroup(rawVal) ? rawVal.and : Array.isArray(rawVal) ? rawVal.map(String) : [String(rawVal)]
-
+    const items = unwrapFilterValues(rawVal)
     for (const item of items) {
-      if (!item) continue
       seq += 1
       rules.push(parseRawConditionToRule(`qb-${seq}`, constraint.field, item, constraint.type))
     }

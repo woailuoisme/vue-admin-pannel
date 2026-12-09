@@ -1,4 +1,4 @@
-import type { UserRole, UserStatus } from '@/lib/api-types'
+import type { UserRole, UserStatus } from '@/types/auth'
 import { defineEnumCatalog } from '@/lib/enum-catalog'
 import { m } from '@/paraglide/messages'
 

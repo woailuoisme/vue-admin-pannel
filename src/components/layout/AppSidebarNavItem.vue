@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { ChevronRight } from '@lucide/vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
+import { tryUseRoute, tryUseRouter } from '@/router/navigation'
 import { scrollPageTopIfSamePath } from '@/router/scroll'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -35,12 +36,12 @@ const { item, nested = false } = defineProps<{
 
 const { isRouteActive, isItemActive, isNodeOpen, setNodeOpen } = useSidebarNav()
 const { state, isMobile, setOpenMobile } = useSidebar()
-const route = useRoute()
-const router = useRouter()
+const route = tryUseRoute()
+const router = tryUseRouter()
 const [DefineLeafLink, ReuseLeafLink] = createReusableTemplate<{ leaf: ResolvedNavItem }>()
 
 function handleLeafClick(to?: string) {
-  if (!to) return
+  if (!to || !router || !route) return
   const resolved = router.resolve(to)
   scrollPageTopIfSamePath(resolved.fullPath, route.fullPath, Boolean(resolved.hash))
   if (isMobile.value && resolved.fullPath === route.fullPath) {

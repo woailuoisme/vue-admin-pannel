@@ -1,4 +1,4 @@
-import type { NotificationCategory, NotificationStatus } from '@/components/notification/types'
+import type { NotificationCategory, NotificationStatus } from '@/components/notification'
 
 export type RealtimeConnectionState = 'idle' | 'disconnected' | 'connecting' | 'connected'
 

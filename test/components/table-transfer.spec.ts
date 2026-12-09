@@ -14,11 +14,13 @@ import { categoriesCollection, productsCollection, resetMockDatabase } from '@/m
 import { buildTabularExportBlob, parseTabularUploadFile } from '@/mocks/excel'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
+import { wireAuthRuntime } from '@/plugins/auth-runtime'
 import { caslPlugin, resetAbilityRules } from '@/plugins/casl'
 import { useAuthStore } from '@/stores/auth'
 import { m } from '@/paraglide/messages'
 
 const server = setupServer(...handlers)
+let teardownAuthRuntime: (() => void) | null = null
 
 function createProductsRouter() {
   return createRouter({
@@ -37,12 +39,15 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 
 beforeEach(async () => {
   setActivePinia(createPinia())
+  teardownAuthRuntime = wireAuthRuntime({ authStore: useAuthStore() })
   resetAuthAndIdempotencyState()
   resetAbilityRules()
   await resetMockDatabase()
 })
 
 afterEach(() => {
+  teardownAuthRuntime?.()
+  teardownAuthRuntime = null
   server.resetHandlers()
   resetAbilityRules()
   localStorage.clear()

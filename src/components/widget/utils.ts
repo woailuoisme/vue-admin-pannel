@@ -1,6 +1,7 @@
 import type { ChartConfig } from '@/components/ui/chart'
-import { CHART_PALETTE, resolveChartConfigColor } from '@/lib/chart'
+import { CHART_PALETTE, resolveChartConfigColor } from './chart-tooltip'
 import { downloadCsvText, escapeCsvCell } from '@/lib/csv'
+import { triggerBlobDownload } from '@/lib/download'
 import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import type {
   ChartCurveMode,
@@ -15,16 +16,16 @@ export { resolveChartConfigColor }
 
 export const TONE_ACCENT_CLASS_MAP: Record<WidgetColorTone, string> = {
   primary: 'text-primary',
-  success: 'text-(--chart-2)',
-  warning: 'text-(--chart-4)',
+  success: 'text-chart-2',
+  warning: 'text-chart-1',
   danger: 'text-destructive',
   neutral: 'text-muted-foreground',
 }
 
 export const TONE_ICON_BG_CLASS_MAP: Record<WidgetColorTone, string> = {
   primary: 'bg-primary/10 text-primary',
-  success: 'bg-(--chart-2)/12 text-(--chart-2)',
-  warning: 'bg-(--chart-4)/15 text-(--chart-4)',
+  success: 'bg-chart-2/12 text-chart-2',
+  warning: 'bg-chart-1/15 text-chart-1',
   danger: 'bg-destructive/10 text-destructive',
   neutral: 'bg-muted text-muted-foreground',
 }
@@ -106,13 +107,6 @@ export function exportChartSvg(filename: string, containerEl: HTMLElement | null
   }
   const xml = new XMLSerializer().serializeToString(clone)
   const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${filename.replace(/\.svg$/i, '')}.svg`
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+  triggerBlobDownload(blob, `${filename.replace(/\.svg$/i, '')}.svg`)
   return true
 }

@@ -1,6 +1,10 @@
 import { computed, useId } from 'vue'
 import { ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
-import { createChartTooltipTemplate, hashTooltipParts, resolveChartConfigColor } from '@/lib/chart'
+import {
+  createChartTooltipTemplate,
+  hashTooltipParts,
+  resolveChartConfigColor,
+} from '@/components/widget/chart-tooltip'
 import { formatNumber } from '@/lib/format'
 import { currentLocale } from '@/locales'
 import type { RelationGraphData, RelationNode } from './types'

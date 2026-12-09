@@ -30,8 +30,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { createEnumSetter } from '@/lib/reactive'
-import { fetchShowcaseMap } from '../api'
-import { showcaseKeys } from '../keys'
+import { showcaseQueries } from '../api'
 
 type MapTabKey = 'inspector' | 'routes' | 'picker'
 
@@ -52,15 +51,7 @@ const routeCanvasRef = useTemplateRef<MapCanvasExpose>('routeCanvasRef')
 const draggableCoord = shallowRef<LngLatTuple>([121.4737, 31.2304])
 const pickedLocation = shallowRef<MapPickedLocation | null>({ ...DEFAULT_PICKED_LOCATION })
 
-const {
-  data: bundle,
-  isPending,
-  error,
-  refetch,
-} = useQuery({
-  queryKey: showcaseKeys.map(),
-  queryFn: ({ signal }) => fetchShowcaseMap(signal),
-})
+const { data: bundle, isPending, error, refetch } = useQuery(showcaseQueries.map())
 
 const hubs = computed(() => bundle.value?.hubs ?? [])
 const heatmapGeoJson = computed(() => pointsToGeoJson(hubs.value))

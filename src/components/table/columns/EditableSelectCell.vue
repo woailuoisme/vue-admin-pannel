@@ -52,7 +52,7 @@ const resolvedOptions = computed(() =>
   })),
 )
 
-const currentLabel = computed(() => resolvedOptions.value.find((opt) => opt.value === value)?.label ?? value)
+const currentLabel = computed(() => resolvedOptions.value.find((opt) => opt.value === value)?.label ?? (value || '—'))
 
 function startEditing() {
   if (disabled || pending.value) return

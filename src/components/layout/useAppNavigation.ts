@@ -1,9 +1,9 @@
 import { computed, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
-import { useRoute } from 'vue-router'
+import { tryUseRoute } from '@/router/navigation'
+import { usePermissions } from '@/composables/usePermissions'
 import type { ResourceMetaEntry } from '@/lib/resource-meta'
 import { appNavigation } from '@/navigation'
-import { checkAbilityCan, useCurrentAbility } from '@/plugins/casl'
 import { appResources } from '@/resources'
 import type { PermissionSubjectName, ResourceAction } from '@/types/permission'
 import {
@@ -35,16 +35,18 @@ export interface UseAppNavigationOptions {
  * 提供树形折叠态持久化、路由激活自动展开、完整层级面包屑与命令面板直达条目。
  */
 export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNavigationOptions = appNavigation) {
-  const route = useRoute()
+  const route = tryUseRoute()
 
   const opts: UseAppNavigationOptions = 'groups' in schemaOrOptions ? { schema: schemaOrOptions } : schemaOrOptions
   const schema = opts.schema ?? appNavigation
   const resources = opts.resources ?? appResources
 
-  const ability = useCurrentAbility()
   const can: NavPermissionChecker =
     opts.can ??
-    ((resource: string, action: ResourceAction) => checkAbilityCan(ability, action, resource as PermissionSubjectName))
+    (() => {
+      const { can: checkCan } = usePermissions()
+      return (resource: string, action: ResourceAction) => checkCan(action, resource as PermissionSubjectName)
+    })()
 
   const resolved = computed(() => resolveNavigationTree(schema, resources, can))
   const navGroups = computed<readonly ResolvedNavGroup[]>(() => resolved.value.groups)
@@ -53,6 +55,7 @@ export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNa
   const allNavItems = computed<NavFlatLeafItem[]>(() => flattenNavLeafItems(navGroups.value, extraRoutes.value))
 
   const detailTitle = computed<string | undefined>(() => {
+    if (!route) return undefined
     const rawId = (route.params as Record<string, unknown>).id
     if (typeof rawId === 'string' && rawId.trim()) return rawId.trim()
     const isDetailRoute = route.matched?.some((record) => /\/:id(?:[/?*+]|$)/.test(record.path)) ?? false
@@ -60,7 +63,7 @@ export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNa
   })
 
   const breadcrumbs = computed<NavBreadcrumbItem[]>(() =>
-    findNavBreadcrumbTrail(navGroups.value, extraRoutes.value, route.path, detailTitle.value),
+    findNavBreadcrumbTrail(navGroups.value, extraRoutes.value, route?.path ?? '/', detailTitle.value),
   )
 
   const activeSectionTitle = computed<string>(() => breadcrumbs.value.at(-1)?.title ?? m.nav_overview())
@@ -85,7 +88,7 @@ export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNa
   }
 
   watch(
-    () => [route.path, navGroups.value] as const,
+    () => [route?.path ?? '/', navGroups.value] as const,
     ([path]) => {
       ensureActiveAncestorsExpanded(path)
     },
@@ -93,11 +96,11 @@ export function useAppNavigation(schemaOrOptions: AppNavigationSchema | UseAppNa
   )
 
   function isRouteActive(targetTo?: string, matchPaths?: readonly string[]): boolean {
-    return isNavRouteActive(route.path, targetTo, matchPaths)
+    return isNavRouteActive(route?.path ?? '/', targetTo, matchPaths)
   }
 
   function isItemActive(item: ResolvedNavItem): boolean {
-    return hasActiveNavDescendant(item, route.path)
+    return hasActiveNavDescendant(item, route?.path ?? '/')
   }
 
   function isNodeOpen(item: ResolvedNavItem): boolean {

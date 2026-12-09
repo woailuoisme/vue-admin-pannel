@@ -1,15 +1,18 @@
 <script setup lang="ts" generic="TContext = void">
 import { computed, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
+import { Badge } from '@/components/ui/badge'
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
-import type { Action } from './builders'
+import type { ActionDef } from './types'
 
 export interface ResolvedDropdownActionItem<T> {
-  action: Action<T>
+  action: ActionDef<T>
   key: string
   label: string
   icon?: Component
+  badge?: string
   to?: string
+  requiresConfirmation?: boolean
   disabled: boolean
 }
 
@@ -19,7 +22,7 @@ const { regularItems, destructiveItems } = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  trigger: [action: Action<TContext>]
+  trigger: [action: ActionDef<TContext>]
 }>()
 
 const groups = computed(() =>
@@ -37,10 +40,15 @@ const groups = computed(() =>
     <DropdownMenuSeparator v-if="index > 0" />
     <DropdownMenuGroup>
       <template v-for="item in group.items" :key="item.key">
-        <DropdownMenuItem v-if="item.to && !item.disabled" as-child :variant="group.variant">
+        <DropdownMenuItem
+          v-if="item.to && !item.disabled && !item.requiresConfirmation"
+          as-child
+          :variant="group.variant"
+        >
           <RouterLink :to="item.to" class="flex w-full items-center">
             <component :is="item.icon" v-if="item.icon" />
             <span>{{ item.label }}</span>
+            <Badge v-if="item.badge" variant="secondary" class="ml-auto">{{ item.badge }}</Badge>
           </RouterLink>
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -51,6 +59,7 @@ const groups = computed(() =>
         >
           <component :is="item.icon" v-if="item.icon" />
           <span>{{ item.label }}</span>
+          <Badge v-if="item.badge" variant="secondary" class="ml-auto">{{ item.badge }}</Badge>
         </DropdownMenuItem>
       </template>
     </DropdownMenuGroup>

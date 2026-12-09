@@ -1,6 +1,13 @@
+import { computed, shallowRef } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AdaptiveOverlay, RecordPreviewSheet, resolveOverlayOptions, type OverlayOptions } from '@/components/overlay'
+import {
+  AdaptiveOverlay,
+  RecordPreviewSheet,
+  resolveOverlayOptions,
+  useRecordPreview,
+  type OverlayOptions,
+} from '@/components/overlay'
 import { setAppLocale } from '@/locales'
 
 const originalMatchMedia = window.matchMedia
@@ -234,13 +241,17 @@ describe('AdaptiveOverlay & resolveOverlayOptions', () => {
 
   it('omits RecordPreviewSheet position indicator when no valid record index exists', async () => {
     mockMatchMedia(false)
+    const emptyPreview = {
+      ...useRecordPreview(),
+      open: shallowRef(true),
+      canNavigate: computed(() => true),
+      currentIndex: computed(() => -1),
+      totalCount: computed(() => 0),
+    }
     const wrapper = mount(RecordPreviewSheet, {
       props: {
-        open: true,
+        preview: emptyPreview,
         title: '空列表预览',
-        canNavigate: true,
-        currentIndex: -1,
-        totalCount: 0,
       },
       attachTo: document.body,
       global: { plugins: [] },

@@ -1,31 +1,72 @@
-import { shallowRef, toRaw } from 'vue'
+import { shallowRef, toRaw, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { moveArrayItem, reorderArrayItem } from '../sortable/sortable-utils'
 
-export interface UseKeyedCollapsibleItemsOptions {
-  keyPrefix: string
+export interface UseKeyedCollapsibleItemsOptions<T extends object = object> {
+  keyPrefix: MaybeRefOrGetter<string>
+  items?: MaybeRefOrGetter<readonly T[]>
   isCollapsible: () => boolean
   defaultCollapsed: () => boolean
 }
 
 /**
- * 为可重复/可排序的对象数组提供基于 WeakMap 的稳定渲染键与折叠态跟踪。
+ * 为可重复/可排序的对象数组提供稳定渲染键（支持不可变表单更新）与折叠态跟踪。
  */
-export function useKeyedCollapsibleItems<T extends object>(options: UseKeyedCollapsibleItemsOptions) {
+export function useKeyedCollapsibleItems<T extends object>(options: UseKeyedCollapsibleItemsOptions<T>) {
   const keys = new WeakMap<T, string>()
+  const slotKeys: Array<string | undefined> = []
   const toggledSet = shallowRef<Set<string>>(new Set())
   let nextSeq = 0
 
-  function getKey(item: T): string {
+  if (options.items) {
+    watch(
+      () => toValue(options.items!).length,
+      (len) => {
+        if (slotKeys.length > len) {
+          slotKeys.length = len
+        }
+      },
+    )
+  }
+
+  function getKey(item: T, index?: number): string {
     const raw = toRaw(item)
     const existing = keys.get(raw)
-    if (existing) return existing
-    const generated = `${options.keyPrefix}-${++nextSeq}`
+    if (existing) {
+      if (index !== undefined) slotKeys[index] = existing
+      return existing
+    }
+    if (index !== undefined && slotKeys[index]) {
+      const slotKey = slotKeys[index]!
+      keys.set(raw, slotKey)
+      return slotKey
+    }
+    const generated = `${toValue(options.keyPrefix)}-${++nextSeq}`
     keys.set(raw, generated)
+    if (index !== undefined) slotKeys[index] = generated
     return generated
   }
 
-  function bindReplacementKey(prev: T, next: T): T {
-    keys.set(toRaw(next), getKey(prev))
-    return next
+  function insertKey(index: number) {
+    slotKeys.splice(index, 0, undefined)
+  }
+
+  function removeKey(index: number) {
+    const [removed] = slotKeys.splice(index, 1)
+    if (removed && toggledSet.value.has(removed)) {
+      const next = new Set(toggledSet.value)
+      next.delete(removed)
+      toggledSet.value = next
+    }
+  }
+
+  function moveKey(index: number, delta: -1 | 1) {
+    const moved = moveArrayItem(slotKeys, index, delta)
+    if (moved) slotKeys.splice(0, slotKeys.length, ...moved)
+  }
+
+  function reorderKeys(from: number, to: number) {
+    const reordered = reorderArrayItem(slotKeys, from, to)
+    if (reordered) slotKeys.splice(0, slotKeys.length, ...reordered)
   }
 
   function clearCollapseState(item: T | undefined) {
@@ -57,7 +98,10 @@ export function useKeyedCollapsibleItems<T extends object>(options: UseKeyedColl
 
   return {
     getKey,
-    bindReplacementKey,
+    insertKey,
+    removeKey,
+    moveKey,
+    reorderKeys,
     clearCollapseState,
     toggleCollapse,
     isCollapsed,

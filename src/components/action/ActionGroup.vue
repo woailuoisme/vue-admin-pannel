@@ -3,12 +3,12 @@ import { computed } from 'vue'
 import { MoreHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { resolveActionValue, type Action } from './builders'
+import { resolveActionValue } from './factories'
 import ActionButton from './ActionButton.vue'
 import ActionDropdownItems, { type ResolvedDropdownActionItem } from './ActionDropdownItems.vue'
 import ActionModalHost from './ActionModalHost.vue'
 import { useScopedActionRunner } from './context'
-import type { ActionConfig } from './types'
+import type { ActionDef } from './types'
 import type { ActionRunner } from './useActionRunner'
 import { m } from '@/paraglide/messages'
 
@@ -18,7 +18,7 @@ const {
   runner = undefined,
   dropdownLabel = undefined,
 } = defineProps<{
-  actions: readonly Action<TContext>[]
+  actions: readonly ActionDef<TContext>[]
   context?: TContext
   runner?: ActionRunner<TContext>
   dropdownLabel?: string
@@ -26,45 +26,45 @@ const {
 
 const { runner: activeRunner, ownsHost } = useScopedActionRunner<TContext>(runner)
 
-const visibleEntries = computed(() => {
+const visibleActions = computed(() => {
   const ctx = context as TContext
-  return actions
-    .map((action) => ({ action, cfg: action.toConfig() }))
-    .filter(({ cfg }) => resolveActionValue(cfg.visible, ctx) ?? true)
+  return actions.filter((action) => resolveActionValue(action.visible, ctx) ?? true)
 })
 
-const inlineEntries = computed(() => visibleEntries.value.filter(({ cfg }) => !cfg.grouped))
+const inlineActions = computed(() => visibleActions.value.filter((action) => !action.grouped))
 
-function toDropdownItem(action: Action<TContext>, cfg: ActionConfig<TContext>): ResolvedDropdownActionItem<TContext> {
+function toDropdownItem(action: ActionDef<TContext>): ResolvedDropdownActionItem<TContext> {
   const ctx = context as TContext
   return {
     action,
-    key: cfg.key,
-    label: resolveActionValue(cfg.label, ctx) ?? '',
-    icon: resolveActionValue(cfg.resolveIcon, ctx) ?? cfg.icon,
-    to: resolveActionValue(cfg.to, ctx),
-    disabled: Boolean(resolveActionValue(cfg.disabled, ctx)) || activeRunner.pendingKey.value === cfg.key,
+    key: action.key,
+    label: resolveActionValue(action.label, ctx) ?? '',
+    icon: resolveActionValue(action.resolveIcon, ctx) ?? action.icon,
+    badge: resolveActionValue(action.badge, ctx),
+    to: resolveActionValue(action.to, ctx),
+    requiresConfirmation: Boolean(resolveActionValue(action.requiresConfirmation, ctx)),
+    disabled: Boolean(resolveActionValue(action.disabled, ctx)) || activeRunner.pendingKey.value === action.key,
   }
 }
 
 const groupedRegular = computed(() =>
-  visibleEntries.value
-    .filter(({ cfg }) => Boolean(cfg.grouped) && cfg.variant !== 'destructive')
-    .map(({ action, cfg }) => toDropdownItem(action, cfg)),
+  visibleActions.value
+    .filter((action) => Boolean(action.grouped) && action.variant !== 'destructive')
+    .map(toDropdownItem),
 )
 const groupedDestructive = computed(() =>
-  visibleEntries.value
-    .filter(({ cfg }) => Boolean(cfg.grouped) && cfg.variant === 'destructive')
-    .map(({ action, cfg }) => toDropdownItem(action, cfg)),
+  visibleActions.value
+    .filter((action) => Boolean(action.grouped) && action.variant === 'destructive')
+    .map(toDropdownItem),
 )
 const hasDropdown = computed(() => groupedRegular.value.length > 0 || groupedDestructive.value.length > 0)
 </script>
 
 <template>
-  <div v-if="visibleEntries.length > 0" class="flex flex-wrap items-center gap-2">
+  <div v-if="visibleActions.length > 0" class="flex flex-wrap items-center gap-2">
     <ActionButton
-      v-for="{ action, cfg } in inlineEntries"
-      :key="cfg.key"
+      v-for="action in inlineActions"
+      :key="action.key"
       :action="action"
       :context="context"
       :runner="activeRunner"

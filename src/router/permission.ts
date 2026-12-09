@@ -1,6 +1,6 @@
 import type { NavigationGuardWithThis, RouteLocationNormalized, Router } from 'vue-router'
 import { notify } from '@/components/notification'
-import { compactUrlString } from '@/lib/url'
+import { resolveSafeRedirect } from '@/lib/url'
 import { appAbility, checkPermissionMeta } from '@/plugins/casl'
 import { useAuthStore } from '@/stores/auth'
 import type { AppAbility } from '@/types/permission'
@@ -28,17 +28,6 @@ export function evaluateRouteAccess(
 }
 
 const GUEST_ONLY_PATHS = new Set(['/login', '/otp-login'])
-const AUTH_REDIRECT_LOOP_RE = /^\/(?:login|otp-login|forgot-password)(?:\/|[?#]|$)/
-
-/** 校验并归一化站内重定向路径，防御协议相对地址、反斜杠与认证页自循环 */
-export function resolveSafeRedirect(raw: unknown, fallback = '/'): string {
-  if (typeof raw !== 'string') return fallback
-  const normalized = compactUrlString(raw.trim())
-  if (!normalized.startsWith('/') || normalized.startsWith('//') || normalized.startsWith('/\\')) {
-    return fallback
-  }
-  return AUTH_REDIRECT_LOOP_RE.test(normalized) ? fallback : normalized
-}
 
 /** 创建统一的认证与 CASL RBAC 路由前置守卫 */
 export function createPermissionGuard(ability: AppAbility = appAbility): NavigationGuardWithThis<undefined> {

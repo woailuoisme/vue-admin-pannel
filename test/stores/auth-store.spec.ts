@@ -1,20 +1,28 @@
 import { setupServer } from 'msw/node'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { resetPasswordWithOtp, sendEmailOtp, verifyEmailOtp } from '@/features/auth/api'
 import { isApiError } from '@/lib/api-error'
 import { http as httpClient } from '@/lib/http'
 import { resetMockDatabase, usersCollection } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
+import { wireAuthRuntime } from '@/plugins/auth-runtime'
 import { useAuthStore } from '@/stores/auth'
 
 const server = setupServer(...handlers)
+let teardownAuthRuntime: (() => void) | null = null
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  teardownAuthRuntime?.()
+  teardownAuthRuntime = null
+  server.resetHandlers()
+})
 beforeEach(async () => {
   setActivePinia(createPinia())
+  teardownAuthRuntime = wireAuthRuntime({ authStore: useAuthStore() })
   resetAuthAndIdempotencyState()
   await resetMockDatabase()
 })
@@ -55,6 +63,8 @@ describe('useAuthStore', () => {
     // Simulate a fresh app mount (new Pinia store) while refresh session persists
     setActivePinia(createPinia())
     const freshStore = useAuthStore()
+    teardownAuthRuntime?.()
+    teardownAuthRuntime = wireAuthRuntime({ authStore: freshStore })
     const postSpy = vi.spyOn(httpClient, 'post')
 
     await Promise.all([freshStore.bootstrapSession(), freshStore.bootstrapSession()])
@@ -232,5 +242,45 @@ describe('useAuthStore', () => {
     expect(otpUser.role).toBe('admin')
     expect(store.isAuthenticated).toBe(true)
     expect(localStorage.getItem('vue-admin:mock-refresh-user')).toBeTruthy()
+  })
+
+  it('wires auth failure redirect via wireAuthRuntime and tears down cleanly', async () => {
+    const store = useAuthStore()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/products', component: { template: '<div />' } },
+        { path: '/login', component: { template: '<div />' }, meta: { public: true } },
+      ],
+    })
+    await router.push('/products?page=2')
+    await router.isReady()
+
+    await store.signIn({ email: 'admin@example.com', password: 'Admin123!' })
+    expect(store.isAuthenticated).toBe(true)
+
+    teardownAuthRuntime?.()
+    teardownAuthRuntime = wireAuthRuntime({ authStore: store, router })
+
+    // Force both access request and refresh to return 401 so onAuthFailure fires
+    const { http: mswHttp, HttpResponse } = await import('msw')
+    server.use(
+      mswHttp.get('/v1/categories', () =>
+        HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Expired' }, { status: 401 }),
+      ),
+      mswHttp.post('/v1/auth/refresh', () =>
+        HttpResponse.json({ code: 'UNAUTHORIZED', message: 'Expired' }, { status: 401 }),
+      ),
+    )
+
+    await expect(httpClient.get('/categories')).rejects.toThrow('Expired')
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/login')
+    })
+    expect(router.currentRoute.value.query.redirect).toBe('/products?page=2')
+    expect(store.isAuthenticated).toBe(false)
+
+    teardownAuthRuntime?.()
+    teardownAuthRuntime = null
   })
 })

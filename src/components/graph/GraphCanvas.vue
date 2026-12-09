@@ -41,12 +41,10 @@ const { chartData, nodeIndex, labelOf, nodeColor, createTooltip } = useRelationG
   getNodeValueKey: () => nodeValueKey,
 })
 
-const events = computed(() =>
-  createNodeClickEvents(
-    Graph.selectors.node,
-    () => nodeIndex.value,
-    (node) => emit('nodeClick', node),
-  ),
+const events = createNodeClickEvents(
+  Graph.selectors.node,
+  () => nodeIndex.value,
+  (node) => emit('nodeClick', node),
 )
 
 const tooltipTriggers = createTooltip(Graph.selectors.node)

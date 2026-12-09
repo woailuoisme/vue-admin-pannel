@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, useId, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { Mail } from '@lucide/vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
+import { navigateSafely, tryUseRoute, tryUseRouter } from '@/router/navigation'
 import { notify } from '@/components/notification'
-import { SchemaForm, useFormSchema } from '@/components/form'
+import { AppForm, FormField, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { resolveSafeRedirect } from '@/lib/url'
 import { m } from '@/paraglide/messages'
-import { resolveSafeRedirect } from '@/router/permission'
 import { useAuthStore } from '@/stores/auth'
 import AuthCardShell from './components/AuthCardShell.vue'
 import AuthSubmitButton from './components/AuthSubmitButton.vue'
@@ -23,16 +25,15 @@ import {
   rethrowAuthError,
   saveRememberedEmail,
 } from './helpers'
-import { buildLoginFormSchema, loginSchema, type LoginFormValues } from './schemas'
+import { loginSchema, type LoginFormValues } from './schemas'
 
 const authStore = useAuthStore()
-const router = useRouter()
-const route = useRoute()
-const rememberMeId = useId()
+const router = tryUseRouter()
+const route = tryUseRoute()
 
 const rememberedEmail = readRememberedEmail()
 
-const formContext = useFormSchema<LoginFormValues>({
+const formContext = useAppForm<LoginFormValues>({
   defaultValues: {
     email: resolveQueryEmail(route) ?? rememberedEmail ?? '',
     password: '',
@@ -48,8 +49,10 @@ const formContext = useFormSchema<LoginFormValues>({
         clearRememberedEmail()
       }
       notify.success(m.auth_welcome_back({ name: user.name }))
-      const redirect = resolveSafeRedirect(route.query.redirect, '/')
-      await router.replace(redirect)
+      const redirect = resolveSafeRedirect(route?.query.redirect, '/')
+      if (router) {
+        await navigateSafely(router, redirect, notify.error, m.auth_login_failed(), { replace: true })
+      }
     } catch (error) {
       rethrowAuthError(error, m.auth_login_failed())
     }
@@ -64,8 +67,6 @@ watch(
     }
   },
 )
-
-const schema = computed(() => buildLoginFormSchema())
 
 const forgotPasswordTo = computed(() => ({
   path: '/forgot-password',
@@ -98,20 +99,50 @@ function fillDemo(role: 'admin' | 'viewer') {
     :error-signal="formContext.submitError.value"
   >
     <div class="flex flex-col gap-4">
-      <SchemaForm :schema="schema" :context="formContext">
+      <AppForm :context="formContext">
+        <FormField name="email" :label="m.auth_email()">
+          <template #default="{ ariaBind, value, setValue }">
+            <Input
+              v-bind="ariaBind"
+              type="email"
+              autocomplete="email"
+              :placeholder="m.auth_email_placeholder()"
+              :model-value="String(value ?? '')"
+              @update:model-value="setValue"
+            />
+          </template>
+        </FormField>
+
+        <FormField name="password" :label="m.auth_password()">
+          <template #default="{ ariaBind, value, setValue }">
+            <Input
+              v-bind="ariaBind"
+              type="password"
+              autocomplete="current-password"
+              placeholder="••••••"
+              :model-value="String(value ?? '')"
+              @update:model-value="setValue"
+            />
+          </template>
+        </FormField>
+
         <template #footer="{ isSubmitting }">
           <div class="flex flex-col gap-4">
             <div class="flex items-center justify-between gap-2">
-              <Field orientation="horizontal" class="w-auto">
-                <Checkbox
-                  :id="rememberMeId"
-                  :model-value="formContext.values.value.rememberMe"
-                  @update:model-value="(next) => formContext.setFieldValue('rememberMe', Boolean(next))"
-                />
-                <FieldLabel :for="rememberMeId" class="font-normal">
-                  {{ m.auth_remember_me() }}
-                </FieldLabel>
-              </Field>
+              <FormField name="rememberMe" class="w-auto">
+                <template #default="{ id, ariaBind, value, setValue }">
+                  <div class="flex items-center gap-2">
+                    <Checkbox
+                      v-bind="ariaBind"
+                      :model-value="Boolean(value)"
+                      @update:model-value="(next) => setValue(Boolean(next))"
+                    />
+                    <FieldLabel :for="id" class="font-normal">
+                      {{ m.auth_remember_me() }}
+                    </FieldLabel>
+                  </div>
+                </template>
+              </FormField>
 
               <Button as-child variant="link" size="sm">
                 <RouterLink :to="forgotPasswordTo">
@@ -123,7 +154,7 @@ function fillDemo(role: 'admin' | 'viewer') {
             <AuthSubmitButton :label="m.auth_submit()" :submitting="isSubmitting" />
           </div>
         </template>
-      </SchemaForm>
+      </AppForm>
 
       <div class="flex items-center gap-3">
         <Separator class="flex-1" />

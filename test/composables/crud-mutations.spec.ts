@@ -253,11 +253,10 @@ describe('useCrudMutations & createDeleteAction', () => {
     })
 
     const row: TestRecord = { id: 'd1', name: 'Item A', status: 'active' }
-    const config = action.toConfig()
-    expect(resolveActionValue(config.requiresConfirmation, row)).toBe(true)
-    expect(resolveActionValue(config.confirmTitle, row)).toBe('Confirm delete')
-    expect(resolveActionValue(config.confirmDescription, row)).toBe('Delete Item A?')
-    await config.handler?.(row)
+    expect(resolveActionValue(action.requiresConfirmation, row)).toBe(true)
+    expect(resolveActionValue(action.confirmTitle, row)).toBe('Confirm delete')
+    expect(resolveActionValue(action.confirmDescription, row)).toBe('Delete Item A?')
+    await action.handler?.(row)
     expect(onDelete).toHaveBeenCalledWith(row)
   })
 

@@ -14,7 +14,7 @@ const {
   delayDuration?: number
 }>()
 
-// 应用根部（App.vue / DataTableRoot）已有 TooltipProvider 时直接复用，
+// 应用根部（App.vue）已有 TooltipProvider 时直接复用，
 // 仅在单元测试或脱离根容器独立挂载时按需补齐外层 Provider，避免重复实例化且防止运行时报错。
 const canRenderTooltip = typeof ResizeObserver !== 'undefined'
 const parentProvider = injectTooltipProviderContext(null)
