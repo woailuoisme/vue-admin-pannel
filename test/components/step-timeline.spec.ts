@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { StepTimeline, type StepTimelineItem } from '@/components/stepper'
+import { StepTimeline, type StepTimelineItem } from '@/components/feedback'
 
 describe('StepTimeline', () => {
   it('renders grounded circles, continuous connectors, states (completed/active/loading/error/pending), and descriptions', () => {
