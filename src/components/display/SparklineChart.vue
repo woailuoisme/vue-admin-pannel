@@ -164,7 +164,7 @@ function onPointerLeave() {
   <span v-else class="relative inline-flex items-center gap-2">
     <span
       v-if="activePoint"
-      class="pointer-events-none absolute -top-6 right-0 z-10 rounded-md bg-popover px-1.5 py-0.5 text-xs font-medium text-popover-foreground shadow-sm ring-1 ring-border tabular-nums"
+      class="pointer-events-none absolute -top-6 right-0 z-10 rounded-md bg-popover px-1.5 py-0.5 text-xs font-medium text-popover-foreground tabular-nums shadow-sm ring-1 ring-border"
     >
       {{ activePoint.label ? `${activePoint.label}: ${activePoint.value}` : activePoint.value }}
     </span>

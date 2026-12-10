@@ -121,7 +121,7 @@ export function buildDialogContentClass(options: ResolvedOverlayOptions, isFulls
     isPageScroll ? 'my-6' : 'overflow-hidden',
     !isFullscreen && options.scrollMode === 'body' && 'max-h-[90dvh]',
     isFullscreen
-      ? 'fixed inset-0 top-0 left-0 h-dvh max-h-dvh w-screen max-w-none sm:max-w-none translate-x-0 translate-y-0 rounded-none border-0 my-0'
+      ? 'fixed inset-0 top-0 left-0 my-0 h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0 sm:max-w-none'
       : DIALOG_SIZE_CLASSES[options.size],
     options.contentClass,
   )
@@ -131,9 +131,9 @@ export function buildSheetContentClass(options: ResolvedOverlayOptions, isFullsc
   const isHorizontal = options.side === 'left' || options.side === 'right'
 
   return cn(
-    'flex flex-col gap-0 p-0 overflow-hidden',
+    'flex flex-col gap-0 overflow-hidden p-0',
     isFullscreen
-      ? 'inset-0 h-dvh max-h-dvh w-screen max-w-none border-0 data-[side=left]:w-screen data-[side=right]:w-screen data-[side=left]:max-w-none data-[side=right]:max-w-none data-[side=left]:sm:max-w-none data-[side=right]:sm:max-w-none'
+      ? 'inset-0 h-dvh max-h-dvh w-screen max-w-none border-0 data-[side=left]:w-screen data-[side=left]:max-w-none data-[side=right]:w-screen data-[side=right]:max-w-none data-[side=left]:sm:max-w-none data-[side=right]:sm:max-w-none'
       : isHorizontal
         ? SHEET_HORIZONTAL_SIZE_CLASSES[options.size]
         : SHEET_VERTICAL_HEIGHT_CLASSES[options.size],

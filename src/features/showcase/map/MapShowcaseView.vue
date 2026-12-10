@@ -134,7 +134,7 @@ function handleDragMarker(coords: LngLatTuple) {
               <CardDescription>左侧网点列表检索联动飞跃，右上角实时切换底图风格与测距工具</CardDescription>
             </div>
             <Field orientation="horizontal" class="w-auto gap-2">
-              <Flame class="text-muted-foreground size-4" />
+              <Flame class="size-4 text-muted-foreground" />
               <Switch
                 id="showcase-map-heat"
                 :model-value="useHeatmapMode"
@@ -287,7 +287,7 @@ function handleDragMarker(coords: LngLatTuple) {
                 <CardTitle class="text-sm">实时状态快照</CardTitle>
               </CardHeader>
               <CardContent>
-                <pre class="bg-muted/60 overflow-auto rounded-md border p-3 font-mono text-xs">{{
+                <pre class="overflow-auto rounded-md border bg-muted/60 p-3 font-mono text-xs">{{
                   JSON.stringify(pickedLocation, null, 2)
                 }}</pre>
               </CardContent>

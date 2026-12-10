@@ -174,7 +174,7 @@ const headerAlignClass = computed(() => {
     :aria-label="m.table_header_menu_resize_hint()"
     :class="
       cn(
-        'absolute top-0 right-0 h-full w-1.5 cursor-col-resize select-none touch-none opacity-0 transition-opacity hover:bg-primary/60 hover:opacity-100 group-hover/head:opacity-60',
+        'absolute top-0 right-0 h-full w-1.5 cursor-col-resize touch-none opacity-0 transition-opacity select-none group-hover/head:opacity-60 hover:bg-primary/60 hover:opacity-100',
         column.getIsResizing() && 'bg-primary opacity-100',
       )
     "

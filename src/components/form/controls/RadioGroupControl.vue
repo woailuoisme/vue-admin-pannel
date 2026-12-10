@@ -101,7 +101,7 @@ function onUpdate(val: unknown) {
     >
       <RadioGroupItem :value="opt.value" :disabled="disabled || opt.disabled" class="mt-0.5" />
       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span class="flex items-center gap-1.5 text-sm font-medium leading-none">
+        <span class="flex items-center gap-1.5 text-sm leading-none font-medium">
           <component :is="opt.icon" v-if="opt.icon" class="size-4 text-muted-foreground" />
           {{ opt.label }}
         </span>

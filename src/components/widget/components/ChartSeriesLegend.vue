@@ -36,7 +36,7 @@ const emit = defineEmits<{
       :class="
         cn(
           'gap-1.5 transition-opacity',
-          hiddenKeys.has(item.key) ? 'border-dashed opacity-45 line-through' : 'hover:bg-muted/60',
+          hiddenKeys.has(item.key) ? 'border-dashed line-through opacity-45' : 'hover:bg-muted/60',
           hoveredKey && hoveredKey !== item.key && !hiddenKeys.has(item.key) && 'opacity-55',
         )
       "

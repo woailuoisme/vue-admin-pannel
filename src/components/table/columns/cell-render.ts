@@ -228,7 +228,7 @@ export function renderCellShell<TData extends object, TValue = unknown>(
       class: cn(
         'group/cell inline-flex max-w-full items-center gap-1.5',
         alignClass,
-        options.wrap ? 'whitespace-normal break-words' : 'min-w-0',
+        options.wrap ? 'break-words whitespace-normal' : 'min-w-0',
         options.truncate && 'truncate',
       ),
     },

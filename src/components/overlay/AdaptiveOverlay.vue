@@ -276,7 +276,7 @@ defineExpose({
     <DrawerContent
       :class="
         cn(
-          'max-h-[92dvh] gap-0 p-0 overflow-hidden',
+          'max-h-[92dvh] gap-0 overflow-hidden p-0',
           isFullscreen && 'h-dvh max-h-dvh rounded-none border-0',
           resolved.contentClass,
         )

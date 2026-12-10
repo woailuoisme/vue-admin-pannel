@@ -218,7 +218,7 @@ const countBadgeClass = computed(() =>
     </div>
 
     <Dialog v-if="previewEnabled" v-model:open="lightboxOpen">
-      <DialogContent class="sm:max-w-3xl gap-3 p-4 sm:p-5" @click.stop @keydown="handleLightboxKeydown">
+      <DialogContent class="gap-3 p-4 sm:max-w-3xl sm:p-5" @click.stop @keydown="handleLightboxKeydown">
         <DialogHeader class="flex-row items-center justify-between gap-3 pr-6 text-left">
           <div class="flex min-w-0 items-center gap-2">
             <DialogTitle class="truncate text-sm font-medium">
@@ -234,7 +234,7 @@ const countBadgeClass = computed(() =>
         </DialogHeader>
 
         <div
-          class="bg-muted/40 relative flex min-h-64 max-h-[65vh] items-center justify-center overflow-hidden rounded-md border"
+          class="relative flex max-h-[65vh] min-h-64 items-center justify-center overflow-hidden rounded-md border bg-muted/40"
         >
           <img
             v-if="activeItem?.src && !stageError"
@@ -250,7 +250,7 @@ const countBadgeClass = computed(() =>
               type="button"
               variant="secondary"
               size="icon-sm"
-              class="absolute left-2 top-1/2 -translate-y-1/2 rounded-full opacity-90 shadow-sm"
+              class="absolute top-1/2 left-2 -translate-y-1/2 rounded-full opacity-90 shadow-sm"
               :aria-label="m.table_image_prev_image()"
               @click="showPrev"
             >
@@ -260,7 +260,7 @@ const countBadgeClass = computed(() =>
               type="button"
               variant="secondary"
               size="icon-sm"
-              class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full opacity-90 shadow-sm"
+              class="absolute top-1/2 right-2 -translate-y-1/2 rounded-full opacity-90 shadow-sm"
               :aria-label="m.table_image_next_image()"
               @click="showNext"
             >
@@ -280,7 +280,7 @@ const countBadgeClass = computed(() =>
                 cn(
                   'shrink-0 overflow-hidden rounded-md border transition-opacity',
                   idx === activeIndex
-                    ? 'border-primary ring-2 ring-primary/30 opacity-100'
+                    ? 'border-primary opacity-100 ring-2 ring-primary/30'
                     : 'border-border opacity-60 hover:opacity-100',
                 )
               "
@@ -298,7 +298,7 @@ const countBadgeClass = computed(() =>
               />
             </button>
           </div>
-          <span v-else class="text-xs text-muted-foreground truncate">
+          <span v-else class="truncate text-xs text-muted-foreground">
             {{ activeItem?.alt }}
           </span>
 

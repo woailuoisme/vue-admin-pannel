@@ -206,7 +206,7 @@ const sliceColor = (item: RadialSlice<TDatum>) => item.color
           :class="
             cn(
               'h-auto w-full justify-between gap-3 px-2 py-1 text-left text-xs font-normal hover:bg-muted/60',
-              item.hidden && 'opacity-45 line-through',
+              item.hidden && 'line-through opacity-45',
               hoveredIndex === item.idx && !item.hidden && 'bg-muted/80',
             )
           "

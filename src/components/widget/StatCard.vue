@@ -144,7 +144,7 @@ function handleCardActivate() {
           v-if="isLinkTrigger && stat.to"
           :to="stat.to"
           data-slot="stat-card-trigger"
-          class="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground focus-visible:outline-none after:absolute after:inset-0"
+          class="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground after:absolute after:inset-0 focus-visible:outline-none"
         >
           {{ stat.label }}
         </RouterLink>
@@ -152,7 +152,7 @@ function handleCardActivate() {
           v-else-if="stat.onClick"
           type="button"
           data-slot="stat-card-trigger"
-          class="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground focus-visible:outline-none after:absolute after:inset-0"
+          class="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground after:absolute after:inset-0 focus-visible:outline-none"
           @click="handleCardActivate()"
         >
           {{ stat.label }}
@@ -196,7 +196,7 @@ function handleCardActivate() {
             :class="
               cn(
                 'truncate text-2xl font-bold tracking-tight tabular-nums',
-                !hasValue && 'text-muted-foreground font-normal',
+                !hasValue && 'font-normal text-muted-foreground',
               )
             "
           >

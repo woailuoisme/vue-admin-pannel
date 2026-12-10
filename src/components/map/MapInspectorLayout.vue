@@ -146,7 +146,7 @@ defineExpose({
               type="button"
               :class="
                 cn(
-                  'flex w-full cursor-pointer flex-col items-stretch justify-start gap-1 rounded-md border p-2.5 text-left font-normal transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex w-full cursor-pointer flex-col items-stretch justify-start gap-1 rounded-md border p-2.5 text-left font-normal transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                   selectedId === pt.id && 'border-primary bg-primary/5 ring-1 ring-primary/30',
                 )
               "

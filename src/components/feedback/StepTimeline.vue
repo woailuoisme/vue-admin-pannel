@@ -53,7 +53,7 @@ function indicatorClass(status: StepTimelineStatus, interactive: boolean): strin
     status === 'completed' &&
       'border border-primary/40 bg-primary/12 text-primary group-data-[disabled]:text-primary group-data-[disabled]:opacity-100',
     status === 'error' &&
-      'border border-destructive bg-destructive text-destructive-foreground ring-4 ring-destructive/15 group-data-[disabled]:text-destructive-foreground group-data-[disabled]:opacity-100',
+      'text-destructive-foreground group-data-[disabled]:text-destructive-foreground border border-destructive bg-destructive ring-4 ring-destructive/15 group-data-[disabled]:opacity-100',
     interactive && 'group-hover/trigger:border-primary group-hover/trigger:bg-primary/20',
   )
 }

@@ -84,7 +84,7 @@ const resolvedCopyText = computed(() => {
       <SafeTooltip v-if="hint" :content="hint">
         <button
           type="button"
-          class="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           :aria-label="hint"
         >
           <HelpCircle class="size-3.5" />
@@ -95,7 +95,7 @@ const resolvedCopyText = computed(() => {
 
     <Skeleton v-if="isLoading" class="h-5 w-2/3" />
 
-    <div v-else class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+    <div v-else class="flex max-w-full min-w-0 flex-wrap items-center gap-2">
       <slot>
         <component :is="icon" v-if="icon && !isEmptyValue" class="size-4 shrink-0 text-muted-foreground" />
         <span

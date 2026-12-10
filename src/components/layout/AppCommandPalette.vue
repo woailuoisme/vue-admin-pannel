@@ -245,7 +245,7 @@ function handleToggleLocale() {
           </InputGroup>
         </div>
 
-        <CommandList class="min-h-0 max-h-[calc(100dvh-11rem)] flex-1 sm:max-h-[min(56dvh,26rem)]">
+        <CommandList class="max-h-[calc(100dvh-11rem)] min-h-0 flex-1 sm:max-h-[min(56dvh,26rem)]">
           <Empty v-if="orderedGroups.length === 0" data-slot="command-empty" class="py-8">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -264,7 +264,7 @@ function handleToggleLocale() {
                 class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs font-medium text-muted-foreground"
               >
                 <span>{{ group.label }}</span>
-                <span class="tabular-nums text-muted-foreground/80">{{ group.items.length }}</span>
+                <span class="text-muted-foreground/80 tabular-nums">{{ group.items.length }}</span>
               </ListboxGroupLabel>
 
               <CommandItem

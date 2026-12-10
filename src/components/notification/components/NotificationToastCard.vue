@@ -49,7 +49,7 @@ function handleAction(action: NotificationAction) {
 
     <div class="flex min-w-0 flex-1 flex-col gap-1.5">
       <div class="flex items-start justify-between gap-2">
-        <p class="text-sm font-medium leading-snug">{{ title }}</p>
+        <p class="text-sm leading-snug font-medium">{{ title }}</p>
         <Button
           type="button"
           variant="ghost"

@@ -192,7 +192,7 @@ watch(
         <span>{{ chip.label }}: {{ chip.valueLabel }}</span>
         <button
           type="button"
-          class="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           :aria-label="`${m.actions_clear()} ${chip.label}`"
           @click="chip.onRemove"
         >

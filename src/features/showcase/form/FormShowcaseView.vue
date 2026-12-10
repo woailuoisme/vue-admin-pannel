@@ -128,7 +128,7 @@ function handleReset() {
           </CardHeader>
           <CardContent>
             <pre
-              class="bg-muted/60 max-h-[540px] overflow-auto rounded-md border p-3 font-mono text-xs leading-relaxed text-foreground"
+              class="max-h-[540px] overflow-auto rounded-md border bg-muted/60 p-3 font-mono text-xs leading-relaxed text-foreground"
               >{{ liveJsonSnapshot }}</pre>
           </CardContent>
         </Card>

@@ -73,7 +73,7 @@ const containerClass = computed(() =>
     IMAGE_SHAPE_CLASSES[shape],
     ring && 'ring-2 ring-background',
     interactive &&
-      'cursor-zoom-in transition-transform duration-150 hover:z-10 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      'cursor-zoom-in transition-transform duration-150 hover:z-10 hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
   ),
 )
 
@@ -104,14 +104,14 @@ function handleClick(event: MouseEvent) {
       @load="loadState = 'loaded'"
       @error="loadState = 'error'"
     />
-    <span v-else-if="fallback" class="text-muted-foreground relative px-1 text-xs font-medium leading-none">
+    <span v-else-if="fallback" class="relative px-1 text-xs leading-none font-medium text-muted-foreground">
       {{ fallback }}
     </span>
-    <ImageOff v-else class="text-muted-foreground/70 relative size-3.5" aria-hidden="true" />
+    <ImageOff v-else class="relative size-3.5 text-muted-foreground/70" aria-hidden="true" />
 
     <span
       v-if="showHoverCue && !showFallback"
-      class="bg-background/55 text-foreground pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-150 group-hover/thumb:opacity-100"
+      class="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/55 text-foreground opacity-0 transition-opacity duration-150 group-hover/thumb:opacity-100"
       aria-hidden="true"
     >
       <Expand class="size-3.5" />

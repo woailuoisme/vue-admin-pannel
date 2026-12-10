@@ -3,5 +3,9 @@
   "printWidth": 120,
   "semi": false,
   "singleQuote": true,
+  "sortTailwindcss": {
+    "stylesheet": "./src/style.css",
+    "functions": ["cn", "cva"]
+  },
   "ignorePatterns": ["src/components/ui/**", "src/paraglide/**", "src/types/**", "deploy/helm/templates/**"]
 }

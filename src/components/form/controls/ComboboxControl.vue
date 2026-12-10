@@ -206,7 +206,7 @@ watch(open, (isOpen) => {
           ref="commandListEl"
           data-slot="command-list"
           :data-virtualized="shouldVirtualize ? 'true' : undefined"
-          class="max-h-72 overflow-x-hidden overflow-y-auto scroll-py-1"
+          class="max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto"
         >
           <CommandEmpty v-if="!loading && filteredOptions.length === 0">
             {{ emptyText ?? m.table_empty_title() }}
