@@ -1,7 +1,7 @@
 {
   "extends": "@vue/tsconfig/tsconfig.dom.json",
   "include": ["env.d.ts", "src/**/*", "src/**/*.vue"],
-  "exclude": ["test/**/*"],
+  "exclude": ["test/**/*", "src/paraglide"],
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
 
