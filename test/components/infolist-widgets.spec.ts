@@ -2,7 +2,7 @@ import { defineComponent } from 'vue'
 import { RouterLink, createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Activity, DollarSign, TrendingUp } from '@lucide/vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ColorSwatch, ImageThumb, SectionCard } from '@/components/display'
 import {
   AsyncDetailCodeBlock,
@@ -23,7 +23,6 @@ import {
   type WidgetFilterField,
 } from '@/components/widget'
 import { formatCurrencyCents } from '@/lib/format'
-import { setAppLocale } from '@/locales'
 import { m } from '@/paraglide/messages'
 
 function createTestRouter() {
@@ -37,11 +36,6 @@ function createTestRouter() {
 }
 
 describe('DetailList & Widgets (StatsOverviewWidget, StatCard, ChartWidget)', () => {
-  afterEach(() => {
-    setAppLocale('zh-CN')
-    document.body.innerHTML = ''
-  })
-
   it('renders SectionCard, DetailList, DetailItem, DetailKeyValue, AsyncDetailCodeBlock, and DetailRepeatable', async () => {
     const router = createTestRouter()
 

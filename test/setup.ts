@@ -24,7 +24,8 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   }
 }
 
-if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
+// jsdom >= 31.2 ships its own matchMedia that never matches; override it so reduced-motion stays deterministic
+if (typeof window !== 'undefined') {
   window.matchMedia = (query: string) =>
     ({
       matches: query.includes('prefers-reduced-motion'),
@@ -159,8 +160,6 @@ if (typeof SVGElement !== 'undefined') {
   }
 }
 
-enableAutoUnmount(afterEach)
-
 afterEach(() => {
   vi.useRealTimers()
   if (typeof localStorage !== 'undefined') {
@@ -171,3 +170,6 @@ afterEach(() => {
   }
   setAppLocale('zh-CN')
 })
+
+// Register last so it runs first (Vitest runs afterEach in reverse order): unmount before the DOM is cleared
+enableAutoUnmount(afterEach)
