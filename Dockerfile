@@ -15,7 +15,11 @@ ENV NODE_ENV=production \
     VITE_API_BASE_URL=/v1 \
     VITE_ENABLE_MOCK=true
 
-COPY . .
+COPY index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json ./
+COPY project.inlang ./project.inlang
+COPY messages ./messages
+COPY public ./public
+COPY src ./src
 
 RUN bun run --bun i18n:compile && bun run --bun vite build
 
