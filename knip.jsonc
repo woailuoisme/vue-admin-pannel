@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // 忽略 shadcn-vue 只读组件目录及工具模板文件（保留依赖图追踪）
+  "ignore": [
+    "src/components/ui/**",
+    "src/lib/utils.ts",
+    "project.inlang/paraglide.config.ts"
+  ],
+  // 通过字符串路径在 project.inlang/settings.json 中动态加载的插件
+  "ignoreDependencies": ["@inlang/plugin-message-format"],
+  // 同文件内部复用的导出不视为未使用导出
+  "ignoreExportsUsedInFile": true,
+  // 组件桶文件及成套预留的公共组件 API，豁免未全量消费的导出提示
+  "ignoreIssues": {
+    "src/components/**/index.ts": ["exports", "types"],
+    "src/components/map/useMapContext.ts": ["exports"],
+    "src/components/table/filters/filter-factories.ts": ["exports"]
+  }
+}

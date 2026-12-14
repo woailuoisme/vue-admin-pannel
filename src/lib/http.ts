@@ -1,6 +1,7 @@
 import { FetchError, ofetch, type FetchOptions } from 'ofetch'
+import { withLeadingSlash, withoutTrailingSlash } from 'ufo'
 import type { ApiErrorPayload, ListQueryParams } from './api-types'
-import { ApiError } from './api-error'
+import { ApiError, isAbortError } from './api-error'
 import { diffMilliseconds } from './date'
 import { parseContentDispositionFilename } from './download'
 import { buildQueryString } from './query-params'
@@ -74,24 +75,20 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/v1'
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 export function getApiBaseUrl(): string {
-  return API_BASE_URL.replace(/\/+$/, '')
+  return withoutTrailingSlash(API_BASE_URL)
 }
 
 function generateRequestId(): string {
   return `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
 }
 
-function isAbortErrorObject(value: unknown): value is Error {
-  return typeof value === 'object' && value !== null && (value as { name?: unknown }).name === 'AbortError'
-}
-
 function extractAbortError(error: unknown): Error | null {
-  if (isAbortErrorObject(error)) {
+  if (isAbortError(error)) {
     return error
   }
   if (typeof error === 'object' && error !== null && 'cause' in error) {
     const cause = (error as { cause?: unknown }).cause
-    if (isAbortErrorObject(cause)) {
+    if (isAbortError(cause)) {
       return cause
     }
   }
@@ -282,7 +279,7 @@ function prepareRequest<R extends 'json' | 'blob'>(path: string, options: Reques
     ...restOptions
   } = options
 
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const normalizedPath = withLeadingSlash(path)
   return {
     url: `${normalizedPath}${buildQueryString(query)}`,
     method,

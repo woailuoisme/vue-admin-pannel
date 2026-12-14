@@ -1,6 +1,6 @@
 import type { ChartConfig } from '@/components/ui/chart'
-import { CHART_PALETTE, resolveChartConfigColor } from './chart-tooltip'
-import { downloadCsvText, escapeCsvCell } from '@/lib/csv'
+import { resolveChartConfigColor } from './chart-tooltip'
+import { downloadCsvText, serializeCsvRows } from '@/lib/csv'
 import { triggerBlobDownload } from '@/lib/download'
 import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import type {
@@ -11,7 +11,6 @@ import type {
   WidgetColorTone,
 } from './types'
 
-export const WIDGET_PALETTE = CHART_PALETTE
 export { resolveChartConfigColor }
 
 export const TONE_ACCENT_CLASS_MAP: Record<WidgetColorTone, string> = {
@@ -82,14 +81,15 @@ export function exportChartDataToCsv<TDatum extends object>(
       return typeof entry?.label === 'string' && entry.label ? entry.label : k
     }),
   ]
-  const lines: string[] = [headerLabels.map(escapeCsvCell).join(',')]
-  for (const row of data) {
-    const rec = row as Record<string, unknown>
-    const cells = [escapeCsvCell(rec[labelKey]), ...seriesKeys.map((k) => escapeCsvCell(rec[k]))]
-    lines.push(cells.join(','))
-  }
+  const rows = [
+    headerLabels,
+    ...data.map((row) => {
+      const rec = row as Record<string, unknown>
+      return [rec[labelKey], ...seriesKeys.map((k) => rec[k])]
+    }),
+  ]
   const safeName = filename.replace(/\.csv$/i, '')
-  downloadCsvText(safeName, `\uFEFF${lines.join('\r\n')}`)
+  downloadCsvText(safeName, serializeCsvRows(rows))
   return true
 }
 

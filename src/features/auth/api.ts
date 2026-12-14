@@ -1,8 +1,8 @@
 import { http } from '@/lib/http'
-import type { AuthUser, UserRole, UserStatus } from '@/types/auth'
+import type { AuthUser } from '@/types/auth'
 import type { PermissionsResponse } from '@/types/permission'
 
-export type { AuthUser, UserRole, UserStatus }
+export type { AuthUser }
 
 export interface SignInPayload {
   email: string

@@ -8,7 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 
 import App from './App.vue'
 import router from './router'
-import './style.css'
+import './styles/typography.css'
 import './styles/theme/index.css'
 
 const queryClient = new QueryClient({

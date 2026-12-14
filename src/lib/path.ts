@@ -1,3 +1,5 @@
+import { get } from 'es-toolkit/compat'
+
 type PathLeaf = string | number | boolean | bigint | symbol | null | undefined | Date | readonly unknown[]
 
 /**
@@ -37,14 +39,5 @@ export type DeepValue<T, TPath extends string> = TPath extends `${infer Head}.${
 /** 按点路径从未知对象中安全读取深层属性值 */
 export function resolvePathValue(record: unknown, path: string): unknown {
   if (!record || typeof record !== 'object' || !path) return undefined
-  if (!path.includes('.')) {
-    return (record as Record<string, unknown>)[path]
-  }
-  const segments = path.split('.')
-  let current: unknown = record
-  for (const segment of segments) {
-    if (current == null || typeof current !== 'object') return undefined
-    current = (current as Record<string, unknown>)[segment]
-  }
-  return current
+  return get(record, path)
 }

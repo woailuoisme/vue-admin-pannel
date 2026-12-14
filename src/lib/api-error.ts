@@ -34,7 +34,7 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError
 }
 
-export function isAbortError(error: unknown): boolean {
+export function isAbortError(error: unknown): error is Error {
   return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
 }
 

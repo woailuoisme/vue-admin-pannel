@@ -1,3 +1,4 @@
+import { stringifyQuery, type QueryObject } from 'ufo'
 import { isFilterAndGroup, type ListQueryParams } from './api-types'
 
 export function buildQueryString(params?: ListQueryParams): string {
@@ -5,25 +6,25 @@ export function buildQueryString(params?: ListQueryParams): string {
     return ''
   }
 
-  const searchParams = new URLSearchParams()
+  const query: QueryObject = {}
 
   if (params.page != null) {
-    searchParams.set('page', String(params.page))
+    query.page = String(params.page)
   }
 
   if (params.pageSize != null) {
-    searchParams.set('pageSize', String(params.pageSize))
+    query.pageSize = String(params.pageSize)
   }
 
   const keyword = params.search?.trim()
   if (keyword) {
-    searchParams.set('search', keyword)
+    query.search = keyword
   }
 
   if (params.sort) {
     const sortValue = typeof params.sort === 'string' ? params.sort : params.sort.join(',')
     if (sortValue) {
-      searchParams.set('sort', sortValue)
+      query.sort = sortValue
     }
   }
 
@@ -33,18 +34,16 @@ export function buildQueryString(params?: ListQueryParams): string {
         continue
       }
       if (isFilterAndGroup(rawValue)) {
-        for (const cond of rawValue.and) {
-          if (cond) {
-            searchParams.append(`filter[${key}]`, cond)
-          }
+        const conditions = rawValue.and.filter(Boolean)
+        if (conditions.length > 0) {
+          query[`filter[${key}]`] = conditions
         }
       } else if (Array.isArray(rawValue)) {
-        if (rawValue.length === 0) {
-          continue
+        if (rawValue.length > 0) {
+          query[`filter[${key}]`] = rawValue.join(',')
         }
-        searchParams.set(`filter[${key}]`, rawValue.join(','))
       } else {
-        searchParams.set(`filter[${key}]`, String(rawValue))
+        query[`filter[${key}]`] = String(rawValue)
       }
     }
   }
@@ -52,18 +51,18 @@ export function buildQueryString(params?: ListQueryParams): string {
   if (params.include) {
     const includeValue = typeof params.include === 'string' ? params.include : params.include.join(',')
     if (includeValue) {
-      searchParams.set('include', includeValue)
+      query.include = includeValue
     }
   }
 
   if (params.fields) {
     for (const [resource, cols] of Object.entries(params.fields)) {
       if (cols.length > 0) {
-        searchParams.set(`fields[${resource}]`, cols.join(','))
+        query[`fields[${resource}]`] = cols.join(',')
       }
     }
   }
 
-  const serialized = searchParams.toString()
+  const serialized = stringifyQuery(query)
   return serialized ? `?${serialized}` : ''
 }

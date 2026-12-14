@@ -38,6 +38,5 @@ export {
   resolveUnovisCurveType,
   TONE_ACCENT_CLASS_MAP,
   TONE_ICON_BG_CLASS_MAP,
-  WIDGET_PALETTE,
 } from './utils'
 export { clearChartTooltipCache, createChartTooltipTemplate, type ChartTooltipTemplateOptions } from './chart-tooltip'

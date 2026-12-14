@@ -1,6 +1,6 @@
 import type { CellObject } from 'write-excel-file/browser'
 import type { TableExportFormat } from '@/components/table/transfer/types'
-import { escapeCsvCell, neutralizeFormulaCell } from '@/lib/csv'
+import { neutralizeFormulaCell, parseCsvRows, serializeCsvRows } from '@/lib/csv'
 
 export interface TabularColumnDef {
   key: string
@@ -48,9 +48,10 @@ export async function buildTabularExportBlob(options: {
   const { format, sheetName, columns, rows } = options
 
   if (format === 'csv') {
-    const headerLine = columns.map((col) => escapeCsvCell(col.label)).join(',')
-    const bodyLines = rows.map((row) => columns.map((col) => escapeCsvCell(row[col.key])).join(','))
-    const csvContent = `\uFEFF${[headerLine, ...bodyLines].join('\r\n')}`
+    const csvContent = serializeCsvRows([
+      columns.map((col) => col.label),
+      ...rows.map((row) => columns.map((col) => row[col.key])),
+    ])
     return new Blob([csvContent], { type: CSV_MIME })
   }
 
@@ -68,58 +69,6 @@ export async function buildTabularExportBlob(options: {
   return writeXlsxFile(sheetData, { sheet: safeSheetName }).toBlob()
 }
 
-function parseCsvMatrix(text: string): string[][] {
-  const clean = text.replace(/^\uFEFF/, '')
-  const rows: string[][] = []
-  let currentRow: string[] = []
-  let currentCell = ''
-  let inQuotes = false
-
-  for (let i = 0; i < clean.length; i += 1) {
-    const ch = clean[i]!
-    if (inQuotes) {
-      if (ch === '"') {
-        if (clean[i + 1] === '"') {
-          currentCell += '"'
-          i += 1
-        } else {
-          inQuotes = false
-        }
-      } else {
-        currentCell += ch
-      }
-      continue
-    }
-
-    if (ch === '"' && currentCell.length === 0) {
-      inQuotes = true
-    } else if (ch === ',') {
-      currentRow.push(currentCell)
-      currentCell = ''
-    } else if (ch === '\r') {
-      if (clean[i + 1] === '\n') i += 1
-      currentRow.push(currentCell)
-      rows.push(currentRow)
-      currentRow = []
-      currentCell = ''
-    } else if (ch === '\n') {
-      currentRow.push(currentCell)
-      rows.push(currentRow)
-      currentRow = []
-      currentCell = ''
-    } else {
-      currentCell += ch
-    }
-  }
-
-  if (currentCell.length > 0 || currentRow.length > 0) {
-    currentRow.push(currentCell)
-    rows.push(currentRow)
-  }
-
-  return rows
-}
-
 function normalizeCellText(raw: unknown): string {
   if (raw === null || raw === undefined) return ''
   if (raw instanceof Date) return raw.toISOString()
@@ -133,7 +82,7 @@ export async function parseTabularUploadFile(file: File): Promise<ParsedTabularS
   let matrix: string[][]
   if (file.name.toLowerCase().endsWith('.csv')) {
     const text = await file.text()
-    matrix = parseCsvMatrix(text).map((row) => row.map((cell) => cell.trim()))
+    matrix = parseCsvRows(text).map((row) => row.map((cell) => cell.trim()))
   } else {
     const { readSheet } = await import('read-excel-file/browser')
     const buffer = await file.arrayBuffer()

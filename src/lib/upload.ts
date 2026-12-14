@@ -1,6 +1,7 @@
 import Uppy, { type Body, type Meta, type UppyFile } from '@uppy/core'
 import XHRUpload, { type XhrUploadOpts } from '@uppy/xhr-upload'
 import { compact } from 'es-toolkit/array'
+import { joinURL, withLeadingSlash } from 'ufo'
 import { buildApiRequestHeaders, getApiBaseUrl, notifyHttpAuthFailure, refreshAuthToken } from './http'
 import type { SharedFileUploadOptions, UploadedFileItem } from './upload-types'
 import { compactUrlString, sanitizeUploadedUrl } from './url'
@@ -26,7 +27,7 @@ export function resolveUploadEndpoint(endpoint?: string): string {
   if (SAFE_HTTP_URL_RE.test(raw)) {
     return raw
   }
-  const normalized = raw.startsWith('/') ? raw : `/${raw}`
+  const normalized = withLeadingSlash(raw)
   if (normalized.startsWith('//')) {
     return '/uploads'
   }
@@ -37,7 +38,7 @@ export function resolveUploadEndpoint(endpoint?: string): string {
   if (normalized === baseUrl || normalized.startsWith(`${baseUrl}/`)) {
     return normalized
   }
-  return `${baseUrl}${normalized}`
+  return joinURL(baseUrl, normalized)
 }
 
 function parseAllowedFileTypes(accept?: string): string[] | undefined {

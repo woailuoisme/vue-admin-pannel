@@ -1,9 +1,13 @@
+import { sanitizeUrl } from '@braintree/sanitize-url'
+
 const SAFE_RASTER_DATA_URI_RE = /^data:image\/(png|jpe?g|gif|webp);base64,/i
 const SAFE_SVG_UTF8_DATA_URI_RE = /^data:image\/svg\+xml;charset=utf-8,([A-Za-z0-9%._~-]+)$/i
 const UNSAFE_SVG_CONTENT_RE = /<script|<foreignObject|javascript:|data:text\/html|\bon[a-z]+\s*=/i
 const SAFE_HTTP_URL_RE = /^https?:\/\//i
 const SAFE_LINK_SCHEME_RE = /^(https?:\/\/|mailto:|tel:)/i
+const AUTH_REDIRECT_LOOP_RE = /^\/(?:login|otp-login|forgot-password)(?:\/|[?#]|$)/
 
+/** 剔除 URL 中的 ASCII 控制字符与空白（防御 `/\t/evil.com` 等绕过） */
 export function compactUrlString(rawUrl: string): string {
   let out = ''
   for (const ch of rawUrl) {
@@ -44,10 +48,17 @@ export function sanitizeUploadedUrl(rawUrl: string, options: { allowBase64?: boo
 export function isSafeLinkUrl(rawUrl: string): boolean {
   const compactUrl = compactUrlString(rawUrl)
   if (!compactUrl) return false
+  if (/^https?:/i.test(compactUrl) && !SAFE_HTTP_URL_RE.test(compactUrl)) {
+    return false
+  }
+  const sanitized = sanitizeUrl(compactUrl)
+  if (sanitized === 'about:blank' || sanitized.startsWith('//')) {
+    return false
+  }
   return (
     compactUrl.startsWith('#') ||
     (compactUrl.startsWith('/') && !compactUrl.startsWith('//')) ||
-    SAFE_LINK_SCHEME_RE.test(compactUrl)
+    SAFE_LINK_SCHEME_RE.test(sanitized)
   )
 }
 
@@ -56,8 +67,6 @@ export function sanitizeLinkUrl(rawUrl: string): string {
   if (!compactUrl) return ''
   return isSafeLinkUrl(compactUrl) ? compactUrl : ''
 }
-
-const AUTH_REDIRECT_LOOP_RE = /^\/(?:login|otp-login|forgot-password)(?:\/|[?#]|$)/
 
 /** 校验并归一化站内重定向路径，防御协议相对地址、反斜杠与认证页自循环 */
 export function resolveSafeRedirect(raw: unknown, fallback = '/'): string {

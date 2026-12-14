@@ -57,6 +57,7 @@ vitest.config.ts
 components.json
 lefthook.yml
 cog.toml
+knip.jsonc
 *.timestamp-*-*.mjs
 
 # CI / 部署配置、文档与 Docker 自身文件

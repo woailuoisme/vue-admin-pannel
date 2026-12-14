@@ -16,7 +16,14 @@ import { isFilterAndGroup, type FilterValue, type ListQueryParams, type Paginate
 import type { DeepKeyOf } from '@/lib/path'
 import { useAppTable } from '../features'
 import { areFilterMapsEqual, cloneFilterMap, hasNonEmptyFilterValue, normalizeFilterMap } from '../filters/filter-state'
-import type { TableColumnDef, TableColumnMeta, TableDensity, TableSavedView, TableViewMode } from '../types'
+import type {
+  ServerFetcher,
+  TableColumnDef,
+  TableColumnMeta,
+  TableDensity,
+  TableSavedView,
+  TableViewMode,
+} from '../types'
 import { executeClientQuery } from '../utils/client-engine'
 import { useTablePreferences } from './useTablePreferences'
 import { useUrlQuerySync } from './useUrlQuerySync'
@@ -25,7 +32,7 @@ export interface UseResourceTableOptions<TData extends object> {
   resource: string
   columns: MaybeRefOrGetter<readonly TableColumnDef<TData>[]>
   /** Server-side data fetcher (API mode). Omit when supplying local `data`. */
-  fetcher?: (params: ListQueryParams, signal?: AbortSignal) => Promise<PaginatedResponse<TData>>
+  fetcher?: ServerFetcher<TData>
   /** Client-side static/reactive dataset (Filament "Custom data" mode). */
   data?: MaybeRefOrGetter<readonly TData[]>
   /** Searchable object keys used in local `data` mode. */

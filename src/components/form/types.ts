@@ -43,8 +43,6 @@ export interface DatePickerPreset {
   value: () => string | DateRangeValue
 }
 
-export type RichEditorOutputFormat = 'html' | 'json' | 'markdown'
-
 export interface FileUploadControlConfig extends SharedFileUploadOptions {
   imagePreview?: boolean
   reorderable?: boolean

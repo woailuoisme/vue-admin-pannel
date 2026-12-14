@@ -45,7 +45,6 @@ export type {
   FormValues,
   FormWizardStep,
   ReactiveOpt,
-  RichEditorOutputFormat,
   SelectOption,
   SelectOptionGroup,
   SharedFileUploadOptions,
