@@ -115,9 +115,14 @@ export function useFileUploadField(options: UseFileUploadFieldOptions) {
     const cached = previewUrls.get(file.id)
     if (cached) return cached
     if (file.data instanceof Blob && file.type?.startsWith('image/') && typeof URL.createObjectURL === 'function') {
-      const objectUrl = URL.createObjectURL(file.data)
-      previewUrls.set(file.id, objectUrl)
-      return objectUrl
+      try {
+        const objectUrl = URL.createObjectURL(file.data)
+        previewUrls.set(file.id, objectUrl)
+        return objectUrl
+      } catch {
+        // jsdom 等环境下全局 URL.createObjectURL 可能不兼容跨 realm File/Blob，降级为无本地预览
+        return ''
+      }
     }
     return ''
   }
