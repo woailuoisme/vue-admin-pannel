@@ -24,7 +24,7 @@ pre-commit:
 commit-msg:
   jobs:
     - name: commit-message
-      run: bunx commitlint --edit "{1}"
+      run: cog verify --file "{1}"
 
 pre-push:
   parallel: true

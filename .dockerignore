@@ -56,12 +56,11 @@ vitest.config.ts
 .rumdl.toml
 components.json
 lefthook.yml
-commitlint.config.mjs
+cog.toml
 *.timestamp-*-*.mjs
 
 # CI / 部署配置、文档与 Docker 自身文件
 .github
-.cnb
 .cnb.yml
 justfile
 deploy

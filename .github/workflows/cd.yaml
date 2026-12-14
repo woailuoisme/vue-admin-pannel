@@ -55,13 +55,13 @@ jobs:
           cache-from: type=gha,scope=release
           cache-to: type=gha,mode=max,scope=release
 
-      - name: Generate CHANGELOG
-        uses: orhun/git-cliff-action@v4
+      - name: Install Cocogitto
+        uses: cocogitto/cocogitto-action@v4
         with:
-          args: --latest --strip header
-        env:
-          OUTPUT: CHANGELOG.md
-          GITHUB_REPO: ${{ github.repository }}
+          install-only: 'true'
+
+      - name: Generate CHANGELOG
+        run: cog changelog --at "${{ github.ref_name }}" > CHANGELOG.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3

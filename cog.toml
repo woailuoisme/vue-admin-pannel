@@ -1,0 +1,17 @@
+#:schema https://docs.cocogitto.io/cog-schema.json
+
+tag_prefix = "v"              # 历史 tag 格式为 v0.12.1，必须声明 v 前缀
+from_latest_tag = true        # 只计算最新 Tag 之后的提交
+branch_whitelist = ["main"]   # 仅允许 main 分支执行版本升级
+ignore_merge_commits = true   # 忽略 Merge 提交
+ignore_fixup_commits = true   # 忽略 fixup/squash 提交
+disable_changelog = true      # 禁用 cog bump 自动写入本地 CHANGELOG.md（CI 中仍显式运行 cog changelog）
+disable_bump_commit = true    # 禁用版本提交，直接在当前 HEAD 打 tag
+
+[commit_types]
+test = { omit_from_changelog = true }   # Release Notes 隐藏测试提交
+chore = { omit_from_changelog = true }  # Release Notes 隐藏杂项提交
+style = { omit_from_changelog = true }  # Release Notes 隐藏格式调整提交
+
+[changelog]
+template = "full_hash"        # 使用完整哈希模板，兼顾 GitHub 与 CNB 双平台
