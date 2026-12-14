@@ -15,7 +15,7 @@ ENV NODE_ENV=production \
     VITE_API_BASE_URL=/v1 \
     VITE_ENABLE_MOCK=true
 
-COPY index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json ./
+COPY index.html vite.config.ts env.d.ts tsconfig.json tsconfig.app.json tsconfig.node.json tsconfig.vitest.json ./
 COPY project.inlang ./project.inlang
 COPY messages ./messages
 COPY public ./public
