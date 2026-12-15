@@ -201,7 +201,7 @@ describe('Profile & Notifications pages', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     await vi.waitFor(() => {
-      expect(wrapper.text()).toContain('Name must be at least 2 characters')
+      expect(wrapper.text()).toContain('At least 2 characters')
     })
 
     wrapper.unmount()

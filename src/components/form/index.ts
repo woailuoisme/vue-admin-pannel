@@ -22,7 +22,9 @@ export { default as TextareaAutosize } from './controls/TextareaAutosize.vue'
 export { default as ToggleButtonsControl } from './controls/ToggleButtonsControl.vue'
 export { CodeControl, FileUploadControl, RichEditorControl } from './controls/async-controls'
 
+export { maskito as vMaskito } from '@maskito/vue'
 export { extractRequiredFieldsFromZod, matchesFieldPath } from './zod-meta'
+export type { TextMaskInput, TextMaskPreset } from './masks'
 export { provideFormOverlayHost, useFormOverlayRegistration, type FormOverlayController } from './overlay-context'
 export {
   provideAppFormContext,

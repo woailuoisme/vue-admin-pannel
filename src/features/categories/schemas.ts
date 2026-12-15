@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { zMsg } from '@/lib/validation'
+import { createIntSchema, zMsg } from '@/lib/validation'
 import { m } from '@/paraglide/messages'
 import type { CategoryItem, CategoryPayload } from './api'
 
@@ -9,18 +9,18 @@ export const categoryFormSchema = z.object({
     .trim()
     .min(
       1,
-      zMsg(() => m.validation_category_name_required()),
+      zMsg(() => m.validation_required()),
     )
     .max(
       60,
-      zMsg(() => m.validation_max_chars60()),
+      zMsg(() => m.validation_max_chars({ max: 60 })),
     ),
   slug: z
     .string()
     .trim()
     .min(
       1,
-      zMsg(() => m.validation_slug_required()),
+      zMsg(() => m.validation_required()),
     )
     .regex(
       /^[a-z0-9-]+$/,
@@ -29,18 +29,16 @@ export const categoryFormSchema = z.object({
   parentId: z.string().nullable(),
   description: z.string().max(
     240,
-    zMsg(() => m.validation_max_chars240()),
+    zMsg(() => m.validation_max_chars({ max: 240 })),
   ),
-  sortOrder: z
-    .number()
-    .int(zMsg(() => m.validation_sort_int()))
+  sortOrder: createIntSchema()
     .min(
       0,
-      zMsg(() => m.validation_sort_non_negative()),
+      zMsg(() => m.validation_min_value({ min: 0 })),
     )
     .max(
       9999,
-      zMsg(() => m.validation_sort_max9999()),
+      zMsg(() => m.validation_max_value({ max: 9999 })),
     ),
   isActive: z.boolean(),
 })

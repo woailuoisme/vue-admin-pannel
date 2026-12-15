@@ -1,11 +1,15 @@
 import { z } from 'zod'
 import type { DateRangeValue, FormBlockItem, FormValues, SelectOption, UploadedFileItem } from '@/components/form'
+import { decimalStringToCents } from '@/lib/format'
 import { createDateRangeSchema, createEmailSchema, createUserNameSchema, zMsg } from '@/lib/validation'
 import { m } from '@/paraglide/messages'
 
 export interface FormShowcaseValues extends FormValues {
   title: string
   skuPrefix: string
+  urlSlug: string
+  displayCurrency: string
+  contactPhone: string
   secretToken: string
   category: string
   region: string
@@ -53,6 +57,9 @@ export function createDefaultFormShowcaseValues(): FormShowcaseValues {
   return {
     title: 'Keychron Q1 Pro 客制化机械键盘',
     skuPrefix: 'KBD-Q1P',
+    urlSlug: 'keychron-q1-pro',
+    displayCurrency: '1,299.00',
+    contactPhone: '138 0013 8000',
     secretToken: 'sk_test_showcase_88421',
     category: 'electronics',
     region: 'cn-east',
@@ -136,11 +143,51 @@ export const formShowcaseValidationSchema = z.object({
     .trim()
     .min(
       2,
-      zMsg(() => m.validation_product_name_required()),
+      zMsg(() => m.validation_min_chars({ min: 2 })),
+    ),
+  skuPrefix: z
+    .string()
+    .trim()
+    .min(
+      2,
+      zMsg(() => m.validation_min_chars({ min: 2 })),
+    )
+    .regex(
+      /^[A-Z0-9-]+$/,
+      zMsg(() => m.validation_sku_format()),
+    ),
+  urlSlug: z
+    .string()
+    .trim()
+    .min(
+      1,
+      zMsg(() => m.validation_required()),
+    )
+    .regex(
+      /^[a-z0-9-]+$/,
+      zMsg(() => m.validation_slug_format()),
+    ),
+  displayCurrency: z
+    .string()
+    .trim()
+    .refine(
+      (val) => {
+        if (!/^(?:\d{1,3}(?:,\d{3})*|\d+)(?:\.\d{1,2})?$/.test(val)) return false
+        const cents = decimalStringToCents(val.replaceAll(',', ''))
+        return Number.isFinite(cents) && cents >= 0
+      },
+      zMsg(() => m.validation_price_invalid()),
+    ),
+  contactPhone: z
+    .string()
+    .trim()
+    .regex(
+      /^\d{3} \d{4} \d{4}$/,
+      zMsg(() => m.validation_phone_format()),
     ),
   campaignWindow: createDateRangeSchema(),
   layoutEmail: createEmailSchema(),
-  wizardOrg: createUserNameSchema(2, () => m.validation_user_name_required()),
+  wizardOrg: createUserNameSchema(2),
   discountCode: z.string().optional(),
 })
 

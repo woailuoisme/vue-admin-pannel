@@ -5,6 +5,7 @@ import {
   FormField,
   NumberControl,
   SelectControl,
+  TextControl,
   TextareaAutosize,
   useAppForm,
   type FormOperation,
@@ -60,13 +61,8 @@ const form = useAppForm<CategoryFormValues>({
       </FormField>
 
       <FormField name="slug" :label="m.categories_form_slug_label()" :hint="m.categories_form_slug_hint()">
-        <template #default="{ ariaBind, value, setValue }">
-          <Input
-            v-bind="ariaBind"
-            :placeholder="m.categories_form_slug_placeholder()"
-            :model-value="String(value ?? '')"
-            @update:model-value="setValue"
-          />
+        <template #default="{ controlBind }">
+          <TextControl v-bind="controlBind" mask="slug" :placeholder="m.categories_form_slug_placeholder()" />
         </template>
       </FormField>
 

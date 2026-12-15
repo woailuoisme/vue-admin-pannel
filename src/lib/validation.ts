@@ -9,21 +9,34 @@ export function zMsg(message: () => string) {
   }
 }
 
+/** 构造带本地化必填与整数校验的整数 Schema（默认使用通用必填/整数提示） */
+export function createIntSchema(
+  requiredError: () => string = () => m.validation_required(),
+  intError: () => string = () => m.validation_int(),
+) {
+  return z.number(zMsg(requiredError)).int(zMsg(intError))
+}
+
 /** 构造可复用的用户基础姓名字段校验规则 */
-export function createUserNameSchema(minLength: number, minError: () => string) {
+export function createUserNameSchema(
+  minLength = 1,
+  minError: () => string = minLength <= 1
+    ? () => m.validation_required()
+    : () => m.validation_min_chars({ min: minLength }),
+) {
   return z
     .string()
     .trim()
     .min(minLength, zMsg(minError))
     .max(
       60,
-      zMsg(() => m.validation_max_chars60()),
+      zMsg(() => m.validation_max_chars({ max: 60 })),
     )
 }
 
-/** 构造可复用的邮箱字段校验规则 */
-export function createEmailSchema(error: () => string = () => m.validation_email_invalid()) {
-  return z.email(zMsg(error))
+/** 构造可复用的邮箱字段校验规则（默认遵循 Zod 全局本地化提示） */
+export function createEmailSchema(error?: () => string) {
+  return error ? z.email(zMsg(error)) : z.email()
 }
 
 export interface PasswordValidationMessages {
@@ -35,8 +48,8 @@ export interface PasswordValidationMessages {
 /** 构造新密码与确认密码字段组 */
 export function createPasswordPairShape(messages: PasswordValidationMessages = {}) {
   return {
-    newPassword: z.string().min(6, zMsg(messages.minLength ?? (() => m.profile_new_password_min_error()))),
-    confirmPassword: z.string().min(1, zMsg(messages.confirmRequired ?? (() => m.profile_confirm_password_required()))),
+    newPassword: z.string().min(6, zMsg(messages.minLength ?? (() => m.validation_min_chars({ min: 6 })))),
+    confirmPassword: z.string().min(1, zMsg(messages.confirmRequired ?? (() => m.validation_required()))),
   }
 }
 

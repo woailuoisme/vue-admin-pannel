@@ -9,15 +9,15 @@ import {
 import { m } from '@/paraglide/messages'
 
 export const profileValidationSchema = z.object({
-  name: createUserNameSchema(2, () => m.profile_name_min_error()),
-  email: createEmailSchema(() => m.profile_email_invalid_error()),
+  name: createUserNameSchema(2),
+  email: createEmailSchema(),
 })
 
 export const passwordValidationSchema = withPasswordMatchRefine(
   z.object({
     currentPassword: z.string().min(
       1,
-      zMsg(() => m.profile_current_password_required()),
+      zMsg(() => m.validation_required()),
     ),
     ...createPasswordPairShape(),
   }),

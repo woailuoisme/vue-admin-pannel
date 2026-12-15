@@ -112,7 +112,7 @@ const {
           disabled: (row) => !can('edit', 'categories', row),
           validate: (val) => {
             if (!/^\d+$/.test(val)) return m.table_editable_must_be_non_negative_int()
-            return Number(val) > 9999 ? m.validation_sort_max9999() : null
+            return Number(val) > 9999 ? m.validation_max_value({ max: 9999 }) : null
           },
           onUpdate: async (item, next) => {
             await optimisticPatch({

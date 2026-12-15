@@ -117,7 +117,7 @@ describe('Features: auth & overview modules', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(signInSpy).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('请输入有效的邮箱地址')
+    expect(wrapper.text()).toContain('无效电子邮件')
 
     // Click admin quick fill button
     const adminBtn = wrapper.findAll('button').find((b) => b.text().includes('管理员'))

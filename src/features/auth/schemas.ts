@@ -6,7 +6,7 @@ export const loginSchema = z.object({
   email: createEmailSchema(),
   password: z.string().min(
     6,
-    zMsg(() => m.validation_password_min()),
+    zMsg(() => m.validation_min_chars({ min: 6 })),
   ),
   rememberMe: z.boolean(),
 })

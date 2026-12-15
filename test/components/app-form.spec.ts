@@ -21,6 +21,7 @@ import {
   TextControl,
   ToggleButtonsControl,
   useAppForm,
+  vMaskito,
   type FormBlockDef,
   type FormValues,
   type FormWizardStep,
@@ -29,6 +30,9 @@ import { DetailItem, DetailList } from '@/components/infolist'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { maskitoTransform } from '@maskito/core'
+import { resolveTextMask } from '@/components/form/masks'
+import { createDefaultFormShowcaseValues, formShowcaseValidationSchema } from '@/features/showcase/form/schemas'
 import { ApiError } from '@/lib/api-error'
 import { setAppLocale } from '@/locales'
 import { m } from '@/paraglide/messages'
@@ -886,5 +890,208 @@ describe('AppForm & Scheme 2 Form Composition API', () => {
     expect(wrapper.text()).toContain('子项标题必填')
     expect(wrapper.text()).not.toContain('Done Field')
     wrapper.unmount()
+  })
+
+  it('enforces Maskito presets and custom masks cleanly on TextControl and vMaskito', async () => {
+    const customCodeMask = {
+      mask: [/[A-Z]/, /[A-Z]/, '-', /\d/, /\d/, /\d/],
+      preprocessors: [
+        ({ elementState, data }: { elementState: { value: string; selection: [number, number] }; data: string }) => ({
+          elementState: { ...elementState, value: elementState.value.toUpperCase() },
+          data: data.toUpperCase(),
+        }),
+      ],
+    }
+
+    const Host = defineComponent({
+      components: { AppForm, FormField, TextControl },
+      directives: { maskito: vMaskito },
+      setup() {
+        const form = useAppForm({
+          defaultValues: {
+            sku: '',
+            slug: '',
+            price: '',
+            currency: '',
+            phone: '',
+            qty: '',
+            code: '',
+          },
+          onSubmit: () => {},
+        })
+        const directCode = shallowRef('')
+        return { form, customCodeMask, directCode }
+      },
+      template: `
+        <AppForm :context="form">
+          <FormField name="sku" label="SKU">
+            <template #default="{ controlBind }">
+              <TextControl v-bind="controlBind" mask="sku" data-test="mask-sku" />
+            </template>
+          </FormField>
+          <FormField name="slug" label="Slug">
+            <template #default="{ controlBind }">
+              <TextControl v-bind="controlBind" mask="slug" data-test="mask-slug" />
+            </template>
+          </FormField>
+          <FormField name="price" label="Price">
+            <template #default="{ controlBind }">
+              <TextControl v-bind="controlBind" prefix="¥" mask="decimal" data-test="mask-decimal" />
+            </template>
+          </FormField>
+          <FormField name="currency" label="Currency">
+            <template #default="{ controlBind }">
+              <TextControl v-bind="controlBind" mask="currency" data-test="mask-currency" />
+            </template>
+          </FormField>
+          <FormField name="phone" label="Phone">
+            <template #default="{ controlBind }">
+              <TextControl v-bind="controlBind" mask="phone" data-test="mask-phone" />
+            </template>
+          </FormField>
+          <FormField name="qty" label="Qty">
+            <template #default="{ controlBind }">
+              <TextControl v-bind="controlBind" mask="integer" data-test="mask-integer" />
+            </template>
+          </FormField>
+          <FormField name="code" label="Custom">
+            <template #default="{ controlBind }">
+              <TextControl v-bind="controlBind" :mask="customCodeMask" data-test="mask-custom" />
+            </template>
+          </FormField>
+          <input v-model="directCode" v-maskito="customCodeMask" data-test="direct-maskito" />
+        </AppForm>
+      `,
+    })
+
+    const wrapper = mount(Host)
+    await flushPromises()
+
+    await wrapper.get('[data-test="mask-sku"]').setValue('prd--01@ab')
+    await wrapper.get('[data-test="mask-slug"]').setValue('my--slug—01!')
+    await wrapper.get('[data-test="mask-decimal"]').setValue('12a.345')
+    await wrapper.get('[data-test="mask-currency"]').setValue('12345.67')
+    await wrapper.get('[data-test="mask-phone"]').setValue('13800138000')
+    await wrapper.get('[data-test="mask-integer"]').setValue('42.9abc')
+    await wrapper.get('[data-test="mask-custom"]').setValue('ab-1234')
+    await wrapper.get('[data-test="direct-maskito"]').setValue('xy-987z')
+    await flushPromises()
+
+    expect(wrapper.vm.form.values.value.sku).toBe('PRD-01AB')
+    expect(wrapper.vm.form.values.value.slug).toBe('my-slug01')
+    expect(wrapper.vm.form.values.value.price).toBe('12.34')
+    expect(wrapper.vm.form.values.value.currency).toBe('12,345.67')
+    expect(wrapper.vm.form.values.value.phone).toBe('138 0013 8000')
+    expect(wrapper.vm.form.values.value.qty).toBe('42')
+    expect(wrapper.vm.form.values.value.code).toBe('AB-123')
+    expect(wrapper.vm.directCode).toBe('XY-987')
+
+    expect(wrapper.get('[data-test="mask-decimal"]').attributes('inputmode')).toBe('decimal')
+    expect(wrapper.get('[data-test="mask-integer"]').attributes('inputmode')).toBe('numeric')
+    expect(wrapper.get('[data-test="mask-phone"]').attributes('inputmode')).toBe('tel')
+
+    wrapper.unmount()
+  })
+
+  it('handles dynamic mask switching, conflict guards, clearable reset, caret preservation, and unknown presets', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const dynamicMask = shallowRef<'sku' | 'slug' | undefined>('sku')
+      const dynamicVal = shallowRef('')
+      const conflictVal = shallowRef('')
+      const numberMaskVal = shallowRef('')
+      const caretVal = shallowRef('ab--cd')
+
+      const Host = defineComponent({
+        components: { TextControl },
+        setup() {
+          return { dynamicMask, dynamicVal, conflictVal, numberMaskVal, caretVal }
+        },
+        template: `
+          <div>
+            <TextControl v-model="dynamicVal" :mask="dynamicMask" clearable data-test="dyn-mask" />
+            <TextControl v-model="conflictVal" mask="slug" uppercase data-test="conflict-upper" />
+            <TextControl v-model="numberMaskVal" mask="currency" type="number" data-test="conflict-num" />
+            <TextControl v-model="caretVal" mask="slug" data-test="caret-slug" />
+          </div>
+        `,
+      })
+
+      const wrapper = mount(Host, { attachTo: document.body })
+      await flushPromises()
+
+      // Dynamic mask: sku -> slug -> undefined
+      await wrapper.get('[data-test="dyn-mask"]').setValue('ab--01')
+      await flushPromises()
+      expect(dynamicVal.value).toBe('AB-01')
+
+      dynamicMask.value = 'slug'
+      await flushPromises()
+      await wrapper.get('[data-test="dyn-mask"]').setValue('CD--02')
+      await flushPromises()
+      expect(dynamicVal.value).toBe('cd-02')
+
+      // Clearable reset clears masked input
+      await wrapper.get(`button[aria-label="${m.actions_clear()}"]`).trigger('click')
+      await flushPromises()
+      expect(dynamicVal.value).toBe('')
+      expect((wrapper.get('[data-test="dyn-mask"]').element as HTMLInputElement).value).toBe('')
+
+      // Clearing mask to undefined disables formatting
+      dynamicMask.value = undefined
+      await flushPromises()
+      await wrapper.get('[data-test="dyn-mask"]').setValue('Raw_Text!')
+      await flushPromises()
+      expect(dynamicVal.value).toBe('Raw_Text!')
+
+      // Conflict guards: uppercase ignored with mask, type="number" falls back to type="text"
+      await wrapper.get('[data-test="conflict-upper"]').setValue('MySlug_1')
+      await flushPromises()
+      expect(conflictVal.value).toBe('myslug1')
+      expect(wrapper.get('[data-test="conflict-num"]').attributes('type')).toBe('text')
+      await wrapper.get('[data-test="conflict-num"]').setValue('1234.5')
+      await flushPromises()
+      expect(numberMaskVal.value).toBe('1,234.5')
+      expect(warnSpy).toHaveBeenCalledTimes(2)
+
+      // Caret position preservation when collapsing consecutive hyphens
+      const slugMask = resolveTextMask('slug')!
+      expect(maskitoTransform({ value: 'ab--cd', selection: [4, 4] }, slugMask)).toEqual({
+        value: 'ab-cd',
+        selection: [3, 3],
+      })
+      const caretInput = wrapper.get('[data-test="caret-slug"]').element as HTMLInputElement
+      caretInput.focus()
+      caretInput.value = 'ab--cd'
+      caretInput.setSelectionRange(4, 4)
+      caretInput.dispatchEvent(new Event('input', { bubbles: true }))
+      await flushPromises()
+      expect(caretVal.value).toBe('ab-cd')
+      expect(caretInput.selectionStart).toBe(3)
+      expect(caretInput.selectionEnd).toBe(3)
+
+      // Unknown / prototype-key mask preset safely falls back to null
+      expect(resolveTextMask('unknown' as any)).toBeNull()
+      expect(resolveTextMask('toString' as any)).toBeNull()
+
+      // Showcase schema validates defaults and rejects malformed masked inputs
+      const defaults = createDefaultFormShowcaseValues()
+      expect(formShowcaseValidationSchema.safeParse(defaults).success).toBe(true)
+      const invalidShowcase = formShowcaseValidationSchema.safeParse({
+        ...defaults,
+        skuPrefix: 'a',
+        urlSlug: 'Bad_Slug',
+        displayCurrency: '1,23',
+        contactPhone: '138 0013',
+      })
+      expect(invalidShowcase.success).toBe(false)
+      expect(invalidShowcase.error?.issues.map((issue) => issue.path[0])).toEqual(
+        expect.arrayContaining(['skuPrefix', 'urlSlug', 'displayCurrency', 'contactPhone']),
+      )
+
+      wrapper.unmount()
+    } finally {
+      warnSpy.mockRestore()
+    }
   })
 })

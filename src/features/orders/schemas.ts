@@ -1,32 +1,30 @@
 import { z } from 'zod'
 import type { ProductItem } from '@/features/products/api'
 import type { UserItem } from '@/features/users/api'
-import { zMsg } from '@/lib/validation'
+import { createIntSchema, zMsg } from '@/lib/validation'
 import { m } from '@/paraglide/messages'
 import type { CreateOrderPayload } from './api'
 
 export const createOrderSchema = z.object({
   userId: z.string().min(
     1,
-    zMsg(() => m.validation_customer_required()),
+    zMsg(() => m.validation_select_required()),
   ),
   items: z
     .array(
       z.object({
         productId: z.string().min(
           1,
-          zMsg(() => m.validation_product_required()),
+          zMsg(() => m.validation_select_required()),
         ),
-        quantity: z
-          .number()
-          .int(zMsg(() => m.validation_quantity_int()))
+        quantity: createIntSchema()
           .min(
             1,
-            zMsg(() => m.validation_quantity_min()),
+            zMsg(() => m.validation_min_value({ min: 1 })),
           )
           .max(
             999,
-            zMsg(() => m.validation_quantity_max999()),
+            zMsg(() => m.validation_max_value({ max: 999 })),
           ),
       }),
     )
@@ -39,11 +37,11 @@ export const createOrderSchema = z.object({
     .trim()
     .min(
       5,
-      zMsg(() => m.validation_address_min()),
+      zMsg(() => m.validation_min_chars({ min: 5 })),
     ),
   notes: z.string().max(
     300,
-    zMsg(() => m.validation_max_chars300()),
+    zMsg(() => m.validation_max_chars({ max: 300 })),
   ),
 })
 

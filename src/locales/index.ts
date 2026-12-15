@@ -1,4 +1,7 @@
 import { computed, shallowRef } from 'vue'
+import { z } from 'zod'
+import en from 'zod/v4/locales/en.js'
+import zhCN from 'zod/v4/locales/zh-CN.js'
 import { safeStorageGet, safeStorageSet } from '@/lib/storage'
 import {
   baseLocale,
@@ -22,25 +25,26 @@ function getInitialLocale(): AppLocale {
 
 const activeLocale = shallowRef<AppLocale>(getInitialLocale())
 
-function syncDocumentLang(lang: AppLocale) {
+function syncLocaleEffects(lang: AppLocale) {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = lang
   }
+  z.config(lang === 'zh-CN' ? zhCN() : en())
 }
 
 let initialized = false
 
-/** 注册 Paraglide 响应式语言读写钩子并同步 html lang 属性 */
+/** 注册 Paraglide 响应式语言读写钩子并同步 html lang 与 Zod 全局错误语言 */
 export function initI18n(): void {
   if (initialized) return
   initialized = true
-  syncDocumentLang(activeLocale.value)
+  syncLocaleEffects(activeLocale.value)
   overwriteGetLocale(() => activeLocale.value)
   overwriteSetLocale((next) => {
     if (!isLocale(next)) return
     activeLocale.value = next
     safeStorageSet(localStorageKey, next)
-    syncDocumentLang(next)
+    syncLocaleEffects(next)
   })
 }
 

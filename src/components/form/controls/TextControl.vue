@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
+import { maskito as vMaskito } from '@maskito/vue'
 import { Check, Copy, Eye, EyeOff, X } from '@lucide/vue'
 import { useCopyWithToast } from '@/composables/useCopyWithToast'
 import { Input } from '@/components/ui/input'
@@ -10,6 +11,7 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@/components/ui/input-group'
+import { resolveTextMask, resolveTextMaskInputMode, type TextMaskInput } from '../masks'
 import { m } from '@/paraglide/messages'
 
 defineOptions({ inheritAttrs: false })
@@ -27,6 +29,7 @@ const {
   copyable = false,
   clearable = false,
   datalist = undefined,
+  mask = undefined,
   disabled = false,
   invalid = false,
 } = defineProps<{
@@ -42,6 +45,7 @@ const {
   copyable?: boolean
   clearable?: boolean
   datalist?: readonly string[]
+  mask?: TextMaskInput
   disabled?: boolean
   invalid?: boolean
 }>()
@@ -62,13 +66,48 @@ const { copyText, copied } = useCopyWithToast()
 
 const stringValue = computed(() => (modelValue.value == null ? '' : String(modelValue.value)))
 const datalistId = computed(() => (datalist?.length && id ? `${id}-datalist` : undefined))
+const resolvedMask = computed(() => resolveTextMask(mask))
+const resolvedInputMode = computed(() => resolveTextMaskInputMode(mask))
+const hasMask = computed(() => resolvedMask.value !== null)
+const effectiveUppercase = computed(() => uppercase && !hasMask.value)
+
+if (import.meta.env.DEV) {
+  watch(
+    [() => uppercase, () => type, hasMask],
+    ([isUpper, inputKind, masked]) => {
+      if (!masked) return
+      if (isUpper) {
+        console.warn('[TextControl] `uppercase` is ignored when `mask` is active; handle casing in the mask.')
+      }
+      if (inputKind === 'number') {
+        console.warn('[TextControl] `type="number"` is incompatible with `mask`; falling back to `type="text"`.')
+      }
+    },
+    { immediate: true },
+  )
+}
 
 const inputType = computed(() => {
   if (type === 'password' && revealable) {
     return revealed.value ? 'text' : 'password'
   }
+  if (type === 'number' && hasMask.value) {
+    return 'text'
+  }
   return type
 })
+
+const sharedInputBind = computed(() => ({
+  id,
+  type: inputType.value,
+  list: datalistId.value,
+  maxlength: maxLength,
+  autocomplete,
+  placeholder,
+  disabled,
+  'aria-invalid': invalid ? true : undefined,
+  modelValue: stringValue.value,
+}))
 
 const showPasswordToggle = computed(() => type === 'password' && revealable)
 const showClearBtn = computed(() => clearable && !disabled && stringValue.value.length > 0)
@@ -83,7 +122,7 @@ const hasAddons = computed(() => hasPrefix.value || hasSuffix.value)
 
 function handleUpdate(val: string | number) {
   const str = String(val)
-  modelValue.value = uppercase ? str.toUpperCase() : str
+  modelValue.value = effectiveUppercase.value ? str.toUpperCase() : str
 }
 
 function handleClear() {
@@ -101,16 +140,9 @@ function handleClear() {
       </InputGroupAddon>
 
       <InputGroupInput
-        v-bind="$attrs"
-        :id="id"
-        :type="inputType"
-        :list="datalistId"
-        :maxlength="maxLength"
-        :autocomplete="autocomplete"
-        :placeholder="placeholder"
-        :disabled="disabled"
-        :aria-invalid="invalid ? true : undefined"
-        :model-value="stringValue"
+        v-maskito="resolvedMask"
+        :inputmode="resolvedInputMode"
+        v-bind="{ ...$attrs, ...sharedInputBind }"
         @blur="emit('blur')"
         @update:model-value="handleUpdate"
       />
@@ -144,16 +176,9 @@ function handleClear() {
 
     <Input
       v-else
-      v-bind="$attrs"
-      :id="id"
-      :type="inputType"
-      :list="datalistId"
-      :maxlength="maxLength"
-      :autocomplete="autocomplete"
-      :placeholder="placeholder"
-      :disabled="disabled"
-      :aria-invalid="invalid ? true : undefined"
-      :model-value="stringValue"
+      v-maskito="resolvedMask"
+      :inputmode="resolvedInputMode"
+      v-bind="{ ...$attrs, ...sharedInputBind }"
       @blur="emit('blur')"
       @update:model-value="handleUpdate"
     />

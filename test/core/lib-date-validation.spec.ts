@@ -1,4 +1,6 @@
+import { z } from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { currentLocale, setAppLocale } from '@/locales'
 import {
   compareUtcDateFilter,
   diffMilliseconds,
@@ -10,7 +12,7 @@ import {
   subUtcDaysIso,
 } from '@/lib/date'
 import { formatCurrencyCents } from '@/lib/format'
-import { createDateRangeSchema, createDateStringSchema } from '@/lib/validation'
+import { createDateRangeSchema, createDateStringSchema, createIntSchema } from '@/lib/validation'
 import { m } from '@/paraglide/messages'
 
 describe('Date utilities and date validation schemas', () => {
@@ -84,6 +86,32 @@ describe('Date utilities and date validation schemas', () => {
     expect(reversedRange.success).toBe(false)
     expect(reversedRange.error?.issues[0]?.path).toEqual(['end'])
     expect(reversedRange.error?.issues[0]?.message).toBe(m.validation_date_range_order())
+
+    const sortSchema = createIntSchema()
+    const missingSort = sortSchema.safeParse(undefined)
+    expect(missingSort.success).toBe(false)
+    expect(missingSort.error?.issues[0]?.message).toBe(m.validation_required())
+    expect(missingSort.error?.issues[0]?.message).not.toContain('expected number')
+
+    const floatSort = sortSchema.safeParse(1.5)
+    expect(floatSort.success).toBe(false)
+    expect(floatSort.error?.issues[0]?.message).toBe(m.validation_int())
+
+    const prevLocale = currentLocale.value
+    try {
+      const bareEmail = z.email()
+      setAppLocale('zh-CN')
+      const zhRes = bareEmail.safeParse('bad')
+      expect(zhRes.success).toBe(false)
+      expect(zhRes.error?.issues[0]?.message).toContain('电子邮件')
+
+      setAppLocale('en-US')
+      const enRes = bareEmail.safeParse('bad')
+      expect(enRes.success).toBe(false)
+      expect(enRes.error?.issues[0]?.message).toContain('email')
+    } finally {
+      setAppLocale(prevLocale)
+    }
   })
 
   it('keeps UTC day math consistent near UTC midnight and formats integer currency options cleanly', () => {

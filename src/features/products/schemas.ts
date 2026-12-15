@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { CategoryItem } from '@/features/categories/api'
 import { centsToDecimalString, decimalStringToCents } from '@/lib/format'
-import { zMsg } from '@/lib/validation'
+import { createIntSchema, zMsg } from '@/lib/validation'
 import { m } from '@/paraglide/messages'
 import type { ProductItem, ProductPayload } from './api'
 
@@ -11,11 +11,11 @@ export const productFormSchema = z.object({
     .trim()
     .min(
       2,
-      zMsg(() => m.validation_sku_min()),
+      zMsg(() => m.validation_min_chars({ min: 2 })),
     )
     .max(
       40,
-      zMsg(() => m.validation_max_chars40()),
+      zMsg(() => m.validation_max_chars({ max: 40 })),
     )
     .regex(
       /^[A-Z0-9-]+$/,
@@ -26,15 +26,15 @@ export const productFormSchema = z.object({
     .trim()
     .min(
       1,
-      zMsg(() => m.validation_product_name_required()),
+      zMsg(() => m.validation_required()),
     )
     .max(
       100,
-      zMsg(() => m.validation_max_chars100()),
+      zMsg(() => m.validation_max_chars({ max: 100 })),
     ),
   categoryId: z.string().min(
     1,
-    zMsg(() => m.validation_category_required()),
+    zMsg(() => m.validation_select_required()),
   ),
   priceYuan: z
     .string()
@@ -46,17 +46,14 @@ export const productFormSchema = z.object({
       },
       zMsg(() => m.validation_price_invalid()),
     ),
-  stock: z
-    .number()
-    .int(zMsg(() => m.validation_stock_int()))
-    .min(
-      0,
-      zMsg(() => m.validation_stock_non_negative()),
-    ),
+  stock: createIntSchema().min(
+    0,
+    zMsg(() => m.validation_min_value({ min: 0 })),
+  ),
   status: z.enum(['draft', 'active', 'archived']),
   description: z.string().max(
     500,
-    zMsg(() => m.validation_max_chars500()),
+    zMsg(() => m.validation_max_chars({ max: 500 })),
   ),
 })
 

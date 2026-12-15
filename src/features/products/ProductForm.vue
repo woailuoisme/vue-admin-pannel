@@ -60,7 +60,7 @@ function generateSku() {
     <SectionCard :title="m.products_form_tab_basic()" :columns="2">
       <FormField name="sku" :label="m.products_form_sku_label()" :disabled="isEditing">
         <template #default="{ controlBind }">
-          <TextControl v-bind="controlBind" :placeholder="m.products_form_sku_placeholder()" uppercase>
+          <TextControl v-bind="controlBind" mask="sku" :placeholder="m.products_form_sku_placeholder()">
             <template v-if="!isEditing" #suffix-action>
               <SafeTooltip :content="m.products_form_generate_sku()">
                 <InputGroupButton size="icon-xs" :aria-label="m.products_form_generate_sku()" @click="generateSku">
@@ -121,7 +121,7 @@ function generateSku() {
     <SectionCard :title="m.products_form_tab_pricing()" :columns="2">
       <FormField name="priceYuan" :label="m.products_form_price_label()" :hint="m.products_form_price_hint()">
         <template #default="{ controlBind }">
-          <TextControl v-bind="controlBind" prefix="¥" />
+          <TextControl v-bind="controlBind" prefix="¥" mask="decimal" />
         </template>
       </FormField>
 

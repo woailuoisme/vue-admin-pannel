@@ -42,7 +42,7 @@ function generateSkuPrefix() {
   <div class="flex flex-col gap-5">
     <SectionCard
       title="文本、前缀操作与数值输入"
-      description="展示 TextControl 多种增强（清空/复制/密文切换/大写约束/行内动作）与 Slider"
+      description="展示 TextControl 多种增强（清空/复制/密文切换/Maskito 掩码格式化/行内动作）与 Slider"
       :icon="Sparkles"
       :columns="2"
     >
@@ -61,7 +61,7 @@ function generateSkuPrefix() {
 
       <FormField name="skuPrefix" label="SKU 编码前缀">
         <template #default="{ controlBind, disabled }">
-          <TextControl v-bind="controlBind" uppercase prefix="#">
+          <TextControl v-bind="controlBind" mask="sku" prefix="#">
             <template #suffix-action>
               <SafeTooltip content="自动生成编号">
                 <InputGroupButton
@@ -75,6 +75,24 @@ function generateSkuPrefix() {
               </SafeTooltip>
             </template>
           </TextControl>
+        </template>
+      </FormField>
+
+      <FormField name="urlSlug" label="URL Slug (Maskito 小写标识)">
+        <template #default="{ controlBind }">
+          <TextControl v-bind="controlBind" mask="slug" placeholder="my-product-slug" clearable />
+        </template>
+      </FormField>
+
+      <FormField name="displayCurrency" label="千分位金额 (Maskito Currency)">
+        <template #default="{ controlBind }">
+          <TextControl v-bind="controlBind" mask="currency" prefix="¥" clearable />
+        </template>
+      </FormField>
+
+      <FormField name="contactPhone" label="联系手机 (Maskito 分段掩码)">
+        <template #default="{ controlBind }">
+          <TextControl v-bind="controlBind" mask="phone" placeholder="138 0013 8000" clearable />
         </template>
       </FormField>
 

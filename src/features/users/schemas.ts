@@ -1,10 +1,9 @@
 import { z } from 'zod'
 import { createEmailSchema, createUserNameSchema } from '@/lib/validation'
-import { m } from '@/paraglide/messages'
 import type { UserItem, UserPayload } from './api'
 
 export const userFormSchema = z.object({
-  name: createUserNameSchema(1, () => m.validation_user_name_required()),
+  name: createUserNameSchema(1),
   email: createEmailSchema(),
   role: z.enum(['admin', 'viewer']),
   status: z.enum(['active', 'banned']),
