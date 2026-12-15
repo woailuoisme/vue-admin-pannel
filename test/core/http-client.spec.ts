@@ -176,20 +176,20 @@ describe('http client (api.md §3 & §5)', () => {
   it('preserves Accept: */* on httpDownload requests instead of forcing application/json', async () => {
     let seenAccept: string | null = null
     server.use(
-      mswHttp.get('/v1/export.csv', ({ request }) => {
+      mswHttp.get('/v1/export.xlsx', ({ request }) => {
         seenAccept = request.headers.get('Accept')
-        return new HttpResponse('id,name\n1,Test', {
+        return new HttpResponse(new Uint8Array([80, 75, 3, 4]), {
           status: 200,
           headers: {
-            'Content-Type': 'text/csv',
-            'Content-Disposition': 'attachment; filename="orders.csv"',
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': 'attachment; filename="orders.xlsx"',
           },
         })
       }),
     )
 
-    const result = await httpDownload('/export.csv')
+    const result = await httpDownload('/export.xlsx')
     expect(seenAccept).toBe('*/*')
-    expect(result.filename).toBe('orders.csv')
+    expect(result.filename).toBe('orders.xlsx')
   })
 })

@@ -1,6 +1,6 @@
 import type { ChartConfig } from '@/components/ui/chart'
 import { resolveChartConfigColor } from './chart-tooltip'
-import { downloadCsvText, serializeCsvRows } from '@/lib/csv'
+import { downloadXlsxRows } from '@/lib/excel'
 import { triggerBlobDownload } from '@/lib/download'
 import { resolveGridColumnsClass } from '@/lib/layout-grid'
 import type {
@@ -66,30 +66,27 @@ export function isRadialChartType(type: ChartWidgetType): boolean {
   return type === 'donut' || type === 'pie'
 }
 
-export function exportChartDataToCsv<TDatum extends object>(
+export async function exportChartDataToXlsx<TDatum extends object>(
   filename: string,
   data: readonly TDatum[],
   labelKey: string,
   seriesKeys: readonly string[],
   config: ChartConfig,
-): boolean {
+): Promise<boolean> {
   if (typeof document === 'undefined' || data.length === 0) return false
-  const headerLabels = [
-    labelKey,
+  const columns = [
+    { key: labelKey, label: labelKey },
     ...seriesKeys.map((k) => {
       const entry = config[k]
-      return typeof entry?.label === 'string' && entry.label ? entry.label : k
+      return { key: k, label: typeof entry?.label === 'string' && entry.label ? entry.label : k }
     }),
   ]
-  const rows = [
-    headerLabels,
-    ...data.map((row) => {
-      const rec = row as Record<string, unknown>
-      return [rec[labelKey], ...seriesKeys.map((k) => rec[k])]
-    }),
-  ]
-  const safeName = filename.replace(/\.csv$/i, '')
-  downloadCsvText(safeName, serializeCsvRows(rows))
+  const safeName = filename.replace(/\.xlsx$/i, '')
+  await downloadXlsxRows(safeName, {
+    sheetName: safeName,
+    columns,
+    rows: data as readonly Record<string, unknown>[],
+  })
   return true
 }
 

@@ -28,7 +28,7 @@ export type {
   WidgetFilterValues,
 } from './types'
 export {
-  exportChartDataToCsv,
+  exportChartDataToXlsx,
   exportChartSvg,
   isRadialChartType,
   normalizeSparklinePoints,

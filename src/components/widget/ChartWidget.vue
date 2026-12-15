@@ -22,7 +22,7 @@ import type {
   WidgetFilterField,
   WidgetFilterValues,
 } from './types'
-import { exportChartDataToCsv, exportChartSvg, isRadialChartType, resolveChartConfigColor } from './utils'
+import { exportChartDataToXlsx, exportChartSvg, isRadialChartType, resolveChartConfigColor } from './utils'
 import { m } from '@/paraglide/messages'
 
 const activeFilter = defineModel<string>('filter', { default: '' })
@@ -127,8 +127,8 @@ const hasNoVisibleSeries = computed(() => !isRadial.value && visibility.visibleK
 
 const skeletonClass = computed(() => cn('w-full rounded-lg', heightClass))
 
-function handleExportCsv() {
-  exportChartDataToCsv(
+function handleExportXlsx() {
+  void exportChartDataToXlsx(
     exportFilename || title,
     data,
     labelKey,
@@ -206,8 +206,8 @@ function handleExportSvg() {
           type="button"
           variant="ghost"
           size="icon-xs"
-          :aria-label="m.widget_export_csv()"
-          @click="handleExportCsv"
+          :aria-label="m.widget_export_xlsx()"
+          @click="handleExportXlsx"
         >
           <Download />
         </Button>

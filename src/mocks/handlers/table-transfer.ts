@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { z } from 'zod'
-import type { TableExportFormat, TableImportMode } from '@/components/table/transfer/types'
+import type { TableImportMode } from '@/components/table/transfer/types'
 import type { FilterValue } from '@/lib/api-types'
 import { buildQueryString } from '@/lib/query-params'
 import {
@@ -15,7 +15,6 @@ import {
 import {
   buildSuggestedMapping,
   buildTabularExportBlob,
-  CSV_MIME,
   parseTabularUploadFile,
   XLSX_MIME,
   type ParsedTabularRow,
@@ -32,7 +31,7 @@ import { executeQueryUnpaged, type QueryEngineConfig } from '../query-engine'
 import { listShowcaseServices } from '../showcase/db'
 
 const exportBodySchema = z.object({
-  format: z.enum(['xlsx', 'csv']).default('xlsx'),
+  format: z.literal('xlsx').default('xlsx'),
   scope: z.enum(['filtered', 'selected', 'all']).default('filtered'),
   ids: z.array(z.string()).optional(),
   search: z.string().optional(),
@@ -154,19 +153,13 @@ function validationError(message: string, errors: Record<string, string[]>, requ
   )
 }
 
-async function buildBinaryDownloadResponse(
-  blob: Blob,
-  filename: string,
-  format: TableExportFormat,
-  request: Request,
-): Promise<Response> {
-  const mime = format === 'xlsx' ? XLSX_MIME : CSV_MIME
+async function buildBinaryDownloadResponse(blob: Blob, filename: string, request: Request): Promise<Response> {
   const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID()
   const bytes = new Uint8Array(await blob.arrayBuffer())
   return new HttpResponse(bytes, {
     status: 200,
     headers: {
-      'Content-Type': mime,
+      'Content-Type': XLSX_MIME,
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
       'x-request-id': requestId,
     },
@@ -233,19 +226,13 @@ function createMockExportHandler<T extends Record<string, unknown>>(config: {
       })
 
       const blob = await buildTabularExportBlob({
-        format: body.format,
         sheetName: config.sheetName,
         columns: body.columns,
         rows: exportRows,
       })
 
       const stamp = new Date().toISOString().slice(0, 10)
-      return await buildBinaryDownloadResponse(
-        blob,
-        `${config.filePrefix}-${stamp}.${body.format}`,
-        body.format,
-        request,
-      )
+      return await buildBinaryDownloadResponse(blob, `${config.filePrefix}-${stamp}.${body.format}`, request)
     } catch (error) {
       return handleQueryError(error, request)
     }
@@ -654,8 +641,6 @@ export const tableTransferHandlers = [
     const forbidden = requireAdmin(auth.user, request)
     if (forbidden) return forbidden
 
-    const url = new URL(request.url)
-    const format: TableExportFormat = url.searchParams.get('format') === 'csv' ? 'csv' : 'xlsx'
     const firstCategoryName = categoriesCollection.all()[0]?.name ?? '智能硬件'
 
     const columns = [
@@ -689,12 +674,11 @@ export const tableTransferHandlers = [
     ]
 
     const blob = await buildTabularExportBlob({
-      format,
       sheetName: 'ProductTemplate',
       columns,
       rows: sampleRows,
     })
-    return await buildBinaryDownloadResponse(blob, `products-import-template.${format}`, format, request)
+    return await buildBinaryDownloadResponse(blob, 'products-import-template.xlsx', request)
   }),
 
   http.post('/v1/products/import/inspect', async ({ request }) => {
@@ -705,7 +689,7 @@ export const tableTransferHandlers = [
 
     const file = await extractUploadedFile(request)
     if (!file) {
-      return validationError('未检测到上传文件', { file: ['请上传 .xlsx 或 .csv 文件'] }, request)
+      return validationError('未检测到上传文件', { file: ['请上传 .xlsx 文件'] }, request)
     }
 
     const fileName = file.name || 'import.xlsx'
@@ -736,11 +720,7 @@ export const tableTransferHandlers = [
         request,
       )
     } catch {
-      return validationError(
-        '文件解析失败，请检查是否为有效的 .xlsx 或 .csv 文件',
-        { file: ['无法识别的文件结构'] },
-        request,
-      )
+      return validationError('文件解析失败，请检查是否为有效的 .xlsx 文件', { file: ['无法识别的文件结构'] }, request)
     }
   }),
 
@@ -888,9 +868,6 @@ export const tableTransferHandlers = [
       return errorResponse(404, 'NOT_FOUND', '导入任务不存在', request)
     }
 
-    const url = new URL(request.url)
-    const format: TableExportFormat = url.searchParams.get('format') === 'csv' ? 'csv' : 'xlsx'
-
     const columns = [
       { key: '__row', label: '原文件行号' },
       ...job.headers.map((header) => ({ key: header, label: header })),
@@ -903,12 +880,11 @@ export const tableTransferHandlers = [
     }))
 
     const blob = await buildTabularExportBlob({
-      format,
       sheetName: 'ImportFailures',
       columns,
       rows,
     })
 
-    return await buildBinaryDownloadResponse(blob, `products-import-failures-${job.jobId}.${format}`, format, request)
+    return await buildBinaryDownloadResponse(blob, `products-import-failures-${job.jobId}.xlsx`, request)
   }),
 ]

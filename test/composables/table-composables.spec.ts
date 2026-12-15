@@ -18,7 +18,6 @@ import {
 } from '@/components/table'
 import { toSummaryNumber } from '@/components/table/utils/summary'
 import { ApiError } from '@/lib/api-error'
-import { escapeCsvCell } from '@/lib/csv'
 import { formatUtcDateTime } from '@/lib/date'
 
 const readAmount = (r: { amount: number }) => r.amount
@@ -29,12 +28,7 @@ describe('DataTable composables, client engine, summaries & export utilities', (
     localStorage.clear()
   })
 
-  it('escapes CSV formula injection cells and formats UTC datetimes reliably', () => {
-    expect(escapeCsvCell('机械键盘, Pro')).toBe('"机械键盘, Pro"')
-    expect(escapeCsvCell('包含"双引号"')).toBe('"包含""双引号"""')
-    expect(escapeCsvCell(-42.5)).toBe('-42.5')
-    expect(escapeCsvCell('=HYPERLINK("http://evil")')).toBe(`"'=HYPERLINK(""http://evil"")"`)
-    expect(escapeCsvCell('+cmd|calc')).toBe("'+cmd|calc")
+  it('formats UTC datetimes reliably', () => {
     expect(formatUtcDateTime('2026-01-15T00:30:00Z', 'zh-CN')).toContain('00:30')
     expect(formatUtcDateTime('2026-01-15T00:30:00Z', 'en-US')).toContain('01/15/2026')
   })

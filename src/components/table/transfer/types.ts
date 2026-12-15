@@ -1,6 +1,6 @@
 import type { FilterValue } from '@/lib/api-types'
 
-export type TableExportFormat = 'xlsx' | 'csv'
+export type TableExportFormat = 'xlsx'
 export type TableExportScope = 'filtered' | 'selected' | 'all'
 export type TableImportMode = 'upsert' | 'create'
 export type TableImportWizardStep = 'upload' | 'mapping' | 'preview' | 'progress'
@@ -34,7 +34,6 @@ export interface TableServerExportConfig {
   resource?: string
   /** 下载文件名基础前缀（默认取 `list.resource`） */
   filename?: string
-  formats?: readonly TableExportFormat[]
   canExport?: () => boolean
 }
 

@@ -294,7 +294,7 @@ const onChannelTypeChange = createEnumSetter(['donut', 'pie', 'horizontal-bar', 
         <ChartWidget
           :type="trafficChartType"
           title="多序列 XY 交互图表 (ChartWidget)"
-          description="支持图表形态切换、Filter Popover、均值参考线、图例系列显隐控制与 CSV 导出"
+          description="支持图表形态切换、Filter Popover、均值参考线、图例系列显隐控制与 Excel (.xlsx) 导出"
           :data="trafficData"
           :config="trafficConfig"
           label-key="label"

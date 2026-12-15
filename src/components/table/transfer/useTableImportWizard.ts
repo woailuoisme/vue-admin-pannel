@@ -108,7 +108,7 @@ export function useTableImportWizard(options: UseTableImportWizardOptions) {
     if (!config || isBusy.value) return false
 
     errorMessage.value = null
-    const acceptList = config.accept ?? ['.xlsx', '.csv']
+    const acceptList = config.accept ?? ['.xlsx']
     const lowerName = file.name.toLowerCase()
     if (!acceptList.some((ext) => lowerName.endsWith(ext.toLowerCase()))) {
       errorMessage.value = m.table_import_errors_invalid_type({

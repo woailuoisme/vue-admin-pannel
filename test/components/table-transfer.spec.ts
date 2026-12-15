@@ -11,7 +11,7 @@ import { ApiError } from '@/lib/api-error'
 import { buildMultipartFilePayload, parseContentDispositionFilename } from '@/lib/download'
 import { http } from '@/lib/http'
 import { categoriesCollection, productsCollection, resetMockDatabase } from '@/mocks/db'
-import { buildTabularExportBlob, parseTabularUploadFile } from '@/mocks/excel'
+import { buildTabularExportBlob, parseTabularUploadFile, XLSX_MIME } from '@/mocks/excel'
 import { handlers } from '@/mocks/handlers'
 import { resetAuthAndIdempotencyState } from '@/mocks/middleware'
 import { wireAuthRuntime } from '@/plugins/auth-runtime'
@@ -56,7 +56,7 @@ afterEach(() => {
 
 afterAll(() => server.close())
 
-describe('Server-driven table Excel/CSV export & import', () => {
+describe('Server-driven table Excel export & import', () => {
   it('sanitizes filenames/headers, prevents XLSX formula injection, and guards template 403', async () => {
     expect(parseContentDispositionFilename('attachment; filename="../../etc/..passwd.xlsx"')).toBe('passwd.xlsx')
     expect(parseContentDispositionFilename("attachment; filename*=UTF-8''%E4%BA%A7%E5%93%81.xlsx")).toBe('产品.xlsx')
@@ -68,7 +68,6 @@ describe('Server-driven table Excel/CSV export & import', () => {
     expect(multipartHead).not.toContain('X-Injected: bad')
 
     const xlsxFormulaBlob = await buildTabularExportBlob({
-      format: 'xlsx',
       sheetName: 'Safety',
       columns: [{ key: 'title', label: '=SUM(A1)' }],
       rows: [{ title: '=cmd|calc' }],
@@ -108,7 +107,7 @@ describe('Server-driven table Excel/CSV export & import', () => {
     ).rejects.toBeInstanceOf(ApiError)
   })
 
-  it('exports selected rows from DataTableBulkBar with customized column headers and CSV format', async () => {
+  it('exports selected rows from DataTableBulkBar with customized column headers', async () => {
     const router = createProductsRouter()
     await router.push('/products')
     await router.isReady()
@@ -153,14 +152,6 @@ describe('Server-driven table Excel/CSV export & import', () => {
       const dialog = document.body.querySelector('[role="dialog"]')!
       expect(dialog.textContent).toContain(m.table_export_title())
 
-      // Switch format to CSV and customize first column header label
-      const csvToggle = Array.from(dialog.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes(m.table_export_format_csv()),
-      )
-      expect(csvToggle).toBeDefined()
-      csvToggle!.click()
-      await flushPromises()
-
       const headerInputs = Array.from(dialog.querySelectorAll('input'))
       expect(headerInputs.length).toBeGreaterThanOrEqual(2)
       headerInputs[0]!.value = '自定义产品列'
@@ -183,7 +174,7 @@ describe('Server-driven table Excel/CSV export & import', () => {
         expect(capturedBlobs).toHaveLength(1)
       })
 
-      const parsed = await parseTabularUploadFile(new File([capturedBlobs[0]!], 'selected.csv'))
+      const parsed = await parseTabularUploadFile(new File([capturedBlobs[0]!], 'selected.xlsx'))
       expect(parsed.headers[0]).toBe('自定义产品列')
       expect(parsed.rows).toHaveLength(2)
     } finally {
@@ -210,20 +201,46 @@ describe('Server-driven table Excel/CSV export & import', () => {
       const existingProduct = productsCollection.all()[0]!
       const validCategory = categoriesCollection.all()[0]!
 
-      // Build CSV with an intentional blank row to verify exact spreadsheet row numbering (#5 vs #4)
-      const csvInput = new File(
-        [
-          [
-            'SKU,商品名称,产品分类,售价(元),库存,状态',
-            `${existingProduct.sku},已通过表格更新商品名,${validCategory.name},399.00,88,active`,
-            '',
-            `NEW-XLSX-901,全链路导入新品,${validCategory.slug},520.50,25,active`,
-            'BAD-ROW-001,错误分类测试行,不存在分类,-10,5,active',
-          ].join('\r\n'),
+      // Build XLSX with an intentional blank row to verify exact spreadsheet row numbering (#5 vs #4)
+      const xlsxInputBlob = await buildTabularExportBlob({
+        sheetName: 'ImportBatch',
+        columns: [
+          { key: 'sku', label: 'SKU' },
+          { key: 'name', label: '商品名称' },
+          { key: 'category', label: '产品分类' },
+          { key: 'priceYuan', label: '售价(元)' },
+          { key: 'stock', label: '库存' },
+          { key: 'status', label: '状态' },
         ],
-        'products-batch.csv',
-        { type: 'text/csv' },
-      )
+        rows: [
+          {
+            sku: existingProduct.sku,
+            name: '已通过表格更新商品名',
+            category: validCategory.name,
+            priceYuan: '399.00',
+            stock: 88,
+            status: 'active',
+          },
+          { sku: '', name: '', category: '', priceYuan: '', stock: '', status: '' },
+          {
+            sku: 'NEW-XLSX-901',
+            name: '全链路导入新品',
+            category: validCategory.slug,
+            priceYuan: '520.50',
+            stock: 25,
+            status: 'active',
+          },
+          {
+            sku: 'BAD-ROW-001',
+            name: '错误分类测试行',
+            category: '不存在分类',
+            priceYuan: '-10',
+            stock: 5,
+            status: 'active',
+          },
+        ],
+      })
+      const xlsxInput = new File([xlsxInputBlob], 'products-batch.xlsx', { type: XLSX_MIME })
 
       const wrapper = mount(ProductsListView, {
         attachTo: document.body,
@@ -249,7 +266,7 @@ describe('Server-driven table Excel/CSV export & import', () => {
         })
 
         const fileInput = dialog.querySelector('input[type="file"]') as HTMLInputElement
-        Object.defineProperty(fileInput, 'files', { value: [csvInput], configurable: true })
+        Object.defineProperty(fileInput, 'files', { value: [xlsxInput], configurable: true })
         fileInput.dispatchEvent(new Event('change', { bubbles: true }))
 
         await vi.waitFor(() => {
@@ -342,11 +359,26 @@ describe('Server-driven table Excel/CSV export & import', () => {
       }
       const wizardWrapper = mount(Host)
       try {
-        const okFile = new File(
-          [`SKU,商品名称,产品分类,售价(元),库存\r\nSAFE-ONE,单行商品,${validCategory.slug},99.00,10`],
-          'single.csv',
-          { type: 'text/csv' },
-        )
+        const okBlob = await buildTabularExportBlob({
+          sheetName: 'Single',
+          columns: [
+            { key: 'sku', label: 'SKU' },
+            { key: 'name', label: '商品名称' },
+            { key: 'category', label: '产品分类' },
+            { key: 'priceYuan', label: '售价(元)' },
+            { key: 'stock', label: '库存' },
+          ],
+          rows: [
+            {
+              sku: 'SAFE-ONE',
+              name: '单行商品',
+              category: validCategory.slug,
+              priceYuan: '99.00',
+              stock: 10,
+            },
+          ],
+        })
+        const okFile = new File([okBlob], 'single.xlsx', { type: XLSX_MIME })
         await wizardApi.selectFile(okFile)
         await wizardApi.startImport()
         await vi.waitFor(() => {

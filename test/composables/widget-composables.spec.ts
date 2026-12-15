@@ -5,7 +5,7 @@ import type { ChartConfig } from '@/components/ui/chart'
 import {
   clearChartTooltipCache,
   createChartTooltipTemplate,
-  exportChartDataToCsv,
+  exportChartDataToXlsx,
   parsePollingIntervalMs,
   resolveStatsGridClass,
   useContainerBreakpoints,
@@ -123,7 +123,7 @@ describe('Widget Composables & Pure Utilities', () => {
     }
   })
 
-  it('toggles multi-series visibility, tracks adaptive tick density, and exports CSV', () => {
+  it('toggles multi-series visibility, tracks adaptive tick density, and exports XLSX', async () => {
     const vis = useSeriesVisibility(() => ['revenue', 'cost', 'profit'])
     expect(vis.visibleKeys.value).toEqual(['revenue', 'cost', 'profit'])
 
@@ -153,10 +153,10 @@ describe('Widget Composables & Pure Utilities', () => {
 
     const originalCreateObjectUrl = URL.createObjectURL
     const originalRevokeObjectUrl = URL.revokeObjectURL
-    URL.createObjectURL = vi.fn<() => string>(() => 'blob:mock-csv')
+    URL.createObjectURL = vi.fn<() => string>(() => 'blob:mock-xlsx')
     URL.revokeObjectURL = vi.fn<() => void>()
     try {
-      const ok = exportChartDataToCsv('sales', [{ month: 'Jan', revenue: 1200 }], 'month', ['revenue'], {
+      const ok = await exportChartDataToXlsx('sales', [{ month: 'Jan', revenue: 1200 }], 'month', ['revenue'], {
         revenue: { label: 'Revenue', color: '#000' },
       })
       expect(ok).toBe(true)

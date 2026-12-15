@@ -1,11 +1,6 @@
-import type { CellObject } from 'write-excel-file/browser'
-import type { TableExportFormat } from '@/components/table/transfer/types'
-import { neutralizeFormulaCell, parseCsvRows, serializeCsvRows } from '@/lib/csv'
+import { buildXlsxBlob, XLSX_MIME } from '@/lib/excel'
 
-export interface TabularColumnDef {
-  key: string
-  label: string
-}
+export { buildXlsxBlob as buildTabularExportBlob, XLSX_MIME }
 
 export interface ParsedTabularRow {
   rowNumber: number
@@ -17,58 +12,6 @@ export interface ParsedTabularSheet {
   rows: ParsedTabularRow[]
 }
 
-export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-export const CSV_MIME = 'text/csv;charset=utf-8'
-
-function toXlsxCell(raw: unknown): CellObject {
-  if (raw === null || raw === undefined) {
-    return { value: '', type: String }
-  }
-  if (typeof raw === 'number' && Number.isFinite(raw)) {
-    return { value: raw, type: Number }
-  }
-  if (typeof raw === 'boolean') {
-    return { value: raw, type: Boolean }
-  }
-  if (raw instanceof Date) {
-    return { value: raw.toISOString(), type: String }
-  }
-  return { value: neutralizeFormulaCell(String(raw)), type: String }
-}
-
-/**
- * 在 Mock 层按导出格式生成真实的 `.xlsx` 二进制流或 UTF-8 BOM `.csv` 文件。
- */
-export async function buildTabularExportBlob(options: {
-  format: TableExportFormat
-  sheetName: string
-  columns: readonly TabularColumnDef[]
-  rows: readonly Record<string, unknown>[]
-}): Promise<Blob> {
-  const { format, sheetName, columns, rows } = options
-
-  if (format === 'csv') {
-    const csvContent = serializeCsvRows([
-      columns.map((col) => col.label),
-      ...rows.map((row) => columns.map((col) => row[col.key])),
-    ])
-    return new Blob([csvContent], { type: CSV_MIME })
-  }
-
-  const { default: writeXlsxFile } = await import('write-excel-file/browser')
-  const sheetData = [
-    columns.map((col): CellObject => ({
-      value: neutralizeFormulaCell(col.label),
-      type: String,
-      fontWeight: 'bold',
-    })),
-    ...rows.map((row) => columns.map((col) => toXlsxCell(row[col.key]))),
-  ]
-
-  const safeSheetName = sheetName.replace(/[\\/?*[\]:]/g, '_').slice(0, 31) || 'Sheet1'
-  return writeXlsxFile(sheetData, { sheet: safeSheetName }).toBlob()
-}
-
 function normalizeCellText(raw: unknown): string {
   if (raw === null || raw === undefined) return ''
   if (raw instanceof Date) return raw.toISOString()
@@ -76,19 +19,13 @@ function normalizeCellText(raw: unknown): string {
 }
 
 /**
- * 解析上传的 `.xlsx` 或 `.csv` 文件，保留真实原始行号并返回按键名索引的数据行。
+ * 解析上传的 `.xlsx` 文件，保留真实原始行号并返回按键名索引的数据行。
  */
 export async function parseTabularUploadFile(file: File): Promise<ParsedTabularSheet> {
-  let matrix: string[][]
-  if (file.name.toLowerCase().endsWith('.csv')) {
-    const text = await file.text()
-    matrix = parseCsvRows(text).map((row) => row.map((cell) => cell.trim()))
-  } else {
-    const { readSheet } = await import('read-excel-file/browser')
-    const buffer = await file.arrayBuffer()
-    const rawRows = await readSheet(buffer)
-    matrix = rawRows.map((row) => row.map(normalizeCellText))
-  }
+  const { readSheet } = await import('read-excel-file/browser')
+  const buffer = await file.arrayBuffer()
+  const rawRows = await readSheet(buffer)
+  const matrix = rawRows.map((row) => row.map(normalizeCellText))
 
   if (matrix.length === 0) {
     return { headers: [], rows: [] }

@@ -19,6 +19,7 @@ import type {
 } from '@/types/realtime'
 
 const MAX_RECENT_MESSAGES = 50
+const MAX_INITIAL_CONNECT_ATTEMPTS = 3
 
 interface ChannelSubscriptionRecord {
   sub: Subscription
@@ -61,6 +62,8 @@ const readonlyConfiguredEndpoint = shallowReadonly(configuredEndpoint)
 
 let client: Centrifuge | null = null
 let activeClientEndpoint: string | null = null
+let hasConnectedOnce = false
+let consecutiveInitialFailures = 0
 const channelRegistry = new Map<string, ChannelSubscriptionRecord>()
 
 /** 将环境变量或相对路径解析为标准 WebSocket 地址（ws:// / wss://） */
@@ -126,6 +129,8 @@ function teardownClient(): void {
   }
   client = null
   activeClientEndpoint = null
+  hasConnectedOnce = false
+  consecutiveInitialFailures = 0
   clientId.value = null
   clientError.value = null
   connectionState.value = resolveCentrifugeEndpoint() ? 'disconnected' : 'idle'
@@ -155,6 +160,8 @@ function ensureCentrifugeClient(): Centrifuge | null {
     connectionState.value = mapClientState(ctx.newState)
   })
   instance.on('connected', (ctx) => {
+    hasConnectedOnce = true
+    consecutiveInitialFailures = 0
     clientId.value = ctx.client
     clientError.value = null
     lastConnectedAt.value = new Date().toISOString()
@@ -164,10 +171,19 @@ function ensureCentrifugeClient(): Centrifuge | null {
   })
   instance.on('error', (ctx) => {
     clientError.value = ctx.error.message || 'Centrifuge connection error'
+    // 仅在从未成功建连时限制重试次数（避免本地未启动网关时无限刷错）；已连上过的长连接保留原生退避重连
+    if (!hasConnectedOnce) {
+      consecutiveInitialFailures += 1
+      if (consecutiveInitialFailures >= MAX_INITIAL_CONNECT_ATTEMPTS) {
+        instance.disconnect()
+      }
+    }
   })
 
   client = instance
   activeClientEndpoint = endpoint
+  hasConnectedOnce = false
+  consecutiveInitialFailures = 0
   return instance
 }
 
@@ -199,6 +215,7 @@ export function connectRealtime(): boolean {
     connectionState.value = 'idle'
     return false
   }
+  consecutiveInitialFailures = 0
   clientError.value = null
   instance.connect()
   return true
@@ -206,6 +223,7 @@ export function connectRealtime(): boolean {
 
 /** 断开 Centrifugo WebSocket 连接并保持配置 */
 function disconnectRealtime(): void {
+  consecutiveInitialFailures = 0
   if (!client) {
     connectionState.value = isRealtimeConfigured() && connectionState.value !== 'idle' ? 'disconnected' : 'idle'
     return

@@ -618,4 +618,35 @@ describe('Centrifuge WSS realtime integration', () => {
 
     wrapper.unmount()
   })
+
+  it('stops retrying after 3 failed initial connect attempts, resets on manual retry, and keeps reconnecting after a prior connection', () => {
+    setRealtimeEndpointOverride('wss://centrifugo.local/connection/websocket')
+    const { state, error, connect } = useRealtime()
+
+    // Ensure client instance exists without firing a successful 'connected' event
+    const sub = acquireChannelSubscription('admin:events')
+    const instance = fakeEnv.instances[0]!
+    expect(instance.disconnectCount).toBe(0)
+
+    instance.emit('error', { type: 'transport', error: { code: 1, message: 'transport closed' } })
+    instance.emit('error', { type: 'transport', error: { code: 1, message: 'transport closed' } })
+    expect(instance.disconnectCount).toBe(0)
+
+    // 3rd consecutive initial failure triggers circuit-breaker disconnect and keeps error message
+    instance.emit('error', { type: 'transport', error: { code: 1, message: 'transport closed' } })
+    expect(instance.disconnectCount).toBe(1)
+    expect(state.value).toBe('disconnected')
+    expect(error.value).toBe('transport closed')
+
+    // Manual connect() resets failure counter and succeeds, unlocking normal post-connect backoff
+    expect(connect()).toBe(true)
+    expect(state.value).toBe('connected')
+
+    instance.emit('error', { type: 'transport', error: { code: 1, message: 'transient drop' } })
+    instance.emit('error', { type: 'transport', error: { code: 1, message: 'transient drop' } })
+    instance.emit('error', { type: 'transport', error: { code: 1, message: 'transient drop' } })
+    expect(instance.disconnectCount).toBe(1)
+
+    sub.release()
+  })
 })

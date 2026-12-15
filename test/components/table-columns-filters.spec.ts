@@ -791,7 +791,7 @@ describe('Filament 5 All Column Builders, Industrial UX & Filter Layouts', () =>
     wrapper.unmount()
   })
 
-  it('supports dot-path access, default() vs placeholder(), prefix/suffix, hiddenByDefault(), derived summaries, and auto CSV derivation', async () => {
+  it('supports dot-path access, default() vs placeholder(), prefix/suffix, hiddenByDefault(), derived summaries, and auto export derivation', async () => {
     interface NestedOrderRow {
       id: string
       customer: { name: string | null; tier: string | null }

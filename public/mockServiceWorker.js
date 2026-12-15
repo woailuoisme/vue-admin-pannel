@@ -7,8 +7,8 @@
  * - Please do NOT modify this file.
  */
 
-const PACKAGE_VERSION = '3.0.7'
-const INTEGRITY_CHECKSUM = '0bd5af64c8dc112df5e0c5e9c8a2b15a'
+const PACKAGE_VERSION = '3.0.11'
+const INTEGRITY_CHECKSUM = 'b71e2968b7bc7cd2b2b2da03bf1126f1'
 const IS_MOCKED_RESPONSE = Symbol('isMockedResponse')
 // Cache Storage is shared by the whole origin. Scope the cache name
 // to this registration so multiple workers do not overwrite each other.
@@ -154,9 +154,27 @@ addEventListener('message', function (event) {
 })
 
 addEventListener('fetch', function (event) {
+  // Bypass top-level navigations that no page has initiated (e.g. opening
+  // a new tab). Nothing ties such requests to any of the clients so they must
+  // never be resolved against the request handlers of an unrelated client.
+  if (
+    event.request.mode === 'navigate' &&
+    event.request.destination === 'document' &&
+    // Safari: "clientId" is empty on every navigation.
+    // Chrome: "clientId" is an empty string for navigations in a new tab.
+    // In an existing tab, it points to the document being navigated away from.
+    event.clientId === '' &&
+    event.request.referrer === ''
+  ) {
+    return
+  }
+
   // Opening the DevTools triggers the "only-if-cached" request
   // that cannot be handled by the worker. Bypass such requests.
-  if (event.request.cache === 'only-if-cached' && event.request.mode !== 'same-origin') {
+  if (
+    event.request.cache === 'only-if-cached' &&
+    event.request.mode !== 'same-origin'
+  ) {
     return
   }
 
@@ -230,14 +248,18 @@ async function readStoredActiveClientIds() {
  * and an earlier success cannot clear the flag of a later failure.
  */
 function storeActiveClientIds() {
-  activeClientIdsStorePromise = activeClientIdsStorePromise.then(writeActiveClientIds)
+  activeClientIdsStorePromise =
+    activeClientIdsStorePromise.then(writeActiveClientIds)
   return activeClientIdsStorePromise
 }
 
 async function writeActiveClientIds() {
   try {
     const cache = await caches.open(ACTIVE_CLIENTS_CACHE_NAME)
-    await cache.put(ACTIVE_CLIENTS_CACHE_KEY, new Response(JSON.stringify(Array.from(activeClientIds))))
+    await cache.put(
+      ACTIVE_CLIENTS_CACHE_KEY,
+      new Response(JSON.stringify(Array.from(activeClientIds))),
+    )
     isStoredActiveClientIdsOutdated = false
   } catch (error) {
     isStoredActiveClientIdsOutdated = true
@@ -271,7 +293,9 @@ async function handleRequest(event) {
     }
 
     pending.add(responsePromise)
-    responsePromise.finally(() => pending.delete(responsePromise)).catch(() => {})
+    responsePromise
+      .finally(() => pending.delete(responsePromise))
+      .catch(() => {})
   }
 
   let response
@@ -308,7 +332,10 @@ async function handleRequest(event) {
     // from reaching the original stream (a teed stream only cancels its
     // source once both of its branches cancel) and would buffer the
     // entire stream into the unconsumed clone indefinitely.
-    const isEventStreamResponse = response.headers.get('content-type')?.toLowerCase().startsWith('text/event-stream')
+    const isEventStreamResponse = response.headers
+      .get('content-type')
+      ?.toLowerCase()
+      .startsWith('text/event-stream')
 
     // Clone the response so both the client and the library could consume it.
     const responseClone = isEventStreamResponse ? null : response.clone()
@@ -332,7 +359,9 @@ async function handleRequest(event) {
           },
         },
       },
-      responseClone && responseClone.body ? [serializedRequest.body, responseClone.body] : [],
+      responseClone && responseClone.body
+        ? [serializedRequest.body, responseClone.body]
+        : [],
     )
   }
 
@@ -348,6 +377,13 @@ async function handleRequest(event) {
  * @returns {Promise<Client | undefined>}
  */
 async function resolveMainClient(event) {
+  // Navigations without a client (e.g. opening a link in a new tab, loading
+  // an iframe, or any navigation in Safari) have to be traced back to the client
+  // that has initiated them, never to the first available client.
+  if (event.request.mode === 'navigate' && event.clientId === '') {
+    return resolveNavigationClient(event)
+  }
+
   const client = await self.clients.get(event.clientId)
 
   if (activeClientIds.has(event.clientId)) {
@@ -372,6 +408,78 @@ async function resolveMainClient(event) {
       // set of clients that have registered the worker.
       return activeClientIds.has(client.id)
     })
+}
+
+/**
+ * Resolve the client that has initiated the given navigation.
+ * Returns the client only if it is the single possible initiator.
+ * @param {FetchEvent} event
+ * @returns {Promise<Client | undefined>}
+ */
+async function resolveNavigationClient(event) {
+  const referrer = event.request.referrer
+
+  // Navigations initiated by other origins have no client to resolve them.
+  if (referrer === '' || new URL(referrer).origin !== self.location.origin) {
+    return undefined
+  }
+
+  const allClients = await self.clients.matchAll({
+    type: 'window',
+    includeUncontrolled: true,
+  })
+
+  const topLevelClients = allClients.filter((client) => {
+    return client.frameType === 'top-level'
+  })
+
+  // The referrer policy can trim the referrer down to the origin.
+  // Such a referrer does not tell the client at the root URL from any other.
+  const isOriginReferrer = referrer === `${self.location.origin}/`
+
+  // A nested client (e.g. a page in an iframe) can only be
+  // the initiator if it has enabled mocking itself.
+  const referrerClients = isOriginReferrer
+    ? []
+    : allClients.filter((client) => {
+        return (
+          (client.frameType === 'top-level' ||
+            activeClientIds.has(client.id)) &&
+          getClientUrl(client) === referrer
+        )
+      })
+
+  // The referrer cannot always be matched against the client
+  // (e.g. the client has changed its URL via the History API).
+  // In that case, any of the clients could have initiated the navigation.
+  const initiatorClients =
+    referrerClients.length > 0 ? referrerClients : topLevelClients
+
+  // Never guess the initiator among multiple clients.
+  // Bypass the navigation instead.
+  if (initiatorClients.length !== 1) {
+    return undefined
+  }
+
+  const [initiatorClient] = initiatorClients
+
+  if (activeClientIds.has(initiatorClient.id)) {
+    return initiatorClient
+  }
+
+  return undefined
+}
+
+/**
+ * Get the client URL as it would be sent in the request referrer.
+ * @param {Client} client
+ * @returns {string}
+ */
+function getClientUrl(client) {
+  const url = new URL(client.url)
+  url.hash = ''
+
+  return url.href
 }
 
 /**
@@ -411,7 +519,9 @@ async function getResponse(event, client, requestId) {
     const acceptHeader = headers.get('accept')
     if (acceptHeader) {
       const values = acceptHeader.split(',').map((value) => value.trim())
-      const filteredValues = values.filter((value) => value !== 'msw/passthrough')
+      const filteredValues = values.filter(
+        (value) => value !== 'msw/passthrough',
+      )
 
       if (filteredValues.length > 0) {
         headers.set('accept', filteredValues.join(', '))
@@ -499,7 +609,10 @@ function sendToClient(client, message, transferrables = []) {
       resolve(event.data)
     }
 
-    client.postMessage(message, [channel.port2, ...transferrables.filter(Boolean)])
+    client.postMessage(message, [
+      channel.port2,
+      ...transferrables.filter(Boolean),
+    ])
   })
 }
 

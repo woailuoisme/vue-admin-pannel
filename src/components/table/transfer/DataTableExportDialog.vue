@@ -23,7 +23,7 @@ import { extractErrorMessage, isAbortError } from '@/lib/api-error'
 import { useDataTableContext } from '../context'
 import { exportServerTable } from './api'
 import { deriveServerExportColumns } from './columns'
-import type { TableExportColumnOption, TableExportFormat, TableExportScope } from './types'
+import type { TableExportColumnOption, TableExportScope } from './types'
 import { m } from '@/paraglide/messages'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -35,7 +35,6 @@ const { initialScope = 'filtered' } = defineProps<{
 const ctx = useDataTableContext()
 const idPrefix = useId()
 
-const format = shallowRef<TableExportFormat>('xlsx')
 const scope = shallowRef<TableExportScope>('filtered')
 const columns = shallowRef<TableExportColumnOption[]>([])
 const exporting = shallowRef(false)
@@ -53,7 +52,6 @@ onScopeDispose(abortInFlightExport)
 
 const exportConfig = computed(() => ctx.serverExport())
 const selectedCount = computed(() => ctx.list.selectedIds.value.length)
-const formats = computed<readonly TableExportFormat[]>(() => exportConfig.value?.formats ?? ['xlsx', 'csv'])
 const selectedColumns = computed(() => columns.value.filter((col) => col.selected && col.label.trim().length > 0))
 const allSelected = computed(() => columns.value.length > 0 && columns.value.every((col) => col.selected))
 
@@ -76,7 +74,6 @@ watch(
       return
     }
     errorMessage.value = null
-    format.value = formats.value[0] ?? 'xlsx'
     scope.value = initialScope === 'selected' && selectedCount.value === 0 ? 'filtered' : initialScope
     resetColumnSelections()
   },
@@ -119,12 +116,6 @@ function onScopeChange(value: unknown) {
   }
 }
 
-function onFormatChange(value: unknown) {
-  if (value === 'xlsx' || value === 'csv') {
-    format.value = value
-  }
-}
-
 async function handleExport(requestClose: () => void) {
   if (selectedColumns.value.length === 0 || exporting.value) return
   const cfg = exportConfig.value
@@ -138,7 +129,7 @@ async function handleExport(requestClose: () => void) {
 
   const sorting = ctx.list.sorting.value.map((s) => ({ id: s.id, desc: s.desc }))
   const payload = {
-    format: format.value,
+    format: 'xlsx' as const,
     scope: scope.value,
     sorting,
     ...(scope.value === 'selected' ? { ids: [...ctx.list.selectedIds.value] } : {}),
@@ -188,22 +179,6 @@ async function handleExport(requestClose: () => void) {
       />
 
       <FieldGroup>
-        <Field>
-          <FieldTitle :id="`${idPrefix}-format-label`">{{ m.table_export_format_label() }}</FieldTitle>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            :aria-labelledby="`${idPrefix}-format-label`"
-            :model-value="format"
-            @update:model-value="onFormatChange"
-          >
-            <ToggleGroupItem v-for="item in formats" :key="item" :value="item">
-              {{ item === 'xlsx' ? m.table_export_format_xlsx() : m.table_export_format_csv() }}
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </Field>
-
         <Field>
           <FieldTitle :id="`${idPrefix}-scope-label`">{{ m.table_export_scope_label() }}</FieldTitle>
           <ToggleGroup

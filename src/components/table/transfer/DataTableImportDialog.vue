@@ -21,7 +21,7 @@ import { cn } from 'cn'
 import { useDataTableContext } from '../context'
 import { downloadServerImportFailures, downloadServerImportTemplate } from './api'
 import { m } from '@/paraglide/messages'
-import type { TableExportFormat, TableImportMode, TableImportWizardStep } from './types'
+import type { TableImportMode, TableImportWizardStep } from './types'
 import { useTableImportWizard } from './useTableImportWizard'
 
 const IGNORE_COLUMN_SENTINEL = '__ignore__'
@@ -113,7 +113,7 @@ function handleStepSelect(nextStep: number | undefined) {
     wizard.goToStep(targetKey)
   }
 }
-const acceptAttr = computed(() => (importConfig.value?.accept ?? ['.xlsx', '.csv']).join(','))
+const acceptAttr = computed(() => (importConfig.value?.accept ?? ['.xlsx']).join(','))
 const supportedModes = computed<readonly TableImportMode[]>(() => importConfig.value?.modes ?? ['upsert', 'create'])
 const fields = computed(() => importConfig.value?.fields ?? [])
 const inspectData = computed(() => wizard.inspectResult.value)
@@ -176,11 +176,11 @@ async function runDownloadTask(
   }
 }
 
-function handleDownloadTemplate(format: TableExportFormat) {
+function handleDownloadTemplate() {
   void runDownloadTask(
     downloadingTemplate,
     () => m.table_import_errors_template_failed(),
-    (signal) => downloadServerImportTemplate(resourceName.value, format, resourceName.value, signal),
+    (signal) => downloadServerImportTemplate(resourceName.value, 'xlsx', resourceName.value, signal),
   )
 }
 
@@ -287,20 +287,11 @@ function getSampleValue(fieldKey: string): string {
               variant="outline"
               size="sm"
               :disabled="downloadingTemplate"
-              @click="handleDownloadTemplate('xlsx')"
+              @click="handleDownloadTemplate"
             >
               <Spinner v-if="downloadingTemplate" data-icon="inline-start" />
               <Download v-else data-icon="inline-start" />
               {{ m.table_import_download_xlsx_template() }}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              :disabled="downloadingTemplate"
-              @click="handleDownloadTemplate('csv')"
-            >
-              {{ m.table_import_download_csv_template() }}
             </Button>
           </div>
         </div>

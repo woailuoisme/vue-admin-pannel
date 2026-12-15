@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { normalizeDisplayImages } from '@/components/display'
-import { escapeCsvCell, downloadCsvText } from '@/lib/csv'
+import { downloadXlsxRows, neutralizeFormulaCell } from '@/lib/excel'
 import { toAlternateArrayPaths } from '@/lib/form-errors'
 import { http } from '@/lib/http'
 import { resolveUploadEndpoint } from '@/lib/upload'
@@ -38,10 +38,10 @@ describe('Core lib security, error handling, and locale parity', () => {
     expect(sanitizeLinkUrl('mailto:ops@example.com')).toBe('mailto:ops@example.com')
   })
 
-  it('neutralizes newline and control-prefixed spreadsheet formulas in CSV cells', () => {
-    expect(escapeCsvCell('\n=1+1')).toBe('"\'\n=1+1"')
-    expect(escapeCsvCell('\tcmd')).toBe("'\tcmd")
-    expect(escapeCsvCell('-42.5')).toBe('-42.5')
+  it('neutralizes newline and control-prefixed spreadsheet formulas in cells', () => {
+    expect(neutralizeFormulaCell('\n=1+1')).toBe("'\n=1+1")
+    expect(neutralizeFormulaCell('\tcmd')).toBe("'\tcmd")
+    expect(neutralizeFormulaCell('-42.5')).toBe('-42.5')
   })
 
   it('normalizes mixed array paths in toAlternateArrayPaths', () => {
@@ -102,20 +102,27 @@ describe('Core lib security, error handling, and locale parity', () => {
     expect(resolveSafeRedirect('/forgot-password/')).toBe('/')
   })
 
-  it('defers URL.revokeObjectURL during CSV downloads to support Safari cancellation', () => {
+  it('defers URL.revokeObjectURL during XLSX downloads to support Safari cancellation', async () => {
     vi.useFakeTimers()
     try {
-      const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-csv')
+      const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-xlsx')
       const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
       const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
-      downloadCsvText('report.csv', 'a,b\n1,2')
+      await downloadXlsxRows('report.xlsx', {
+        sheetName: 'Report',
+        columns: [
+          { key: 'a', label: 'A' },
+          { key: 'b', label: 'B' },
+        ],
+        rows: [{ a: 1, b: 2 }],
+      })
       expect(createSpy).toHaveBeenCalledTimes(1)
       expect(clickSpy).toHaveBeenCalledTimes(1)
       expect(revokeSpy).not.toHaveBeenCalled()
 
       vi.advanceTimersByTime(1000)
-      expect(revokeSpy).toHaveBeenCalledWith('blob:mock-csv')
+      expect(revokeSpy).toHaveBeenCalledWith('blob:mock-xlsx')
     } finally {
       vi.useRealTimers()
       vi.restoreAllMocks()
